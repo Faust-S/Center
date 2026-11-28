@@ -1,0 +1,11 @@
+{
+  "candidate": "8f59f607ee842d89419e9a3eaa7fd3d568478d83",
+  "tree": "d88e082cab140cc3caabfcdde8b30cdf619a2d55",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M26_11_EXACT_ORIGINAL_CORE_HOST",
+  "reason": "RUN_78_ADDRESSED_ORIGINAL_CORE_TESTS_WITHOUT_ANDROID_REBUILD",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "bcfe2227d593e5811e3edd5e0b3b27d24b3de10d"
+}
