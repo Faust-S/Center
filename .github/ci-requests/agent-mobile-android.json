@@ -1,0 +1,11 @@
+{
+  "candidate": "54b31a5d89769971069dd656b78c5826c7bec20a",
+  "tree": "ac6a5904402b5d30a5481975ee12f22f735b41ef",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M26_16_ANDROID_BACKGROUND_LOCATION",
+  "reason": "PUBLIC_ANDROID_APIS_PASS_EXACT_NATIVE_WITNESS_EXCEPTION_LOCATION_DEBUG_ONLY",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "50d5e37fe8707cb3ad8f634be165a9b6ce089e49"
+}
