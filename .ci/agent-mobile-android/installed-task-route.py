@@ -64,7 +64,26 @@ def parse(raw,phase,returncode):
         return job[0],result[0],pid[0]
     return None
 
-def run(adb,receipt):
+def verify_build_receipt(receipt, source):
+    """Bind the product receipt to the actual staged archive, never a historical count."""
+    valid = (
+        isinstance(receipt, dict) and isinstance(source, dict)
+        and receipt.get("scope") == "MEMORY_AUTOMATION_PRODUCT_PORT"
+        and receipt.get("release_variant") is True
+        and source.get("scope") == "MEMORY_AUTOMATION_QA_ONLY"
+        and all(isinstance(source.get(k), str) and re.fullmatch(pattern, source[k])
+                for k, pattern in (("revision", r"[0-9a-f]{40}"), ("tree", r"[0-9a-f]{40}"),
+                                   ("archive_sha256", r"[0-9a-f]{64}")))
+        and type(source.get("files")) is int and source["files"] > 0
+        and type(receipt.get("files")) is int
+        and all(receipt.get(k) == source[k] for k in ("revision", "tree", "archive_sha256", "files"))
+    )
+    if not valid:
+        raise RuntimeError("TASK_PRODUCT_BUILD_RECEIPT")
+
+
+def run(adb,receipt,source):
+    verify_build_receipt(receipt,source)
     require(os.environ.get("CI")=="true","DISPOSABLE_CI_REQUIRED")
     rows=[line.split() for line in quiet([adb,"devices"]).splitlines()[1:] if line.strip()]
     require(len(rows)==1 and len(rows[0])==2 and rows[0][1]=="device" and
@@ -73,11 +92,6 @@ def run(adb,receipt):
     def shell(*args):return quiet(prefix+["shell",*args])
     require(quiet(prefix+["emu","avd","name"]).splitlines()[0].strip()=="iwxa_mobile_ci" and
             shell("getprop","ro.kernel.qemu").strip()=="1","DISPOSABLE_AVD_REQUIRED")
-    require(receipt.get("scope")=="MEMORY_AUTOMATION_PRODUCT_PORT" and receipt.get("release_variant") is True and
-            re.fullmatch(r"[0-9a-f]{40}",receipt.get("revision","")) and
-            re.fullmatch(r"[0-9a-f]{40}",receipt.get("tree","")) and
-            re.fullmatch(r"[0-9a-f]{64}",receipt.get("archive_sha256","")) and
-            receipt.get("files")==175,"TASK_PRODUCT_BUILD_RECEIPT")
     require(shell("pm","path",APP).strip().startswith("package:") and
             shell("pm","path",APP+".test").strip().startswith("package:"),"TASK_PRODUCT_NOT_INSTALLED")
     def cold():
@@ -128,8 +142,17 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument("--adb",required=True)
     p.add_argument("--receipt",type=Path,required=True)
+    p.add_argument("--source-receipt",type=Path,required=True)
+    p.add_argument("--receipt-only",action="store_true")
     args=p.parse_args()
-    try:run(args.adb,json.loads(args.receipt.read_text(encoding="utf-8")))
+    try:
+        receipt=json.loads(args.receipt.read_text(encoding="utf-8"))
+        source=json.loads(args.source_receipt.read_text(encoding="utf-8"))
+        if args.receipt_only:
+            verify_build_receipt(receipt,source)
+            status("TASK_PRODUCT_BUILD_RECEIPT","PASS")
+        else:
+            run(args.adb,receipt,source)
     except RuntimeError as e:
         code=str(e)
         status("TASK_PRODUCT_FAILURE",code if re.fullmatch(r"[A-Z0-9_]{1,100}",code) else "UNCLASSIFIED")
