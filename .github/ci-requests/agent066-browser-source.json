@@ -1,0 +1,10 @@
+{
+  "candidate": "7d2dcb4dcd63750b340fa20ad038b529868daec6",
+  "tree": "9eeef253682e088993f9ea1a3a2045bf1a0b597a",
+  "baseline": "68128b4c9a2c7140ec3503ff0f775e5bcb50743e",
+  "baseline_tree": "73c17aa7fcdbe5182f278a2fe49eb3d8c93294e2",
+  "scope": "B066_MODEL_CONTRACT_EXPERIMENT",
+  "installed_gui": "NOT_RUN",
+  "workflow": "agent066-browser-source",
+  "prepared_sha": "24d189dca89e4fc26a7b2083832a262543ad204d"
+}
