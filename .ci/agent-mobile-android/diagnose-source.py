@@ -37,7 +37,7 @@ def main():
             status("SOURCE_IDENTITY","FAIL");return 1
         status("SOURCE_IDENTITY","PASS")
         p=run(["node","--check","mobile/product/main.mjs"],timeout=60)
-        status("M27_HOST_PRODUCT_SYNTAX","PASS" if p.returncode==0 else "FAIL")
+        status("M28_HOST_PRODUCT_SYNTAX","PASS" if p.returncode==0 else "FAIL")
         if p.returncode:return 1
         suites=(
             ("conversation-context",7),("active-conversation-checkpoint",9),
@@ -45,6 +45,7 @@ def main():
             ("knowledge-sources",26),("provider-probe",10),("provider-conversation",10),
             ("model-independent-conversation",10),("shared-context-selection",8),
             ("shared-conversation-ma09",3),
+            ("remote-meta-harness",24),("work-selected-sources",9),
         )
         totals=dict(tests=0,pass_=0,fail=0,skipped=0,cancelled=0,todo=0)
         failures=0
@@ -56,7 +57,7 @@ def main():
                 values=re.findall(r"(?m)^# "+key+r" ([0-9]+)\s*$",out)
                 if len(values)==1:counts[key]=int(values[0])
             ok=(p.returncode==0 and counts==dict(tests=expected,**{"pass":expected,"fail":0,"skipped":0,"cancelled":0,"todo":0}))
-            label="M27_HOST_"+suite.upper().replace("-","_")
+            label="M28_HOST_"+suite.upper().replace("-","_")
             status(label,"PASS" if ok else "FAIL")
             if "tests" in counts:status(label+"_TESTS",counts["tests"])
             if not ok:
@@ -66,11 +67,11 @@ def main():
                     status(label+"_FAIL_INDEX",int(n))
             for key,value in counts.items():
                 totals["pass_" if key=="pass" else key]+=value
-        for key,value in totals.items():status("M27_HOST_TOTAL_"+key.rstrip("_").upper(),value)
-        ok=failures==0 and totals==dict(tests=118,pass_=118,fail=0,skipped=0,cancelled=0,todo=0)
-        status("M27_HOST","PASS" if ok else "FAIL")
-        status("M27_NATIVE_ANDROID","NOT_RUN")
-        status("M27_LIVE_CLOUD_GENERATION","NOT_RUN")
+        for key,value in totals.items():status("M28_HOST_TOTAL_"+key.rstrip("_").upper(),value)
+        ok=failures==0 and totals==dict(tests=151,pass_=151,fail=0,skipped=0,cancelled=0,todo=0)
+        status("M28_HOST","PASS" if ok else "FAIL")
+        status("M28_NATIVE_ANDROID","NOT_RUN")
+        status("M28_LIVE_CLOUD_GENERATION","NOT_RUN")
         return 0 if ok else 1
 if __name__=="__main__":
     try:code=main()

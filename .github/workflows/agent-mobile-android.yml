@@ -1,4 +1,4 @@
-name: IWXA mobile M27.2 shared conversation MA-09 host qualification
+name: IWXA mobile M28.2 shared knowledge and original harness host qualification
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
-      PRIVATE_PIN: '9bc1c95bcbe7805a834a0b2588c9f4b5284db6b4'
-      PRIVATE_TREE: 'd1b51a1ed26a578fc24afb54d908cbe17fa4ced8'
+      PRIVATE_PIN: 'f536a9c8edf666d4b9e7c1f24d884eee4ca8aa3d'
+      PRIVATE_TREE: 'ef9315fa34cb6fc65fd3a885d06f6012be8e15c0'
       T3_PIN: 'ff27d248d224d04d8d06142842bad9087d9ab277'
       T3_TREE: '02ce7263c3122d5f9fa1580ff9948996a4e4c9eb'
     steps:
@@ -33,7 +33,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Qualify shared conversation and source adapters without Android build
+      - name: Qualify original harness and shared source drafts without Android build
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
         run: python3 .ci/agent-mobile-android/diagnose-source.py
