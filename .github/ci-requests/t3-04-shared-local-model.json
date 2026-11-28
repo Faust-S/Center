@@ -1,0 +1,8 @@
+{
+  "schema": "iwxa.ci.once/1",
+  "workflow": "t3-04-shared-local-model",
+  "core": "74384aec460b3f0c696acf9adef154bd053f3a6d",
+  "agent": "71d96b74d4f8b445001de82bbe1da40310a5931f",
+  "preparedSha": "24da4a2ea1d2b9e0bce6ef06a41e1c12d904971b",
+  "reason": "REAL_MODEL_AND_TWO_ORIGINS_WITH_DURABLE_PERMISSION"
+}
