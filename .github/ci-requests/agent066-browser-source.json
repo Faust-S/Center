@@ -1,0 +1,13 @@
+{
+  "candidate": "ae38edd3c773910ee2dfd81c7fc3d1acb85d61f9",
+  "tree": "30c83b78b2255d777b21c2c3e269c852f885b114",
+  "baseline": "68128b4c9a2c7140ec3503ff0f775e5bcb50743e",
+  "baseline_tree": "73c17aa7fcdbe5182f278a2fe49eb3d8c93294e2",
+  "scope": "B066_REMAINING_UPGRADE",
+  "installed_gui": "REQUIRED",
+  "prior_run": 46175463759,
+  "prior_attempt": 1,
+  "prior_artifact": 15275798390,
+  "workflow": "agent066-browser-source",
+  "prepared_sha": "73167e138db695f134bda1c2ab6301ce0629cada"
+}
