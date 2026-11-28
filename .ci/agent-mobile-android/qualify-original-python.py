@@ -112,6 +112,10 @@ def main():
                   "ORIGINAL_SOURCE_RECEIPT")
             status("ORIGINAL_PYTHON_FILES",receipt["files"])
             py=sys.executable
+            source_receipt=root/"staged-source-receipt.json"
+            source_receipt.write_text(json.dumps(receipt,sort_keys=True),encoding="utf-8")
+            witness=Path(__file__).resolve().with_name("installed-task-route.py")
+            stage("TASK_RECEIPT_REGRESSION",[py,str(witness.with_name("test-task-build-receipt.py"))],timeout=60)
             stage("NPM_CI",["npm","ci","--no-audit","--no-fund"],mobile)
             t3pin,t3tree=env["T3_PIN"],env["T3_TREE"]
             spec=json.loads((mobile/"product/t3-source.json").read_text())
@@ -137,6 +141,8 @@ def main():
             build=json.loads(build_receipt.read_text())
             check(build.get("archive_sha256")==receipt["archive_sha256"] and build.get("wheel_count")==7 and
                   build.get("release_variant") is True and build.get("scope")=="MEMORY_AUTOMATION_PRODUCT_PORT","PYTHON_PRODUCT_BUILD_RECEIPT")
+            stage("TASK_RECEIPT_PREFLIGHT",[py,str(witness),"--adb",str(sdkroot/"platform-tools/adb"),
+                   "--receipt",str(build_receipt),"--source-receipt",str(source_receipt),"--receipt-only"],timeout=60)
             stage("PYTHON_GRADLE_CONFIGURATION",["bash","./gradlew","help","--no-daemon","--console=plain"],mobile/"android",600)
             stage("LLAMA_NATIVE_INPUTS",["node","scripts/prepare-llama.mjs","--fetch"],mobile,2400)
             stage("SPEECH_NATIVE_INPUTS",["node","scripts/prepare-speech.mjs","--fetch"],mobile,600)
@@ -202,8 +208,8 @@ def main():
                 # Public runner has no access token and reads only fixed
                 # instrumentation receipts. It never prints Task content,
                 # model output, run identifiers or raw device logs.
-                witness=Path(__file__).resolve().with_name("installed-task-route.py")
-                outcome=run([py,str(witness),"--adb",adb,"--receipt",str(build_receipt)],timeout=1800)
+                outcome=run([py,str(witness),"--adb",adb,"--receipt",str(build_receipt),
+                             "--source-receipt",str(source_receipt)],timeout=1800)
                 for line in outcome.stdout.decode("utf-8","replace").splitlines():
                     if re.fullmatch(r"TASK_PRODUCT_(?:PHASE=(?:create|recover|reviewed)|(?:CREATE|RECOVER|REVIEWED|INSTALLED)=PASS|CHECK=[A-Z0-9_]{1,80}|FAILURE(?:_CODE)?=[A-Z0-9_]{1,100})",line):
                         status(*line.split("=",1))
