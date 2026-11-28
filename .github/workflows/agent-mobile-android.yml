@@ -1,4 +1,4 @@
-name: IWXA mobile M26.11 installed background Work qualification
+name: IWXA mobile M26.16 targeted background failure location
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     env:
-      PRIVATE_PIN: '8f59f607ee842d89419e9a3eaa7fd3d568478d83'
-      PRIVATE_TREE: 'd88e082cab140cc3caabfcdde8b30cdf619a2d55'
+      PRIVATE_PIN: '54b31a5d89769971069dd656b78c5826c7bec20a'
+      PRIVATE_TREE: 'ac6a5904402b5d30a5481975ee12f22f735b41ef'
       T3_PIN: 'ff27d248d224d04d8d06142842bad9087d9ab277'
       T3_TREE: '02ce7263c3122d5f9fa1580ff9948996a4e4c9eb'
     steps:

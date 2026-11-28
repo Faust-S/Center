@@ -12,6 +12,8 @@ import tempfile
 import time
 import xml.etree.ElementTree as ET
 import zipfile
+import runpy
+import uuid
 
 def status(name,value):
     print(name+"="+str(value),flush=True)
@@ -100,9 +102,12 @@ def main():
             status("PRIOR_ORIGINAL_SCHEDULER_PASS_RUN","46134467594")
             status("PRIOR_M26_HOST_PASS_RUN","46158095222")
             status("PRIOR_M26_HOST_TESTS","78/78")
+            status("PRIOR_INSTALLED_TASK_PASS_RUN","46161837689")
+            status("PRIOR_PUBLIC_ANDROID_APIS_PASS_RUN","46168248841")
             status("PRIOR_RENDERER_PASS_RUN","46135114472")
             stage("BACKGROUND_WITNESS_SYNTAX",[sys.executable,"-m","py_compile",
                   "mobile/qualification/installed-background-work-route.py","mobile/scripts/prepare-original-python-qa.py"],timeout=120)
+            stage("BACKGROUND_DIAGNOSTIC_REGRESSION",[sys.executable,"mobile/qualification/test_background_witness_diagnostics.py"],timeout=60)
             source_archive=root/"source.zip"
             raw=stage("ORIGINAL_PYTHON_STAGE",[sys.executable,"mobile/scripts/stage-original-python-core.py",
                       "--source",str(source),"--revision",pin,"--tree",tree,"--output",str(source_archive)],timeout=180)
@@ -148,8 +153,9 @@ def main():
             stage("SPEECH_NATIVE_INPUTS",["node","scripts/prepare-speech.mjs","--fetch"],mobile,600)
             stage("PUBLIC_QA_MODEL_INPUT",["node","scripts/prepare-qa-model.mjs","--fetch"],mobile,300)
             stage("ANDROID_NATIVE_INPUTS",["node","scripts/prepare-android.mjs","--native-inputs-only","--device"],mobile,600)
-            stage("ANDROID_TARGETED_KOTLIN_JAVA_COMPILE",["bash","./gradlew",":app:compileDebugKotlin",":app:compileDebugJavaWithJavac","--no-daemon","--console=plain"],mobile/"android",1200)
-            stage("PYTHON_PRODUCT_APK",["bash","./gradlew",":app:assembleDebug",":app:assembleDebugAndroidTest",":app:assembleRelease","--no-daemon","--console=plain"],mobile/"android",3000)
+            # Only the diagnostic module changed. Do not rebuild the already qualified release variant.
+            stage("PYTHON_PRODUCT_DEBUG_APK",[ "bash","./gradlew",":app:assembleDebug",":app:assembleDebugAndroidTest","--no-daemon","--console=plain"],mobile/"android",3000)
+            status("RELEASE_ASSEMBLY","NOT_RUN")
             apk=app/"build/outputs/apk/debug/app-debug.apk"
             testapk=app/"build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
             check(apk.is_file() and testapk.is_file(),"PYTHON_QA_APK_OUTPUT")
@@ -158,9 +164,7 @@ def main():
                 check(hashlib.sha256(qa_model).hexdigest()==native["fixture"]["sha256"],"QA_MODEL_APK_IDENTITY")
                 del qa_model
             status("QA_MODEL_APK_IDENTITY","PASS")
-            releases=list((app/"build/outputs/apk/release").glob("app-release*.apk"))
-            check(len(releases)==1 and releases[0].is_file(),"PYTHON_PRODUCT_RELEASE_OUTPUT")
-            for kind,package in (("DEBUG",apk),("RELEASE",releases[0])):
+            for kind,package in (("DEBUG",apk),):
                 with zipfile.ZipFile(package) as archive:
                     names=set(archive.namelist())
                     expected={"assets/iwxa-original-python-core.zip","assets/iwxa-original-python-core-receipt.json",
@@ -238,48 +242,51 @@ def main():
                             observed.append(value);status("BACKGROUND_PRODUCT_CHECK",value)
                     elif re.fullmatch(r"BACKGROUND_PRODUCT_(?:PHASE=(?:prepare|verify)|(?:PREPARE|VERIFY|INSTALLED)=PASS|FAILURE(?:_CODE)?=[A-Z0-9_]{1,100})",line):
                         status(*line.split("=",1))
-                # On a prepare-phase runner failure, compare test discovery on the
-                # SAME installed packages. No test body, model output, or raw log
-                # is published. These observations cannot turn the witness into PASS.
+                # The earlier discovery-only probe already passed in both modes.
+                # If attach fails before any product check, run the real prepare
+                # test with standard instrumentation on these same APKs.
+                # This is diagnosis only: never substitute its result for the
+                # complete background acceptance witness.
                 if (outcome.returncode and b"BACKGROUND_PRODUCT_PHASE=prepare" in outcome.stdout
                         and b"BACKGROUND_PRODUCT_PHASE=verify" not in outcome.stdout
                         and b"BACKGROUND_PRODUCT_FAILURE=BACKGROUND_PRODUCT_INSTRUMENTATION_" in outcome.stdout
                         and not observed):
                     package="ru.iwxa.agent.mobile"
-                    runner=package+".test/androidx.test.runner.AndroidJUnitRunner"
-                    selector=package+".OriginalWorkBackgroundInstalledTest#installedBackground"
-                    def probe(label,attach):
-                        try:
-                            stopped=run([adb,"shell","am","force-stop",package],timeout=20)
-                            if stopped.returncode:
-                                status(label,"SETUP_FAIL");return
-                            args=[adb,"shell","am","instrument"]
-                            if attach:
-                                started=run([adb,"shell","am","start","-W","-n",package+"/.MainActivity"],timeout=60)
-                                if started.returncode or b"Status: ok" not in started.stdout:
-                                    status(label,"SETUP_FAIL");return
-                                args.append("--no-restart")
-                            result=run(args+["-w","-r","-e","class",selector,"-e","log","true",runner],timeout=90)
+                    label="BACKGROUND_STANDARD_PREPARE_DIAGNOSTIC"
+                    classifier=runpy.run_path(str(mobile/"qualification/background_witness_diagnostics.py"))["classify_failure"]
+                    expected_prepare=("DEFAULT_OFF","UI_ORIGINAL_SCHEDULE","NATIVE_CANCEL_NO_WAKE","NATIVE_CONFIRM_PERSISTED_WAKE")
+                    try:
+                        stopped=run([adb,"shell","am","force-stop",package],timeout=20)
+                        offline=run([adb,"shell","cmd","connectivity","airplane-mode","enable"],timeout=20)
+                        wifi=run([adb,"shell","svc","wifi","disable"],timeout=20)
+                        data=run([adb,"shell","svc","data","disable"],timeout=20)
+                        if any(x.returncode for x in (stopped,offline,wifi,data)):
+                            status(label,"SETUP_FAIL")
+                        else:
+                            time.sleep(3)
+                            result=run([adb,"shell","am","instrument","-w","-r","-e","class",
+                                package+".OriginalWorkBackgroundInstalledTest#installedBackground",
+                                "-e","iwxa_background_phase","prepare","-e","iwxa_background_case",uuid.uuid4().hex,
+                                package+".test/androidx.test.runner.AndroidJUnitRunner"],timeout=720)
                             raw=result.stdout.decode("utf-8","replace")
-                            ok=(result.returncode==0 and re.search(r"(?m)^OK \(1 test\)\s*$",raw) is not None
+                            checks=tuple(re.findall(r"(?m)^INSTRUMENTATION_STATUS: iwxa_background_check=([A-Z_]+)\s*$",raw))
+                            phase=re.findall(r"(?m)^INSTRUMENTATION_STATUS: iwxa_background_phase=([A-Z_]+)\s*$",raw)
+                            ok=(result.returncode==0 and checks==expected_prepare and phase==["PREPARE_PASS"]
+                                and re.search(r"(?m)^OK \(1 test\)\s*$",raw) is not None
                                 and re.search(r"(?m)^INSTRUMENTATION_CODE: -1\s*$",raw) is not None)
+                            for code in checks:
+                                if code in expected_prepare:status(label+"_CHECK",code)
                             status(label,"PASS" if ok else "FAIL")
-                            for code,pattern in (
-                                ("UNSUPPORTED_OPTION",r"(?:unknown|unrecognized|invalid) (?:option|argument)[^\n]*--no-restart"),
-                                ("START_REJECTED",r"INSTRUMENTATION_FAILED:|Cannot instrument|Unable to find instrumentation"),
-                                ("RUNNER_CLASS",r"ClassNotFoundException|NoClassDefFoundError|Could not find class"),
-                                ("RUNNER_LINKAGE",r"NoSuchMethodError|NoSuchFieldError|VerifyError"),
-                                ("RUNNER_INITIALIZATION",r"Error in handleInstrumentWithoutRestart|Exception thrown in onCreate\(\) of|initializationError"),
-                                ("RUNNER_CRASH",r"Process crashed|FATAL EXCEPTION"),
-                                ("PERMISSION",r"Permission Denial:|SecurityException"),
-                                ("NO_TESTS",r"OK \(0 tests?\)|No tests found|No tests remain"),
-                            ):
-                                if re.search(pattern,raw,re.IGNORECASE):status(label+"_CODE",code)
-                        except subprocess.TimeoutExpired:
-                            status(label,"TIMEOUT")
-                    probe("BACKGROUND_DISCOVERY_STANDARD",False)
-                    probe("BACKGROUND_DISCOVERY_ATTACH",True)
-                    run([adb,"shell","am","force-stop",package],timeout=20)
+                            if not ok:
+                                for code in classifier(raw,"prepare",result.returncode,expected_prepare):
+                                    if re.fullmatch(r"[A-Z0-9_]{1,100}",code):status(label+"_CODE",code)
+                    except subprocess.TimeoutExpired:
+                        status(label,"TIMEOUT")
+                    finally:
+                        run([adb,"shell","am","force-stop",package],timeout=20)
+                        run([adb,"shell","cmd","connectivity","airplane-mode","disable"],timeout=20)
+                        run([adb,"shell","svc","wifi","enable"],timeout=20)
+                        run([adb,"shell","svc","data","enable"],timeout=20)
                 check(outcome.returncode==0 and b"BACKGROUND_PRODUCT_INSTALLED=PASS" in outcome.stdout and
                       len(observed)==len(expected_background) and set(observed)==expected_background,
                       "BACKGROUND_PRODUCT_INSTALLED")
