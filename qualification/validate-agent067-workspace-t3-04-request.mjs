@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+const workflow='agent067-workspace-t3-04-integration',path='.github/ci-requests/'+workflow+'.json';
+const git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim();
+const event=JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,'utf8')),before=event.before,head=process.env.GITHUB_SHA;
+assert.equal(process.env.GITHUB_EVENT_NAME,'push');
+assert.equal(event.created,false);assert.equal(event.deleted,false);assert.equal(event.forced,false);
+assert.match(before,/^[a-f0-9]{40}$/);assert.match(head,/^[a-f0-9]{40}$/);
+assert.equal(event.after,head);assert.equal(process.env.GITHUB_REF,'refs/heads/ci/once/'+workflow+'/'+before);
+assert.equal(event.ref,process.env.GITHUB_REF);assert.equal(git('rev-parse','HEAD'),head);
+assert.equal(git('rev-list','--parents','-n','1',head),head+' '+before);
+assert.equal(git('diff','--name-status',before,head),'A\t'+path);
+assert.deepEqual(JSON.parse(readFileSync(path,'utf8')),{workflow,prepared:before,profile:"t3-04-workflow-source-convergence",pins:{"professionalAgent":"71d96b74d4f8b445001de82bbe1da40310a5931f","workspaceKnowledge":"adcfe2635b4e6f039c04f5ecefc9bad2dd925200","stableT3":"55bce290ae6ae46504ce3952112d9ec80792b2a3"},reason:"Verify the published T3 0.4.0 bytes and targeted merged Workspace Workflow, original Agent program Task and model-share contracts without repeating hardware qualification"});
+console.log('EXACT_T3_04_WORKSPACE_INTEGRATION_REQUEST_PASS');
