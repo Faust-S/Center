@@ -1,0 +1,10 @@
+{
+  "schema": "iwxa.ci.once/1",
+  "workflow": "d06-t3-040-catalog",
+  "site": "8d7edd926b913667bbe50a09162a3c007400817c",
+  "siteTree": "2dd234add7452eb41736aa52116bd535e97ecde8",
+  "core": "55bce290ae6ae46504ce3952112d9ec80792b2a3",
+  "assistant": "c9d83058f0b84f150379038819f3db7c680ce537",
+  "domain": "4df800a02028054bf66f022a32e3f802480f0e42",
+  "preparedSha": "0910b60f3372e0582e08ed7d613f4fe693f6e404"
+}
