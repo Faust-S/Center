@@ -1,4 +1,4 @@
-name: Agent 0.6.6 structured browser model integration
+name: Agent 0.6.6 exact reference versus integrated schema
 on:
   push:
     branches:
@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   qualify:
-    name: development / existing model port and real Qwen
+    name: development / four diagnostic inferences
     if: ${{ github.event_name == 'push' && github.event.created == false && github.event.deleted == false && github.event.forced == false }}
     runs-on: windows-2022
     timeout-minutes: 45
@@ -39,7 +39,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Verify integrated source and cold and warm Qwen
+      - name: Compare identical model inputs and report finite transport error codes
         shell: bash
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
