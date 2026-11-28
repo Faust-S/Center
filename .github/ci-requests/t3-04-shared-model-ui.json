@@ -1,0 +1,8 @@
+{
+  "schema": "iwxa.ci.once/1",
+  "workflow": "t3-04-shared-model-ui",
+  "core": "b7b9df2a166ecaaaa5eae93ade9aad35ffd1890b",
+  "assistant": "c9d83058f0b84f150379038819f3db7c680ce537",
+  "preparedSha": "0d9ef7d56017ffc44b5fb90b3d1adfcd48863778",
+  "priorNativeRun": 46159728383
+}
