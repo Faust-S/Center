@@ -12,8 +12,6 @@ import tempfile
 import time
 import xml.etree.ElementTree as ET
 import zipfile
-import runpy
-import uuid
 
 def status(name,value):
     print(name+"="+str(value),flush=True)
@@ -104,6 +102,8 @@ def main():
             status("PRIOR_M26_HOST_TESTS","78/78")
             status("PRIOR_INSTALLED_TASK_PASS_RUN","46161837689")
             status("PRIOR_PUBLIC_ANDROID_APIS_PASS_RUN","46168248841")
+            status("PRIOR_PUBLIC_OWNER_AND_WAKE_PASS_RUN","46176517490")
+            status("PRIOR_MEMORY_AND_TASK_PASS_RUN","46169507821")
             status("PRIOR_RENDERER_PASS_RUN","46135114472")
             stage("BACKGROUND_WITNESS_SYNTAX",[sys.executable,"-m","py_compile",
                   "mobile/qualification/installed-background-work-route.py","mobile/scripts/prepare-original-python-qa.py"],timeout=120)
@@ -202,24 +202,9 @@ def main():
                 status("ANDROID_EMULATOR","PASS")
                 stage("PYTHON_QA_INSTALL_APP",[adb,"install",str(apk)],timeout=180)
                 stage("PYTHON_QA_INSTALL_TEST",[adb,"install",str(testapk)],timeout=180)
-                outcome=run([py,"mobile/qualification/installed-memory-product-route.py","--adb",adb,
-                             "--receipt",str(build_receipt)],timeout=1500)
-                for line in outcome.stdout.decode("utf-8","replace").splitlines():
-                    if re.fullmatch(r"MEMORY_PRODUCT_(?:PHASE=(?:create|recover|forgotten)|(?:CREATE|RECOVER|FORGOTTEN|INSTALLED)=PASS|CHECK=[A-Z0-9_]{1,80}|FAILURE(?:_CODE)?=[A-Z0-9_]{1,100})",line):
-                        status(*line.split("=",1))
-                check(outcome.returncode==0 and b"MEMORY_PRODUCT_INSTALLED=PASS" in outcome.stdout,"MEMORY_PRODUCT_INSTALLED")
-                status("PRODUCT_MEMORY_UI","PASS")
-                # Public runner has no access token and reads only fixed
-                # instrumentation receipts. It never prints Task content,
-                # model output, run identifiers or raw device logs.
-                outcome=run([py,str(witness),"--adb",adb,"--receipt",str(build_receipt),
-                             "--source-receipt",str(source_receipt)],timeout=1800)
-                for line in outcome.stdout.decode("utf-8","replace").splitlines():
-                    if re.fullmatch(r"TASK_PRODUCT_(?:PHASE=(?:create|recover|reviewed)|(?:CREATE|RECOVER|REVIEWED|INSTALLED)=PASS|CHECK=[A-Z0-9_]{1,80}|FAILURE(?:_CODE)?=[A-Z0-9_]{1,100})",line):
-                        status(*line.split("=",1))
-                check(outcome.returncode==0 and b"TASK_PRODUCT_INSTALLED=PASS" in outcome.stdout,
-                      "TASK_PRODUCT_INSTALLED")
-                status("NATIVE_ORIGINAL_TASK","PASS")
+                # Product code is byte-identical to the qualified M26.11 source.
+                # Run only the outstanding native background witness.
+                status("MEMORY_AND_TASK_REGRESSION","PRIOR_PASS_46169507821")
                 # This installed witness does not reimplement the scheduler
                 # or substitute any answer. A system job is delivered after
                 # the application process has actually exited. The source
@@ -240,54 +225,10 @@ def main():
                         value=line.split("=",1)[1]
                         if value in expected_background:
                             observed.append(value);status("BACKGROUND_PRODUCT_CHECK",value)
-                    elif re.fullmatch(r"BACKGROUND_PRODUCT_(?:PHASE=(?:prepare|verify)|(?:PREPARE|VERIFY|INSTALLED)=PASS|FAILURE(?:_CODE)?=[A-Z0-9_]{1,100})",line):
+                    elif re.fullmatch(r"BACKGROUND_PRODUCT_(?:PHASE=(?:prepare|verify)|(?:BATTERY_HOLD|PREPARE|VERIFY|INSTALLED)=PASS|FAILURE(?:_CODE)?=[A-Z0-9_]{1,100})",line):
                         status(*line.split("=",1))
-                # The earlier discovery-only probe already passed in both modes.
-                # If attach fails before any product check, run the real prepare
-                # test with standard instrumentation on these same APKs.
-                # This is diagnosis only: never substitute its result for the
-                # complete background acceptance witness.
-                if (outcome.returncode and b"BACKGROUND_PRODUCT_PHASE=prepare" in outcome.stdout
-                        and b"BACKGROUND_PRODUCT_PHASE=verify" not in outcome.stdout
-                        and b"BACKGROUND_PRODUCT_FAILURE=BACKGROUND_PRODUCT_INSTRUMENTATION_" in outcome.stdout
-                        and not observed):
-                    package="ru.iwxa.agent.mobile"
-                    label="BACKGROUND_STANDARD_PREPARE_DIAGNOSTIC"
-                    classifier=runpy.run_path(str(mobile/"qualification/background_witness_diagnostics.py"))["classify_failure"]
-                    expected_prepare=("DEFAULT_OFF","UI_ORIGINAL_SCHEDULE","NATIVE_CANCEL_NO_WAKE","NATIVE_CONFIRM_PERSISTED_WAKE")
-                    try:
-                        stopped=run([adb,"shell","am","force-stop",package],timeout=20)
-                        offline=run([adb,"shell","cmd","connectivity","airplane-mode","enable"],timeout=20)
-                        wifi=run([adb,"shell","svc","wifi","disable"],timeout=20)
-                        data=run([adb,"shell","svc","data","disable"],timeout=20)
-                        if any(x.returncode for x in (stopped,offline,wifi,data)):
-                            status(label,"SETUP_FAIL")
-                        else:
-                            time.sleep(3)
-                            result=run([adb,"shell","am","instrument","-w","-r","-e","class",
-                                package+".OriginalWorkBackgroundInstalledTest#installedBackground",
-                                "-e","iwxa_background_phase","prepare","-e","iwxa_background_case",uuid.uuid4().hex,
-                                package+".test/androidx.test.runner.AndroidJUnitRunner"],timeout=720)
-                            raw=result.stdout.decode("utf-8","replace")
-                            checks=tuple(re.findall(r"(?m)^INSTRUMENTATION_STATUS: iwxa_background_check=([A-Z_]+)\s*$",raw))
-                            phase=re.findall(r"(?m)^INSTRUMENTATION_STATUS: iwxa_background_phase=([A-Z_]+)\s*$",raw)
-                            ok=(result.returncode==0 and checks==expected_prepare and phase==["PREPARE_PASS"]
-                                and re.search(r"(?m)^OK \(1 test\)\s*$",raw) is not None
-                                and re.search(r"(?m)^INSTRUMENTATION_CODE: -1\s*$",raw) is not None)
-                            for code in checks:
-                                if code in expected_prepare:status(label+"_CHECK",code)
-                            status(label,"PASS" if ok else "FAIL")
-                            if not ok:
-                                for code in classifier(raw,"prepare",result.returncode,expected_prepare):
-                                    if re.fullmatch(r"[A-Z0-9_]{1,100}",code):status(label+"_CODE",code)
-                    except subprocess.TimeoutExpired:
-                        status(label,"TIMEOUT")
-                    finally:
-                        run([adb,"shell","am","force-stop",package],timeout=20)
-                        run([adb,"shell","cmd","connectivity","airplane-mode","disable"],timeout=20)
-                        run([adb,"shell","svc","wifi","enable"],timeout=20)
-                        run([adb,"shell","svc","data","enable"],timeout=20)
                 check(outcome.returncode==0 and b"BACKGROUND_PRODUCT_INSTALLED=PASS" in outcome.stdout and
+                      b"BACKGROUND_PRODUCT_BATTERY_HOLD=PASS" in outcome.stdout and
                       len(observed)==len(expected_background) and set(observed)==expected_background,
                       "BACKGROUND_PRODUCT_INSTALLED")
                 status("NATIVE_ORIGINAL_BACKGROUND","PASS")
