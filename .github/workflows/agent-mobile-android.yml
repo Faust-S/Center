@@ -1,4 +1,4 @@
-name: IWXA mobile original Goal WorkBoard Graph qualification
+name: IWXA mobile M26.11 exact original Core host qualification
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
-      PRIVATE_PIN: '18338d8fa24f89659fddb8a5d3fbb6a7fff1e090'
-      PRIVATE_TREE: '9dfc51dc9bf3349ac425655a5acb62ab80fb5f7f'
+      PRIVATE_PIN: '8f59f607ee842d89419e9a3eaa7fd3d568478d83'
+      PRIVATE_TREE: 'd88e082cab140cc3caabfcdde8b30cdf619a2d55'
       T3_PIN: 'ff27d248d224d04d8d06142842bad9087d9ab277'
       T3_TREE: '02ce7263c3122d5f9fa1580ff9948996a4e4c9eb'
     steps:
@@ -30,7 +30,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - name: Qualify original Task dispatch on host
+      - name: Qualify exact original Core archive on host
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
         run: python3 .ci/agent-mobile-android/diagnose-source.py
