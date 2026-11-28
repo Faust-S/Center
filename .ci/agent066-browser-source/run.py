@@ -1,11 +1,11 @@
-"""Execute one isolated source-level model experiment; no installer or release."""
+"""Execute one causal diagnostic; no regression rebuild, installer or release."""
 import os
 from pathlib import Path
 import sys
 import tempfile
 
 from admit import CANDIDATE_PIN, CANDIDATE_TREE, SCOPE, GROUPS
-from integrated_probe import RESULTS, CASES, MODES
+from contract_diagnostic import RESULTS, SCENARIOS
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'agent065-modeling'))
 from qualify import Qualification, cleanup_private, status
 
@@ -26,15 +26,10 @@ def main():
             python = q.venv('coreqa',['requirements-ci.txt'])
             if python is None:
                 return 1
-            source_ok = q.pytest('B066_STRUCTURED_INTEGRATION',python,[
-                'tests/test_browser_structured_output.py',
-                'tests/test_browser_structured_transport.py',
-                'tests/test_agent066_browser_core_integration.py',
-                'tests/test_iwxa_llm_warm_session.py'],timeout=600)
             code, data = q.run('B066_MODEL_PROBE', [python, Path(__file__).with_name('integrated_probe.py'), q.src, root/'experiment'],
                                report=False, timeout=1800)
             allowed = {'MODEL_CATALOG=PASS', 'MODEL_REAL_QWEN=READY', 'MODEL_DIAGNOSTIC_COMPLETE=PASS', 'MODEL_DIAGNOSTIC_COMPLETE=FAIL'}
-            names = tuple(mode+'_'+case for mode in MODES for case in CASES)
+            names = tuple(mode+'_'+case for mode, case in SCENARIOS)
             allowed.update('MODEL_STAGE='+s for s in ('ORIGINAL_MCP_CATALOG','PINNED_MODEL',*names))
             allowed.update('MODEL_'+name+'='+result for name in names for result in RESULTS)
             rows = [line for line in data.splitlines() if line in allowed]
@@ -43,9 +38,6 @@ def main():
             complete = (code == 0 and rows[-1:] == ['MODEL_DIAGNOSTIC_COMPLETE=PASS']
                         and rows.count('MODEL_CATALOG=PASS') == 1 and rows.count('MODEL_REAL_QWEN=READY') == 1
                         and all(sum(line.startswith('MODEL_'+name+'=') for line in rows)==1 for name in names))
-            for mode in MODES:
-                status('MODEL_'+mode, 'PASS' if complete and all('MODEL_'+mode+'_'+case+'=PASS' in rows for case in CASES) else 'FAIL')
-            complete = complete and source_ok and all('MODEL_'+name+'=PASS' in rows for name in names)
     except Exception:
         status('MODEL_INTERNAL', 'FAIL')
     finally:

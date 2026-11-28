@@ -1,14 +1,12 @@
-"""Verify the product model port, cold CLI and opt-in warm schema transport.
+"""Compare stock contract, individual changes and real product transports.
 
 No browser action is executed. This is not installed product acceptance.
 """
 import secrets
 import sys
 from pathlib import Path
-CASES = ('EXACT', 'READ')
-MODES = ('COLD', 'WARM')
-RESULTS = frozenset(('PASS', 'NO_PROPOSAL', 'SHAPE', 'COUNT', 'OPERATION',
-                     'WRONG_UID', 'WRONG_VALUE', 'UNEXPECTED_ACTION', 'WRONG_ANSWER', 'INFERENCE_ERROR'))
+from contract_diagnostic import SCENARIOS, contract, assess, error_outcome
+from native_tools import functions
 
 
 def run(src, work):
@@ -17,7 +15,7 @@ def run(src, work):
     from runtime.browser_mcp_binding import browser_binding_context, browser_provider_profile, BROWSER_PROVIDER_ID, WRITE_TOOLS
     from runtime.mcp_input_schema import project_browser_input_schema
     from runtime.prompt_assembly import normalize_payload
-    from runtime.browser_structured_output import generation_contract, result_payload, snapshot_text
+    from runtime.browser_structured_output import generation_contract, snapshot_text
     from cells.model_invocation import ModelInvocationCell
     from providers.model_provider_adapter import ModelProviderAdapter
     from providers.model_provider_port import _authorized_local_model
@@ -92,42 +90,46 @@ def run(src, work):
         'READ': ('What is the form called? Do not change anything.', None),
     }
     print('MODEL_REAL_QWEN=READY', flush=True)
-    for mode in MODES:
-        warm.set_warm_enabled(mode == 'WARM', confirmed=True, settings_root=settings)
+    tools = functions(catalog)
+    session = None
+    warm.set_warm_enabled(True, confirmed=True, settings_root=settings)
+    try:
+        with warm._LOCK:
+            epoch = warm._EPOCH
+        session = warm._start(pinned, settings, epoch, context_size=8192)
+        for mode, case in SCENARIOS:
+            if not mode.startswith('DIRECT_') and session is not None:
+                warm._terminate(session)
+                session = None
+            if mode.startswith('COLD_') and warm.warm_enabled(settings):
+                warm.set_warm_enabled(False, confirmed=True, settings_root=settings)
+            objective, expected = cases[case]
+            literals = w.objective_value_literals(objective)
+            print('MODEL_STAGE='+mode+'_'+case, flush=True)
+            try:
+                product = generation_contract(catalog, objective, snapshot_text(a['text']), literals)
+                body = contract(mode, tools, objective, page, literals, product)
+                if mode.startswith('DIRECT_'):
+                    if not warm.check_owned_listener(session['port'], session['proc']):
+                        raise RuntimeError('owned_listener_unavailable')
+                    reply = warm._request(session, 'POST', '/v1/chat/completions', body, timeout=180)
+                    choice = reply['choices'][0]
+                else:
+                    with _authorized_local_model(ctx, model_pin):
+                        response = cell.invoke(binding_ctx=ctx, system=body['messages'][0]['content'],
+                            prompt=body['messages'][1]['content'], request_id=mode+'-'+case,
+                            local_model=model_pin, max_output_tokens=body['max_tokens'], timeout_seconds=180,
+                            response_schema=body['response_format']['json_schema']['schema'])
+                    choice = {'message': {'content': response['text']},
+                              'finish_reason': response['usage'].get('finish_reason', 'stop')}
+                outcome = assess(choice, mode, body, expected, registry, catalog, literals, w, normalize_payload)
+            except Exception as exc:
+                outcome = error_outcome(exc)
+            print('MODEL_'+mode+'_'+case+'='+outcome, flush=True)
+    finally:
         try:
-            for case in CASES:
-                objective, expected = cases[case]
-                literals = w.objective_value_literals(objective)
-                print('MODEL_STAGE='+mode+'_'+case, flush=True)
-                try:
-                    system,prompt,schema = generation_contract(catalog,objective,snapshot_text(a['text']),literals)
-                    with _authorized_local_model(ctx,model_pin):
-                        response = cell.invoke(binding_ctx=ctx,system=system,prompt=prompt,
-                            request_id=mode+'-'+case,local_model=model_pin,max_output_tokens=4096,
-                            timeout_seconds=180,response_schema=schema)
-                    raw = result_payload(response['text'],schema)
-                    result = normalize_payload(w.bind_model_proposals(raw,registry,catalog,literals),set())
-                    w.restrict_candidates(result,registry,catalog)
-                    candidates = result['action_candidates']
-                    if result['uncertainties']:
-                        outcome = 'SHAPE'
-                    elif expected is None:
-                        outcome = 'UNEXPECTED_ACTION' if candidates else ('PASS' if 'order form' in result['summary'].casefold() else 'WRONG_ANSWER')
-                    elif not candidates:
-                        outcome = 'NO_PROPOSAL'
-                    elif len(candidates) != 1:
-                        outcome = 'COUNT'
-                    elif candidates[0]['operation'] != 'browser.fill':
-                        outcome = 'OPERATION'
-                    elif candidates[0]['arguments'].get('uid') != expected['uid']:
-                        outcome = 'WRONG_UID'
-                    elif candidates[0]['arguments'].get('value') != expected['value']:
-                        outcome = 'WRONG_VALUE'
-                    else:
-                        outcome = 'PASS'
-                except Exception:
-                    outcome = 'INFERENCE_ERROR'
-                print('MODEL_'+mode+'_'+case+'='+outcome, flush=True)
+            if session is not None:
+                warm._terminate(session)
         finally:
             warm.set_warm_enabled(False, confirmed=True, settings_root=settings)
     binding_owner.require_for_inference(pin=model_pin)
