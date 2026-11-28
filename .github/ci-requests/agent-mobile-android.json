@@ -1,0 +1,11 @@
+{
+  "candidate": "8a8b727fb1602012abfa8a27661c8de88ded1d35",
+  "tree": "06106390369568cca8dd50c2d20f1721cdce50a0",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M26_18_ANDROID_COLD_BACKGROUND_ONLY",
+  "reason": "PROVEN_PUBLIC_CLASS_LOADER_AND_PERIODIC_WAKE_REPRODUCTION_CORRECTED_WITNESS_ONLY",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "df03547e073ff87dff3a136aa731b5d11fadeddb"
+}
