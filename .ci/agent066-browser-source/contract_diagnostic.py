@@ -1,7 +1,6 @@
 """One-variable comparisons on a single pinned model; no raw output logging."""
 import copy
 import json
-from jsonschema import Draft202012Validator
 from native_tools import request, extract, evaluate
 
 SCENARIOS = (
@@ -88,6 +87,7 @@ def assess(choice, mode, body, expected, registry, catalog, literals, w, normali
     if error:
         return error
     if not native:
+        from jsonschema import Draft202012Validator
         schema = body['response_format']['json_schema']['schema']
         try:
             raw = json.loads(choice['message']['content'])
