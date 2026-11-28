@@ -1,4 +1,4 @@
-name: IWXA mobile M26.11 exact original Core host qualification
+name: IWXA mobile M27.2 shared conversation MA-09 host qualification
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -7,7 +7,7 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: iwxa-mobile-original-work-graph-host
+  group: iwxa-mobile-shared-conversation-host
   cancel-in-progress: false
 jobs:
   qualify:
@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
-      PRIVATE_PIN: '8f59f607ee842d89419e9a3eaa7fd3d568478d83'
-      PRIVATE_TREE: 'd88e082cab140cc3caabfcdde8b30cdf619a2d55'
+      PRIVATE_PIN: '9bc1c95bcbe7805a834a0b2588c9f4b5284db6b4'
+      PRIVATE_TREE: 'd1b51a1ed26a578fc24afb54d908cbe17fa4ced8'
       T3_PIN: 'ff27d248d224d04d8d06142842bad9087d9ab277'
       T3_TREE: '02ce7263c3122d5f9fa1580ff9948996a4e4c9eb'
     steps:
@@ -30,7 +30,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - name: Qualify exact original Core archive on host
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Qualify shared conversation and source adapters without Android build
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
         run: python3 .ci/agent-mobile-android/diagnose-source.py

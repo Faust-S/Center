@@ -1,9 +1,9 @@
 {
-  "candidate": "8f59f607ee842d89419e9a3eaa7fd3d568478d83",
-  "tree": "d88e082cab140cc3caabfcdde8b30cdf619a2d55",
+  "candidate": "9bc1c95bcbe7805a834a0b2588c9f4b5284db6b4",
+  "tree": "d1b51a1ed26a578fc24afb54d908cbe17fa4ced8",
   "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
   "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
-  "scope": "M26_11_EXACT_ORIGINAL_CORE_HOST",
-  "reason": "RUN_78_ADDRESSED_ORIGINAL_CORE_TESTS_WITHOUT_ANDROID_REBUILD",
+  "scope": "M27_2_SHARED_CONVERSATION_MA09_HOST",
+  "reason": "RUN_118_ACTUAL_PRODUCT_ADAPTER_AND_HANDLER_TESTS_WITHOUT_ANDROID_REBUILD",
   "physical": "NOT_RUN"
 }

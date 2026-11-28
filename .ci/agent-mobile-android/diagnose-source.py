@@ -36,28 +36,41 @@ def main():
         if run(["git","rev-parse","HEAD"]).stdout.decode().strip()!=pin or run(["git","rev-parse","HEAD^{tree}"]).stdout.decode().strip()!=tree:
             status("SOURCE_IDENTITY","FAIL");return 1
         status("SOURCE_IDENTITY","PASS")
-        venv=root/"venv"
-        p=run([sys.executable,"-m","venv",str(venv)],timeout=120)
-        status("HOST_VENV","PASS" if p.returncode==0 else "FAIL")
+        p=run(["node","--check","mobile/product/main.mjs"],timeout=60)
+        status("M27_HOST_PRODUCT_SYNTAX","PASS" if p.returncode==0 else "FAIL")
         if p.returncode:return 1
-        py=str(venv/"bin/python")
-        p=run([py,"-m","pip","install","--disable-pip-version-check","--no-cache-dir","-r","requirements.txt","pytest==9.0.2"],timeout=240)
-        status("HOST_DEPENDENCIES","PASS" if p.returncode==0 else "FAIL")
-        if p.returncode:return 1
-        # Use the exact candidate's existing addressed host gate, not a new test implementation.
-        p=run([py,"mobile/qualification/qualify-original-work-graph.py","--source",str(source),
-               "--revision",pin,"--tree",tree],timeout=900)
-        accepted={}
-        for line in p.stdout.decode("utf-8","replace").splitlines():
-            if re.fullmatch(r"M26_HOST_(?:[A-Z_]{1,50}=(?:PASS|FAIL|NOT_RUN|[0-9]{1,6}|[A-Z0-9_]{1,100})|FAIL_TEST=test_[a-z0-9_]{1,120}|DEPENDENCY_MISMATCH=[a-zA-Z0-9_.-]{1,80})",line):
-                key,value=line.split("=",1)
-                status(key,value)
-                accepted.setdefault(key,[]).append(value)
-        required={"SOURCE_IDENTITY":"PASS","DEPENDENCIES":"PASS","ARCHIVE":"PASS","IMPORTS":"PASS",
-                  "TESTS":"78","FAILURES":"0","SKIPS":"0","CATALOG":"PASS","INTEGRATION":"PASS",
-                  "NATIVE_ANDROID":"NOT_RUN","MODEL_QUALITY":"NOT_RUN"}
-        ok=p.returncode==0 and all(accepted.get("M26_HOST_"+k)==[v] for k,v in required.items())
-        status("M26_HOST","PASS" if ok else "FAIL")
+        suites=(
+            ("conversation-context",7),("active-conversation-checkpoint",9),
+            ("conversation-archive",17),("original-memory",9),("memory-actions",9),
+            ("knowledge-sources",26),("provider-probe",10),("provider-conversation",10),
+            ("model-independent-conversation",10),("shared-context-selection",8),
+            ("shared-conversation-ma09",3),
+        )
+        totals=dict(tests=0,pass_=0,fail=0,skipped=0,cancelled=0,todo=0)
+        failures=0
+        for suite,expected in suites:
+            p=run(["node","--test","--test-reporter=tap","mobile/qualification/"+suite+".test.mjs"],timeout=180)
+            out=p.stdout.decode("utf-8","replace")
+            counts={}
+            for key in ("tests","pass","fail","skipped","cancelled","todo"):
+                values=re.findall(r"(?m)^# "+key+r" ([0-9]+)\s*$",out)
+                if len(values)==1:counts[key]=int(values[0])
+            ok=(p.returncode==0 and counts==dict(tests=expected,**{"pass":expected,"fail":0,"skipped":0,"cancelled":0,"todo":0}))
+            label="M27_HOST_"+suite.upper().replace("-","_")
+            status(label,"PASS" if ok else "FAIL")
+            if "tests" in counts:status(label+"_TESTS",counts["tests"])
+            if not ok:
+                failures+=1
+                # Never print raw TAP (assertions may contain private text).
+                for n in re.findall(r"(?m)^not ok ([0-9]+)\b",out):
+                    status(label+"_FAIL_INDEX",int(n))
+            for key,value in counts.items():
+                totals["pass_" if key=="pass" else key]+=value
+        for key,value in totals.items():status("M27_HOST_TOTAL_"+key.rstrip("_").upper(),value)
+        ok=failures==0 and totals==dict(tests=118,pass_=118,fail=0,skipped=0,cancelled=0,todo=0)
+        status("M27_HOST","PASS" if ok else "FAIL")
+        status("M27_NATIVE_ANDROID","NOT_RUN")
+        status("M27_LIVE_CLOUD_GENERATION","NOT_RUN")
         return 0 if ok else 1
 if __name__=="__main__":
     try:code=main()
