@@ -1,0 +1,159 @@
+name: T3 0.4 compiled assistant shared model and portable candidate
+on:
+  push:
+    branches: ['ci/once/t3-04-shared-model-ui/*']
+    paths: ['.github/ci-requests/t3-04-shared-model-ui.json']
+permissions:
+  contents: read
+concurrency:
+  group: iwxa-t3-04-shared-model-ui
+  cancel-in-progress: false
+jobs:
+  qualify:
+    if: ${{
+      github.event_name == 'push' && github.event.created == false && github.event.deleted == false && github.event.forced == false }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      CORE: '04acafbfc46f8f5b1a56b5a0cd5e17bbeab24e41'
+      ASSISTANT: '578d162bd08e6e0719de0fe947df1d4d65ac66e3'
+      BEFORE: ${{ github.event.before }}
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - name: Admit exact one-time request
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = Faust-S/Center
+          test "$GITHUB_REF_NAME" = "ci/once/t3-04-shared-model-ui/$BEFORE"
+          test "$(git rev-list --parents -n 1 HEAD)" = "$GITHUB_SHA $BEFORE"
+          test "$(git rev-list --parents -n 1 "$BEFORE")" = "$BEFORE 504d1d541a289ea014cfc2c25a9503e52853e171"
+          test "$(git diff-tree --no-commit-id --name-status -r HEAD)" = "$(printf 'A\t.github/ci-requests/t3-04-shared-model-ui.json')"
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          r=json.loads(Path('.github/ci-requests/t3-04-shared-model-ui.json').read_text())
+          assert r=={'schema':'iwxa.ci.once/1','workflow':'t3-04-shared-model-ui','core':os.environ['CORE'],'assistant':os.environ['ASSISTANT'],'preparedSha':os.environ['BEFORE'],'priorNativeRun':46159728383}
+          PY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.18.1'
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/knowledge
+          ref: '04acafbfc46f8f5b1a56b5a0cd5e17bbeab24e41'
+          path: public-core
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/T3
+          ref: '578d162bd08e6e0719de0fe947df1d4d65ac66e3'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-assistant
+          persist-credentials: false
+      - name: Verify original inputs and qualified transport evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C public-core rev-parse HEAD)" = "$CORE"
+          test "$(git -C public-core rev-parse HEAD^{tree})" = f09728cbbb660a5fc495e517f718a8020531e48f
+          test "$(git -C private-assistant rev-parse HEAD)" = "$ASSISTANT"
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          const meta=JSON.parse(readFileSync('public-core/packages/t3-core/docs/t3-consolidation-sources.json','utf8'));
+          assert.equal(meta.version,'0.4.0-rc.2');
+          assert.equal(meta.originalAssistant.commit,process.env.ASSISTANT);
+          for(const f of meta.originalAssistant.files)assert.equal(execFileSync('git',['-C','private-assistant','rev-parse','HEAD:'+meta.originalAssistant.sourceRoot+'/'+f.path],{encoding:'utf8'}).trim(),f.blob);
+          const q=meta.domainAssistantUi.sharedAgentModel.nativeQualification;
+          assert.equal(q.run,46159728383);assert.equal(q.conclusion,'SUCCESS');assert.equal(q.sourceTests,24);assert.equal(q.agentSourceTests,6);
+          assert.equal(q.sameWeights,true);assert.equal(q.coldSnapshot,true);assert.equal(q.revokedOriginDenied,true);
+          NODE
+          echo T3_04_EXACT_NATIVE_EVIDENCE_AND_ASSISTANT_PASS
+      - name: Prepare unchanged released Host and existing WebLLM lock
+        shell: bash
+        working-directory: public-core/packages/t3-core
+        run: |
+          set -euo pipefail
+          prior="$RUNNER_TEMP/t3-prior.zip"
+          curl -fsSL --retry 2 https://github.com/Faust-S/knowledge/releases/download/t3-platform-v0.3.3/platform-inputs.zip -o "$prior"
+          echo 'e573cadb5bac9f25f5eaa159e12f38ef1781962cc8e23908bab2bc3032424316  '"$prior" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/t3-prior"
+          unzip -q "$prior" -d "$RUNNER_TEMP/t3-prior"
+          (cd "$RUNNER_TEMP/t3-prior"; sha256sum -c t3-platform-inputs.sha256 >/dev/null)
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFileSync,writeFileSync} from 'node:fs';
+          import {join} from 'node:path';
+          const prior=join(process.env.RUNNER_TEMP,'t3-prior'),manifest=JSON.parse(readFileSync(join(prior,'t3-platform-inputs.json'),'utf8'));
+          assert.equal(manifest.version,'0.3.3');assert.equal(manifest.sourceCommit,'30e3f98f944ffa351f2dfa9922f38bcca8b7d314');
+          assert.equal(manifest.files.length,174);
+          for(const name of ['package.json','package-lock.json']){
+            const old=readFileSync(join(prior,name),'utf8');
+            assert.equal(old.split('"version": "0.3.3"').length-1,name==='package.json'?1:2);
+            writeFileSync(name,old.replaceAll('"version": "0.3.3"','"version": "0.4.0-rc.2"'));
+          }
+          NODE
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright install chromium
+          echo T3_04_QUALIFIED_HOST_AND_WEBLLM_INPUTS_READY
+      - name: Compile the original assistant and check only the new UI route
+        shell: bash
+        working-directory: public-core/packages/t3-core
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/t3-shared-ui.log"
+          if ! node tests/prepare-t3-shared-assistant-witness.mjs "$GITHUB_WORKSPACE/private-assistant/browser-local-inference/domain-assistant" > "$log" 2>&1; then
+            echo T3_04_ORIGINAL_ASSISTANT_COMPILE_FAILED; exit 1
+          fi
+          grep -Fx T3_04_ORIGINAL_ASSISTANT_COMPILED_PASS "$log"
+          export T3_COMPILED_ASSISTANT_DIR="$PWD/.t3-shared-assistant-witness/dist"
+          if ! node --test --test-reporter=tap --test-name-pattern="compiled assistant reuses the connected model" tests/t3-domain-switch.browser.mjs > "$log" 2>&1; then
+            grep -E '^not ok [0-9]+ - |^# (tests|pass|fail|skipped) [0-9]+$|^  location:.*t3-domain-switch.browser.mjs:' "$log" || true
+            echo T3_04_COMPILED_UI_ROUTE_FAILED; exit 1
+          fi
+          grep -Fx '# T3_04_COMPILED_ASSISTANT_SHARED_MODEL_UI_PASS' "$log"
+          echo T3_04_COMPILED_UI_PASS
+      - name: Package candidate from exact public inputs only
+        shell: bash
+        working-directory: public-core/packages/t3-core
+        run: |
+          set -euo pipefail
+          test ! -e dist
+          cp -a "$RUNNER_TEMP/t3-prior/dist" dist
+          node scripts/package-t3-portable-platform.mjs "$RUNNER_TEMP/t3-candidate" "$CORE" "$GITHUB_RUN_ID"
+          mkdir "$RUNNER_TEMP/t3-candidate-readback"
+          unzip -q "$RUNNER_TEMP/t3-candidate/platform-inputs.zip" -d "$RUNNER_TEMP/t3-candidate-readback"
+          (cd "$RUNNER_TEMP/t3-candidate-readback"; sha256sum -c t3-platform-inputs.sha256 >/dev/null)
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFileSync,writeFileSync} from 'node:fs';
+          import {join} from 'node:path';
+          const t=process.env.RUNNER_TEMP,dir=join(t,'t3-candidate-readback');
+          const a=JSON.parse(readFileSync(join(t,'t3-prior','t3-platform-inputs.json'),'utf8'));
+          const b=JSON.parse(readFileSync(join(dir,'t3-platform-inputs.json'),'utf8'));
+          assert.equal(b.version,'0.4.0-rc.2');assert.equal(b.sourceCommit,process.env.CORE);
+          assert.deepEqual(a.files.map(x=>x.path),b.files.map(x=>x.path));
+          const old=new Map(a.files.map(x=>[x.path,x.sha256]));
+          const changed=b.files.filter(x=>x.sha256!==old.get(x.path)).map(x=>x.path).sort();
+          assert.deepEqual(changed,['docs/t3-consolidation-sources.json','integration-sources/bli1/SOURCE_PIN.json','integration-sources/bli1/engine.d.mts','integration-sources/bli1/engine.mjs','integration-sources/bli1/policy.mjs','package-lock.json','package.json','src/t3/domain-mode/t3-sw.js'].sort());
+          const q={schema:'IWXA_T3_04_CANDIDATE_QUALIFICATION/1',version:b.version,source:b.sourceCommit,run:Number(process.env.GITHUB_RUN_ID),nativeRun:46159728383,nativeCore:'dc63bf831176eff14478f1f478cb0719699a4652',nativeAgent:'71d96b74d4f8b445001de82bbe1da40310a5931f',assistant:process.env.ASSISTANT,compiledAssistantUi:'PASS_DETERMINISTIC_ENDPOINT',realWindowsModel:'PASS_TWO_HTTPS_LOOPBACK_ORIGINS',files:b.files.length,unchanged:b.files.length-changed.length,changed,publicOriginLNA:'NOT_RUN',installedAgent:'NOT_RUN',independentCodex:'NOT_RUN',stableRelease:false};
+          writeFileSync(join(t,'t3-candidate','qualification-result.json'),JSON.stringify(q,null,2)+'\n');
+          console.log('T3_04_CANDIDATE_EXACT_DELTA_PASS '+JSON.stringify({files:q.files,unchanged:q.unchanged}));
+          NODE
+          cp "$RUNNER_TEMP/t3-candidate-readback/t3-platform-inputs.json" "$RUNNER_TEMP/t3-candidate-readback/t3-platform-inputs.sha256" "$RUNNER_TEMP/t3-candidate/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iwxa-t3-platform-inputs-0.4.0-rc.2-04acafbfc46f8f5b1a56b5a0cd5e17bbeab24e41
+          path: ${{ runner.temp }}/t3-candidate/
+          if-no-files-found: error
+          retention-days: 90
+      - name: Remove private source and temporary compiled assistant
+        if: always()
+        shell: bash
+        run: rm -rf private-assistant public-core/packages/t3-core/.t3-shared-assistant-witness "$RUNNER_TEMP/t3-shared-ui.log"
