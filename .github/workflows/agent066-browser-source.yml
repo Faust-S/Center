@@ -1,4 +1,4 @@
-name: Agent 0.6.6 stock llama.cpp tool calling and schema comparison
+name: Agent 0.6.6 structured browser model integration
 on:
   push:
     branches:
@@ -13,13 +13,13 @@ concurrency:
   cancel-in-progress: false
 jobs:
   qualify:
-    name: development / real Qwen contract without installer
+    name: development / existing model port and real Qwen
     if: ${{ github.event_name == 'push' && github.event.created == false && github.event.deleted == false && github.event.forced == false }}
     runs-on: windows-2022
     timeout-minutes: 45
     env:
-      PRIVATE_PIN: '7d2dcb4dcd63750b340fa20ad038b529868daec6'
-      PRIVATE_TREE: '9eeef253682e088993f9ea1a3a2045bf1a0b597a'
+      PRIVATE_PIN: '6f5429db9813f5e726dd411561a0549eb13ae2fd'
+      PRIVATE_TREE: '0eb1997ba50bd1e3b2ebd7d1fd0f43cde535e2a6'
       BASELINE_PIN: '68128b4c9a2c7140ec3503ff0f775e5bcb50743e'
       BASELINE_TREE: '73c17aa7fcdbe5182f278a2fe49eb3d8c93294e2'
       QUALIFICATION_GROUP: model
@@ -39,10 +39,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install source experiment dependencies
-        shell: bash
-        run: python -m pip install --disable-pip-version-check jsonschema==4.26.0 pytest==9.0.2
-      - name: Compare native tools and JSON schema with one real Qwen
+      - name: Verify integrated source and cold and warm Qwen
         shell: bash
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
