@@ -22,7 +22,7 @@ if($definitions.Count -ne 1 -or $definitions[0].CommandElements.Count -ne 3 -or
 }
 Add-Type -TypeDefinition $definitions[0].CommandElements[2].Value
 $names=@('Gui-Step','Digest','Start-App','Window','Control','Press','Focus-App','Enter',
- 'Read-Edit','Select-FirstReal','Wait-Text','Has-Text','Original-Confirm','Wait-ExactText',
+ 'Read-Edit','Select-FirstReal','Select-ComboIndex','Wait-Text','Has-Text','Original-Confirm','Wait-ExactText',
  'Picker-Foreground','Native-FileDialog','Stop-App')
 foreach($name in $names){
  $nodes=@($ast.FindAll({
