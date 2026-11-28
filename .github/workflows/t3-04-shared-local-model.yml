@@ -1,0 +1,120 @@
+name: T3 0.4 shared local model real Windows Core and HTTPS offline routes
+on:
+  push:
+    branches: ['ci/once/t3-04-shared-local-model/*']
+    paths: ['.github/ci-requests/t3-04-shared-local-model.json']
+permissions:
+  contents: read
+concurrency:
+  group: iwxa-t3-04-shared-local-model
+  cancel-in-progress: false
+jobs:
+  qualify:
+    if: ${{
+      github.event_name == 'push' && github.event.created == false && github.event.deleted == false && github.event.forced == false }}
+    runs-on: windows-2022
+    timeout-minutes: 35
+    env:
+      CORE: 'dc63bf831176eff14478f1f478cb0719699a4652'
+      AGENT: '71d96b74d4f8b445001de82bbe1da40310a5931f'
+      BEFORE: ${{ github.event.before }}
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - name: Verify exact deliberate request before private access
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = Faust-S/Center
+          test "$GITHUB_REF_NAME" = "ci/once/t3-04-shared-local-model/$BEFORE"
+          test "$(git rev-list --parents -n 1 HEAD)" = "$GITHUB_SHA $BEFORE"
+          test "$(git rev-list --parents -n 1 "$BEFORE")" = "$BEFORE 504d1d541a289ea014cfc2c25a9503e52853e171"
+          test "$(git diff-tree --no-commit-id --name-status -r HEAD)" = "$(printf 'A\t.github/ci-requests/t3-04-shared-local-model.json')"
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          r=json.loads(Path('.github/ci-requests/t3-04-shared-local-model.json').read_text())
+          assert r=={'schema':'iwxa.ci.once/1','workflow':'t3-04-shared-local-model','core':os.environ['CORE'],'agent':os.environ['AGENT'],'preparedSha':os.environ['BEFORE'],'reason':'REAL_MODEL_AFTER_CORRECT_OFFLINE_DENIAL_ASSERTION'}
+          PY
+          echo T3_SHARED_MODEL_EXACT_REQUEST_ADMITTED
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/knowledge
+          ref: 'dc63bf831176eff14478f1f478cb0719699a4652'
+          path: public-core
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: '71d96b74d4f8b445001de82bbe1da40310a5931f'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-agent
+          persist-credentials: false
+      - name: Verify exact original inputs and scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C public-core rev-parse HEAD)" = "$CORE"
+          test "$(git -C public-core rev-parse HEAD^{tree})" = c8e7716ea2b87997e75a6181094a0c5e5e36b269
+          test "$(git -C private-agent rev-parse HEAD)" = "$AGENT"
+          test "$(git -C private-agent rev-parse HEAD^{tree})" = a7733d1f6b39d9eb17ee60b65010a08c93ff1433
+          test "$(git -C public-core rev-parse HEAD:packages/t3-core/tests/t3-shared-agent-model-native.py)" = 0110f04892fd324da4f9ae4a6cc40e8cf6338bc2
+          test "$(git -C public-core rev-parse HEAD:packages/t3-core/tests/t3-shared-agent-model.browser.mjs)" = 10f167d9e900fa489fa5408afcecf7142b66f1b6
+          test "$(git -C private-agent rev-parse HEAD:runtime/t3_local_model_share.py)" = f9b5d9b4582802ce2d019a139f169e8715be9baa
+          echo T3_SHARED_MODEL_EXACT_SOURCE_INPUTS_PASS
+      - name: Public offline and original browser adapter source checks
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/t3-shared-playwright
+        shell: bash
+        working-directory: public-core/packages/t3-core
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/t3-agent-local-model.test.mjs tests/t3-domain-offline.test.mjs tests/t3-pwa-install.test.mjs
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright install chromium
+      - name: Original Agent model port on Windows
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/t3-shared-playwright
+        shell: pwsh
+        working-directory: private-agent
+        run: |
+          $ErrorActionPreference='Stop'
+          python -m pip install --disable-pip-version-check -r requirements-ci.txt
+          if ($LASTEXITCODE -ne 0) { throw 'AGENT_DEPENDENCIES_FAILED' }
+          $log=Join-Path $env:RUNNER_TEMP 't3-shared-model-private.log'
+          $env:PYTHONPATH=(Get-Location).Path
+          python -m unittest discover -s tests -p test_t3_local_model_share.py *> $log
+          if ($LASTEXITCODE -ne 0) { throw 'AGENT_MODEL_SHARE_SOURCE_FAILED' }
+          Write-Host 'T3_SHARED_MODEL_WINDOWS_SOURCE_SIX_PASS'
+          $core=(Resolve-Path '..\public-core\packages\t3-core').Path
+          $agent=(Get-Location).Path
+          $witness=Join-Path $core 'tests/t3-shared-agent-model-native.py'
+          python $witness --agent-root $agent --core-root $core *> $log
+          $result=$LASTEXITCODE
+          $markers=@('T3_SHARED_MODEL_ORIGINAL_WINDOWS_GGUF_READY','T3_SHARED_MODEL_TWO_HTTPS_ORIGINS_REAL_INFERENCE_PASS','T3_SHARED_MODEL_COLD_SNAPSHOT_AND_REVOKED_ORIGIN_PASS','T3_SHARED_MODEL_SAME_WEIGHTS_AND_CORE_RESTART_PASS')
+          $lines=@(Get-Content -LiteralPath $log)
+          foreach($marker in $markers){if($lines -ccontains $marker){Write-Host $marker}}
+          if($result -ne 0){
+            $code=@($lines | Where-Object {$_ -match '^(RuntimeError|ValueError|PermissionError): [a-z][a-z0-9_]{2,120}$'} | Select-Object -Last 1)
+            if($code.Count -eq 1){Write-Host ('T3_SHARED_MODEL_NATIVE_FINITE_FAILURE '+$code[0])}
+            throw 'T3_SHARED_MODEL_NATIVE_WITNESS_FAILED'
+          }
+          foreach($marker in $markers){if($lines -cnotcontains $marker){throw 'T3_SHARED_MODEL_WITNESS_INCOMPLETE'}}
+          Write-Host 'T3_SHARED_MODEL_ENGINEERING_NATIVE_PASS'
+      - name: Remove private checkout and transient logs
+        if: always()
+        shell: pwsh
+        run: |
+          Remove-Item -Recurse -Force private-agent -ErrorAction SilentlyContinue
+          Remove-Item (Join-Path $env:RUNNER_TEMP 't3-shared-model-private.log') -Force -ErrorAction SilentlyContinue
