@@ -168,7 +168,7 @@ function Check-ExactTask($process,[string]$text,[string]$id,[string]$sha,[string
 function Read-AtlasWorkRef{
  $store=Join-Path $atlasReg.DataLocation 'atlas-store-v1'
  $head=Get-Content -LiteralPath (Join-Path $store 'head.json') -Raw|ConvertFrom-Json -Depth 100
- $matches=@(foreach($entry in $head.projects){
+ $workRefs=@(foreach($entry in $head.projects){
   Need ([string]$entry.sha256 -cmatch '^[a-f0-9]{64}$') 'EMPLOYEE_LICENSED_ATLAS_BLOCK_DIGEST_INVALID'
   $file=Join-Path $store ('blocks/'+$entry.sha256+'.json')
   Need ((Digest $file) -ceq [string]$entry.sha256) 'EMPLOYEE_LICENSED_ATLAS_BLOCK_CHANGED'
@@ -180,8 +180,13 @@ function Read-AtlasWorkRef{
    [pscustomobject]@{projectId=[string]$project.id;workId=[string]$works[0].id;revision=[string]$head.revision;generation=[string]$head.generation}
   }
  })
- Need ($matches.Count -eq 1 -and $matches[0].revision -cmatch '^(0|[1-9][0-9]*)$') 'EMPLOYEE_LICENSED_ATLAS_SOURCE_REQUIRED'
- return $matches[0]
+ # PowerShell's automatic $Matches is overwritten by scalar -cmatch.
+ # Retain the original typed WorkRef, not the matched revision string.
+ Need ($workRefs.Count -eq 1 -and [regex]::IsMatch([string]$workRefs[0].revision,'^(0|[1-9][0-9]*)
+ return $workRefs[0]
+}
+)) 'EMPLOYEE_LICENSED_ATLAS_SOURCE_REQUIRED'
+ return $workRefs[0]
 }
 function Read-ComboChoice($control){
  $selection=$null
@@ -305,10 +310,12 @@ function Prepare-AtlasDraft($process,[string]$title,[string]$expectedPerson){
   if($found.Count -eq 1){$draftRow=$found[0];break}
   Start-Sleep -Milliseconds 250
  }
- Need ($null -ne $draftRow -and $draftRow.workspaceId -ceq $workspace.id -and
-  $draftRow.atlasRef.projectId -ceq $ref.projectId -and
-  $draftRow.atlasRef.workId -ceq $ref.workId -and
-  [string]$draftRow.atlasRef.revision -ceq $ref.revision) 'EMPLOYEE_LICENSED_ATLAS_DRAFT_REFERENCE_MISMATCH'
+ Need ($null -ne $draftRow) 'EMPLOYEE_LICENSED_ATLAS_DRAFT_NOT_SAVED'
+ Need ($draftRow.workspaceId -ceq $workspace.id) 'EMPLOYEE_LICENSED_ATLAS_DRAFT_WORKSPACE_MISMATCH'
+ Need ($null -ne $draftRow.atlasRef) 'EMPLOYEE_LICENSED_ATLAS_DRAFT_REFERENCE_MISSING'
+ Need ($draftRow.atlasRef.projectId -ceq $ref.projectId) 'EMPLOYEE_LICENSED_ATLAS_DRAFT_PROJECT_MISMATCH'
+ Need ($draftRow.atlasRef.workId -ceq $ref.workId) 'EMPLOYEE_LICENSED_ATLAS_DRAFT_WORK_MISMATCH'
+ Need ([string]$draftRow.atlasRef.revision -ceq $ref.revision) 'EMPLOYEE_LICENSED_ATLAS_DRAFT_REVISION_MISMATCH'
  Stage 'CENTER_ATLAS_DRAFT_REOPEN_EMPLOYEE'
  $null=Open-ExactEmployee $process $expectedPerson
  Stage 'CENTER_ATLAS_DRAFT_SIGNED_TEXT'
