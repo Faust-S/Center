@@ -98,7 +98,8 @@ def main():
             mobile=source/"mobile"
             status("PRIOR_NATIVE_TASK_PASS_RUN","46134258865")
             status("PRIOR_ORIGINAL_SCHEDULER_PASS_RUN","46134467594")
-            status("PRIOR_BACKGROUND_CORE_PASS_RUN","46134873053")
+            status("PRIOR_M26_HOST_PASS_RUN","46158095222")
+            status("PRIOR_M26_HOST_TESTS","78/78")
             status("PRIOR_RENDERER_PASS_RUN","46135114472")
             stage("BACKGROUND_WITNESS_SYNTAX",[sys.executable,"-m","py_compile",
                   "mobile/qualification/installed-background-work-route.py","mobile/scripts/prepare-original-python-qa.py"],timeout=120)
@@ -231,6 +232,48 @@ def main():
                             observed.append(value);status("BACKGROUND_PRODUCT_CHECK",value)
                     elif re.fullmatch(r"BACKGROUND_PRODUCT_(?:PHASE=(?:prepare|verify)|(?:PREPARE|VERIFY|INSTALLED)=PASS|FAILURE(?:_CODE)?=[A-Z0-9_]{1,100})",line):
                         status(*line.split("=",1))
+                # On a prepare-phase runner failure, compare test discovery on the
+                # SAME installed packages. No test body, model output, or raw log
+                # is published. These observations cannot turn the witness into PASS.
+                if (outcome.returncode and b"BACKGROUND_PRODUCT_PHASE=prepare" in outcome.stdout
+                        and b"BACKGROUND_PRODUCT_PHASE=verify" not in outcome.stdout
+                        and b"BACKGROUND_PRODUCT_FAILURE=BACKGROUND_PRODUCT_INSTRUMENTATION_" in outcome.stdout
+                        and not observed):
+                    package="ru.iwxa.agent.mobile"
+                    runner=package+".test/androidx.test.runner.AndroidJUnitRunner"
+                    selector=package+".OriginalWorkBackgroundInstalledTest#installedBackground"
+                    def probe(label,attach):
+                        try:
+                            stopped=run([adb,"shell","am","force-stop",package],timeout=20)
+                            if stopped.returncode:
+                                status(label,"SETUP_FAIL");return
+                            args=[adb,"shell","am","instrument"]
+                            if attach:
+                                started=run([adb,"shell","am","start","-W","-n",package+"/.MainActivity"],timeout=60)
+                                if started.returncode or b"Status: ok" not in started.stdout:
+                                    status(label,"SETUP_FAIL");return
+                                args.append("--no-restart")
+                            result=run(args+["-w","-r","-e","class",selector,"-e","log","true",runner],timeout=90)
+                            raw=result.stdout.decode("utf-8","replace")
+                            ok=(result.returncode==0 and re.search(r"(?m)^OK \(1 test\)\s*$",raw) is not None
+                                and re.search(r"(?m)^INSTRUMENTATION_CODE: -1\s*$",raw) is not None)
+                            status(label,"PASS" if ok else "FAIL")
+                            for code,pattern in (
+                                ("UNSUPPORTED_OPTION",r"(?:unknown|unrecognized|invalid) (?:option|argument)[^\n]*--no-restart"),
+                                ("START_REJECTED",r"INSTRUMENTATION_FAILED:|Cannot instrument|Unable to find instrumentation"),
+                                ("RUNNER_CLASS",r"ClassNotFoundException|NoClassDefFoundError|Could not find class"),
+                                ("RUNNER_LINKAGE",r"NoSuchMethodError|NoSuchFieldError|VerifyError"),
+                                ("RUNNER_INITIALIZATION",r"Error in handleInstrumentWithoutRestart|Exception thrown in onCreate\(\) of|initializationError"),
+                                ("RUNNER_CRASH",r"Process crashed|FATAL EXCEPTION"),
+                                ("PERMISSION",r"Permission Denial:|SecurityException"),
+                                ("NO_TESTS",r"OK \(0 tests?\)|No tests found|No tests remain"),
+                            ):
+                                if re.search(pattern,raw,re.IGNORECASE):status(label+"_CODE",code)
+                        except subprocess.TimeoutExpired:
+                            status(label,"TIMEOUT")
+                    probe("BACKGROUND_DISCOVERY_STANDARD",False)
+                    probe("BACKGROUND_DISCOVERY_ATTACH",True)
+                    run([adb,"shell","am","force-stop",package],timeout=20)
                 check(outcome.returncode==0 and b"BACKGROUND_PRODUCT_INSTALLED=PASS" in outcome.stdout and
                       len(observed)==len(expected_background) and set(observed)==expected_background,
                       "BACKGROUND_PRODUCT_INSTALLED")
