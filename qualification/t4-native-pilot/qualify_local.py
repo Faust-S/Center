@@ -21,11 +21,11 @@ from local_source import LocalSourceError, git, materialize_local_source
 T2 = ('c28e01876f3230307b7f20449f7ef54374367c93',
       '3d774222c9aaa1521ded9eb23d2f5fcdb55b8cbd',
       't2/current/final-successor')
-T3 = ('378a2e8ca6de662b5e28562e334c2a97a00ed331',
-      '08d3e6e2bbb9101f2b6f26313a74c5551986705f',
+T3 = ('7e9b757b8b3233cf58f7b44766e0bc56704cc27f',
+      'b6bb6f4ce129504665f825fbdcbfa1f63281b968',
       ('access-control', 'interop', 'reconciliation', 'tests', 'package.json'))
-CORE = ('9a23201b7fc21c59abcf1818689bf655937baa0a',
-        'f34bf5da634a8de2f598541fae5a123c297b55cd', 'packages')
+CORE = ('0f7eb79f1dd8e155c314d529640aa302fecb7683',
+        'e640c35404374f7f9f0d36beb0c3a50cea7923f9', 'packages')
 T2_PARENT = '4e4ad5c5e566a74f24243b9d0744a6d64652a199'
 PACKAGING = 't2/current/final-successor/kernel-successors/k036-canonical-event-merge-20261125/'
 PACKAGING_PATHS = {PACKAGING + name for name in (
