@@ -1,0 +1,8 @@
+{
+  "schema": "iwxa.ci.once/1",
+  "workflow": "t3-04-shared-local-model",
+  "core": "dc63bf831176eff14478f1f478cb0719699a4652",
+  "agent": "71d96b74d4f8b445001de82bbe1da40310a5931f",
+  "preparedSha": "0fc40715585d025ae4d96e105b91f26a0617819f",
+  "reason": "REAL_MODEL_AFTER_CORRECT_OFFLINE_DENIAL_ASSERTION"
+}
