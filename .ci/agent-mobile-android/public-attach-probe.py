@@ -38,6 +38,7 @@ JAVA = """package org.example.attachprobe;
 import android.app.NotificationManager;
 import android.app.job.JobScheduler;
 import android.content.Context;
+import java.lang.reflect.Method;
 import android.content.pm.ApplicationInfo;
 import android.net.ConnectivityManager;
 import android.os.Bundle;
@@ -59,6 +60,9 @@ public class EarlyOperationsTest {
     private void event(String key, String value) {
         Bundle b = new Bundle(); b.putString("probe_" + key, value);
         InstrumentationRegistry.getInstrumentation().sendStatus(2, b);
+    }
+    private static final class DirectCall {
+        static int read(Context app) { return InternalOwner.status(app); }
     }
     @Test public void earlyOperations() throws Exception {
         String step = "TARGET_CONTEXT";
@@ -103,6 +107,22 @@ public class EarlyOperationsTest {
             step = "NOTIFICATIONS";
             NotificationManager manager = app.getSystemService(NotificationManager.class);
             assertNotNull(manager); assertTrue(manager.areNotificationsEnabled()); event("check", step);
+            step = "OWNER_ACCESS";
+            String direct;
+            try {
+                int ignored = DirectCall.read(app);
+                direct = "PASS";
+            } catch (LinkageError e) {
+                direct = e.getClass().getSimpleName();
+            }
+            event("direct", direct);
+            Class<?> owner = Class.forName("org.example.attachprobe.InternalOwner", true,
+                    app.getApplicationContext().getClassLoader());
+            Method read = owner.getDeclaredMethod("status", Context.class);
+            read.setAccessible(true);
+            assertEquals("attach".equals(mode) ? 1 : 0, ((Integer) read.invoke(null, app)).intValue());
+            event("owner", "PASS");
+            event("loader", getClass().getClassLoader() == owner.getClassLoader() ? "SAME" : "DIFFERENT");
             event("pid", Integer.toString(Process.myPid()));
             event("result", "PASS");
         } catch (Throwable t) {
@@ -150,13 +170,72 @@ dependencies {
     write(root, "app/src/main/AndroidManifest.xml", """<manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
   <application android:label="Public attach probe" android:theme="@android:style/Theme.Material.Light">
     <activity android:name=".ProbeActivity" android:exported="true"/>
+    <service android:name=".ProbeJobService" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>
   </application>
 </manifest>
 """)
-    write(root, "app/src/main/java/org/example/attachprobe/ProbeActivity.java",
-          "package org.example.attachprobe; public class ProbeActivity extends android.app.Activity {}\n")
+    write(root, "app/src/main/java/org/example/attachprobe/ProbeActivity.java", """package org.example.attachprobe;
+public class ProbeActivity extends android.app.Activity {
+    @Override protected void onCreate(android.os.Bundle state) { super.onCreate(state); InternalOwner.launched(); }
+}
+""")
+    write(root, "app/src/main/java/org/example/attachprobe/InternalOwner.java", """package org.example.attachprobe;
+final class InternalOwner {
+    private static int launches;
+    static void launched() { launches++; }
+    static int status(android.content.Context app) { return launches; }
+}
+""")
+    write(root, "app/src/main/java/org/example/attachprobe/ProbeJobService.java", """package org.example.attachprobe;
+import android.app.job.JobService;
+import android.app.job.JobParameters;
+import java.io.File;
+import java.io.FileOutputStream;
+public final class ProbeJobService extends JobService {
+    @Override public boolean onStartJob(JobParameters params) {
+        try (FileOutputStream out = new FileOutputStream(new File(getNoBackupFilesDir(), "wake-proof"))) {
+            out.write(Integer.toString(android.os.Process.myPid()).getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+            out.getFD().sync();
+        } catch (Exception e) { throw new IllegalStateException(e); }
+        return false;
+    }
+    @Override public boolean onStopJob(JobParameters params) { return false; }
+}
+""")
+    write(root, "app/src/androidTest/java/org/example/attachprobe/PeriodicWakeTest.java", """package org.example.attachprobe;
+import android.app.job.JobInfo;
+import android.app.job.JobScheduler;
+import android.content.ComponentName;
+import android.content.Context;
+import android.os.Bundle;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import java.io.File;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import static org.junit.Assert.*;
+@RunWith(AndroidJUnit4.class)
+public class PeriodicWakeTest {
+    @Test public void register() throws Exception {
+        Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        JobScheduler scheduler = app.getSystemService(JobScheduler.class);
+        scheduler.cancel(71302);
+        File proof = new File(app.getNoBackupFilesDir(), "wake-proof");
+        if (proof.exists()) assertTrue(proof.delete());
+        JobInfo info = new JobInfo.Builder(71302, new ComponentName(app, "org.example.attachprobe.ProbeJobService"))
+            .setPeriodic(15*60*1000L).setPersisted(true)
+            .setRequiresBatteryNotLow(true).setRequiresStorageNotLow(true).build();
+        assertEquals(JobScheduler.RESULT_SUCCESS, scheduler.schedule(info));
+        assertNotNull(scheduler.getPendingJob(71302));
+        Thread.sleep(8000);
+        Bundle b = new Bundle(); b.putString("probe_wake_before_trigger", proof.exists() ? "YES" : "NO");
+        InstrumentationRegistry.getInstrumentation().sendStatus(2,b);
+    }
+}
+""")
     data = bytes(range(256)) * 8192
     asset = root / "app/src/androidTest/assets/sample.bin"
     asset.parent.mkdir(parents=True)
@@ -192,6 +271,11 @@ def probe(adb, mode):
           and re.search(r"(?m)^OK \(1 test\)\s*$", raw)
           and re.search(r"(?m)^INSTRUMENTATION_CODE: -1\s*$", raw))
     label = "PUBLIC_" + mode.upper()
+    direct, owner, loader = fields("direct"), fields("owner"), fields("loader")
+    status(label + "_DIRECT_ACCESS", direct[0] if len(direct) == 1 else "MISSING")
+    status(label + "_OWNER_REFLECTION", owner[0] if len(owner) == 1 else "MISSING")
+    status(label + "_CLASS_LOADER", loader[0] if len(loader) == 1 else "MISSING")
+    ok = ok and owner == ["PASS"] and len(direct) == len(loader) == 1
     for check in checks:
         if check in CHECKS: status(label + "_CHECK", check)
     status(label, "PASS" if ok else "FAIL")
@@ -201,6 +285,77 @@ def probe(adb, mode):
         for line in fields("failed_step"): status(label + "_FAILED_STEP", line)
         for line in fields("exception"): status(label + "_EXCEPTION", line)
     return bool(ok)
+
+
+
+def periodic_probe(adb):
+    def shell(*args, **kwargs):
+        return run([adb, "shell", *args], **kwargs)
+
+    def require(condition, code):
+        if not condition:
+            raise RuntimeError(code)
+
+    def prepare(label):
+        shell("am", "force-stop", APP)
+        shell("am", "start", "-W", "-n", APP + "/.ProbeActivity")
+        pid = shell("pidof", APP).stdout.decode().strip()
+        p = shell("am", "instrument", "--no-restart", "-w", "-r", "-e", "class",
+                  APP + ".PeriodicWakeTest#register", RUNNER, checked=False, timeout=120)
+        raw = p.stdout.decode("utf-8", "replace")
+        print(raw, flush=True)
+        vals = re.findall(r"(?m)^INSTRUMENTATION_STATUS: probe_wake_before_trigger=(YES|NO)\s*$", raw)
+        require(p.returncode == 0 and len(vals) == 1 and re.search(r"(?m)^OK \(1 test\)\s*$", raw)
+                and re.search(r"(?m)^INSTRUMENTATION_CODE: -1\s*$", raw), "PUBLIC_PERIODIC_PREPARE")
+        status(label + "_EARLY_WAKE", vals[0])
+        return pid, vals[0]
+
+    try:
+        shell("cmd", "battery", "reset")
+        # Observe normal registration first. An early wake here is evidence, not a failure.
+        prepare("PUBLIC_PERIODIC_NORMAL")
+        shell("am", "force-stop", APP)
+        # Use the same battery constraint mechanism as Android's own CTS.
+        shell("cmd", "jobscheduler", "monitor-battery", "on")
+        shell("cmd", "battery", "unplug")
+        shell("cmd", "battery", "set", "-f", "level", "5")
+        end = time.monotonic()+20
+        while time.monotonic()<end:
+            low = shell("cmd", "jobscheduler", "get-battery-not-low").stdout.strip() == b"false"
+            charging = shell("cmd", "jobscheduler", "get-battery-charging").stdout.strip() == b"true"
+            if low and not charging:
+                break
+            time.sleep(0.25)
+        else: raise RuntimeError("PUBLIC_BATTERY_CONSTRAINT_NOT_OBSERVED")
+        status("PUBLIC_BATTERY_CONSTRAINT", "PASS")
+        pid, early = prepare("PUBLIC_PERIODIC_BLOCKED")
+        require(early == "NO", "PUBLIC_EARLY_EXECUTION_WHILE_BLOCKED")
+        shell("am", "start", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.HOME")
+        end = time.monotonic()+20
+        while time.monotonic()<end:
+            shell("am", "kill", APP)
+            if shell("pidof", APP, checked=False).returncode == 1:
+                break
+            time.sleep(0.5)
+        else: raise RuntimeError("PUBLIC_PROCESS_NOT_STOPPED")
+        job = shell("cmd", "jobscheduler", "get-job-state", "-u", "0", APP, "71302").stdout.decode()
+        require("waiting" in job and "unknown" not in job, "PUBLIC_JOB_NOT_HELD")
+        status("PUBLIC_HELD_JOB_SURVIVES_PROCESS_EXIT", "PASS")
+        shell("cmd", "jobscheduler", "run", "-f", "-u", "0", APP, "71302")
+        end = time.monotonic()+30
+        while time.monotonic()<end:
+            proof = shell("run-as", APP, "cat", "no_backup/wake-proof", checked=False)
+            value = proof.stdout.decode().strip()
+            if proof.returncode == 0 and re.fullmatch(r"[1-9][0-9]*", value):
+                require(value != pid, "PUBLIC_WAKE_NOT_COLD")
+                status("PUBLIC_FORCED_COLD_WAKE", "PASS")
+                return True
+            time.sleep(0.25)
+        raise RuntimeError("PUBLIC_COLD_WAKE_MISSING")
+    finally:
+        shell("am", "force-stop", APP, checked=False)
+        shell("cmd", "battery", "reset", checked=False)
+        shell("cmd", "jobscheduler", "monitor-battery", "off", checked=False)
 
 
 def main():
@@ -257,7 +412,9 @@ def main():
                 standard = probe(adb, "standard")
                 attach = probe(adb, "attach")
                 status("PUBLIC_PROBE_BOTH", "PASS" if standard and attach else "FAIL")
-                return 0 if standard and attach else 1
+                periodic = periodic_probe(adb) if standard and attach else False
+                status("PUBLIC_PERIODIC_PROBE", "PASS" if periodic else "FAIL")
+                return 0 if standard and attach and periodic else 1
             finally:
                 emu.terminate()
                 try: emu.wait(timeout=20)

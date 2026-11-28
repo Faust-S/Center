@@ -1,4 +1,4 @@
-name: Android public early instrumentation comparison
+name: Android public internal owner and periodic wake comparison
 on:
   push:
     branches: ['ci/once/android-attach-probe/*']
