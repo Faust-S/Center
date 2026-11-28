@@ -1,0 +1,11 @@
+{
+  "candidate": "9bc1c95bcbe7805a834a0b2588c9f4b5284db6b4",
+  "tree": "d1b51a1ed26a578fc24afb54d908cbe17fa4ced8",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M27_2_SHARED_CONVERSATION_MA09_HOST",
+  "reason": "RUN_118_ACTUAL_PRODUCT_ADAPTER_AND_HANDLER_TESTS_WITHOUT_ANDROID_REBUILD",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "994fb832582519a109d928e04369a6ea742a5741"
+}
