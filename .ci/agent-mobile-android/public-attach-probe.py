@@ -211,23 +211,41 @@ def main():
     image = "system-images;android-35;google_apis;x86_64"
     run([str(manager), "--install", "platforms;android-36", "build-tools;36.0.0",
          "platform-tools", "emulator", image], stdin=b"y\n"*100, timeout=600)
-    with tempfile.TemporaryDirectory(prefix="public-attach-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="public-attach-", dir=os.environ["RUNNER_TEMP"]) as tmp:
         root = Path(tmp)
+        # Match the successful M26.11 Android runner; never use pre-existing AVD data.
+        for name, folder in (("ANDROID_AVD_HOME", "avd"), ("ANDROID_EMULATOR_HOME", "emulator-home")):
+            target = root / folder
+            target.mkdir()
+            os.environ[name] = str(target)
+        os.environ["ANDROID_SDK_ROOT"] = str(sdk)
         build(root)
         run([str(avdmanager), "create", "avd", "-n", "public_attach_probe", "-k", image, "--force"], stdin=b"no\n")
-        with (root / "emulator.log").open("wb") as log:
+        status("PUBLIC_PROBE_AVD", "PASS")
+        log_path = root / "emulator.log"
+        with log_path.open("wb") as log:
             emu = subprocess.Popen([str(sdk/"emulator/emulator"), "-avd", "public_attach_probe",
                 "-no-window", "-no-boot-anim", "-no-snapshot", "-gpu", "swiftshader_indirect",
-                "-accel", "on", "-memory", "4096", "-cores", "4"], stdout=log, stderr=subprocess.STDOUT)
+                "-accel", "on", "-memory", "4096", "-cores", "4", "-partition-size", "8192"],
+                stdout=log, stderr=subprocess.STDOUT)
             try:
                 end = time.monotonic()+300
+                ready = False
                 while time.monotonic()<end and emu.poll() is None:
                     try:
-                        if run([adb,"shell","getprop","sys.boot_completed"],checked=False,timeout=10).stdout.strip()==b"1":
-                            break
+                        boot = run([adb,"shell","getprop","sys.boot_completed"],checked=False,timeout=10)
+                        if boot.returncode == 0 and boot.stdout.strip() == b"1":
+                            pm = run([adb,"shell","pm","path","android"],checked=False,timeout=10)
+                            if pm.returncode == 0 and b"package:" in pm.stdout:
+                                ready = True
+                                break
                     except subprocess.TimeoutExpired: pass
-                    time.sleep(3)
-                else: raise RuntimeError("PUBLIC_PROBE_EMULATOR_BOOT")
+                    time.sleep(5)
+                if not ready:
+                    status("PUBLIC_PROBE_EMULATOR_EXIT", emu.poll())
+                    log.flush()
+                    print(log_path.read_bytes()[-32768:].decode("utf-8","replace"), flush=True)
+                    raise RuntimeError("PUBLIC_PROBE_EMULATOR_BOOT")
                 status("PUBLIC_PROBE_EMULATOR", "PASS")
                 run([adb, "install", str(root/"app/build/outputs/apk/debug/app-debug.apk")])
                 run([adb, "install", str(root/"app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk")])
