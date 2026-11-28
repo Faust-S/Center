@@ -1,4 +1,4 @@
-name: Agent 0.6.6 full native browser and frozen baseline upgrade
+name: Agent 0.6.6 remaining native upgrade only
 on:
   push:
     branches:
@@ -7,6 +7,7 @@ on:
       - '.github/ci-requests/agent066-browser-source.json'
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: iwxa-agent066-browser-qualification
   cancel-in-progress: false
@@ -17,16 +18,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - group: core
-            os: windows-2022
-          - group: ocr
-            os: ubuntu-24.04
-          - group: desktop-source
-            os: windows-2022
-          - group: bundle
-            os: windows-2022
-          - group: desktop
-            os: windows-2022
           - group: upgrade
             os: windows-2022
     name: qualify / ${{ matrix.group }}
@@ -53,7 +44,12 @@ jobs:
         run: |
           python .ci/agent066-browser-source/test_bundle_evidence.py
           python .ci/agent066-browser-source/test_installed_evidence.py
+          python .ci/agent066-browser-source/test_reuse_evidence.py
           python .ci/agent066-browser-source/admit.py
+      - name: Verify five prior groups and original encrypted candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python .ci/agent066-browser-source/reuse_evidence.py prior
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -65,26 +61,11 @@ jobs:
         if: ${{ matrix.group == 'desktop' || matrix.group == 'upgrade' }}
         with:
           dotnet-version: '8.0.x'
-      - name: Prepare existing owner encryption
-        if: ${{ matrix.group == 'desktop' }}
-        shell: bash
-        run: |
-          python -m pip install --disable-pip-version-check --no-cache-dir cryptography==46.0.4
-          python .ci/agent066-browser-source/test_delivery.py
       - name: Grouped verification on temporary private checkout
         shell: bash
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
         run: python .ci/agent066-browser-source/run.py
-      - name: Preserve encrypted clean-installed candidate
-        if: ${{ matrix.group == 'desktop' && success() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: IWXA-Agent-0.6.6-clean-candidate-ae38edd3-encrypted
-          path: ${{ runner.temp }}/iwxa-agent066-delivery-cipher/
-          if-no-files-found: error
-          retention-days: 7
-          compression-level: 0
   delivery:
     name: delivery / qualified owner package
     needs: qualify
@@ -99,14 +80,22 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Recheck five prior groups and original encrypted candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python .ci/agent066-browser-source/reuse_evidence.py prior
       - name: Prepare envelope verification
         run: python -m pip install --disable-pip-version-check --no-cache-dir cryptography==46.0.4
       - uses: actions/download-artifact@v4
         with:
-          name: IWXA-Agent-0.6.6-clean-candidate-ae38edd3-encrypted
+          artifact-ids: '15275798390'
+          run-id: '46175463759'
+          repository: Faust-S/Center
+          github-token: ${{ github.token }}
+          merge-multiple: true
           path: owner-delivery
       - name: Verify the same encrypted installer after all six groups
-        run: python .ci/agent066-browser-source/delivery.py owner-delivery
+        run: python .ci/agent066-browser-source/reuse_evidence.py delivery owner-delivery
       - name: Publish qualified encrypted owner package
         uses: actions/upload-artifact@v4
         with:

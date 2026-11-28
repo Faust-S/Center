@@ -9,8 +9,11 @@ CANDIDATE_PIN = 'ae38edd3c773910ee2dfd81c7fc3d1acb85d61f9'
 CANDIDATE_TREE = '30c83b78b2255d777b21c2c3e269c852f885b114'
 BASELINE_PIN = '68128b4c9a2c7140ec3503ff0f775e5bcb50743e'
 BASELINE_TREE = '73c17aa7fcdbe5182f278a2fe49eb3d8c93294e2'
-SCOPE = 'B066_FULL_NATIVE_QUALIFICATION'
-GROUPS = ('core', 'ocr', 'desktop-source', 'bundle', 'desktop', 'upgrade')
+PRIOR_RUN = 46175463759
+PRIOR_ATTEMPT = 1
+PRIOR_ARTIFACT = 15275798390
+SCOPE = 'B066_REMAINING_UPGRADE'
+GROUPS = ('upgrade',)
 
 WORKFLOW = 'agent066-browser-source'
 PREFIX = 'refs/heads/ci/once/' + WORKFLOW + '/'
@@ -40,6 +43,13 @@ def read_json(path):
     return json.loads(p.read_text(encoding='utf-8'), object_pairs_hook=unique)
 
 
+def expected_request():
+    return {'candidate':CANDIDATE_PIN,'tree':CANDIDATE_TREE,
+            'baseline':BASELINE_PIN,'baseline_tree':BASELINE_TREE,
+            'prior_run':PRIOR_RUN,'prior_attempt':PRIOR_ATTEMPT,'prior_artifact':PRIOR_ARTIFACT,
+            'scope':SCOPE,'installed_gui':'REQUIRED'}
+
+
 def admit(env, event):
     require(env.get('GITHUB_REPOSITORY') == 'Faust-S/Center')
     require(env.get('GITHUB_EVENT_NAME') == 'push')
@@ -53,9 +63,7 @@ def admit(env, event):
     require(git('diff-tree','--no-commit-id','--name-status','-r',parent,head) == 'A\t' + REQUEST)
     require(git('ls-tree',head,'--',REQUEST).split(' ',1)[0] == '100644')
     expected = read_json(PREPARED)
-    require(expected == {'candidate':CANDIDATE_PIN,'tree':CANDIDATE_TREE,
-                         'baseline':BASELINE_PIN,'baseline_tree':BASELINE_TREE,
-                         'scope':SCOPE,'installed_gui':'REQUIRED'})
+    require(expected == expected_request())
     require(expected['candidate'] == env.get('PRIVATE_PIN') and expected['tree'] == env.get('PRIVATE_TREE'))
     require(expected['baseline'] == env.get('BASELINE_PIN') and expected['baseline_tree'] == env.get('BASELINE_TREE'))
     require(all(SHA.fullmatch(expected[k]) for k in ('candidate','tree','baseline','baseline_tree')))

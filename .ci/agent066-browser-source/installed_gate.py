@@ -125,7 +125,7 @@ def installed_gate(q, pin, tree, baseline, old_pin, old_tree, *, upgrade=False):
             old_out=build_frozen_baseline(q,baseline,owner,source=old_pin,tree=old_tree,version='0.6.5')
             ready=verdict(q,'UPGRADE_BASELINE_BUILT',old_out is not None and build_identity(old_out,old_pin,old_tree,'0.6.5'))
         if ready:
-            if SCOPE == 'B066_UPGRADE_DIAGNOSTIC':
+            if SCOPE in ('B066_UPGRADE_DIAGNOSTIC','B066_REMAINING_UPGRADE'):
                 env['IWXA_AGENT066_DIAGNOSTIC_CONTINUE']='1'
             root=q.root/'real-upgrade'
             code,data=q.run('UPGRADE_065_TO_066',[sys.executable,q.src/'tools/qualify_setup_core_upgrade_065_to_066.py',
