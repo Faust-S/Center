@@ -1,0 +1,119 @@
+name: AKIS P01 native theory and original Agent qualification
+on:
+  push:
+    branches: ['ci/once/akis-p01-agent/*']
+    paths: ['.github/ci-requests/akis-p01-agent.json']
+permissions:
+  contents: read
+concurrency:
+  group: akis-p01-agent
+  cancel-in-progress: false
+jobs:
+  qualify:
+    if: ${{ github.event_name == 'push' && github.event.created == false && github.event.deleted == false && github.event.forced == false }}
+    runs-on: windows-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUTF8: '1'
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Admit a single pinned request
+        run: |
+          python - <<'PY'
+          import json,os,subprocess
+          from pathlib import Path
+          path='.github/ci-requests/akis-p01-agent.json'
+          parent=subprocess.check_output(['git','rev-parse','HEAD^'],text=True).strip()
+          expected={'kind':'AKIS_P01_ORIGINAL_SOURCE_ONCE/1','repository':'Faust-S/Center','prepared':parent,'theory':'09e14fb57c0cd4bce40a47a8e158f0e08bbad204','agent':'ae3d57f2afd2ce8bd8e22539d42f27982d309a9c','scope':'native-theory-original-core-two-local-model-results-no-artifacts'}
+          assert json.loads(Path(path).read_text(encoding='utf-8'))==expected
+          assert os.environ['GITHUB_REF_NAME']=='ci/once/akis-p01-agent/'+parent
+          assert subprocess.check_output(['git','diff','--name-status','HEAD^','HEAD'],text=True).splitlines()==['A\t'+path]
+          print('AKIS_EXACT_REQUEST=PASS')
+          PY
+          git config --global core.autocrlf false
+      - name: Verify existing authorized read scope
+        env:
+          GH_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: |
+          test -n "$GH_TOKEN" || { echo AKIS_PRIVATE_READ_SCOPE=UNAVAILABLE; exit 1; }
+          for repo in Faust-S/iwxa Faust-S/iwxa-personal-agent; do
+            gh api "repos/$repo" --jq '.id' >/dev/null 2>&1 || { echo AKIS_PRIVATE_READ_SCOPE=UNAVAILABLE; exit 1; }
+          done
+          echo AKIS_PRIVATE_READ_SCOPE=PASS
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa
+          ref: 09e14fb57c0cd4bce40a47a8e158f0e08bbad204
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-theory
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: ae3d57f2afd2ce8bd8e22539d42f27982d309a9c
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-agent
+          persist-credentials: false
+      - name: Exact pins and original dependencies
+        run: |
+          test "$(git -C private-theory rev-parse HEAD)" = "09e14fb57c0cd4bce40a47a8e158f0e08bbad204"
+          test "$(git -C private-agent rev-parse HEAD)" = "ae3d57f2afd2ce8bd8e22539d42f27982d309a9c"
+          mkdir -p "$RUNNER_TEMP/akis-p01-private"
+          python -m pip install -r private-agent/requirements-ci.txt > "$RUNNER_TEMP/akis-p01-private/dependencies.log" 2>&1 || { echo AKIS_ORIGINAL_DEPENDENCIES=FAIL; exit 1; }
+          echo AKIS_ORIGINAL_DEPENDENCIES=PASS
+      - name: Native complete current theory and independent cost selection
+        working-directory: private-theory
+        run: |
+          cp theory/synthesis/AKIS_CAUSAL_CONCORDANCE.json "$RUNNER_TEMP/akis-p01-private/baseline.json"
+          python -B theory/synthesis/build_concordance.py --theory-only > "$RUNNER_TEMP/akis-p01-private/generator.log" 2>&1 || { echo AKIS_FULL_GENERATOR=FAIL; exit 1; }
+          echo AKIS_FULL_GENERATOR=PASS
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          old=(Path(os.environ['RUNNER_TEMP'])/'akis-p01-private/baseline.json').read_bytes()
+          new=Path('theory/synthesis/AKIS_CAUSAL_CONCORDANCE.json').read_bytes()
+          if json.loads(old)!=json.loads(new):
+              print('AKIS_FULL_MATRIX_SEMANTIC=FAIL');raise SystemExit(1)
+          print('AKIS_FULL_MATRIX_SEMANTIC=PASS')
+          print('AKIS_FULL_MATRIX_BYTES='+('PASS' if old==new else 'DIFFER'))
+          PY
+          python -B theory/synthesis/verify_p01_cost_sensitivity.py > "$RUNNER_TEMP/akis-p01-private/costs.log" 2>&1 || { echo AKIS_FULL_COST_VERIFICATION=FAIL; exit 1; }
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          r=json.loads((Path(os.environ['RUNNER_TEMP'])/'akis-p01-private/costs.log').read_text(encoding='utf-8'))
+          assert r['status']=='PASS' and r['source_mode']=='full matrix'
+          print('AKIS_FULL_COST_VERIFICATION=PASS')
+          for k in ('partitions','cost_selection_checks','allocation_address_checks','invalid_cost_checks'):
+              assert type(r[k]) is int and r[k]>=0;print('AKIS_'+k.upper()+'='+str(r[k]))
+          PY
+      - name: Original Core second policy, no model invocation
+        run: |
+          python -B private-theory/theory/synthesis/prepare_p01_agent_task.py --policy liquidity --out "$RUNNER_TEMP/akis-p01-private/liquidity" --agent-checkout "$GITHUB_WORKSPACE/private-agent" > "$RUNNER_TEMP/akis-p01-private/liquidity.log" 2>&1 || { echo AKIS_LIQUIDITY_CORE=FAIL; exit 1; }
+          echo AKIS_LIQUIDITY_CORE=PASS
+          echo AKIS_LIQUIDITY_TASKS_READY=11
+      - name: Original Core and bounded local Qwen on two distinct owner tasks
+        run: |
+          status=0
+          python -B private-theory/theory/synthesis/prepare_p01_agent_task.py --policy contribution --out "$RUNNER_TEMP/akis-p01-private/contribution" --agent-checkout "$GITHUB_WORKSPACE/private-agent" --execute-local-model > "$RUNNER_TEMP/akis-p01-private/contribution.log" 2>&1 || status=$?
+          grep -E '^AKIS_P01_(ORIGINAL_ENGINE|PINNED_RUNTIME|LOCAL_MODEL_READY)=PASS$|^AKIS_P01_(CORE_TASKS_READY|REAL_RESULT_IMPORTED|REAL_RESULT_READBACK|REAL_MODEL_LATENCY_TOTAL_MS)=[0-9]+$|^AKIS_P01_HUMAN_REVIEW=NOT_PERFORMED$|^AKIS_P01_MODEL_TASK_FAILURE=(VALUE|RUNTIME|OTHER)$' "$RUNNER_TEMP/akis-p01-private/contribution.log" || true
+          if [ "$status" -ne 0 ]; then echo AKIS_ORIGINAL_MODEL_TRIAL=INCOMPLETE; exit 1; fi
+          grep -qx 'AKIS_P01_CORE_TASKS_READY=8' "$RUNNER_TEMP/akis-p01-private/contribution.log"
+          grep -qx 'AKIS_P01_REAL_RESULT_IMPORTED=2' "$RUNNER_TEMP/akis-p01-private/contribution.log"
+          echo AKIS_ORIGINAL_MODEL_TRIAL=PASS
+      - name: Remove private worktrees, model and diagnostics
+        if: always()
+        run: |
+          rm -rf -- private-theory private-agent "$RUNNER_TEMP/akis-p01-private"
+      # No private code, source data, generated model output, raw logs or artifacts are uploaded.
