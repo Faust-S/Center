@@ -1,4 +1,4 @@
-param([int]$ProcessId,[string]$Trace,[string]$Fixture,[ValidateSet('focus-open','focus-enter')][string]$Mode)
+param([int]$ProcessId,[string]$Trace,[string]$Fixture,[ValidateSet('focus-enter','settext-enter')][string]$Mode)
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,System.Windows.Forms
 Add-Type -TypeDefinition @'
@@ -32,6 +32,11 @@ public static class ProbeWindow {
  }
  public static string NativeClass(IntPtr h) {
   var value=new System.Text.StringBuilder(256);GetClassName(h,value,value.Capacity);return value.ToString();
+ }
+ [DllImport("user32.dll",EntryPoint="SendMessageTimeoutW",CharSet=CharSet.Unicode,SetLastError=true)] private static extern IntPtr SendEditText(IntPtr h,uint msg,UIntPtr wParam,string text,uint flags,uint ms,out UIntPtr result);
+ public static void WriteEdit(IntPtr h,string value) {
+  UIntPtr result;
+  if(SendEditText(h,0x000C,UIntPtr.Zero,value,3,2000,out result)==IntPtr.Zero || result==UIntPtr.Zero)throw new InvalidOperationException("EDIT_WRITE_UNAVAILABLE");
  }
  public static string ReadEdit(IntPtr h) {
   var value=new System.Text.StringBuilder(32768);UIntPtr count;
@@ -162,16 +167,33 @@ function Choose-Filename([IntPtr]$dialog){
   $node=[System.Windows.Automation.AutomationElement]::FromHandle($edit)
   Emit ('NATIVE_FILENAME_UIA_TYPE '+$node.Current.ControlType.ProgrammaticName)
  }catch{Emit 'NATIVE_FILENAME_UIA_UNAVAILABLE'}
- $script:stage='FILENAME_VALUE'
- try{
+ if([ProbeWindow]::GetDlgCtrlID($edit) -ne 1148 -or [ProbeWindow]::NativeClass($parent) -cne 'ComboBox' -or [ProbeWindow]::GetDlgCtrlID($parent) -ne 1148){throw 'FILENAME_ID_UNEXPECTED'}
+ if($Mode -ceq 'settext-enter'){
+  $script:stage='FILENAME_NATIVE_WRITE'
+  Require-FilenameFocus $dialog $edit
+  [ProbeWindow]::WriteEdit($edit,$Fixture)
+ }else{
+  $script:stage='FILENAME_CLIPBOARD'
   [System.Windows.Forms.Clipboard]::SetText($Fixture)
-  Require-FilenameFocus $dialog $edit
-  [System.Windows.Forms.SendKeys]::SendWait('^a')
-  Require-FilenameFocus $dialog $edit
-  [System.Windows.Forms.SendKeys]::SendWait('^v')
-  Require-FilenameFocus $dialog $edit
-  if([ProbeWindow]::ReadEdit($edit) -cne $Fixture){throw 'FILENAME_READBACK_MISMATCH'}
- }finally{[System.Windows.Forms.Clipboard]::Clear()}
+  try{
+   Require-FilenameFocus $dialog $edit
+   $script:stage='FILENAME_SELECT'
+   [System.Windows.Forms.SendKeys]::SendWait('^a')
+   Require-FilenameFocus $dialog $edit
+   $script:stage='FILENAME_PASTE'
+   [System.Windows.Forms.SendKeys]::SendWait('^v')
+   $script:stage='FILENAME_READBACK'
+   Require-FilenameFocus $dialog $edit
+   $observed=[ProbeWindow]::ReadEdit($edit)
+   if($observed -cne $Fixture){
+    if(!$observed){Emit 'FILENAME_READBACK_EMPTY'}elseif($observed -ceq ('"'+$Fixture+'"')){Emit 'FILENAME_READBACK_QUOTED'}else{Emit 'FILENAME_READBACK_OTHER'}
+    throw 'FILENAME_READBACK_MISMATCH'
+   }
+  }finally{[System.Windows.Forms.Clipboard]::Clear()}
+ }
+ $script:stage='FILENAME_FINAL_READBACK'
+ Require-FilenameFocus $dialog $edit
+ if([ProbeWindow]::ReadEdit($edit) -cne $Fixture){throw 'FILENAME_READBACK_MISMATCH'}
  Emit 'FILENAME_READBACK_PASS'
  return $edit
 }
@@ -206,14 +228,7 @@ function Select-File([IntPtr]$hostHandle){
  $edit=Choose-Filename $dialog
  $script:stage='DIALOG_OPEN'
  Require-FilenameFocus $dialog $edit
- if($Mode -ceq 'focus-open'){
-  $buttons=@(By-Id $root '1' | Where-Object {$_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and $_.Current.IsEnabled -and !$_.Current.IsOffscreen})
-  Emit ('OPEN_BUTTON_COUNT '+$buttons.Count)
-  if($buttons.Count -ne 1 -or [ProbeWindow]::GetForegroundWindow() -ne $dialog){throw 'OPEN_BUTTON_UNAVAILABLE'}
-  $buttons[0].GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
- }else{
-  [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
- }
+ [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
  $script:stage='DIALOG_CLOSE'
  for($i=0;$i -lt 100;$i++){
   if(![ProbeWindow]::IsWindow($dialog) -and [ProbeWindow]::GetForegroundWindow() -eq $hostHandle){Emit 'DIALOG_CLOSED';return}

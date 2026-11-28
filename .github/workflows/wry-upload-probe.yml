@@ -1,4 +1,4 @@
-name: Wry native file picker isolation
+name: Wry native filename input isolation on nested path
 on:
   push:
     branches:
