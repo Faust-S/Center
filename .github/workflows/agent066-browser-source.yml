@@ -1,4 +1,4 @@
-name: Agent 0.6.6 real Qwen and original MCP contract experiment
+name: Agent 0.6.6 original MCP fill proposal verification
 on:
   push:
     branches:
@@ -18,8 +18,8 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 45
     env:
-      PRIVATE_PIN: '3a1e94112ad4edceb90dc6e60c5a1ab9149c691d'
-      PRIVATE_TREE: '35b0fddc63f38b10d95ec77428af7904a348d99c'
+      PRIVATE_PIN: '7d2dcb4dcd63750b340fa20ad038b529868daec6'
+      PRIVATE_TREE: '9eeef253682e088993f9ea1a3a2045bf1a0b597a'
       BASELINE_PIN: '68128b4c9a2c7140ec3503ff0f775e5bcb50743e'
       BASELINE_TREE: '73c17aa7fcdbe5182f278a2fe49eb3d8c93294e2'
       QUALIFICATION_GROUP: model
@@ -42,7 +42,7 @@ jobs:
       - name: Install source experiment dependencies
         shell: bash
         run: python -m pip install --disable-pip-version-check jsonschema==4.26.0 pytest==9.0.2
-      - name: Compare current and compact instructions with real Qwen
+      - name: Verify original UID proposal with real Qwen
         shell: bash
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
