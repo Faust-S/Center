@@ -267,6 +267,19 @@ class CleanDiagnosticTests(unittest.TestCase):
         self.assertEqual(guest_observations('AGENT066_GUEST_UIA=NO_MATCH\nAGENT066_GUEST_HWND=OWNED_SLOT_CHILD\nAGENT066_GUEST_DOM=VISIBLE'),
                          {'GUEST_UIA':'NO_MATCH','GUEST_HWND':'OWNED_SLOT_CHILD','GUEST_DOM':'VISIBLE'})
 
+    def test_all_current_browser_action_and_upload_checkpoints_survive_projection(self):
+        cases = {
+            'FILES': ['UPLOAD_PICKER','UPLOAD_DIALOG','UPLOAD_FILENAME_FOCUS','UPLOAD_FILENAME_VALUE','UPLOAD_CONFIRM','UPLOAD_DIALOG_CLOSE','UPLOAD_RETURN_GUEST','UPLOAD_SUBMIT','UPLOAD_READBACK'],
+            'ACTIONS': ['ACTION_TASK','ACTION_PLAN_SELECT','ACTION_PLAN_CONFIRM','ACTION_PLAN_APPROVE','ACTION_PLAN_EXECUTE'],
+        }
+        for scope, checkpoints in cases.items():
+            prefix = 'AGENT066_GUEST_' + scope + '_PHASE_STEP='
+            for checkpoint in checkpoints:
+                row = prefix + checkpoint
+                self.assertEqual(guest_observations(row), {'GUEST_' + scope + '_PHASE_STEP':checkpoint})
+                self.assertEqual(guest_observations(row + '\n' + row), {})
+            self.assertEqual(guest_observations(prefix + 'arbitrary private content'), {})
+
     def test_file_failure_evidence_is_bounded_and_files_scoped(self):
         for name, values in (
             ('HTTP_DOWNLOAD',('ZERO','ONE','TWO','THREE','MORE','UNKNOWN')),
