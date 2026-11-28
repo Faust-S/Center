@@ -271,8 +271,32 @@ function Prepare-AtlasDraft($process,[string]$title,[string]$expectedPerson){
  Press $process 'Подготовить поручение по работе'
  Enter $process 'Что нужно сделать' $title
  Enter $process 'Критерии приёмки' 'Show the calculation and the correct total.'
+ Stage 'CENTER_ATLAS_DRAFT_SAVE_FORM'
  Press $process 'Сохранить черновик'
- Press $process 'Сохранить на компьютере'
+ # The installed U05 route requires actual assignment-row readback before
+ # persisting the React draft. A button invocation alone is not a commit.
+ $condition=[System.Windows.Automation.PropertyCondition]::new(
+  [System.Windows.Automation.AutomationElement]::ControlTypeProperty,[System.Windows.Automation.ControlType]::Button)
+ $rowObserved=$false
+ for($i=0;$i -lt 120;$i++){
+  try{
+   $rows=@((Window $process).FindAll([System.Windows.Automation.TreeScope]::Descendants,$condition)|Where-Object {
+    $_.Current.IsEnabled -and $_.Current.Name.Contains($title) -and $_.Current.Name.Contains('Черновик 1')
+   })
+  }catch{Start-Sleep -Milliseconds 250;continue}
+  Need ($rows.Count -le 1) 'EMPLOYEE_LICENSED_ATLAS_DRAFT_ROW_AMBIGUOUS'
+  if($rows.Count -eq 1){$rowObserved=$true;break}
+  Start-Sleep -Milliseconds 250
+ }
+ Need $rowObserved 'EMPLOYEE_LICENSED_ATLAS_DRAFT_ROW_NOT_OBSERVED'
+ Stage 'CENTER_ATLAS_DRAFT_SAVE_LOCAL'
+ # The scrolling form can leave the header Save control offscreen.
+ # Use Center's existing always-available File menu, which invokes the
+ # same saveFile operation; no retry or second write after uncertain outcome.
+ Press $process 'Файл'
+ Press-VerifiedEmployeeButton $process 'Сохранить черновики'
+ Wait-Text $process 'Черновики сохранены на этом компьютере.' 240
+ Stage 'CENTER_ATLAS_DRAFT_DISK_READBACK'
  $draftRow=$null
  for($i=0;$i -lt 120;$i++){
   $saved=Get-Content -LiteralPath (Join-Path $centerReg.DataLocation 'atlas-store-v1/preparation/draft.json') -Raw|ConvertFrom-Json -Depth 100
@@ -285,7 +309,9 @@ function Prepare-AtlasDraft($process,[string]$title,[string]$expectedPerson){
   $draftRow.atlasRef.projectId -ceq $ref.projectId -and
   $draftRow.atlasRef.workId -ceq $ref.workId -and
   [string]$draftRow.atlasRef.revision -ceq $ref.revision) 'EMPLOYEE_LICENSED_ATLAS_DRAFT_REFERENCE_MISMATCH'
+ Stage 'CENTER_ATLAS_DRAFT_REOPEN_EMPLOYEE'
  $null=Open-ExactEmployee $process $expectedPerson
+ Stage 'CENTER_ATLAS_DRAFT_SIGNED_TEXT'
  Select-ExactOption $process 'Подготовить из черновика этой рабочей области' $title
  $text=Read-Edit $process 'Текст поручения'
  $footer='Ссылка на проект Atlas: '+$ref.projectId+' @ '+$ref.revision+', работа '+$ref.workId
