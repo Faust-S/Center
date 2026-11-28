@@ -1,0 +1,198 @@
+name: D06 exact T3 0.4.0 catalog and offline Exchange qualification
+on:
+  push:
+    branches: ['ci/once/d06-t3-040-catalog/*']
+    paths: ['.github/ci-requests/d06-t3-040-catalog.json']
+permissions:
+  contents: read
+concurrency:
+  group: iwxa-d06-t3-040-catalog
+  cancel-in-progress: false
+jobs:
+  qualify:
+    if: ${{ github.event_name == 'push' && github.event.created == false && github.event.deleted == false && github.event.forced == false }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    env:
+      SITE: '8d7edd926b913667bbe50a09162a3c007400817c'
+      SITE_TREE: '2dd234add7452eb41736aa52116bd535e97ecde8'
+      CORE: '55bce290ae6ae46504ce3952112d9ec80792b2a3'
+      ASSISTANT: 'c9d83058f0b84f150379038819f3db7c680ce537'
+      DOMAIN: '4df800a02028054bf66f022a32e3f802480f0e42'
+      BEFORE: ${{ github.event.before }}
+      CI: 'true'
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - name: Admit exactly one request
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = Faust-S/Center
+          test "$GITHUB_REF_NAME" = "ci/once/d06-t3-040-catalog/$BEFORE"
+          test "$(git rev-list --parents -n 1 HEAD)" = "$GITHUB_SHA $BEFORE"
+          test "$(git rev-list --parents -n 1 "$BEFORE")" = "$BEFORE 504d1d541a289ea014cfc2c25a9503e52853e171"
+          test "$(git diff-tree --no-commit-id --name-status -r HEAD)" = "$(printf 'A\t.github/ci-requests/d06-t3-040-catalog.json')"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          r=json.loads(Path('.github/ci-requests/d06-t3-040-catalog.json').read_text())
+          assert r == {'schema':'iwxa.ci.once/1','workflow':'d06-t3-040-catalog','site':os.environ['SITE'],'siteTree':os.environ['SITE_TREE'],'core':os.environ['CORE'],'assistant':os.environ['ASSISTANT'],'domain':os.environ['DOMAIN'],'preparedSha':os.environ['BEFORE']}
+          PY
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/komplektovod.ru
+          ref: '8d7edd926b913667bbe50a09162a3c007400817c'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-site
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/komplektovod
+          ref: '4df800a02028054bf66f022a32e3f802480f0e42'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-domain
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/knowledge
+          ref: '55bce290ae6ae46504ce3952112d9ec80792b2a3'
+          path: public-core
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/T3
+          ref: 'c9d83058f0b84f150379038819f3db7c680ce537'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-assistant
+          persist-credentials: false
+      - name: Verify exact source subjects and released archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C private-site rev-parse HEAD)" = "$SITE"
+          test "$(git -C private-site rev-parse HEAD^{tree})" = "$SITE_TREE"
+          test "$(git -C private-domain rev-parse HEAD)" = "$DOMAIN"
+          test "$(git -C public-core rev-parse HEAD)" = "$CORE"
+          test "$(git -C public-core rev-parse HEAD:packages/t3-core)" = a47dcb97a932a9cc77b8870fdbba87bedd349ab3
+          test "$(git -C private-assistant rev-parse HEAD)" = "$ASSISTANT"
+          curl -fsSL --retry 2 https://github.com/Faust-S/knowledge/releases/download/t3-platform-v0.4.0/platform-inputs.zip -o "$RUNNER_TEMP/d06-platform.zip"
+          echo '808935fcf00005387c3573c9be1f07aed1a79c39fc08e98b6b05d95b11719964  '"$RUNNER_TEMP/d06-platform.zip" | sha256sum -c -
+          echo D06_Q_EXACT_INPUTS=PASS
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.18.1'
+      - name: Install locked site dependencies
+        shell: bash
+        working-directory: private-site
+        run: |
+          set -euo pipefail
+          npm install --global npm@11.16.0 > "$RUNNER_TEMP/d06-npm.log" 2>&1 || { echo D06_Q_NPM_SETUP=FAIL; exit 1; }
+          test "$(node --version)" = v24.18.1
+          test "$(npm --version)" = 11.16.0
+          npm ci --no-audit --no-fund > "$RUNNER_TEMP/d06-npm.log" 2>&1 || { echo D06_Q_DEPENDENCIES=FAIL; exit 1; }
+          echo D06_Q_DEPENDENCIES=PASS
+      - name: Prepare safe diagnostic collector
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/d06-stage.sh" <<'SH'
+          run_stage() {
+            local name="$1"; shift
+            local log="$RUNNER_TEMP/d06-$name.log" code=0
+            "$@" > "$log" 2>&1 || code=$?
+            if [ "$code" -eq 0 ]; then echo "D06_Q_$name=PASS"; else echo "D06_Q_$name=FAIL"; fi
+            python - "$log" "$name" "$code" <<'PY'
+          import json,re,sys,os
+          from pathlib import Path
+          p,name,code=sys.argv[1:]
+          s=Path(p).read_text(errors='replace')
+          for line in s.splitlines():
+              if re.fullmatch(r'D06_[A-Z0-9_]+=(?:PASS|FAIL|NOT_RUN)',line):
+                  print(line)
+          counts=re.findall(r'^# (tests|pass|fail|skipped) (\d+)$',s,re.M)
+          if counts:
+              total={}
+              for k,v in counts: total[k]=total.get(k,0)+int(v)
+              print(name+'_TAP_COUNTS='+json.dumps(total,sort_keys=True))
+          if code!='0':
+              if name=='LINT':
+                  try:
+                      rows=json.loads(s)
+                      for row in rows:
+                          rel=os.path.relpath(row['filePath'])
+                          if rel.startswith('..'): continue
+                          if row['messages']:
+                              by={}
+                              for d in row['messages']:
+                                  key=d.get('ruleId') or 'parse'
+                                  by[key]=by.get(key,0)+1
+                              print('LINT_FILE',rel,json.dumps(by,sort_keys=True))
+                              for d in row['messages'][:3]:
+                                  print('LINT_COORD',rel,d.get('line'),d.get('column'),d.get('ruleId') or 'parse')
+                  except Exception: print('LINT_DIAGNOSTICS_UNAVAILABLE')
+              else:
+                  for m in re.findall(r'((?:src|scripts|tests|t2-site-module)/[A-Za-z0-9_./-]+)\((\d+),(\d+)\): error (TS\d+)',s)[:80]:
+                      print('TYPE_COORD',*m)
+                  codes=sorted(set(re.findall(r'\b(?:D06|IWXA|T3|T2)_[A-Z0-9_]{5,100}\b',s)))
+                  for value in codes[:35]: print('FAILURE_CODE',value)
+                  for m in sorted(set(re.findall(r'((?:src|scripts|tests|t2-site-module)/[A-Za-z0-9_./-]+\.(?:mjs|ts|tsx)):(\d+):(\d+)',s)))[:30]:
+                      print('FAILURE_COORD',*m)
+          PY
+            return "$code"
+          }
+          SH
+      - name: One complete source qualification
+        shell: bash
+        working-directory: private-site
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/d06-stage.sh"
+          hard=0
+          quality=0
+          run_stage TYPE npm run --silent check:type || hard=1
+          run_stage LINT npm run --silent check:lint -- --format json || quality=1
+          for gate in package playwright-cli registry schemas session-docs contracts adapter-boundary service-save-api e2e-antipatterns design-system visual-contract; do
+            run_stage "CHECK_$(echo "$gate" | tr '[:lower:]-' '[:upper:]_')" npm run --silent "check:$gate" || quality=1
+          done
+          run_stage OWNER_PROJECTION node scripts/d06-assistant-skills.mjs import "$GITHUB_WORKSPACE/private-domain" "$DOMAIN" || hard=1
+          run_stage SKILLS npm run --silent t3:skills:check || hard=1
+          run_stage UNIT npm run --silent test:unit || hard=1
+          run_stage NATIVE npm run --silent test:native || hard=1
+          echo "D06_SOURCE_QUALITY=$quality" >> "$GITHUB_ENV"
+          echo "D06_SOURCE_HARD=$hard" >> "$GITHUB_ENV"
+          test "$hard" -eq 0
+          test -z "$(git status --porcelain --untracked-files=normal)"
+      - name: Build one released T3 Host and integrated static site
+        shell: bash
+        working-directory: private-site
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/d06-stage.sh"
+          run_stage BROWSER_INSTALL npm run --silent setup:browser
+          run_stage RELEASE npm run --silent t3:verify-platform -- "$RUNNER_TEMP/d06-platform.zip"
+          run_stage HOST npm run --silent t3:prepare-host -- "$GITHUB_WORKSPACE/public-core/packages/t3-core" "$RUNNER_TEMP/d06-host" "$RUNNER_TEMP/d06-platform.zip" "$GITHUB_WORKSPACE/private-assistant" https://127.0.0.1:8443
+          run_stage DIST npm run --silent build:t3:local -- "$RUNNER_TEMP/d06-host" "$RUNNER_TEMP/d06-platform.zip"
+          test -f dist/workspace/index.html
+          test -f dist/t3-offline-manifest.json
+      - name: Original assistant and independent offline photo lifecycle
+        shell: bash
+        working-directory: private-site
+        env:
+          IWXA_T3_ORIGINAL_CORE: ${{ github.workspace }}/public-core/packages/t3-core
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/d06-stage.sh"
+          failed=0
+          run_stage PUBLIC_ASSISTANT node --experimental-strip-types tests/t3/verify-public-assistant.mjs || failed=1
+          run_stage OFFLINE_EXCHANGE node --experimental-strip-types tests/t3/verify-native-offline.mjs --offline-exchange || failed=1
+          if [ "$D06_SOURCE_QUALITY" -ne 0 ]; then failed=1; fi
+          test "$failed" -eq 0
+          echo D06_Q_EXACT_SITE_QUALIFICATION=PASS
+      - name: Remove private source and all generated private bytes
+        if: always()
+        shell: bash
+        run: rm -rf private-site private-domain private-assistant public-core "$RUNNER_TEMP/d06-host" "$RUNNER_TEMP"/d06-*.log "$RUNNER_TEMP/d06-stage.sh" "$RUNNER_TEMP/d06-platform.zip"
