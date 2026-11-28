@@ -1,0 +1,11 @@
+{
+  "workflow": "agent067-workspace-t3-04-integration",
+  "prepared": "9fa809d602f24e668c1dee024da58df88896735c",
+  "profile": "t3-04-workflow-source-convergence",
+  "pins": {
+    "professionalAgent": "71d96b74d4f8b445001de82bbe1da40310a5931f",
+    "workspaceKnowledge": "adcfe2635b4e6f039c04f5ecefc9bad2dd925200",
+    "stableT3": "55bce290ae6ae46504ce3952112d9ec80792b2a3"
+  },
+  "reason": "Verify the published T3 0.4.0 bytes and targeted merged Workspace Workflow, original Agent program Task and model-share contracts without repeating hardware qualification"
+}
