@@ -316,11 +316,28 @@ function Prepare-AtlasDraft($process,[string]$title,[string]$expectedPerson){
  Stage 'CENTER_ATLAS_DRAFT_REOPEN_EMPLOYEE'
  $null=Open-ExactEmployee $process $expectedPerson
  Stage 'CENTER_ATLAS_DRAFT_SIGNED_TEXT'
- Select-ExactOption $process 'Подготовить из черновика этой рабочей области' $title
- $text=Read-Edit $process 'Текст поручения'
+ # A long native WebView2 option need not be exposed as an on-screen
+ # SelectionItem in the host's UIA subtree. Reuse the proven closed-select
+ # keyboard route only for this single, independently verified fixture row.
+ $workspaceDrafts=@($saved.organizations|Where-Object {$_.id -ceq $receipt.organizationId}|
+  ForEach-Object {$_.assignments}|Where-Object {$_.workspaceId -ceq $workspace.id})
+ Need ($workspaceDrafts.Count -eq 1 -and $workspaceDrafts[0].id -ceq $draftRow.id) 'EMPLOYEE_LICENSED_ATLAS_DRAFT_SELECTION_AMBIGUOUS'
+ Select-ComboIndex $process 'Подготовить из черновика этой рабочей области' 1
+ # A positional keyboard action is not proof of selection. Observe the
+ # original controlled text after React commits; never sign on a guess.
  $footer='Ссылка на проект Atlas: '+$ref.projectId+' @ '+$ref.revision+', работа '+$ref.workId
- Need ($text.Contains($title) -and $text.Contains('Черновик Center: '+$draftRow.id+', редакция '+$draftRow.editNumber+'.') -and
-  $text.TrimEnd().EndsWith($footer,[StringComparison]::Ordinal)) 'EMPLOYEE_LICENSED_ATLAS_SIGNED_DRAFT_TEXT_MISMATCH'
+ $textConfirmed=$false
+ for($i=0;$i -lt 80;$i++){
+  try{
+   $text=Read-Edit $process 'Текст поручения'
+   if($text.Contains($title) -and $text.Contains('Черновик Center: '+$draftRow.id+', редакция '+$draftRow.editNumber+'.') -and
+     $text.TrimEnd().EndsWith($footer,[StringComparison]::Ordinal)){
+    $textConfirmed=$true;break
+   }
+  }catch{}
+  Start-Sleep -Milliseconds 200
+ }
+ Need $textConfirmed 'EMPLOYEE_LICENSED_ATLAS_SIGNED_DRAFT_TEXT_MISMATCH'
  $consent=Control $process 'Подтверждаю, что этот черновик предназначен выбранному подписанному сотруднику' 'CheckBox'
  $toggle=$consent.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
  Need ($consent.Current.IsEnabled -and $toggle.Current.ToggleState -eq [System.Windows.Automation.ToggleState]::Off) 'EMPLOYEE_LICENSED_ATLAS_DRAFT_CONSENT_NOT_FRESH'
