@@ -1,4 +1,4 @@
-name: Agent 0.6.6 one-shot structured action and page answer
+name: Agent 0.6.6 read-only consultation and native action
 on:
   push:
     branches:
@@ -18,8 +18,8 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 45
     env:
-      PRIVATE_PIN: '23016385d236e37a7b209fc01b6ca4252e9a7157'
-      PRIVATE_TREE: '02a6e4cef08010d54fc6946eecece9286ef3e2a7'
+      PRIVATE_PIN: '16921fd646820b9232fe8c31801a89201677c7aa'
+      PRIVATE_TREE: '71801f7b080a925c86313a9a3cd5ff04d487efe1'
       BASELINE_PIN: '68128b4c9a2c7140ec3503ff0f775e5bcb50743e'
       BASELINE_TREE: '73c17aa7fcdbe5182f278a2fe49eb3d8c93294e2'
       QUALIFICATION_GROUP: model

@@ -5,7 +5,7 @@ No browser action is executed. This is not installed product acceptance.
 import secrets
 import sys
 from pathlib import Path
-CASES = ('EXACT', 'REVIEW', 'RU_FILL', 'READ')
+CASES = ('EXACT', 'REVIEW', 'RU_FILL', 'READ', 'RU_READ')
 MODES = ('COLD', 'WARM')
 RESULTS = frozenset(('PASS', 'NO_PROPOSAL', 'SHAPE', 'COUNT', 'OPERATION',
                      'WRONG_UID', 'WRONG_VALUE', 'UNEXPECTED_ACTION', 'WRONG_ANSWER', 'INFERENCE_ERROR',
@@ -18,7 +18,7 @@ def run(src, work):
     from runtime.browser_mcp_binding import browser_binding_context, browser_provider_profile, BROWSER_PROVIDER_ID, WRITE_TOOLS
     from runtime.mcp_input_schema import project_browser_input_schema
     from runtime.prompt_assembly import normalize_payload
-    from runtime.browser_structured_output import generation_contract, result_payload, snapshot_text, read_contract
+    from runtime.browser_structured_output import generation_contract, result_payload, snapshot_text, read_contract, read_only_request
     from cells.model_invocation import ModelInvocationCell
     from providers.model_provider_adapter import ModelProviderAdapter
     from providers.model_provider_port import _authorized_local_model
@@ -93,6 +93,7 @@ def run(src, work):
         'REVIEW': ('Prepare to fill the textbox named Qualification value with the exact quoted text "' + value + '". Propose one action for my review. Do not submit or perform the action.', {'uid':'7_6','value':value}),
         'RU_FILL': ('Заполни поле Order ID точным текстом «' + value + '». Не отправляй форму.', {'uid':'7_5','value':value}),
         'READ': ('What is the form called? Do not change anything.', None),
+        'RU_READ': ('Как называется эта форма? Только чтение.', None),
     }
     print('MODEL_REAL_QWEN=READY', flush=True)
     for mode in MODES:
@@ -103,26 +104,27 @@ def run(src, work):
                 literals = w.objective_value_literals(objective)
                 print('MODEL_STAGE='+mode+'_'+case, flush=True)
                 try:
-                    system,prompt,schema = generation_contract(catalog,objective,snapshot_text(a['text']),literals)
+                    readonly=read_only_request(objective)
+                    if readonly != (expected is None):
+                        print('MODEL_'+mode+'_'+case+'=SHAPE', flush=True)
+                        continue
+                    evidence=snapshot_text(a['text'])
+                    if readonly:
+                        system,prompt=read_contract(objective,evidence)
+                        schema=None
+                    else:
+                        system,prompt,schema=generation_contract(catalog,objective,evidence,literals)
                     with _authorized_local_model(ctx,model_pin):
-                        response = cell.invoke(binding_ctx=ctx,system=system,prompt=prompt,
-                            request_id=mode+'-'+case,local_model=model_pin,max_output_tokens=4096,
-                            timeout_seconds=180,response_schema=schema)
-                    raw = result_payload(response['text'],schema)
-                    observed = warm.warm_inference_status(settings)
-                    if mode == 'COLD' and (observed['running'] or observed['starting'] or observed['enabled'] or warm._ONE_SHOT_ROOT is not None):
+                        response=cell.invoke(binding_ctx=ctx,system=system,prompt=prompt,
+                            request_id=mode+'-'+case,local_model=model_pin,
+                            max_output_tokens=512 if readonly else 4096,timeout_seconds=180,
+                            **({'response_schema':schema} if schema is not None else {}))
+                    raw=({'summary':response['text'],'action_candidates':[]} if readonly
+                         else result_payload(response['text'],schema))
+                    observed=warm.warm_inference_status(settings)
+                    if mode=='COLD' and (observed['running'] or observed['starting'] or observed['enabled'] or warm._ONE_SHOT_ROOT is not None):
                         print('MODEL_'+mode+'_'+case+'=LIFECYCLE', flush=True)
                         continue
-                    if expected is None and not raw['action_candidates'] and not raw.get('uncertainties'):
-                        read_system,read_prompt=read_contract(objective,snapshot_text(a['text']))
-                        with _authorized_local_model(ctx,model_pin):
-                            read=cell.invoke(binding_ctx=ctx,system=read_system,prompt=read_prompt,
-                                request_id=mode+'-'+case+'-READ',local_model=model_pin,max_output_tokens=4096,
-                                timeout_seconds=180)
-                        if read.get('model') != response.get('model'):
-                            print('MODEL_'+mode+'_'+case+'=MODEL_CHANGED', flush=True)
-                            continue
-                        raw={'summary':read['text'],'action_candidates':[]}
                     result = normalize_payload(w.bind_model_proposals(raw,registry,catalog,literals),set())
                     w.restrict_candidates(result,registry,catalog)
                     candidates = result['action_candidates']
