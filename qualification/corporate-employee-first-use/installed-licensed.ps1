@@ -180,12 +180,9 @@ function Read-AtlasWorkRef{
    [pscustomobject]@{projectId=[string]$project.id;workId=[string]$works[0].id;revision=[string]$head.revision;generation=[string]$head.generation}
   }
  })
- # PowerShell's automatic $Matches is overwritten by scalar -cmatch.
- # Retain the original typed WorkRef, not the matched revision string.
- Need ($workRefs.Count -eq 1 -and [regex]::IsMatch([string]$workRefs[0].revision,'^(0|[1-9][0-9]*)
- return $workRefs[0]
-}
-)) 'EMPLOYEE_LICENSED_ATLAS_SOURCE_REQUIRED'
+ # PowerShell automatic $Matches is overwritten by scalar -cmatch.
+ # Retain the typed original WorkRef, not its matched revision string.
+ Need ($workRefs.Count -eq 1 -and [regex]::IsMatch([string]$workRefs[0].revision,'^(0|[1-9][0-9]*)$')) 'EMPLOYEE_LICENSED_ATLAS_SOURCE_REQUIRED'
  return $workRefs[0]
 }
 function Read-ComboChoice($control){
