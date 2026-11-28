@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 from urllib.request import Request, urlopen
 
@@ -24,6 +25,12 @@ JOBS = {
     'qualify / desktop': (141073013403, 'success'),
     'qualify / upgrade': (141073013435, 'failure'),
     'delivery / qualified owner package': (141082500165, 'skipped'),
+}
+
+WITNESS_CHANGES = {
+    b'tests/test_setup_core_browser_installed.py': ('82137f0317ea716af85e30aed65de8def42b5098','a539f9d6fdbbe769a20124c240c6843666ddcaf3'),
+    b'tools/qualify_setup_core_browser_gui.ps1': ('4490bb7a4ad80233e64d946cb8692dd467a4d89f','ff4195f0b5d0d12683c3f034071d598279e52a6f'),
+    b'tools/qualify_setup_core_browser_installed.py': ('dec7b867ab6e0c6d0542772b18e88ffece394714','db8ba0eeb9ee521a6a1f3cfed0709667b97a3462'),
 }
 
 
@@ -80,6 +87,34 @@ def prior_from_api(token):
         require(len(data) <= 4_000_000)
         return json.loads(data)
     verify_prior(fetch(''),fetch('/attempts/'+str(PRIOR_ATTEMPT)+'/jobs?per_page=100'),fetch('/artifacts?per_page=100'))
+
+
+def tree_entries(raw):
+    require(isinstance(raw,bytes) and raw.endswith(b'\0'))
+    rows = {}
+    for line in raw[:-1].split(b'\0'):
+        ident,path = line.split(b'\t',1)
+        require(bool(path) and path not in rows)
+        rows[path] = ident
+    return rows
+
+
+def verify_witness_trees(before, after, parents):
+    require(parents == [CANDIDATE_PIN])
+    require(len(before) == len(after) == 3364 and set(before) == set(after))
+    changed = {p for p in before if before[p] != after[p]}
+    require(changed == set(WITNESS_CHANGES))
+    for path,(old,new) in WITNESS_CHANGES.items():
+        require(before[path] == ('100644 blob '+old).encode('ascii') and after[path] == ('100644 blob '+new).encode('ascii'))
+
+
+def verify_witness_checkouts(candidate, witness):
+    def git(q,*args):
+        return subprocess.check_output(['git',*args],cwd=q.src,env=q.env,stderr=subprocess.DEVNULL,timeout=90)
+    before = tree_entries(git(candidate,'ls-tree','-r','-z','HEAD'))
+    after = tree_entries(git(witness,'ls-tree','-r','-z','HEAD'))
+    parents = [line[7:].decode('ascii') for line in git(witness,'cat-file','-p','HEAD').split(b'\n\n',1)[0].splitlines() if line.startswith(b'parent ')]
+    verify_witness_trees(before,after,parents)
 
 
 def verify_delivery(folder):

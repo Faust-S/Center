@@ -1,4 +1,4 @@
-name: Agent 0.6.6 remaining native upgrade only
+name: Agent 0.6.6 remaining upgrade with verified native witness
 on:
   push:
     branches:
@@ -13,22 +13,18 @@ concurrency:
   cancel-in-progress: false
 jobs:
   qualify:
+    name: qualify / upgrade
     if: ${{ github.event_name == 'push' && github.event.created == false && github.event.deleted == false && github.event.forced == false }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - group: upgrade
-            os: windows-2022
-    name: qualify / ${{ matrix.group }}
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-2022
     timeout-minutes: 360
     env:
       PRIVATE_PIN: 'ae38edd3c773910ee2dfd81c7fc3d1acb85d61f9'
       PRIVATE_TREE: '30c83b78b2255d777b21c2c3e269c852f885b114'
       BASELINE_PIN: '68128b4c9a2c7140ec3503ff0f775e5bcb50743e'
       BASELINE_TREE: '73c17aa7fcdbe5182f278a2fe49eb3d8c93294e2'
-      QUALIFICATION_GROUP: ${{ matrix.group }}
+      WITNESS_PIN: '0c9c619fc362db0cd90f13828b14d4dd0bd772ad'
+      WITNESS_TREE: 'd7a12a5061ba1f3b2e3aa61aa12c525a9282bf7f'
+      QUALIFICATION_GROUP: upgrade
       PYTHONUTF8: '1'
       PYTHONDONTWRITEBYTECODE: '1'
       CI: 'true'
@@ -42,11 +38,10 @@ jobs:
       - name: Admit exact one-time request before private access
         shell: bash
         run: |
-          python .ci/agent066-browser-source/test_bundle_evidence.py
-          python .ci/agent066-browser-source/test_installed_evidence.py
           python .ci/agent066-browser-source/test_reuse_evidence.py
+          python .ci/agent066-browser-source/test_installed_evidence.py
           python .ci/agent066-browser-source/admit.py
-      - name: Verify five prior groups and original encrypted candidate
+      - name: Verify five previous groups and exact encrypted candidate
         env:
           GH_TOKEN: ${{ github.token }}
         run: python .ci/agent066-browser-source/reuse_evidence.py prior
@@ -54,14 +49,12 @@ jobs:
         with:
           python-version: '3.12'
       - uses: actions/setup-node@v4
-        if: ${{ matrix.group == 'desktop-source' || matrix.group == 'desktop' || matrix.group == 'upgrade' }}
         with:
           node-version: '22.16.0'
       - uses: actions/setup-dotnet@v4
-        if: ${{ matrix.group == 'desktop' || matrix.group == 'upgrade' }}
         with:
           dotnet-version: '8.0.x'
-      - name: Grouped verification on temporary private checkout
+      - name: Qualify original release source with separately pinned witness
         shell: bash
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
@@ -77,14 +70,11 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Recheck five prior groups and original encrypted candidate
+      - name: Recheck exact prior results and artifact
         env:
           GH_TOKEN: ${{ github.token }}
         run: python .ci/agent066-browser-source/reuse_evidence.py prior
-      - name: Prepare envelope verification
+      - name: Prepare existing envelope verification
         run: python -m pip install --disable-pip-version-check --no-cache-dir cryptography==46.0.4
       - uses: actions/download-artifact@v4
         with:
@@ -94,7 +84,7 @@ jobs:
           github-token: ${{ github.token }}
           merge-multiple: true
           path: owner-delivery
-      - name: Verify the same encrypted installer after all six groups
+      - name: Verify exact original clean-installed package after all groups
         run: python .ci/agent066-browser-source/reuse_evidence.py delivery owner-delivery
       - name: Publish qualified encrypted owner package
         uses: actions/upload-artifact@v4

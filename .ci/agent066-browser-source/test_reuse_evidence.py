@@ -45,6 +45,21 @@ class Evidence(unittest.TestCase):
                 row[path[-1]]=bad
                 with self.assertRaises(ValueError):e.verify_prior(*args)
 
+    def test_exact_witness_tree(self):
+        before = {('private/file-'+str(i)).encode():b'100644 blob '+b'a'*40 for i in range(3361)}
+        after = before.copy()
+        for name,(old,new) in e.WITNESS_CHANGES.items():
+            before[name]=('100644 blob '+old).encode();after[name]=('100644 blob '+new).encode()
+        e.verify_witness_trees(before,after,[admit.CANDIDATE_PIN])
+        for b,a,parents in ((before,{**after,b'private/file-1':b'100644 blob '+b'b'*40},[admit.CANDIDATE_PIN]),
+                            (before,{**after,b'extra':b'100644 blob '+b'a'*40},[admit.CANDIDATE_PIN]),
+                            (before,before,[admit.CANDIDATE_PIN]),(before,after,['0'*40])):
+            with self.assertRaises(ValueError):e.verify_witness_trees(b,a,parents)
+        path=next(iter(e.WITNESS_CHANGES))
+        with self.assertRaises(ValueError):e.verify_witness_trees(before,{**after,path:after[path].replace(b'100644',b'100755')},[admit.CANDIDATE_PIN])
+        self.assertEqual(e.tree_entries(b'100644 blob '+b'a'*40+b'\tpath\0'),{b'path':b'100644 blob '+b'a'*40})
+        with self.assertRaises(ValueError):e.tree_entries(b'100644 blob '+b'a'*40+b'\tpath\0'+b'100644 blob '+b'a'*40+b'\tpath\0')
+
     def test_delivery_reuses_exact_hashes(self):
         header = struct.Struct('>8s40s40sQ32s12s384s')
         name = 'fixture.iwxae'
@@ -66,7 +81,7 @@ class Evidence(unittest.TestCase):
         ref=admit.PREFIX+b
         env={'GITHUB_REPOSITORY':'Faust-S/Center','GITHUB_EVENT_NAME':'push','GITHUB_REF':ref,'GITHUB_SHA':a,
              'PRIVATE_PIN':admit.CANDIDATE_PIN,'PRIVATE_TREE':admit.CANDIDATE_TREE,'BASELINE_PIN':admit.BASELINE_PIN,'BASELINE_TREE':admit.BASELINE_TREE,
-             'QUALIFICATION_GROUP':'upgrade'}
+             'WITNESS_PIN':admit.WITNESS_PIN,'WITNESS_TREE':admit.WITNESS_TREE,'QUALIFICATION_GROUP':'upgrade'}
         event={'created':False,'deleted':False,'forced':False,'ref':ref,'before':b,'after':a}
         prepared=admit.expected_request()
         request={**prepared,'workflow':admit.WORKFLOW,'prepared_sha':b}
@@ -75,11 +90,11 @@ class Evidence(unittest.TestCase):
         def read(path):return prepared if path==admit.PREPARED else request
         with patch.object(admit,'git',git),patch.object(admit,'read_json',read):
             self.assertEqual(admit.admit(env,event),a)
-            for key in ('PRIVATE_PIN','PRIVATE_TREE','BASELINE_PIN','BASELINE_TREE','QUALIFICATION_GROUP','GITHUB_REF'):
+            for key in ('PRIVATE_PIN','PRIVATE_TREE','BASELINE_PIN','BASELINE_TREE','WITNESS_PIN','WITNESS_TREE','QUALIFICATION_GROUP','GITHUB_REF'):
                 with self.assertRaises(ValueError):admit.admit({**env,key:'wrong'},event)
             for key in ('created','deleted','forced'):
                 with self.assertRaises(ValueError):admit.admit(env,{**event,key:True})
-            for key in ('prior_run','prior_attempt','prior_artifact','scope','installed_gui'):
+            for key in ('witness','witness_tree','prior_run','prior_attempt','prior_artifact','scope','installed_gui'):
                 val=request[key];request[key]='wrong'
                 with self.assertRaises(ValueError):admit.admit(env,event)
                 request[key]=val

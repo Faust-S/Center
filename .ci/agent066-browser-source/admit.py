@@ -9,10 +9,12 @@ CANDIDATE_PIN = 'ae38edd3c773910ee2dfd81c7fc3d1acb85d61f9'
 CANDIDATE_TREE = '30c83b78b2255d777b21c2c3e269c852f885b114'
 BASELINE_PIN = '68128b4c9a2c7140ec3503ff0f775e5bcb50743e'
 BASELINE_TREE = '73c17aa7fcdbe5182f278a2fe49eb3d8c93294e2'
+WITNESS_PIN = '0c9c619fc362db0cd90f13828b14d4dd0bd772ad'
+WITNESS_TREE = 'd7a12a5061ba1f3b2e3aa61aa12c525a9282bf7f'
 PRIOR_RUN = 46175463759
 PRIOR_ATTEMPT = 1
 PRIOR_ARTIFACT = 15275798390
-SCOPE = 'B066_REMAINING_UPGRADE'
+SCOPE = 'B066_WITNESS_ONLY_UPGRADE'
 GROUPS = ('upgrade',)
 
 WORKFLOW = 'agent066-browser-source'
@@ -46,6 +48,7 @@ def read_json(path):
 def expected_request():
     return {'candidate':CANDIDATE_PIN,'tree':CANDIDATE_TREE,
             'baseline':BASELINE_PIN,'baseline_tree':BASELINE_TREE,
+            'witness':WITNESS_PIN,'witness_tree':WITNESS_TREE,
             'prior_run':PRIOR_RUN,'prior_attempt':PRIOR_ATTEMPT,'prior_artifact':PRIOR_ARTIFACT,
             'scope':SCOPE,'installed_gui':'REQUIRED'}
 
@@ -66,7 +69,8 @@ def admit(env, event):
     require(expected == expected_request())
     require(expected['candidate'] == env.get('PRIVATE_PIN') and expected['tree'] == env.get('PRIVATE_TREE'))
     require(expected['baseline'] == env.get('BASELINE_PIN') and expected['baseline_tree'] == env.get('BASELINE_TREE'))
-    require(all(SHA.fullmatch(expected[k]) for k in ('candidate','tree','baseline','baseline_tree')))
+    require(expected['witness'] == env.get('WITNESS_PIN') and expected['witness_tree'] == env.get('WITNESS_TREE'))
+    require(all(SHA.fullmatch(expected[k]) for k in ('candidate','tree','baseline','baseline_tree','witness','witness_tree')))
     require(read_json(REQUEST) == {**expected,'workflow':WORKFLOW,'prepared_sha':parent})
     require(env.get('QUALIFICATION_GROUP') in GROUPS)
     return head
