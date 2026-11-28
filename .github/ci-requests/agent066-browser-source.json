@@ -1,0 +1,10 @@
+{
+  "candidate": "ae38edd3c773910ee2dfd81c7fc3d1acb85d61f9",
+  "tree": "30c83b78b2255d777b21c2c3e269c852f885b114",
+  "baseline": "68128b4c9a2c7140ec3503ff0f775e5bcb50743e",
+  "baseline_tree": "73c17aa7fcdbe5182f278a2fe49eb3d8c93294e2",
+  "scope": "B066_FULL_NATIVE_QUALIFICATION",
+  "installed_gui": "REQUIRED",
+  "workflow": "agent066-browser-source",
+  "prepared_sha": "92f0607caed01173fea34db24c2b1d37bb07496a"
+}
