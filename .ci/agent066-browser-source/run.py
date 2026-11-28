@@ -5,7 +5,7 @@ import sys
 import tempfile
 
 from admit import CANDIDATE_PIN, CANDIDATE_TREE, SCOPE, GROUPS
-from model_probe import RESULTS
+from native_tools import RESULTS, CASES, MODES
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'agent065-modeling'))
 from qualify import Qualification, cleanup_private, status
 
@@ -23,17 +23,20 @@ def main():
         q = Qualification(root)
         if q.checkout(token, CANDIDATE_PIN, CANDIDATE_TREE):
             token = ''
-            code, data = q.run('B066_MODEL_PROBE', [sys.executable, Path(__file__).with_name('model_probe.py'), q.src, root/'experiment'],
+            code, data = q.run('B066_MODEL_PROBE', [sys.executable, Path(__file__).with_name('native_probe.py'), q.src, root/'experiment'],
                                report=False, timeout=1800)
             allowed = {'MODEL_CATALOG=PASS', 'MODEL_REAL_QWEN=READY', 'MODEL_DIAGNOSTIC_COMPLETE=PASS', 'MODEL_DIAGNOSTIC_COMPLETE=FAIL'}
-            allowed.update('MODEL_STAGE='+s for s in ('ORIGINAL_MCP_CATALOG','PINNED_MODEL','CURRENT'))
-            allowed.update('MODEL_'+name+'='+result for name in ('CURRENT',) for result in RESULTS)
+            names = tuple(mode+'_'+case for mode in MODES for case in CASES)
+            allowed.update('MODEL_STAGE='+s for s in ('ORIGINAL_MCP_CATALOG','PINNED_MODEL',*names))
+            allowed.update('MODEL_'+name+'='+result for name in names for result in RESULTS)
             rows = [line for line in data.splitlines() if line in allowed]
             for line in rows:
                 print(line, flush=True)
             complete = (code == 0 and rows[-1:] == ['MODEL_DIAGNOSTIC_COMPLETE=PASS']
                         and rows.count('MODEL_CATALOG=PASS') == 1 and rows.count('MODEL_REAL_QWEN=READY') == 1
-                        and all(sum(line.startswith('MODEL_'+name+'=') for line in rows)==1 for name in ('CURRENT',)))
+                        and all(sum(line.startswith('MODEL_'+name+'=') for line in rows)==1 for name in names))
+            for mode in MODES:
+                status('MODEL_'+mode, 'PASS' if complete and all('MODEL_'+mode+'_'+case+'=PASS' in rows for case in CASES) else 'FAIL')
     except Exception:
         status('MODEL_INTERNAL', 'FAIL')
     finally:

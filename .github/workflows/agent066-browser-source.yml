@@ -1,4 +1,4 @@
-name: Agent 0.6.6 original MCP fill proposal verification
+name: Agent 0.6.6 stock llama.cpp tool calling and schema comparison
 on:
   push:
     branches:
@@ -42,7 +42,7 @@ jobs:
       - name: Install source experiment dependencies
         shell: bash
         run: python -m pip install --disable-pip-version-check jsonschema==4.26.0 pytest==9.0.2
-      - name: Verify original UID proposal with real Qwen
+      - name: Compare native tools and JSON schema with one real Qwen
         shell: bash
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
