@@ -2606,6 +2606,25 @@ mod tests{
             "enrollmentId":"enrollment:one"}),"d3EmployeeRead").is_ok());
         assert!(check_bound_request(&json!({"employeePersonId":"person:worker",
             "enrollmentId":"enrollment:one"}),"d3EmployeeExportInvite").is_ok());
+        let management=json!({"employeePersonId":"person:worker","enrollmentId":"enrollment:one",
+            "groups":["review"],"ttlSeconds":900,"expectedRegistryDigest":"a".repeat(64),"confirmed":true});
+        assert!(check_bound_request(&management,"d3EmployeeManagementRightsIssue").is_ok());
+        let mut invalid=management.clone();
+        invalid["groups"]=json!(["review","review"]);
+        assert!(check_bound_request(&invalid,"d3EmployeeManagementRightsIssue").is_err());
+        invalid["groups"]=json!(["access"]);
+        assert!(check_bound_request(&invalid,"d3EmployeeManagementRightsIssue").is_err());
+        invalid=management.clone();invalid["confirmed"]=json!(false);
+        assert!(check_bound_request(&invalid,"d3EmployeeManagementRightsIssue").is_err());
+        let management_export=json!({"employeePersonId":"person:worker","enrollmentId":"enrollment:one",
+            "includeManagementRights":true,"expectedManagementRegistryDigest":"a".repeat(64)});
+        assert!(check_bound_request(&management_export,"d3EmployeeExportInvite").is_ok());
+        let mut bad_export=management_export.clone();
+        bad_export["includeManagementRights"]=json!(false);
+        assert!(check_bound_request(&bad_export,"d3EmployeeExportInvite").is_err());
+        bad_export=management_export.clone();
+        bad_export.as_object_mut().unwrap().remove("expectedManagementRegistryDigest");
+        assert!(check_bound_request(&bad_export,"d3EmployeeExportInvite").is_err());
         assert!(check_bound_request(&json!({"employeePersonId":"person:worker",
             "enrollmentId":"enrollment:one","confirmed":true}),
             "d3EmployeeWorkspaceGrantIssue").is_ok());

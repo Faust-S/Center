@@ -53,7 +53,7 @@ export default function CorporateTeamReadback({organizationId,invoke,sourceGener
    return()=>{request.current++;managementBusy.current=false};
  },[organizationId,sourceGeneration]);
  const read=async(employeeOffset=0)=>{
-   if(!invoke||phase==='READING'||grantPhase==='READING')return;
+   if(!invoke||phase==='READING'||grantPhase==='READING'||managementBusy.current)return;
    const seq=++request.current,expected=employeeOffset?observation:null;
    if(employeeOffset&&!expected)return;
    const current=()=>seq===request.current&&active.current.organizationId===organizationId&&active.current.sourceGeneration===sourceGeneration;
