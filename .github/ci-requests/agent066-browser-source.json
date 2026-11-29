@@ -1,0 +1,15 @@
+{
+  "candidate": "ae38edd3c773910ee2dfd81c7fc3d1acb85d61f9",
+  "tree": "30c83b78b2255d777b21c2c3e269c852f885b114",
+  "baseline": "68128b4c9a2c7140ec3503ff0f775e5bcb50743e",
+  "baseline_tree": "73c17aa7fcdbe5182f278a2fe49eb3d8c93294e2",
+  "scope": "B066_WITNESS_ONLY_UPGRADE",
+  "installed_gui": "REQUIRED",
+  "prior_run": 46175463759,
+  "prior_attempt": 1,
+  "prior_artifact": 15275798390,
+  "witness": "47c1a649c69b1905c2db1a3ba949fd9939120241",
+  "witness_tree": "baaa1f728cbeb17e546da667602c8f7ea72727fb",
+  "workflow": "agent066-browser-source",
+  "prepared_sha": "ce0b4b84e6c3527eabcc96b8da5abf833802f9a5"
+}
