@@ -402,8 +402,8 @@ export function readOriginalManagementInvitationReceipt(receipt,args,view){
 }
 
 /** @param {any} owner @param {any} observation @param {any} view @param {string} recipientId @param {any} [prior] */
-export function prepareOriginalDelegatedTaskData(owner,observation,view,recipientId,prior=null){
- const args=currentManagementRights(owner,observation,view,Date.now());
+export function prepareOriginalDelegatedTaskData(owner,observation,view,recipientId,prior=null,now=Date.now()){
+ const args=currentManagementRights(owner,observation,view,now);
  const target=observation.view.eligibleEmployees.find(row=>row.personId===recipientId);
  check(owner.snapshot.d3EmployeeDelegatedTaskDataAvailable===true&&
    view.groupStates.issue==='SIGNED_ACTIVE'&&id(recipientId)&&recipientId!==view.employeePersonId&&

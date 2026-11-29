@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readOriginalSeatView,defaultOriginalEmployeeRosterChoice,prepareOriginalSeatCommand,readOriginalSeatChange,readOriginalSeatPolicy,readOriginalSeatCommandRecovery,seatIntentKey,readSeatIntent,saveSeatIntent,clearSeatIntent,prepareOriginalSeatDelivery,readOriginalSeatDelivery,corporateSeatRouteStage,readOriginalEmployeeRegistryReceipt,observeOriginalEmployeeRegistry,originalSeatRegistryScopeMatches,prepareOriginalTeamRead,prepareOriginalManagementRead,readOriginalManagementGrantView,prepareOriginalManagementRightsRead,readOriginalManagementRightsView,prepareOriginalManagementRightsIssue,prepareOriginalManagementInvitationExport,readOriginalManagementInvitationReceipt}
+import {readOriginalSeatView,defaultOriginalEmployeeRosterChoice,prepareOriginalSeatCommand,readOriginalSeatChange,readOriginalSeatPolicy,readOriginalSeatCommandRecovery,seatIntentKey,readSeatIntent,saveSeatIntent,clearSeatIntent,prepareOriginalSeatDelivery,readOriginalSeatDelivery,corporateSeatRouteStage,readOriginalEmployeeRegistryReceipt,observeOriginalEmployeeRegistry,originalSeatRegistryScopeMatches,prepareOriginalTeamRead,prepareOriginalManagementRead,readOriginalManagementGrantView,prepareOriginalManagementRightsRead,readOriginalManagementRightsView,prepareOriginalManagementRightsIssue,prepareOriginalManagementInvitationExport,readOriginalManagementInvitationReceipt,prepareOriginalDelegatedTaskData,readOriginalDelegatedTaskData}
  from '../runtime/cen03-corporate-seats.mjs';
 const H='a'.repeat(64),org='org:one',ws='workspace:one';
 const member={personId:'person:one',enrollmentId:'enrollment:one'};
@@ -283,4 +283,42 @@ test('management issue and invitation stay bound to the exact original readback'
  for(const bad of [{invitationDelivered:true},{managementRegistryDigest:H},{managementGrantIds:[]},{recipientId:'person:other'},{independentManagementSession:true}]){
   assert.throws(()=>readOriginalManagementInvitationReceipt({...receipt,...bad},exportArgs,next),/INVITATION_READBACK_INVALID/);
  }
+});
+
+test('delegate Task disclosure to exact independently enrolled recipient only after original readback',()=>{
+ const snapshot={product:'admin',organizationId:org,workspaceId:ws,actorId:'person:manager',contextId:'context:current',contextEpoch:7,
+  d3RecipientAvailable:true,productionActivation:false,T3_READY:false,d3EmployeeEnrollmentAvailable:true,
+  d3EmployeeManagementGrantReadbackAvailable:true,d3EmployeeManagementRightsAvailable:true,d3EmployeeDelegatedTaskDataAvailable:true};
+ const owner={status:'D3_OWNER_READY',snapshot};
+ const observation={view:read(view()),actorId:snapshot.actorId,contextId:snapshot.contextId,contextEpoch:snapshot.contextEpoch};
+ const args=prepareOriginalManagementRightsRead(owner,observation,member.personId);
+ const time='2026-11-29T12:00:00.000Z',until='2026-11-30T12:00:00.000Z',now=Date.parse(time);
+ const grant={grantId:'grant:assign:one',roleId:'assigner',rightClass:'ACTION',actions:['task.assign'],resources:[ws],
+  purposes:['assignment'],expiresAt:until,remainingDepth:0,recordState:'SIGNED_ACTIVE'};
+ const rights={schema:'IWXA_T3_ORIGINAL_MANAGEMENT_GRANT_SET_VIEW/1',...args.binding,...args.input,
+  credentialKeyId:'key:employee',membershipRoleId:'worker',registryDigest:H,statusSequence:7,
+  observedAt:time,statusValidUntil:until,total:1,unverifiedCount:0,truncated:false,grants:[grant],
+  groupStates:{observe:'NOT_ISSUED',issue:'SIGNED_ACTIVE',review:'NOT_ISSUED',apply:'POLICY_UNAVAILABLE'},
+  managementGrantIds:[grant.grantId],maxTtlSeconds:3600,
+  originalReadback:true,authorizationEstablished:false,independentManagementSession:false,grantIssued:false,productionActivation:false};
+ const readArgs=prepareOriginalDelegatedTaskData(owner,observation,rights,row.personId,null,now);
+ assert.equal(readArgs.operation,'d3EmployeeDelegatedTaskGrantReadback');
+ assert.deepEqual(readArgs.input,{assignerPersonId:member.personId,assignerEnrollmentId:member.enrollmentId,
+  employeePersonId:row.personId,enrollmentId:row.enrollmentId});
+ for(const recipient of [member.personId,'person:foreign','person:manager'])assert.throws(
+  ()=>prepareOriginalDelegatedTaskData(owner,observation,rights,recipient,null,now),/SCOPE_INVALID/);
+ const receipt={schema:'IWXA_T3_DELEGATED_TASK_DATA_VIEW/1',organizationId:org,workspaceId:ws,...readArgs.input,
+  registryDigest:H,statusSequence:7,recordState:'NOT_ISSUED',assignmentGrantId:grant.grantId,
+  grantId:null,expiresAt:null,originalReadback:true,taskSigned:false,taskDelivered:false};
+ assert.equal(readOriginalDelegatedTaskData(receipt,readArgs),receipt);
+ const issue=prepareOriginalDelegatedTaskData(owner,observation,rights,row.personId,receipt,now);
+ assert.equal(issue.input.expectedRegistryDigest,H);
+ assert.equal(issue.input.confirmed,true);
+ const issued={...receipt,recordState:'SIGNED_ACTIVE',registryDigest:'b'.repeat(64),statusSequence:8,
+  grantId:'grant:send',expiresAt:until};
+ assert.equal(readOriginalDelegatedTaskData(issued,issue),issued);
+ assert.throws(()=>readOriginalDelegatedTaskData({...issued,registryDigest:H},issue),/READBACK_INVALID/);
+ assert.throws(()=>readOriginalDelegatedTaskData({...issued,employeePersonId:'person:foreign'},issue),/READBACK_INVALID/);
+ assert.throws(()=>readOriginalDelegatedTaskData({...issued,taskDelivered:true},issue),/READBACK_INVALID/);
+ assert.throws(()=>prepareOriginalDelegatedTaskData(owner,observation,rights,row.personId,issued,now),/INTENT_INVALID/);
 });
