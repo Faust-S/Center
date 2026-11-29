@@ -10,18 +10,29 @@ const groups=[
 const states:Record<string,string>={SIGNED_ACTIVE:'Подписано',NOT_RECEIVED:'Не получено',HOLD:'Требует обновления'};
 export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}:Props){
  const [view,setView]=useState<any>(initial?.status==='D3_HOLDER_READY'?initial:null);
- const [busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [busy,setBusy]=useState(false),[error,setError]=useState(
+   initial?.status==='HOLDER_RECONNECT_REQUIRED'?'Сеанс завершён. Откройте своё корпоративное подключение снова.':'');
  const [shown,setShown]=useState(initial?.workspaceVisible===true);
  const locked=useRef(false),live=useRef(true);
  useEffect(()=>{
    live.current=true;
-   return()=>{live.current=false;};
+   let dispose:(()=>void)|undefined;
+   void import('@tauri-apps/api/event').then(({listen})=>listen('iwxa:d3-signed-workspace-closed',()=>{
+     if(live.current)setShown(false);
+   })).then(unlisten=>{if(live.current)dispose=unlisten;else unlisten();}).catch(()=>{});
+   return()=>{live.current=false;dispose?.();};
  },[]);
  const run=async(action:()=>Promise<void>)=>{
    if(locked.current)return;
    locked.current=true;setBusy(true);setError('');
    try{await action();}catch{
-     if(live.current)setError('Не удалось подтвердить корпоративный сеанс. Если Agent использует это подключение, завершите его сеанс и повторите вход. При истёкших правах получите обновлённое приглашение.');
+     // Native errors can close the original host. Never continue displaying
+     // the previous rights as if the holder were still connected.
+     await invoke('center_management_holder_close').catch(()=>{});
+     if(live.current){
+       setView(null);setShown(false);
+       setError('Не удалось подтвердить корпоративный сеанс. Если Agent использует это подключение, завершите его сеанс и повторите вход. При истёкших правах получите обновлённое приглашение. Если файл уже получен, откройте подключение без повторного импорта.');
+     }
    }finally{locked.current=false;if(live.current)setBusy(false);}
  };
  const accept=(value:any)=>{
@@ -79,20 +90,27 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
      {!h?<section className="card padded">
        <div className="page-heading"><div><div className="eyebrow">РАБОЧЕЕ МЕСТО РУКОВОДИТЕЛЯ</div><h1>Подключение к организации</h1></div></div>
        <p>Откройте папку своего уже подключённого корпоративного профиля. Используется ваш существующий ключ Windows, а не ключ директора или администратора.</p>
-       <p className="muted">Сначала получите и примите подписанное приглашение с управленческими правами в Personal Agent. Если профиль открыт в Agent, завершите его корпоративный сеанс, чтобы не открывать одно хранилище двумя владельцами.</p>
-       <button type="button" className="primary" data-testid="management-holder-connect" disabled={busy}
-         onClick={()=>void run(async()=>accept(await invoke('center_management_holder_open')))}>
-         {busy?'Подключаем...':'Открыть своё подключение'}</button>
+       <p className="muted">Если подключение ещё не содержит управленческих прав, получите подписанный файл приглашения. Если профиль открыт в Agent, завершите его корпоративный сеанс, чтобы не открывать одно хранилище двумя владельцами.</p>
+       <div className="actions">
+         <button type="button" className="primary" data-testid="management-holder-connect" disabled={busy}
+           onClick={()=>void run(async()=>accept(await invoke('center_management_holder_open',{receiveInvitation:false})))}>
+           {busy?'Подключаем...':'Открыть своё подключение'}</button>
+         <button type="button" className="secondary" data-testid="management-holder-receive" disabled={busy}
+           onClick={()=>void run(async()=>accept(await invoke('center_management_holder_open',{receiveInvitation:true})))}>Получить приглашение .iwxa</button>
+       </div>
      </section>:<>
        <section className="card padded" data-testid="management-holder-profile">
          <div className="section-head"><h2>{h.personName}</h2><span className="status neutral">Собственное подключение</span></div>
          <p>{h.organizationName}</p>
+         {view.invitationReceived===true&&<p role="status" className="muted">Подписанное приглашение получено и прочитано исходным владельцем.</p>}
          <p className="muted">Рабочая область: {h.workspaceId}. Личность подтверждена исходным ключом на момент чтения. Каждая операция проверяет полномочия заново.</p>
          <div className="actions">
            <button type="button" className="primary" disabled={busy||view.workspaceAvailable!==true}
              onClick={()=>void run(async()=>{await invoke('center_management_holder_workspace');setShown(true);})}>Открыть рабочую область</button>
            <button type="button" className="secondary" disabled={busy}
              onClick={()=>void run(read)}>Обновить доступ</button>
+           <button type="button" className="secondary" disabled={busy}
+             onClick={()=>void run(async()=>accept(await invoke('center_management_holder_open',{receiveInvitation:true})))}>Обновить приглашение</button>
          </div>
        </section>
        <section className="card padded">

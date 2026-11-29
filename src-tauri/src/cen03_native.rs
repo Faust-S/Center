@@ -1459,6 +1459,7 @@ fn management_holder_view(result:&Value,organization_id:&str)->Result<Value,Stri
        h["originalReadback"]!=true||h["independentHolder"]!=true||h["holderProofVerified"]!=true||
        h["authorizationEstablished"]!=false||h["productionActivation"]!=false||
        !s["originalKernelAttached"].is_boolean()||
+       !s["managementInvitationReceived"].is_boolean()||
        !h["contextEpoch"].as_u64().is_some_and(|n|n>0&&n<=9_007_199_254_740_991)||
        !["organizationId","workspaceId","personId","contextId","credentialKeyId"].iter()
            .all(|key|h[*key].as_str().is_some_and(t3::valid_identifier))||
@@ -1525,17 +1526,23 @@ fn public_management_holder_state(view:Value,visible:bool)->Value{
     let projected=public_signed_workspace_projection(view);
     json!({"status":"D3_HOLDER_READY","holder":projected["snapshot"]["managementHolder"],
         "workspaceAvailable":projected["snapshot"]["originalSignedWorkspaceAvailable"],
-        "workspaceVisible":visible,"kernelAttached":projected["snapshot"]["originalKernelAttached"]})
+        "workspaceVisible":visible,"kernelAttached":projected["snapshot"]["originalKernelAttached"],
+        "invitationReceived":projected["snapshot"]["managementInvitationReceived"]})
 }
 
 #[tauri::command]
-pub async fn center_management_holder_open(app:AppHandle)->Result<Value,String>{
+pub async fn center_management_holder_open(app:AppHandle,receive_invitation:Option<bool>)->Result<Value,String>{
     refuse_while_closing(&app)?;
     // Explicit OS selection of the EXISTING original employee root. No
     // WebView path, account password, key selection or new enrollment.
     let Some(folder)=rfd::FileDialog::new()
         .set_title("Выберите папку существующего корпоративного подключения IWXA")
         .pick_folder() else{return Ok(json!({"status":"CANCELLED"}));};
+    let invitation=if receive_invitation==Some(true){
+        let Some(file)=rfd::FileDialog::new().set_title("Получить подписанное управленческое приглашение")
+            .add_filter("IWXA", &["iwxa"]).pick_file() else{return Ok(json!({"status":"CANCELLED"}));};
+        Some(file)
+    }else{None};
     tauri::async_runtime::spawn_blocking(move||{
         refuse_while_closing(&app)?;
         let root=folder;
@@ -1558,7 +1565,7 @@ pub async fn center_management_holder_open(app:AppHandle)->Result<Value,String>{
         refuse_while_closing(&app)?;
         close_original_signed_workspace(&app)?;
         release_original_owner_in_session(&mut guard);
-        let child=t3::spawn_management_holder_d3_host(&app,&root,&org)?;
+        let child=t3::spawn_management_holder_d3_host(&app,&root,&org,invitation.as_deref())?;
         let mut owner=OriginalOwner::from_child(child,&org)?;
         owner.holder_mode=true;
         guard.owner=Some(owner);
@@ -1572,7 +1579,10 @@ pub async fn center_management_holder_state(app:AppHandle)->Result<Value,String>
         let state=app.state::<Mutex<Session>>();
         let mut guard=state.lock().map_err(|_|"CEN_D3_ORIGINAL_HOST_SESSION_UNAVAILABLE")?;
         if !guard.owner.as_ref().is_some_and(|o|o.holder_mode){return Ok(json!({"status":"NOT_SELECTED"}));}
-        let view=read_management_holder_locked(&app,&mut guard)?;
+        let view=match read_management_holder_locked(&app,&mut guard){
+            Ok(view)=>view,
+            Err(_)=>return Ok(json!({"status":"HOLDER_RECONNECT_REQUIRED"}))
+        };
         Ok(public_management_holder_state(view,guard.signed_workspace_visible&&
             app.get_webview(SIGNED_WORKSPACE_WEBVIEW).is_some()))
     }).await.map_err(|_|"CEN_D3_MANAGEMENT_HOLDER_WORKER_FAILED".to_owned())?

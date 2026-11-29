@@ -109,7 +109,9 @@ export default function App() {
     if(!nativeHost)return;
     let live=true;
     void nativeInvoke('center_management_holder_state').then(value=>{
-      if(live&&value?.status==='D3_HOLDER_READY'){setHolderInitial(value);setHolderScreen(true);}
+      if(live&&['D3_HOLDER_READY','HOLDER_RECONNECT_REQUIRED'].includes(value?.status)){
+        setHolderInitial(value);setHolderScreen(true);
+      }
     }).catch(()=>{/* Older installed bridges have no holder mode. The native owner closes invalid holder sessions. */})
       .finally(()=>{if(live)setHolderChecked(true);});
     return()=>{live=false;};
