@@ -1,0 +1,11 @@
+{
+  "candidate": "aba7287b86c32b9994f095d0403c3e77609616a6",
+  "tree": "fc8ae93ee53475fd3bccc66c8cca382ef82fa966",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M32_1_8_ANDROID_SHARE_INTENT_LIFECYCLE",
+  "reason": "QUALIFY_PRESERVED_ANDROID_INTENT_AND_FULL_NATIVE_REGRESSION",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "86e4faa8acda511d021f94102591417e9bb5c9bd"
+}
