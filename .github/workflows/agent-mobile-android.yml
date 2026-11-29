@@ -1,4 +1,4 @@
-name: IWXA mobile M26.18 installed original cold background Work
+name: IWXA mobile M30.4 original host and installed Android qualification
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     env:
-      PRIVATE_PIN: '8a8b727fb1602012abfa8a27661c8de88ded1d35'
-      PRIVATE_TREE: '06106390369568cca8dd50c2d20f1721cdce50a0'
+      PRIVATE_PIN: '5a49157e8753408f1c7e910b52d4a281836069e0'
+      PRIVATE_TREE: '4ba3982852d0ee786237c20b3fde660269f97151'
       T3_PIN: 'ff27d248d224d04d8d06142842bad9087d9ab277'
       T3_TREE: '02ce7263c3122d5f9fa1580ff9948996a4e4c9eb'
     steps:
@@ -58,7 +58,7 @@ jobs:
           command -v kotlinc
           command -v cmake
           echo PUBLIC_WHEELHOUSE=PASS
-      - name: Qualify installed original cold background Task with fixed public receipts
+      - name: Qualify exact original Core then installed Android and native sequence
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
         run: python3 .ci/agent-mobile-android/qualify-original-python.py

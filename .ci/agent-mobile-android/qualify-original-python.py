@@ -96,15 +96,27 @@ def main():
                   run(["git","rev-parse","HEAD^{tree}"]).stdout.decode().strip()==tree,"PRIVATE_PIN")
             status("PRIVATE_READ","PASS");status("SOURCE_PIN",pin)
             mobile=source/"mobile"
-            status("PRIOR_NATIVE_TASK_PASS_RUN","46134258865")
-            status("PRIOR_ORIGINAL_SCHEDULER_PASS_RUN","46134467594")
-            status("PRIOR_M26_HOST_PASS_RUN","46158095222")
-            status("PRIOR_M26_HOST_TESTS","78/78")
-            status("PRIOR_INSTALLED_TASK_PASS_RUN","46161837689")
-            status("PRIOR_PUBLIC_ANDROID_APIS_PASS_RUN","46168248841")
-            status("PRIOR_PUBLIC_OWNER_AND_WAKE_PASS_RUN","46176517490")
-            status("PRIOR_MEMORY_AND_TASK_PASS_RUN","46169507821")
-            status("PRIOR_RENDERER_PASS_RUN","46135114472")
+            # Run exact original host tests before spending time on Android.
+            # Checkout credentials are already discarded. All child output
+            # remains captured; only fixed numeric results leave the runner.
+            stage("HOST_DEPENDENCIES",[sys.executable,"-m","pip","install","--disable-pip-version-check",
+                  "-r","requirements.txt","pytest==9.0.2"],timeout=300)
+            host=run([sys.executable,"mobile/qualification/qualify-original-work-graph.py",
+                      "--source",str(source),"--revision",pin,"--tree",tree],timeout=900)
+            observations={}
+            for line in host.stdout.decode("utf-8","replace").splitlines():
+                match=re.fullmatch(r"M26_HOST_(TESTS|FAILURES|SKIPS)=([0-9]{1,5})",line)
+                if match:
+                    observations[match[1]]=int(match[2])
+                match=re.fullmatch(r"M26_HOST_(SOURCE_IDENTITY|DEPENDENCIES|ARCHIVE|IMPORTS|CATALOG|INTEGRATION)=(PASS|FAIL)",line)
+                if match:
+                    observations[match[1]]=match[2]
+            for key,value in sorted(observations.items()):
+                status("M30_HOST_"+key,value)
+            check(host.returncode==0 and observations.get("INTEGRATION")=="PASS" and
+                  observations.get("TESTS")==132 and observations.get("FAILURES")==0 and
+                  observations.get("SKIPS")==0,"M30_HOST_INTEGRATION")
+            status("M30_HOST_INTEGRATION","PASS")
             stage("BACKGROUND_WITNESS_SYNTAX",[sys.executable,"-m","py_compile",
                   "mobile/qualification/installed-background-work-route.py","mobile/scripts/prepare-original-python-qa.py"],timeout=120)
             stage("BACKGROUND_DIAGNOSTIC_REGRESSION",[sys.executable,"mobile/qualification/test_background_witness_diagnostics.py"],timeout=60)
@@ -202,9 +214,8 @@ def main():
                 status("ANDROID_EMULATOR","PASS")
                 stage("PYTHON_QA_INSTALL_APP",[adb,"install",str(apk)],timeout=180)
                 stage("PYTHON_QA_INSTALL_TEST",[adb,"install",str(testapk)],timeout=180)
-                # Product code is byte-identical to the qualified M26.11 source.
-                # Run only the outstanding native background witness.
-                status("MEMORY_AND_TASK_REGRESSION","PRIOR_PASS_46169507821")
+                # The current candidate has passed its own original host gate.
+                # Run the installed background regression without reusing old receipts.
                 # This installed witness does not reimplement the scheduler
                 # or substitute any answer. A system job is delivered after
                 # the application process has actually exited. The source
@@ -232,6 +243,32 @@ def main():
                       len(observed)==len(expected_background) and set(observed)==expected_background,
                       "BACKGROUND_PRODUCT_INSTALLED")
                 status("NATIVE_ORIGINAL_BACKGROUND","PASS")
+                # New native-only sequence witness. No production model output
+                # or private logs are emitted; the emulator is disposable.
+                for args in (("cmd","connectivity","airplane-mode","enable"),
+                             ("svc","wifi","disable"),("svc","data","disable")):
+                    stage("SEQUENCE_OFFLINE",[adb,"shell",*args],timeout=30)
+                try:
+                    sequence=run([adb,"shell","am","instrument","-w","-r","-e","class",
+                         "ru.iwxa.agent.mobile.OriginalTaskProductInstalledTest#installedTask",
+                         "-e","iwxa_task_phase","sequence","-e","iwxa_task_case",
+                         "00000000000040008000000000000003",
+                         "ru.iwxa.agent.mobile.test/androidx.test.runner.AndroidJUnitRunner"],timeout=600)
+                    fixed={"NATIVE_SEQUENCE_FIRST","NATIVE_SEQUENCE_SECOND","NATIVE_SEQUENCE_LIMIT",
+                           "NATIVE_SEQUENCE_RELEASE","NATIVE_SEQUENCE_INSTALLED"}
+                    received=[]
+                    for line in sequence.stdout.decode("utf-8","replace").splitlines():
+                        if line.startswith("INSTRUMENTATION_STATUS: iwxa_task_check="):
+                            value=line.split("=",1)[1].strip()
+                            if value in fixed:
+                                received.append(value);status("M30_NATIVE_CHECK",value)
+                    check(sequence.returncode==0 and len(received)==len(fixed) and set(received)==fixed and
+                          re.search(rb"OK \(1 test\)",sequence.stdout) is not None,"M30_NATIVE_SEQUENCE")
+                    status("M30_NATIVE_SEQUENCE","PASS")
+                finally:
+                    for args in (("cmd","connectivity","airplane-mode","disable"),
+                                 ("svc","wifi","enable"),("svc","data","enable")):
+                        run([adb,"shell",*args],timeout=30)
             status("PHYSICAL_ARM64","NOT_RUN")
             return 0
         except StageFailure as e:
