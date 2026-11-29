@@ -86,7 +86,7 @@ def main():
                             "PYTHON_SOURCE_REVISION_MISMATCH","PYTHON_DEPENDENCIES_CHANGED","PYTHON_SCHEMA_INVALID"}:
                     status(label+"_CODE",code)
             for line in text.splitlines():
-                m=re.search(r"(OriginalMemoryProductInstalledTest\.java|OriginalTaskProductInstalledTest\.java|OriginalMemoryPlugin\.java|OriginalPythonCoreRuntime\.java|OriginalTaskModel\.kt|OriginalCalendarReader\.java|KnowledgeVaultPlugin\.java|OriginalWorkPlugin\.java|OriginalWorkWake\.java|OriginalWorkJobService\.java|OriginalWorkBackgroundInstalledTest\.java|NativeModelAdmission\.kt|ModelFileIntegrity\.kt|LocalModelPlugin\.kt)(?::|\s*:)\(?(\d{1,4})(?:[:,]\s*(\d{1,3}))?",line)
+                m=re.search(r"(OriginalMemoryProductInstalledTest\.java|OriginalTaskProductInstalledTest\.java|OriginalMemoryPlugin\.java|OriginalPythonCoreRuntime\.java|OriginalTaskModel\.kt|OriginalCalendarReader\.java|KnowledgeVaultPlugin\.java|DocumentsUiWitness\.java|OriginalWorkPlugin\.java|OriginalWorkWake\.java|OriginalWorkJobService\.java|OriginalWorkBackgroundInstalledTest\.java|NativeModelAdmission\.kt|ModelFileIntegrity\.kt|LocalModelPlugin\.kt)(?::|\s*:)\(?(\d{1,4})(?:[:,]\s*(\d{1,3}))?",line)
                 if m and ("error:" in line or line.startswith("e:")):
                     status(label+"_LOCATION",m[1]+":"+m[2]+":"+(m[3] or "0"))
                     if "keySet" in line:status(label+"_CODE","ANDROID_JSON_KEYSET")
@@ -420,7 +420,7 @@ def main():
                             if value in fixed:
                                 received.append(value);status("M31_WATCH_CHECK",value)
                     if project.returncode!=0 or set(received)!=fixed:
-                        for code in ("TASK_WATCH_PICKER","TASK_WATCH_FOLDER","TASK_WATCH_SELECT_FOLDER",
+                        for code in ("TASK_WATCH_FIXTURE_CREATED","TASK_WATCH_PICKER","TASK_WATCH_FOLDER","TASK_WATCH_SELECT_FOLDER","TASK_WATCH_FOLDER_BINDING",
                                      "TASK_WATCH_GRANT_DIALOG","TASK_WATCH_GRANT","TASK_WATCH_INITIAL_BYTES",
                                      "TASK_WATCH_UNCHANGED_RUN","TASK_WATCH_UNCHANGED","TASK_WATCH_UNCHANGED_COPY",
                                      "TASK_WATCH_UNCHANGED_MODEL","TASK_WATCH_CHANGED_BYTES","TASK_WATCH_STALE_SELECTION",

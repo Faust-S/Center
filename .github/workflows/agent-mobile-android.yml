@@ -1,4 +1,4 @@
-name: IWXA mobile M31.2 exact retry with Gradle resolution diagnostics
+name: IWXA mobile M31.2.1 native Documents folder qualification
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     env:
-      PRIVATE_PIN: 'b6636675f0cb11888f6a0e61dc5a91c7229d8f74'
-      PRIVATE_TREE: '8eea4c32846511d310034a4ea07a802510b4e8ea'
+      PRIVATE_PIN: '64ad64a4760b861690160bd3941fcabeed4c150f'
+      PRIVATE_TREE: '3dd24a0b47a1eff9aca0eb1e77b308c9d2923bcc'
       T3_PIN: 'ff27d248d224d04d8d06142842bad9087d9ab277'
       T3_TREE: '02ce7263c3122d5f9fa1580ff9948996a4e4c9eb'
     steps:
