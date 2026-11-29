@@ -271,3 +271,55 @@ export function prepareOriginalTeamRead(owner,organizationId,employeeOffset=0){
    actorId:snapshot.actorId,contextId:snapshot.contextId,contextEpoch:snapshot.contextEpoch};
  return {organizationId,operation:'d3EmployeeSeatView',input:{offset:0,employeeOffset},binding};
 }
+
+/** Exact original roster identity, never a login or permission decision.
+ * @param {any} owner @param {any} observation @param {string} employeePersonId */
+export function prepareOriginalManagementRead(owner,observation,employeePersonId){
+ const prior=observation?.view;
+ const scope={organizationId:prior?.organizationId,workspaceId:prior?.workspaceId,
+   actorId:observation?.actorId,contextId:observation?.contextId,contextEpoch:observation?.contextEpoch};
+ check(prior?.originalReadback===true&&id(employeePersonId)&&employeePersonId!==scope.actorId&&
+   originalSeatRegistryScopeMatches(owner,scope)&&owner.snapshot.d3EmployeeEnrollmentAvailable===true&&
+   owner.snapshot.d3EmployeeManagementGrantReadbackAvailable===true,'CEN_D3_MANAGEMENT_SOURCE_UNAVAILABLE');
+ const employee=prior.eligibleEmployees?.find(row=>row.personId===employeePersonId);
+ check(id(employee?.enrollmentId),'CEN_D3_MANAGEMENT_EMPLOYEE_REQUIRED');
+ return {organizationId:scope.organizationId,operation:'d3EmployeeManagementGrantReadback',
+   input:{employeePersonId,enrollmentId:employee.enrollmentId},binding:scope};
+}
+const managementKeys=['schema','organizationId','workspaceId','actorId','contextId','contextEpoch',
+ 'employeePersonId','enrollmentId','credentialKeyId','membershipRoleId','registryDigest','statusSequence',
+ 'observedAt','statusValidUntil','total','unverifiedCount','truncated','grants','originalReadback',
+ 'authorizationEstablished','independentManagementSession','grantIssued','productionActivation'];
+const managementRowKeys=['grantId','roleId','rightClass','actions','resources','purposes',
+ 'expiresAt','remainingDepth','recordState'];
+const exactManagement=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&
+ keys.every(k=>Object.hasOwn(v,k));
+const managementUtc=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(v)&&
+ Number.isFinite(Date.parse(v))&&new Date(v).toISOString()===v;
+const managementIdList=v=>Array.isArray(v)&&v.length>0&&v.length<=128&&v.every(id)&&new Set(v).size===v.length;
+/** @param {any} value @param {any} args */
+export function readOriginalManagementGrantView(value,args){
+ const code='CEN_D3_MANAGEMENT_ORIGINAL_READBACK_INVALID',b=args?.binding,v=value;
+ check(args?.operation==='d3EmployeeManagementGrantReadback'&&
+   exactManagement(v,managementKeys)&&v.schema==='IWXA_T3_ORIGINAL_MANAGEMENT_GRANT_VIEW/1'&&
+   ['organizationId','workspaceId','actorId','contextId'].every(k=>id(b?.[k])&&v[k]===b[k])&&
+   Number.isSafeInteger(b?.contextEpoch)&&b.contextEpoch>0&&v.contextEpoch===b.contextEpoch&&
+   id(v.employeePersonId)&&v.employeePersonId===args.input?.employeePersonId&&v.employeePersonId!==b.actorId&&
+   id(v.enrollmentId)&&v.enrollmentId===args.input?.enrollmentId&&id(v.credentialKeyId)&&id(v.membershipRoleId)&&
+   sha(v.registryDigest)&&count(v.statusSequence)&&v.statusSequence>0&&
+   managementUtc(v.observedAt)&&managementUtc(v.statusValidUntil)&&Date.parse(v.statusValidUntil)>Date.parse(v.observedAt)&&
+   count(v.total)&&count(v.unverifiedCount)&&v.total+v.unverifiedCount<=4096&&
+   v.truncated===(v.total>64)&&Array.isArray(v.grants)&&v.grants.length===Math.min(v.total,64)&&
+   v.originalReadback===true&&v.authorizationEstablished===false&&v.independentManagementSession===false&&
+   v.grantIssued===false&&v.productionActivation===false,code);
+ const seen=new Set();
+ for(const g of v.grants){
+   check(exactManagement(g,managementRowKeys)&&id(g.grantId)&&!seen.has(g.grantId)&&id(g.roleId)&&
+     ['ENTITLEMENT','DATA','ACTION','ACCEPTANCE','ADMINISTRATION'].includes(g.rightClass)&&
+     managementIdList(g.actions)&&managementIdList(g.resources)&&managementIdList(g.purposes)&&managementUtc(g.expiresAt)&&count(g.remainingDepth)&&
+     g.remainingDepth<=8&&['SIGNED_ACTIVE','SUSPENDED','REVOKED','SUPERSEDED','EXPIRED'].includes(g.recordState)&&
+     (g.recordState!=='SIGNED_ACTIVE'||Date.parse(g.expiresAt)>Date.parse(v.observedAt)),code);
+   seen.add(g.grantId);
+ }
+ return v;
+}

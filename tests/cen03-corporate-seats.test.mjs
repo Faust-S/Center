@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readOriginalSeatView,defaultOriginalEmployeeRosterChoice,prepareOriginalSeatCommand,readOriginalSeatChange,readOriginalSeatPolicy,readOriginalSeatCommandRecovery,seatIntentKey,readSeatIntent,saveSeatIntent,clearSeatIntent,prepareOriginalSeatDelivery,readOriginalSeatDelivery,corporateSeatRouteStage,readOriginalEmployeeRegistryReceipt,observeOriginalEmployeeRegistry,originalSeatRegistryScopeMatches,prepareOriginalTeamRead}
+import {readOriginalSeatView,defaultOriginalEmployeeRosterChoice,prepareOriginalSeatCommand,readOriginalSeatChange,readOriginalSeatPolicy,readOriginalSeatCommandRecovery,seatIntentKey,readSeatIntent,saveSeatIntent,clearSeatIntent,prepareOriginalSeatDelivery,readOriginalSeatDelivery,corporateSeatRouteStage,readOriginalEmployeeRegistryReceipt,observeOriginalEmployeeRegistry,originalSeatRegistryScopeMatches,prepareOriginalTeamRead,prepareOriginalManagementRead,readOriginalManagementGrantView}
  from '../runtime/cen03-corporate-seats.mjs';
 const H='a'.repeat(64),org='org:one',ws='workspace:one';
 const member={personId:'person:one',enrollmentId:'enrollment:one'};
@@ -216,4 +216,28 @@ test('team dashboard reuses exact read-only original seat operation and scope',(
  assert.throws(()=>prepareOriginalTeamRead(owner,org,1),/OFFSET_INVALID/);
  assert.throws(()=>prepareOriginalTeamRead({...owner,snapshot:{...snapshot,d3EmployeeCorporateSeatsAvailable:false}},org),/SOURCE_UNAVAILABLE/);
  assert.throws(()=>prepareOriginalTeamRead({...owner,snapshot:{...snapshot,contextEpoch:0}},org),/SOURCE_UNAVAILABLE/);
+});
+
+test('management readback binds roster person, current native context and signed record evidence',()=>{
+ const snapshot={product:'admin',organizationId:org,workspaceId:ws,actorId:'person:manager',contextId:'context:current',contextEpoch:7,
+  d3RecipientAvailable:true,productionActivation:false,T3_READY:false,d3EmployeeEnrollmentAvailable:true,d3EmployeeManagementGrantReadbackAvailable:true};
+ const owner={status:'D3_OWNER_READY',snapshot};
+ const observation={view:read(view()),actorId:snapshot.actorId,contextId:snapshot.contextId,contextEpoch:snapshot.contextEpoch};
+ const args=prepareOriginalManagementRead(owner,observation,member.personId);
+ assert.equal(args.operation,'d3EmployeeManagementGrantReadback');
+ assert.deepEqual(args.input,{employeePersonId:member.personId,enrollmentId:member.enrollmentId});
+ assert.throws(()=>prepareOriginalManagementRead(owner,observation,'person:local-draft'),/EMPLOYEE_REQUIRED/);
+ assert.throws(()=>prepareOriginalManagementRead({...owner,snapshot:{...snapshot,contextEpoch:8}},observation,member.personId),/SOURCE_UNAVAILABLE/);
+ assert.throws(()=>prepareOriginalManagementRead({...owner,snapshot:{...snapshot,d3EmployeeManagementGrantReadbackAvailable:false}},observation,member.personId),/SOURCE_UNAVAILABLE/);
+ const receipt={schema:'IWXA_T3_ORIGINAL_MANAGEMENT_GRANT_VIEW/1',...args.binding,...args.input,
+  credentialKeyId:'key:employee',membershipRoleId:'worker',registryDigest:H,statusSequence:7,
+  observedAt:'2026-11-29T12:00:00.000Z',statusValidUntil:'2026-11-30T12:00:00.000Z',
+  total:1,unverifiedCount:0,truncated:false,grants:[{grantId:'grant:worker:one',roleId:'worker',rightClass:'ACTION',
+    actions:['work.prepare'],resources:[ws],purposes:['work'],expiresAt:'2026-11-30T12:00:00.000Z',remainingDepth:0,recordState:'SIGNED_ACTIVE'}],
+  originalReadback:true,authorizationEstablished:false,independentManagementSession:false,grantIssued:false,productionActivation:false};
+ assert.equal(readOriginalManagementGrantView(receipt,args).grants[0].recordState,'SIGNED_ACTIVE');
+ for(const bad of [{employeePersonId:'person:other'},{contextEpoch:8},{authorizationEstablished:true},{independentManagementSession:true},{grantIssued:true},{total:2},{privateKey:'no'},{statusValidUntil:receipt.observedAt}]){
+  assert.throws(()=>readOriginalManagementGrantView({...receipt,...bad},args),/READBACK_INVALID/);
+ }
+ assert.throws(()=>readOriginalManagementGrantView({...receipt,grants:[{...receipt.grants[0],expiresAt:receipt.observedAt}]},args),/READBACK_INVALID/);
 });
