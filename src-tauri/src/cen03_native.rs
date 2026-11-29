@@ -1926,8 +1926,19 @@ fn management_result_readback(reply:&Value,binding:&Value,operation:&str,input:&
        reply["organizationId"]!=binding["organizationId"]||reply["productionActivation"]!=false||
        reply["T3_READY"]!=false||reply["activeSeats"]!=0||
        !["organizationId","workspaceId","actorId","contextId","contextEpoch"].iter().all(|k|r[*k]==binding[*k])||
-       r["originalReadback"]!=true||r["externalContextCoreApplied"]!=false||
+       r["externalContextCoreApplied"]!=false||
        r["companyWideDecisionVerified"]!=false{return Err(invalid());}
+    if r["schema"]=="IWXA_T3_MANAGEMENT_RESULT_HOLD/1"{
+        let fields=["schema","status","originalReadback","companyWideDecisionVerified","externalContextCoreApplied",
+            "organizationId","workspaceId","actorId","contextId","contextEpoch"];
+        if !matches!(operation,"d3ManagementResultReceive"|"d3ManagementResultReadback")||
+           r["status"]!="SOURCE_HOLD"||r["originalReadback"]!=false||
+           !r.as_object().is_some_and(|m|m.len()==fields.len()&&fields.iter().all(|k|m.contains_key(*k))){
+            return Err(invalid());
+        }
+        return Ok(r.clone());
+    }
+    if r["originalReadback"]!=true{return Err(invalid());}
     if operation=="d3ManagementResultInbox"{
         let rows=r["rows"].as_array().ok_or_else(invalid)?;
         let total=management_queue_count(&r["total"]).ok_or_else(invalid)?;

@@ -15,8 +15,12 @@ export default function ManagementResultPanel({view,invoke,run,busy}:Props){
    const result=await invoke('center_management_holder_result',{binding,operation,input});
    if(result?.status==='CANCELLED')return result;
    if(!Object.entries(binding).every(([k,v])=>result?.[k]===v)||
-      result.externalContextCoreApplied!==false||result.companyWideDecisionVerified!==false||
-      result.originalReadback!==true)throw Error('CEN_MANAGEMENT_RESULT_SCOPE_REQUIRED');
+      result.externalContextCoreApplied!==false||result.companyWideDecisionVerified!==false)
+      throw Error('CEN_MANAGEMENT_RESULT_SCOPE_REQUIRED');
+   if(result.schema==='IWXA_T3_MANAGEMENT_RESULT_HOLD/1'&&result.status==='SOURCE_HOLD'&&
+      result.originalReadback===false&&['d3ManagementResultReceive','d3ManagementResultReadback'].includes(operation))
+      return result;
+   if(result.originalReadback!==true)throw Error('CEN_MANAGEMENT_RESULT_SCOPE_REQUIRED');
    return result;
  };
  const loadInbox=async(offset=0)=>{
@@ -35,6 +39,10 @@ export default function ManagementResultPanel({view,invoke,run,busy}:Props){
    setNotice('');setRejecting(false);setReason('');
    const result=await command('d3ManagementResultReceive',{});
    if(!active.current||result.status==='CANCELLED')return;
+   if(result.status==='SOURCE_HOLD'){
+     setSelected(null);setAttempted(false);await loadInbox();
+     setNotice('Не удалось подтвердить выбранный результат. Проверьте, что он относится к вашему поручению и получены актуальные корпоративные полномочия. Сеанс сохранён.');return;
+   }
    show(result);setAttempted(false);await loadInbox();
    setNotice('Результат получен. Приёмка выполняется отдельно.');
  });
@@ -42,6 +50,10 @@ export default function ManagementResultPanel({view,invoke,run,busy}:Props){
    setNotice('');setRejecting(false);setReason('');
    const result=await command('d3ManagementResultReadback',{packageSha256,offset});
    if(!active.current)return;
+   if(result.status==='SOURCE_HOLD'){
+     setSelected(null);setAttempted(false);await loadInbox();
+     setNotice('Исходные сведения результата не подтверждены. Обновите полномочия или выберите другой результат.');return;
+   }
    if(result.packageSha256!==packageSha256||result.offset!==offset)throw Error('CEN_MANAGEMENT_RESULT_REVIEW_REQUIRED');
    show(result);setAttempted(false);
  });
