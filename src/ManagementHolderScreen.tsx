@@ -8,7 +8,7 @@ const groups=[
  {id:'observe',title:'Просмотр работы и деятельности',available:true},
  {id:'issue',title:'Назначение поручений',available:true},
  {id:'review',title:'Приёмка результатов',available:true},
- {id:'apply',title:'Применение результатов',available:false}
+ {id:'apply',title:'Применение результатов',available:true}
 ];
 const states:Record<string,string>={SIGNED_ACTIVE:'Подписано',NOT_RECEIVED:'Не получено',HOLD:'Требует обновления'};
 export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}:Props){
@@ -37,7 +37,7 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
      await invoke('center_management_holder_close').catch(()=>{});
      if(live.current){
        setView(null);setShown(false);
-       setError('Не удалось подтвердить корпоративный сеанс. Если Agent использует это подключение, завершите его сеанс и повторите вход. При истёкших правах получите обновлённое приглашение. Если файл уже получен, откройте подключение без повторного импорта.');
+       setError('Не удалось подтвердить корпоративный сеанс. Если выполнялось применение результата, после повторного входа проверьте сохранённую запись, не применяйте результат повторно. Если Agent использует подключение, завершите его сеанс. При истёкших правах получите обновлённое приглашение.');
      }
    }finally{locked.current=false;if(live.current)setBusy(false);}
  };
@@ -160,10 +160,10 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
              <small>{group.id==='observe'?'Просмотр исходных данных в доступной рабочей области':
                group.id==='issue'?(view.taskAvailable===true?'Назначение и передача только разрешённым получателям':'Необходим действующий подписанный маршрут назначения'):
                group.id==='review'?(view.resultAvailable===true?'Приёмка результатов собственных поручений':'Необходим действующий подписанный маршрут приёмки'):
-               'Операция программы ещё не подключена к этому режиму'}</small></div>
+               (view.applicationAvailable===true?'Отдельное применение принятых результатов и проверка исходной записи':h.groupStates?.apply==='SIGNED_ACTIVE'?'Подключите исходную рабочую область и проверьте право приёмки':'Необходимо отдельное подписанное право применения')}</small></div>
            <span className="status neutral">{states[h.groupStates?.[group.id]]??'Не подтверждено'}</span>
          </div>)}
-         <p className="muted">Для назначения требуется отдельное право передачи конкретному исполнителю. Приёмка отделена от применения результата. Применение независимым руководителем пока не подключено.</p>
+         <p className="muted">Для назначения требуется отдельное право передачи конкретному исполнителю. Приёмка отделена от применения результата. Применение требует отдельного подтверждения и подключённой рабочей области.</p>
        </section>
        </>}
      </>}
