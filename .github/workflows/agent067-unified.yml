@@ -1,4 +1,4 @@
-name: Agent 0.6.7 unified original Setup and T3
+name: Agent 0.6.7 unified Activity original Task and Setup
 on:
   push:
     branches:
@@ -14,7 +14,7 @@ jobs:
   unified:
     if: ${{ github.event_name == 'push' && github.event.created == false && github.event.deleted == false && github.event.forced == false }}
     runs-on: windows-2022
-    timeout-minutes: 180
+    timeout-minutes: 230
     env:
       PYTHONUTF8: '1'
       PYTHONDONTWRITEBYTECODE: '1'
@@ -38,7 +38,7 @@ jobs:
           dotnet-version: '8.0.x'
       - name: Prepare existing encrypted delivery
         run: python -m pip install --disable-pip-version-check --no-cache-dir cryptography==46.0.4
-      - name: Qualify merged sources and build original unified Setup
+      - name: Qualify original Activity, genuine local model and unified Setup
         shell: bash
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
@@ -46,7 +46,7 @@ jobs:
       - name: Deliver unqualified unified owner preview ciphertext only
         uses: actions/upload-artifact@v4
         with:
-          name: IWXA-Agent-0.6.7-unified-23cac52a-encrypted
+          name: IWXA-Agent-0.6.7-unified-d8304d5a-encrypted
           path: ${{ runner.temp }}/iwxa-agent067-unified-delivery/
           retention-days: 7
           if-no-files-found: error

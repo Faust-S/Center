@@ -7,7 +7,8 @@ from delivery_crypto import encrypt_file
 sys.path.insert(1,str(Path(__file__).resolve().parents[1]/'agent065-modeling'))
 from qualify import Qualification,cleanup_private,status,git_blob
 from release_gate import SETUP_PIN,checkout_setup_owner,verify_receipt_preflight,verify_setup_build,read_json
-KNOWLEDGE='b214ed6b7d3fc21479b6513d0598bb1e72e9f8ab'
+from activity_gate import ACTIVITY,ACTIVITY_TREE,activity_source_checks,genuine_local_model
+KNOWLEDGE='b1a87b7be4c9a9fa70ae37bb82b61ab339085be8'
 LOCK='desktop/modeling-native/package-lock.json'
 LOCK_BLOB='9da7e581c3bd6041b45499a11deb1571e73d77d0'
 VERSION='0.6.7'
@@ -17,6 +18,7 @@ def original_source_checks(q,py):
         'tests/test_owner_approval_mode.py',
         'tests/test_agent067_professional_install.py',
         'tests/test_agent067_workflow_program_dependency.py',
+        'tests/test_original_personal_workflow_task_owner.py',
         'tests/test_agent06_t3_setup_payload.py',
         'tests/test_t3_local_model_share.py',
         'tests/test_public_program_composition.py',
@@ -77,6 +79,7 @@ def report_native_failure(out, data):
         'native_candidate_modeling_stage_failed':'MODELING_STAGE',
         'native_candidate_u04_sources_failed':'U04_FETCH',
         'native_candidate_u04_stage_failed':'U04_STAGE',
+        'native_candidate_activity_sources_failed':'ACTIVITY_STAGE',
         'native_candidate_frontend_dependencies_failed':'FRONTEND_DEPS',
         'native_candidate_modeling_dependencies_failed':'MODELING_DEPS',
         'native_candidate_tauri_build_failed':'TAURI_BUILD',
@@ -168,10 +171,12 @@ def build(q,python):
     status('UNIFIED_ONE_DIST','PASS')
     delivery=Path(os.environ['RUNNER_TEMP'])/'iwxa-agent067-unified-delivery'
     delivery.mkdir(exist_ok=False)
-    envelope=delivery/'IWXA-Personal-Agent-0.6.7-unified-23cac52a.iwxae'
+    envelope=delivery/'IWXA-Personal-Agent-0.6.7-unified-d8304d5a.iwxae'
     sha,sealed=encrypt_file(setup,envelope,Path(__file__).with_name('delivery-recipient.pem').read_bytes())
     meta={'version':VERSION,'source_commit':PIN,'source_tree':TREE,'setup_core_commit':SETUP_PIN,
           'workspace_knowledge':KNOWLEDGE,'platform_version':'0.4.0',
+          'activity_owner':ACTIVITY,'activity_owner_tree':ACTIVITY_TREE,
+          'activity_source_cycle':'PASS','activity_real_local_model':'PASS','activity_installed_gui':'NOT_RUN',
           'status':'BUILT_UNQUALIFIED_OWNER_PREVIEW','product_accepted':False,'installer_sha256':sha,
           'encrypted_sha256':sealed,'native_upgrade':'NOT_RUN','native_gui':'NOT_RUN',
           'protected_history_production_activated':False,'original_one_dist_included':True,'source_tests':'PASS'}
@@ -190,8 +195,9 @@ def main():
         if checked:
             py=q.venv('unifiedqa',['requirements-ci.txt','qualification/modeling-preparation/requirements.txt'])
             native_ok=py is not None and q.run('UNIFIED_ORTOOLS_QA',[py,'-m','pip','install','--disable-pip-version-check','--no-cache-dir','ortools==9.14.6206'],timeout=600)[0]==0
-            if native_ok and original_source_checks(q,py):
-                good=build(q,py)
+            if native_ok and activity_source_checks(q,py) and original_source_checks(q,py):
+                if genuine_local_model(q,py):
+                    good=build(q,py)
     except Exception:
         status('UNIFIED_INTERNAL','FAIL')
     finally:

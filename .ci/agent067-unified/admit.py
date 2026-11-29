@@ -1,11 +1,11 @@
 """Admit one exact private source check; no private credentials read here."""
 import json,os,re,subprocess
 from pathlib import Path
-CANDIDATE_PIN='23cac52a4beadc6237fdc76ae2c297a02979ec55'
-CANDIDATE_TREE='3be111a55c4b9ae0a779c074369847252312838d'
+CANDIDATE_PIN='d8304d5a161bcc8a3a1ea19b845fdf1a196b043b'
+CANDIDATE_TREE='bc386196e8a58b881991046b329a6ee5e6711ae4'
 WORKFLOW='agent067-unified'
 REQUEST='.github/ci-requests/'+WORKFLOW+'.json'
-EXPECTED={"candidate":"23cac52a4beadc6237fdc76ae2c297a02979ec55","tree":"3be111a55c4b9ae0a779c074369847252312838d","scope":"UNIFIED_067_SOURCE_AND_ORIGINAL_T3_PREVIEW_BUILD","product_accepted":False,"workspace_knowledge":"b214ed6b7d3fc21479b6513d0598bb1e72e9f8ab","stable_platform":"55bce290ae6ae46504ce3952112d9ec80792b2a3"}
+EXPECTED={"candidate":"d8304d5a161bcc8a3a1ea19b845fdf1a196b043b","tree":"bc386196e8a58b881991046b329a6ee5e6711ae4","scope":"UNIFIED_067_ACTIVITY_SOURCE_REAL_LOCAL_MODEL_AND_ORIGINAL_SETUP","product_accepted":False,"workspace_knowledge":"b1a87b7be4c9a9fa70ae37bb82b61ab339085be8","stable_platform":"55bce290ae6ae46504ce3952112d9ec80792b2a3","activity":"173002a585438615a2695e9beb4ada54fe4c83f2","activity_tree":"856d5723025a98e5592c266021af0b1097f6b71e"}
 def require(ok):
     if not ok: raise ValueError('ADMISSION_DENIED')
 def git(*args):
@@ -26,4 +26,4 @@ if __name__=='__main__':
     try: admit()
     except Exception:
         print('UNIFIED_067_ADMISSION=FAIL',flush=True);raise SystemExit(1)
-    print('OWNER_INTEGRATED_ADMISSION=PASS',flush=True)
+    print('UNIFIED_067_ACTIVITY_ADMISSION=PASS',flush=True)
