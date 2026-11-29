@@ -1,0 +1,11 @@
+{
+  "candidate": "3cf99049a70be5ff169492b8112be803dfba6367",
+  "tree": "53079267654c5fd40a196b50e5bff3de06074279",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M32_1_14_COMPACT_MODEL_REPLY",
+  "reason": "QUALIFY_COMPACT_REPLY_MODEL_CONTRACT_AND_FULL_ANDROID_REGRESSION",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "1cf0792c6c2d90bbb985bc1b21f67a1bf3614b70"
+}
