@@ -1,0 +1,10 @@
+{
+  "schema": "IWXA_CI_ONCE_REQUEST/1",
+  "purpose": "D07 TOP-1000 source qualification",
+  "site": "025c4b27c5382db66ee7f1601a0a6b4a44c627e0",
+  "domain": "6147df1d757d008f3f7742b3fee323af7deffae9",
+  "siteTree": "d74b50411289acc9ce4d011ddbd98c9a52d",
+  "domainTree": "fb528af91f03178c0d1ac7d0abb3bff0595469b7",
+  "scope": "source-only",
+  "publish": false
+}
