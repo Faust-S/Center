@@ -3756,6 +3756,47 @@ mod management_inventory_boundary_tests{
 }
 
 #[cfg(test)]
+mod management_decision_export_tests{
+    use super::*;
+    #[test]
+    fn signed_decision_export_requires_exact_terminal_selection_and_native_readback(){
+        let op="d3ManagementResultDecisionExport";
+        let input=json!({"packageSha256":"a".repeat(64),"acceptanceId":"b".repeat(64),
+            "resultRevisionId":"c".repeat(64),"decisionState":"ACCEPTED","confirmed":true});
+        assert!(management_result_input(op,&input));
+        let mut bad=input.clone();bad["decisionState"]=json!("PENDING");
+        assert!(!management_result_input(op,&bad));
+        let mut bad=input.clone();bad["confirmed"]=json!(false);
+        assert!(!management_result_input(op,&bad));
+        let mut bad=input.clone();bad["recipientId"]=json!("person:other");
+        assert!(!management_result_input(op,&bad));
+        let binding=json!({"organizationId":"org:one","workspaceId":"workspace:one","actorId":"person:manager",
+            "contextId":"context:one","contextEpoch":1});
+        let result=json!({"schema":"IWXA_T3_MANAGEMENT_DECISION_EXPORT/1",
+            "taskId":"task:one","taskRevisionId":"d".repeat(64),"resultRevisionId":input["resultRevisionId"],
+            "executorId":"person:worker","managerPersonId":binding["actorId"],
+            "organizationId":binding["organizationId"],"workspaceId":binding["workspaceId"],
+            "transferId":"transfer:one","packageSha256":input["packageSha256"],"reviewGrantId":"grant:review",
+            "externalContextCoreApplied":false,"companyWideDecisionVerified":false,
+            "acceptanceId":input["acceptanceId"],"decisionState":input["decisionState"],"ackId":"ack:one",
+            "acknowledgmentDigest":"e".repeat(64),"acknowledgmentPackageSha256":"f".repeat(64),
+            "signatureVerified":true,"decisionDelivered":false,"originalReadback":true,
+            "status":"SIGNED_DECISION_EXPORTED_NOT_DELIVERED","bytes":1234,
+            "actorId":binding["actorId"],"contextId":binding["contextId"],"contextEpoch":binding["contextEpoch"]});
+        let reply=json!({"schema":SCHEMA,"operation":"D3_ACTION","ownerMode":"ORIGINAL_SIGNED_CORPORATE_D3",
+            "organizationId":"org:one","productionActivation":false,"T3_READY":false,"activeSeats":0,"result":result});
+        assert!(management_result_readback(&reply,&binding,op,&input).is_ok());
+        for (key,value) in [("decisionDelivered",json!(true)),("signatureVerified",json!(false)),
+            ("managerPersonId",json!("person:other")),("resultRevisionId",json!("9".repeat(64))),
+            ("decisionState",json!("REJECTED")),("externalContextCoreApplied",json!(true)),
+            ("acknowledgmentDigest",json!("bad")),("bytes",json!(0))]{
+            let mut altered=reply.clone();altered["result"][key]=value;
+            assert!(management_result_readback(&altered,&binding,op,&input).is_err());
+        }
+    }
+}
+
+#[cfg(test)]
 mod corporate_seat_boundary_tests{
     use super::*;
     #[test]
