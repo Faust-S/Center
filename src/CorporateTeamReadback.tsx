@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {prepareOriginalTeamRead,readOriginalSeatView,prepareOriginalManagementRead,readOriginalManagementGrantView,prepareOriginalManagementRightsRead,readOriginalManagementRightsView,prepareOriginalManagementRightsIssue,prepareOriginalManagementInvitationExport,readOriginalManagementInvitationReceipt} from '../runtime/cen03-corporate-seats.mjs';
+import {prepareOriginalTeamRead,readOriginalSeatView,prepareOriginalManagementRead,readOriginalManagementGrantView,prepareOriginalManagementRightsRead,readOriginalManagementRightsView,prepareOriginalManagementRightsIssue,prepareOriginalManagementInvitationExport,readOriginalManagementInvitationReceipt,prepareOriginalDelegatedTaskData,readOriginalDelegatedTaskData} from '../runtime/cen03-corporate-seats.mjs';
 
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
 type Props={organizationId:string;invoke:Invoke|null;sourceGeneration:number;onOpenSeats:()=>void};
@@ -41,14 +41,17 @@ export default function CorporateTeamReadback({organizationId,invoke,sourceGener
  const [groups,setGroups]=useState<string[]>([]);
  const [ttl,setTtl]=useState(0);
  const [grantNotice,setGrantNotice]=useState('');
- const [grantAction,setGrantAction]=useState<'READ'|'ISSUE'|'EXPORT'>('READ');
+ const [grantAction,setGrantAction]=useState<'READ'|'ISSUE'|'EXPORT'|'DELEGATE'>('READ');
+ const [delegateRecipient,setDelegateRecipient]=useState('');
+ const [delegateView,setDelegateView]=useState<any>(null);
+ const [delegateAvailable,setDelegateAvailable]=useState(false);
  const request=useRef(0);
  const managementBusy=useRef(false);
  const active=useRef({organizationId,sourceGeneration});
  active.current={organizationId,sourceGeneration};
  useEffect(()=>{
    request.current++;setObservation(null);setPhase('IDLE');
-   setGrantView(null);setGrantTarget('');setGrantPhase('IDLE');setGroups([]);setTtl(0);setGrantNotice('');
+   setGrantView(null);setGrantTarget('');setGrantPhase('IDLE');setGroups([]);setTtl(0);setGrantNotice('');setDelegateRecipient('');setDelegateView(null);setDelegateAvailable(false);
    managementBusy.current=false;
    return()=>{request.current++;managementBusy.current=false};
  },[organizationId,sourceGeneration]);
@@ -58,7 +61,7 @@ export default function CorporateTeamReadback({organizationId,invoke,sourceGener
    if(employeeOffset&&!expected)return;
    const current=()=>seq===request.current&&active.current.organizationId===organizationId&&active.current.sourceGeneration===sourceGeneration;
    setObservation(null);setPhase('READING');
-   setGrantView(null);setGrantTarget('');setGrantPhase('IDLE');setGroups([]);setTtl(0);setGrantNotice('');
+   setGrantView(null);setGrantTarget('');setGrantPhase('IDLE');setGroups([]);setTtl(0);setGrantNotice('');setDelegateRecipient('');setDelegateView(null);setDelegateAvailable(false);
    try{
      const owner=await invoke('center_corporate_state',{organizationId});
      if(!current())return;
@@ -87,7 +90,7 @@ export default function CorporateTeamReadback({organizationId,invoke,sourceGener
    const prior=observation,seq=++request.current;
    const current=()=>seq===request.current&&active.current.organizationId===organizationId&&active.current.sourceGeneration===sourceGeneration;
    setGrantTarget(employeePersonId);setGrantView(null);setGrantPhase('READING');setGrantAction('READ');
-   setGroups([]);setTtl(0);setGrantNotice('');
+   setGroups([]);setTtl(0);setGrantNotice('');setDelegateRecipient('');setDelegateView(null);setDelegateAvailable(false);
    try{
      const owner=await invoke('center_corporate_state',{organizationId});
      if(!current())return;
@@ -103,6 +106,7 @@ export default function CorporateTeamReadback({organizationId,invoke,sourceGener
      const value=extended?readOriginalManagementRightsView(result,args):readOriginalManagementGrantView(result,args);
      if(!current())return;
      setGrantView(value);setGrantPhase('READY');
+     setDelegateAvailable(owner.snapshot.d3EmployeeDelegatedTaskDataAvailable===true);
      if(extended)setTtl(durationChoices(value.maxTtlSeconds).filter(n=>n<=86400).at(-1)??0);
    }catch{if(current())setGrantPhase('FAILED');}
    finally{if(current())managementBusy.current=false;}
@@ -144,6 +148,42 @@ export default function CorporateTeamReadback({organizationId,invoke,sourceGener
      }
    }finally{if(current())managementBusy.current=false;}
  };
+ const changeDelegate=async(write:boolean)=>{
+   if(!invoke||!observation||!grantView||!delegateRecipient||managementBusy.current||
+      grantPhase!=='READY'||(write&&!delegateView))return;
+   const prior=observation,view=grantView,recipient=delegateRecipient,previous=delegateView,
+     seq=++request.current;
+   const current=()=>seq===request.current&&active.current.organizationId===organizationId&&active.current.sourceGeneration===sourceGeneration;
+   managementBusy.current=true;setGrantPhase('READING');setGrantAction('DELEGATE');setGrantNotice('');
+   setGrantView(null);setDelegateView(null);
+   try{
+     const owner=await invoke('center_corporate_state',{organizationId});
+     if(!current())return;
+     const args=prepareOriginalDelegatedTaskData(owner,prior,view,recipient,write?previous:null);
+     const result=await invoke('center_corporate_action',args);
+     if(!current())return;
+     if(result?.status==='CANCELLED'){
+       setGrantView(view);setDelegateView(previous);setGrantPhase('READY');return;
+     }
+     const received=readOriginalDelegatedTaskData(result,args);
+     setDelegateView(received);
+     if(write){
+       // Reread the original management set after the separate registry write.
+       // Saving a new invitation must bind the new exact registry digest.
+       const fresh=await invoke('center_corporate_state',{organizationId});
+       const read=prepareOriginalManagementRightsRead(fresh,prior,view.employeePersonId);
+       const next=readOriginalManagementRightsView(await invoke('center_corporate_action',read),read);
+       if(!current())return;
+       if(next.registryDigest!==received.registryDigest)throw Error('CEN_D3_DELEGATED_REGISTRY_CHANGED');
+       setGrantView(next);setGroups([]);setTtl(durationChoices(next.maxTtlSeconds).filter(n=>n<=86400).at(-1)??0);
+       setGrantNotice('Право передачи поручений этому сотруднику подписано. Сохраните обновлённое приглашение руководителя; получателю также потребуется актуальный реестр через прежний обмен.');
+     }else setGrantView(view);
+     setGrantPhase('READY');
+   }catch{
+     if(current()){setGrantView(null);setDelegateView(null);setGrantPhase('FAILED');
+       setGrantNotice('Состояние отдельного права не подтверждено. Сначала перечитайте исходные полномочия.');}
+   }finally{if(current())managementBusy.current=false;}
+ };
  const v=observation?.view;
  return <section className="card padded" data-testid="corporate-team-readback">
    <div className="section-head"><h2>Подключённые сотрудники и Personal Agent</h2>
@@ -175,7 +215,7 @@ export default function CorporateTeamReadback({organizationId,invoke,sourceGener
      {v.employeeTotal===0&&<p className="muted">В прочитанном списке нет подходящих независимых сотрудников.</p>}
 
      {!observation?.managementAvailable&&<p className="muted">Установленный оригинальный T3 пока не предоставляет обзор подписанных управленческих прав.</p>}
-     {grantPhase==='READING'&&<p role="status">{grantAction==='ISSUE'?'Подтверждение и запись полномочий':grantAction==='EXPORT'?'Сохранение приглашения':'Чтение полномочий'}: {grantTarget}.</p>}
+     {grantPhase==='READING'&&<p role="status">{grantAction==='ISSUE'?'Подтверждение и запись полномочий':grantAction==='EXPORT'?'Сохранение приглашения':grantAction==='DELEGATE'?'Чтение или выдача права передачи':'Чтение полномочий'}: {grantTarget}.</p>}
      {grantNotice&&<p role="status">{grantNotice}</p>}
      {grantPhase==='FAILED'&&<p role="alert">Не удалось подтвердить полномочия сотрудника {grantTarget}. Прежние сведения не показаны.</p>}
      {grantView&&<section className="nested-form" data-testid="employee-management-grant-view">
@@ -206,7 +246,23 @@ export default function CorporateTeamReadback({organizationId,invoke,sourceGener
            <button type="button" className="secondary" data-testid="management-invitation-export"
              disabled={!grantView.managementGrantIds.length} onClick={()=>void changeManagement('EXPORT')}>Сохранить приглашение</button>
          </div>
-         <p className="muted">Передача файла и самостоятельный вход руководителя ещё не подтверждаются этой операцией.</p>
+         {delegateAvailable&&grantView.groupStates.issue==='SIGNED_ACTIVE'&&<div className="nested-form">
+           <h3>Кому руководитель может поручать работу</h3>
+           <p className="muted">Отдельное право передачи подписанной Task. Выберите независимо подключённого исполнителя в этой рабочей области.</p>
+           <div className="actions"><label>Исполнитель <select value={delegateRecipient}
+             onChange={e=>{setDelegateRecipient(e.target.value);setDelegateView(null);}}>
+             <option value="">Выберите сотрудника</option>
+             {v.eligibleEmployees.filter((e:any)=>e.personId!==grantView.employeePersonId&&e.personId!==observation?.actorId)
+               .map((e:any)=><option value={e.personId} key={e.personId}>{e.personId}</option>)}
+           </select></label><button type="button" className="secondary" disabled={!delegateRecipient}
+             onClick={()=>void changeDelegate(false)}>Проверить право</button></div>
+           {delegateView&&<div className="simple-row"><div><strong>{({SIGNED_ACTIVE:'Подписано',NOT_ISSUED:'Не выдано',
+             HOLD:'Требует проверки',ASSIGNMENT_REQUIRED:'Нет права назначения',POLICY_UNAVAILABLE:'Не предусмотрено исходной политикой'} as Record<string,string>)[delegateView.recordState]}</strong>
+             {delegateView.expiresAt&&<small>До {new Date(delegateView.expiresAt).toLocaleString('ru-RU')}</small>}</div>
+             <button type="button" className="primary" disabled={delegateView.recordState!=='NOT_ISSUED'}
+               onClick={()=>void changeDelegate(true)}>Разрешить передачу</button></div>}
+         </div>}
+         <p className="muted">Подписанное право не является доставкой приглашения или поручения.</p>
        </div>}
        <details><summary>Все подписанные права и сроки</summary>
        {grantView.grants.map((g:any)=><div className="inspector-card" key={g.grantId}>
@@ -221,7 +277,7 @@ export default function CorporateTeamReadback({organizationId,invoke,sourceGener
        {!grantView.grants.length&&<p className="muted">В этой области нет прочитанных проверенных записей прав.</p>}
        {(grantView.unverifiedCount>0||grantView.truncated)&&<p className="muted">Не все записи подтверждены или показаны. Обзор неполный.</p>}
        </details>
-       <p className="muted">{grantView.groupStates?'Самостоятельный вход руководителя и отзыв прав из этого раздела пока не подключены.':'Самостоятельный управленческий сеанс сотрудника пока не подключён. Для выдачи прав требуется обновлённый оригинальный T3.'}</p>
+       <p className="muted">{grantView.groupStates?'Самостоятельный вход доступен в корпоративном режиме. Отзыв прав из этого раздела пока не подключён.':'Самостоятельный управленческий сеанс сотрудника пока не подключён. Для выдачи прав требуется обновлённый оригинальный T3.'}</p>
      </section>}
      <p className="muted">Локальные имена не сопоставляются с подписанными идентификаторами автоматически. Для настройки используйте оригинальное подключение сотрудника.</p>
      <div className="actions">

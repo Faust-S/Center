@@ -400,3 +400,40 @@ export function readOriginalManagementInvitationReceipt(receipt,args,view){
    new Set(v.managementGrantIds).size===v.managementGrantIds.length&&v.managementGrantIds.every(id=>view.managementGrantIds.includes(id)),code);
  return v;
 }
+
+/** @param {any} owner @param {any} observation @param {any} view @param {string} recipientId @param {any} [prior] */
+export function prepareOriginalDelegatedTaskData(owner,observation,view,recipientId,prior=null){
+ const args=currentManagementRights(owner,observation,view,Date.now());
+ const target=observation.view.eligibleEmployees.find(row=>row.personId===recipientId);
+ check(owner.snapshot.d3EmployeeDelegatedTaskDataAvailable===true&&
+   view.groupStates.issue==='SIGNED_ACTIVE'&&id(recipientId)&&recipientId!==view.employeePersonId&&
+   recipientId!==args.binding.actorId&&id(target?.enrollmentId),'CEN_D3_DELEGATED_TASK_DATA_SCOPE_INVALID');
+ const input={assignerPersonId:view.employeePersonId,assignerEnrollmentId:view.enrollmentId,
+   employeePersonId:recipientId,enrollmentId:target.enrollmentId};
+ const read={...args,operation:'d3EmployeeDelegatedTaskGrantReadback',input};
+ if(prior===null)return read;
+ readOriginalDelegatedTaskData(prior,read);
+ check(prior.recordState==='NOT_ISSUED','CEN_D3_DELEGATED_TASK_DATA_INTENT_INVALID');
+ return {...read,operation:'d3EmployeeDelegatedTaskGrantIssue',
+   input:{...input,expectedRegistryDigest:prior.registryDigest,confirmed:true}};
+}
+/** @param {any} value @param {any} args */
+export function readOriginalDelegatedTaskData(value,args){
+ const write=args?.operation==='d3EmployeeDelegatedTaskGrantIssue',v=value,
+   code='CEN_D3_DELEGATED_TASK_DATA_READBACK_INVALID';
+ const active=v?.recordState==='SIGNED_ACTIVE';
+ check((write||args?.operation==='d3EmployeeDelegatedTaskGrantReadback')&&
+   exactManagement(v,['schema','organizationId','workspaceId','assignerPersonId','assignerEnrollmentId',
+    'employeePersonId','enrollmentId','registryDigest','statusSequence','recordState','assignmentGrantId',
+    'grantId','expiresAt','originalReadback','taskSigned','taskDelivered'])&&
+   v.schema==='IWXA_T3_DELEGATED_TASK_DATA_VIEW/1'&&v.organizationId===args.binding.organizationId&&
+   v.workspaceId===args.binding.workspaceId&&
+   ['assignerPersonId','assignerEnrollmentId','employeePersonId','enrollmentId'].every(k=>v[k]===args.input[k])&&
+   sha(v.registryDigest)&&count(v.statusSequence)&&v.statusSequence>0&&
+   ['HOLD','NOT_ISSUED','POLICY_UNAVAILABLE','ASSIGNMENT_REQUIRED','SIGNED_ACTIVE'].includes(v.recordState)&&
+   (v.assignmentGrantId===null||id(v.assignmentGrantId))&&
+   (active?id(v.assignmentGrantId)&&id(v.grantId)&&managementUtc(v.expiresAt):v.grantId===null&&v.expiresAt===null)&&
+   v.originalReadback===true&&v.taskSigned===false&&v.taskDelivered===false&&
+   (!write||(active&&v.registryDigest!==args.input.expectedRegistryDigest)),code);
+ return v;
+}
