@@ -124,11 +124,24 @@ def main():
             for index in sorted(set(indices)):
                 status("M30_HOST_FAILED_CASE_INDEX",index)
             status("M30_HOST_FAILURE_INDEX_COUNT",len(set(indices)))
-            check(len(catalog)==132,"M30_HOST_CATALOG_SIZE")
+            check(len(catalog)==142,"M30_HOST_CATALOG_SIZE")
             check(host.returncode==0 and observations.get("INTEGRATION")=="PASS" and
-                  observations.get("TESTS")==132 and observations.get("FAILURES")==0 and
+                  observations.get("TESTS")==142 and observations.get("FAILURES")==0 and
                   observations.get("SKIPS")==0,"M30_HOST_INTEGRATION")
             status("M30_HOST_INTEGRATION","PASS")
+            # New UI and readback tests use the original selected-source route.
+            js=run(["node","--test","--test-reporter=tap","mobile/qualification/local-document-source.test.mjs",
+                    "mobile/qualification/meeting-source.test.mjs",
+                    "mobile/qualification/daily-work-review.test.mjs"],timeout=120)
+            counts={}
+            for line in js.stdout.decode("utf-8","replace").splitlines():
+                match=re.fullmatch(r"# (tests|pass|fail|skipped) ([0-9]{1,5})",line.strip())
+                if match:counts[match[1]]=int(match[2])
+            for key,value in sorted(counts.items()):
+                status("M30_DOCUMENT_JS_"+key.upper(),value)
+            check(js.returncode==0 and counts.get("tests")==33 and counts.get("pass")==33 and
+                  counts.get("fail")==0 and counts.get("skipped")==0,"M30_DOCUMENT_JS")
+            status("M30_DOCUMENT_JS","PASS")
             stage("BACKGROUND_WITNESS_SYNTAX",[sys.executable,"-m","py_compile",
                   "mobile/qualification/installed-background-work-route.py","mobile/scripts/prepare-original-python-qa.py"],timeout=120)
             stage("BACKGROUND_DIAGNOSTIC_REGRESSION",[sys.executable,"mobile/qualification/test_background_witness_diagnostics.py"],timeout=60)
@@ -277,6 +290,22 @@ def main():
                     check(sequence.returncode==0 and len(received)==len(fixed) and set(received)==fixed and
                           re.search(rb"OK \(1 test\)",sequence.stdout) is not None,"M30_NATIVE_SEQUENCE")
                     status("M30_NATIVE_SEQUENCE","PASS")
+                    docs=run([adb,"shell","am","instrument","-w","-r","-e","class",
+                         "ru.iwxa.agent.mobile.OriginalTaskProductInstalledTest#installedTask",
+                         "-e","iwxa_task_phase","documents","-e","iwxa_task_case",
+                         "00000000000040008000000000000004",
+                         "ru.iwxa.agent.mobile.test/androidx.test.runner.AndroidJUnitRunner"],timeout=600)
+                    fixed={"NATIVE_DOCUMENT_PDF","NATIVE_DOCUMENT_WORD","NATIVE_DOCUMENT_RESULT",
+                           "NATIVE_DOCUMENT_REVIEW","NATIVE_DOCUMENT_INSTALLED"}
+                    received=[]
+                    for line in docs.stdout.decode("utf-8","replace").splitlines():
+                        if line.startswith("INSTRUMENTATION_STATUS: iwxa_task_check="):
+                            value=line.split("=",1)[1].strip()
+                            if value in fixed:
+                                received.append(value);status("M30_DOCUMENT_NATIVE_CHECK",value)
+                    check(docs.returncode==0 and len(received)==len(fixed) and set(received)==fixed and
+                          re.search(rb"OK \(1 test\)",docs.stdout) is not None,"M30_DOCUMENT_NATIVE")
+                    status("M30_DOCUMENT_NATIVE","PASS")
                 finally:
                     for args in (("cmd","connectivity","airplane-mode","disable"),
                                  ("svc","wifi","enable"),("svc","data","enable")):
