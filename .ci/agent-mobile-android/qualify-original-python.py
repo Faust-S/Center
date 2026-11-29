@@ -367,6 +367,37 @@ def main():
                 status("ANDROID_EMULATOR","PASS")
                 stage("PYTHON_QA_INSTALL_APP",[adb,"install",str(apk)],timeout=180)
                 stage("PYTHON_QA_INSTALL_TEST",[adb,"install",str(testapk)],timeout=180)
+                # Reply uses a fresh disposable Android installation. Run it
+                # independently before the background witness, then reset only
+                # this synthetic emulator app so that DEFAULT_OFF and all
+                # existing regression preconditions remain unchanged.
+                for args in (("cmd","connectivity","airplane-mode","enable"),
+                             ("svc","wifi","disable"),("svc","data","disable")):
+                    stage("REPLY_OFFLINE",[adb,"shell",*args],timeout=30)
+                try:
+                    reply_ok=native_source_case(adb,"message-reply","00000000000040008000000000000009","M32_REPLY_NATIVE",
+                        {"NATIVE_REPLY_COLD_SHARE","NATIVE_REPLY_SELECTED_SOURCE","NATIVE_REPLY_ORIGINAL_JOB",
+                         "NATIVE_REPLY_MODEL_RESULT","NATIVE_REPLY_REVIEW","NATIVE_REPLY_COPY","NATIVE_REPLY_RETAINED_EDIT",
+                         "NATIVE_REPLY_ANDROID_CHOOSER","NATIVE_REPLY_INSTALLED"},
+                        fail_codes=("TASK_REPLY_ARGUMENTS","TASK_REPLY_MANIFEST","TASK_REPLY_SOURCE","TASK_REPLY_DRAFT",
+                                    "TASK_REPLY_MODEL","TASK_REPLY_SCHEDULE_DIALOG","TASK_REPLY_SCHEDULE_SOURCE","TASK_REPLY_JOB",
+                                    "TASK_REPLY_RESULT_SOURCE","TASK_REPLY_REVIEW_REQUIRED","TASK_REPLY_EXTERNAL",
+                                    "TASK_REPLY_NO_PREAPPROVAL_SHARE","TASK_REPLY_REVIEW_DIALOG","TASK_REPLY_ACCEPTED",
+                                    "TASK_REPLY_IMMUTABLE","TASK_REPLY_SHARE_CONTROL","TASK_REPLY_EDITOR","TASK_REPLY_EDITOR_PREFILL",
+                                    "TASK_REPLY_EDITOR_MANUAL","TASK_REPLY_EDITED","TASK_REPLY_COPY_DIALOG","TASK_REPLY_CLIPBOARD",
+                                    "TASK_REPLY_CLIPBOARD_SENSITIVE","TASK_REPLY_EDITOR_REOPEN",
+                                    "TASK_REPLY_SHARE_DIALOG","TASK_REPLY_CHOOSER_TEXT","TASK_REPLY_CHOOSER_PACKAGE",
+                                    "TASK_REPLY_CHOOSER_CANCEL","TASK_REPLY_CHOOSER_RETURN","TASK_REPLY_CLEANUP",
+                                    "TASK_PRODUCT_REPLY_READY","TASK_PRODUCT_REPLY_INBOX","TASK_PRODUCT_REPLY_SOURCE",
+                                    "TASK_PRODUCT_REPLY_DRAFT","TASK_PRODUCT_REPLY_JOB","TASK_PRODUCT_REPLY_RESULT",
+                                    "TASK_PRODUCT_REPLY_ACCEPTED","TASK_PRODUCT_REPLY_COPIED","TASK_PRODUCT_REPLY_CONTROL","TASK_PRODUCT_REPLY_MODEL"),
+                        alternatives={"NATIVE_REPLY_EDITOR_MODEL_DRAFT","NATIVE_REPLY_EDITOR_MANUAL_DRAFT"})
+                finally:
+                    check(run([adb,"shell","getprop","ro.kernel.qemu"],timeout=30).stdout.strip()==b"1" and
+                          run([adb,"emu","avd","name"],timeout=30).stdout.splitlines()[0].strip()==b"iwxa_mobile_ci",
+                          "REPLY_DISPOSABLE_RESET_TARGET")
+                    cleared=stage("REPLY_DISPOSABLE_RESET",[adb,"shell","pm","clear","ru.iwxa.agent.mobile"],timeout=60)
+                    check(cleared.strip()==b"Success","REPLY_DISPOSABLE_RESET")
                 # The current candidate has passed its own original host gate.
                 # Run the installed background regression without reusing old receipts.
                 # This installed witness does not reimplement the scheduler
@@ -488,23 +519,6 @@ def main():
                         fail_codes=("TASK_GITHUB_ARGUMENTS","TASK_GITHUB_JOB","TASK_GITHUB_EXECUTION",
                                     "TASK_GITHUB_SOURCE","TASK_GITHUB_REVIEW","TASK_GITHUB_EXTERNAL",
                                     "TASK_GITHUB_READBACK","TASK_GITHUB_CLEANUP"))
-                    reply_ok=native_source_case(adb,"message-reply","00000000000040008000000000000009","M32_REPLY_NATIVE",
-                        {"NATIVE_REPLY_COLD_SHARE","NATIVE_REPLY_SELECTED_SOURCE","NATIVE_REPLY_ORIGINAL_JOB",
-                         "NATIVE_REPLY_MODEL_RESULT","NATIVE_REPLY_REVIEW","NATIVE_REPLY_COPY","NATIVE_REPLY_RETAINED_EDIT",
-                         "NATIVE_REPLY_ANDROID_CHOOSER","NATIVE_REPLY_INSTALLED"},
-                        fail_codes=("TASK_REPLY_ARGUMENTS","TASK_REPLY_MANIFEST","TASK_REPLY_SOURCE","TASK_REPLY_DRAFT",
-                                    "TASK_REPLY_MODEL","TASK_REPLY_SCHEDULE_DIALOG","TASK_REPLY_SCHEDULE_SOURCE","TASK_REPLY_JOB",
-                                    "TASK_REPLY_RESULT_SOURCE","TASK_REPLY_REVIEW_REQUIRED","TASK_REPLY_EXTERNAL",
-                                    "TASK_REPLY_NO_PREAPPROVAL_SHARE","TASK_REPLY_REVIEW_DIALOG","TASK_REPLY_ACCEPTED",
-                                    "TASK_REPLY_IMMUTABLE","TASK_REPLY_SHARE_CONTROL","TASK_REPLY_EDITOR","TASK_REPLY_EDITOR_PREFILL",
-                                    "TASK_REPLY_EDITOR_MANUAL","TASK_REPLY_EDITED","TASK_REPLY_COPY_DIALOG","TASK_REPLY_CLIPBOARD",
-                                    "TASK_REPLY_CLIPBOARD_SENSITIVE","TASK_REPLY_EDITOR_REOPEN",
-                                    "TASK_REPLY_SHARE_DIALOG","TASK_REPLY_CHOOSER_TEXT","TASK_REPLY_CHOOSER_PACKAGE",
-                                    "TASK_REPLY_CHOOSER_CANCEL","TASK_REPLY_CHOOSER_RETURN","TASK_REPLY_CLEANUP",
-                                    "TASK_PRODUCT_REPLY_READY","TASK_PRODUCT_REPLY_INBOX","TASK_PRODUCT_REPLY_SOURCE",
-                                    "TASK_PRODUCT_REPLY_DRAFT","TASK_PRODUCT_REPLY_JOB","TASK_PRODUCT_REPLY_RESULT",
-                                    "TASK_PRODUCT_REPLY_ACCEPTED","TASK_PRODUCT_REPLY_COPIED"),
-                        alternatives={"NATIVE_REPLY_EDITOR_MODEL_DRAFT","NATIVE_REPLY_EDITOR_MANUAL_DRAFT"})
                 finally:
                     for args in (("cmd","connectivity","airplane-mode","disable"),
                                  ("svc","wifi","enable"),("svc","data","enable")):
