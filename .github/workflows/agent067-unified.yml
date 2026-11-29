@@ -1,0 +1,53 @@
+name: Agent 0.6.7 unified original Setup and T3
+on:
+  push:
+    branches:
+      - 'ci/once/agent067-unified/*'
+    paths:
+      - '.github/ci-requests/agent067-unified.json'
+permissions:
+  contents: read
+concurrency:
+  group: iwxa-agent067-unified
+  cancel-in-progress: false
+jobs:
+  unified:
+    if: ${{ github.event_name == 'push' && github.event.created == false && github.event.deleted == false && github.event.forced == false }}
+    runs-on: windows-2022
+    timeout-minutes: 180
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Admit exact unified request
+        run: python .ci/agent067-unified/admit.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Prepare existing encrypted delivery
+        run: python -m pip install --disable-pip-version-check --no-cache-dir cryptography==46.0.4
+      - name: Qualify merged sources and build original unified Setup
+        shell: bash
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python .ci/agent067-unified/run.py
+      - name: Deliver unqualified unified owner preview ciphertext only
+        uses: actions/upload-artifact@v4
+        with:
+          name: IWXA-Agent-0.6.7-unified-fa2f5ee0-encrypted
+          path: ${{ runner.temp }}/iwxa-agent067-unified-delivery/
+          retention-days: 7
+          if-no-files-found: error
+          compression-level: 0
