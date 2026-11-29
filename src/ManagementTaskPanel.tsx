@@ -7,8 +7,9 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
  const [task,setTask]=useState(''),[taskId,setTaskId]=useState(recoveryTaskId);
  const [receipt,setReceipt]=useState<any>(null),[notice,setNotice]=useState('');
  const [attempted,setAttempted]=useState(!!recoveryTaskId);
- const [mode,setMode]=useState<'NEW'|'READ'>(recoveryTaskId?'READ':'NEW');
- const active=useRef(true);
+ const [mode,setMode]=useState<'LIST'|'NEW'|'READ'>(recoveryTaskId?'READ':'LIST');
+ const [inventory,setInventory]=useState<any>(null);
+ const active=useRef(true),started=useRef(false);
  const h=view.holder;
  useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
  const binding={organizationId:h.organizationId,workspaceId:h.workspaceId,actorId:h.personId,
@@ -20,6 +21,26 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
      throw Error('CEN_MANAGEMENT_TASK_SCOPE_REQUIRED');
    return result;
  };
+ const loadInventory=async(offset=0,expectedCatalogDigest:string|null=null)=>{
+   const result=await command('d3ManagementTaskInventory',{offset,expectedCatalogDigest});
+   if(!active.current)return;
+   if(result.schema!=='IWXA_T3_MANAGEMENT_TASK_INVENTORY/1'||result.originalReadback!==true||
+      result.executionStateVerified!==false||result.offset!==offset)
+     throw Error('CEN_MANAGEMENT_TASK_INVENTORY_REQUIRED');
+   if(result.status==='SOURCE_CHANGED'){
+     setNotice('Состав поручений изменился. Список перечитан с первой страницы.');
+     if(offset!==0||expectedCatalogDigest!==null){await loadInventory();return;}
+     setInventory(null);return;
+   }
+   if(result.status!=='CURRENT_LOCAL_READBACK')throw Error('CEN_MANAGEMENT_TASK_INVENTORY_REQUIRED');
+   setInventory(result);
+ };
+ const refreshInventory=(offset=0,digest:string|null=null)=>void run(async()=>{
+   setNotice('');await loadInventory(offset,digest);
+ });
+ useEffect(()=>{
+   if(view.taskAvailable===true&&!busy&&!started.current){started.current=true;refreshInventory();}
+ },[view.taskAvailable,busy]);
  const loadTargets=()=>void run(async()=>{
    setTargets(null);setRecipient('');setNotice('');
    const result=await command('d3ManagementTaskTargets',{});
@@ -46,12 +67,13 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
    if(result.found!==true||result.taskId!==taskId||result.recipientId!==recipient||
       result.grantId!==selected.grantId||result.originalReadback!==true)throw Error('CEN_MANAGEMENT_TASK_READBACK_REQUIRED');
    setReceipt(result);setNotice('Поручение подписано и сохранено в исходном каталоге. Передача получателю ещё не подтверждена.');
+   await loadInventory();
  });
- const read=()=>void run(async()=>{
-   setReceipt(null);setNotice('');onRememberTaskId(taskId);
-   const result=await command('d3ManagementTaskReadback',{taskId});
+ const read=(selectedId=taskId)=>void run(async()=>{
+   setTaskId(selectedId);setMode('READ');setReceipt(null);setNotice('');onRememberTaskId(selectedId);
+   const result=await command('d3ManagementTaskReadback',{taskId:selectedId});
    if(!active.current)return;
-   if(result.taskId!==taskId)throw Error('CEN_MANAGEMENT_TASK_READBACK_REQUIRED');
+   if(result.taskId!==selectedId)throw Error('CEN_MANAGEMENT_TASK_READBACK_REQUIRED');
    if(result.found===true){setReceipt(result);setAttempted(true);setNotice('Исходное подписанное поручение найдено.');}
    else{setAttempted(true);setNotice(result.status==='ORIGINAL_SIGNED_CARRIER_WITHOUT_INVENTORY_HOLD'?
      'Найден исходный файл без записи каталога. Не создавайте замену до восстановления.':
@@ -76,7 +98,24 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
    {!view.taskAvailable?<div className="card padded">Не подтверждено действующее право назначения поручений.</div>:<>
      <section className="card padded">
        <div className="actions"><button className="primary" disabled={busy} onClick={newTask}>Новое поручение</button>
-         <button className="secondary" disabled={busy} onClick={()=>{setMode('READ');setReceipt(null);setNotice('');}}>Найти подписанное поручение</button></div>
+         <button className="secondary" disabled={busy} onClick={()=>{setMode('LIST');setReceipt(null);setNotice('');onRememberTaskId('');refreshInventory();}}>Выданные поручения</button>
+         <button className="secondary" disabled={busy} onClick={()=>{setMode('READ');setReceipt(null);setNotice('');}}>Поиск по идентификатору</button></div>
+       {mode==='LIST'&&<div data-testid="management-outgoing-task-inventory">
+         <div className="section-head"><h2>Выданные поручения {inventory?('· '+inventory.total):''}</h2>
+           <button className="secondary" disabled={busy} onClick={()=>refreshInventory()}>Обновить</button></div>
+         {!inventory&&<p className="muted">Чтение исходного каталога поручений.</p>}
+         {inventory?.total===0&&<p className="muted">Вы пока не выдавали поручений в этой рабочей области.</p>}
+         {inventory?.rows.map((r:any)=><div className="simple-row" key={r.taskId}>
+           <div style={{minWidth:0,flex:1,overflowWrap:'anywhere'}}><strong>{r.title||'Поручение требует уточнения'}</strong>
+             <small>{r.recipientId||r.taskId} · {r.status==='HOLD'?'Не подтверждено':'Подписано, передача не подтверждена'}</small></div>
+           <button type="button" className="secondary" disabled={busy||r.status==='HOLD'} onClick={()=>read(r.taskId)}>Открыть</button>
+         </div>)}
+         {inventory?.total>16&&<div className="actions">
+           <button className="quiet" disabled={busy||inventory.offset===0} onClick={()=>refreshInventory(Math.max(0,inventory.offset-16),inventory.catalogDigest)}>Назад</button>
+           <small>{inventory.offset+1}–{Math.min(inventory.offset+16,inventory.total)} из {inventory.total}</small>
+           <button className="quiet" disabled={busy||inventory.nextOffset===null} onClick={()=>refreshInventory(inventory.nextOffset,inventory.catalogDigest)}>Далее</button>
+         </div>}
+       </div>}
        {mode==='NEW'&&taskId&&<>
          <div className="form-grid"><label>Исполнитель <select value={recipient} disabled={busy||attempted||!targets}
            onChange={e=>setRecipient(e.target.value)}>
@@ -94,10 +133,11 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
        </>}
        {mode==='READ'&&<div className="form-grid"><label>Идентификатор поручения
          <input value={taskId} disabled={busy} onChange={e=>{setTaskId(e.target.value);setReceipt(null);}} placeholder="task:..."/></label>
-         <button type="button" className="secondary" disabled={busy||!/^task:[A-Za-z0-9-]{1,100}$/.test(taskId)} onClick={read}>Прочитать исходное поручение</button></div>}
+         <button type="button" className="secondary" disabled={busy||!/^task:[A-Za-z0-9-]{1,100}$/.test(taskId)} onClick={()=>read()}>Прочитать исходное поручение</button></div>}
        {attempted&&!receipt&&mode==='NEW'&&<button className="secondary" disabled={busy} onClick={()=>{setMode('READ');}}>Прочитать состояние вместо повторной выдачи</button>}
        {receipt&&<div className="nested-form"><h3>Подписанное поручение</h3>
          <p>Получатель: {receipt.recipientId}</p>
+         {(receipt.taskText||(mode==='NEW'&&task))&&<p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{receipt.taskText||task}</p>}
          <small style={{overflowWrap:'anywhere',display:'block'}}>{receipt.taskId}</small>
          <small style={{overflowWrap:'anywhere',display:'block'}}>Редакция: {receipt.taskRevisionId}</small>
          <button className="primary" disabled={busy||!targets} onClick={exportTask}>Сохранить .iwxa</button>

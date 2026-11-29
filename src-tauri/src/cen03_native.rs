@@ -1820,6 +1820,7 @@ fn management_task_id(v:&Value)->bool{
 fn management_task_input(operation:&str,input:&Value)->bool{
     let fields:&[&str]=match operation{
         "d3ManagementTaskTargets"=>&[],
+        "d3ManagementTaskInventory"=>&["offset","expectedCatalogDigest"],
         "d3ManagementTaskReadback"=>&["taskId"],
         "d3ManagementTaskIssue"=>&["taskId","task","recipientId","grantId","expectedRegistryDigest","confirmed"],
         "d3ManagementTaskExport"=>&["taskId","recipientId","packageSha256","expectedRegistryDigest","confirmed"],
@@ -1827,6 +1828,10 @@ fn management_task_input(operation:&str,input:&Value)->bool{
     };
     if !input.as_object().is_some_and(|m|m.len()==fields.len()&&fields.iter().all(|k|m.contains_key(*k))){return false;}
     if operation=="d3ManagementTaskTargets"{return true;}
+    if operation=="d3ManagementTaskInventory"{
+        return management_queue_count(&input["offset"]).is_some()&&
+          (input["expectedCatalogDigest"].is_null()||validate_hex(input["expectedCatalogDigest"].as_str()));
+    }
     if !management_task_id(&input["taskId"]){return false;}
     if operation=="d3ManagementTaskReadback"{return true;}
     if input["confirmed"]!=true||!input["recipientId"].as_str().is_some_and(t3::valid_identifier)||
@@ -1860,6 +1865,40 @@ fn management_task_result(reply:&Value,binding:&Value,operation:&str,input:&Valu
            }){return Err(invalid());}
         return Ok(r.clone());
     }
+    if operation=="d3ManagementTaskInventory"{
+        let fields=["schema","catalogDigest","offset","total","originalReadback","taskDelivered",
+            "executionStateVerified","status","rows","nextOffset","organizationId","workspaceId","actorId","contextId","contextEpoch"];
+        let rows=r["rows"].as_array().ok_or_else(invalid)?;
+        let total=management_queue_count(&r["total"]).ok_or_else(invalid)?;
+        let offset=management_queue_count(&r["offset"]).ok_or_else(invalid)?;
+        if r["schema"]!="IWXA_T3_MANAGEMENT_TASK_INVENTORY/1"||r["originalReadback"]!=true||
+           r["executionStateVerified"]!=false||r["offset"]!=input["offset"]||
+           !validate_hex(r["catalogDigest"].as_str())||
+           !r.as_object().is_some_and(|m|m.len()==fields.len()&&fields.iter().all(|k|m.contains_key(*k))){
+            return Err(invalid());
+        }
+        if r["status"]=="SOURCE_CHANGED"{
+            if !rows.is_empty()||!r["nextOffset"].is_null(){return Err(invalid());}
+            return Ok(r.clone());
+        }
+        let mut seen=std::collections::HashSet::new();
+        if r["status"]!="CURRENT_LOCAL_READBACK"||(offset!=0&&offset>=total)||
+           (!input["expectedCatalogDigest"].is_null()&&r["catalogDigest"]!=input["expectedCatalogDigest"])||
+           rows.len() as u64!=total.saturating_sub(offset).min(16)||
+           r["nextOffset"]!=if offset+(rows.len() as u64)<total{json!(offset+rows.len() as u64)}else{Value::Null}||
+           !rows.iter().all(|row|{
+             management_task_id(&row["taskId"])&&row["taskId"].as_str().is_some_and(|v|seen.insert(v))&&
+             (if row["status"]=="HOLD"{row.as_object().is_some_and(|m|m.len()==2)}else{
+               row["status"]=="SIGNED_TASK_PERSISTED_NOT_DELIVERED"&&row.as_object().is_some_and(|m|m.len()==6)&&
+               row["recipientId"].as_str().is_some_and(t3::valid_identifier)&&row["recipientId"]!=binding["actorId"]&&
+               row["title"].as_str().is_some_and(|s|!s.trim().is_empty()&&original_text_len(s)<=160)&&
+               ["taskRevisionId","packageSha256"].iter().all(|k|validate_hex(row[*k].as_str()))
+             })
+           }){
+            return Err(invalid());
+        }
+        return Ok(r.clone());
+    }
     if r["taskId"]!=input["taskId"]{return Err(invalid());}
     if r["found"]==false{
         if operation!="d3ManagementTaskReadback"||
@@ -1876,7 +1915,9 @@ fn management_task_result(reply:&Value,binding:&Value,operation:&str,input:&Valu
        (operation=="d3ManagementTaskExport"&&(r["recipientId"]!=input["recipientId"]||
          r["packageSha256"]!=input["packageSha256"]||r["status"]!="SIGNED_TASK_EXPORTED_NOT_DELIVERED"||
          !r["bytes"].as_u64().is_some_and(|n|n>0&&n<=MAX_IWXA)))||
-       (operation!="d3ManagementTaskExport"&&r["status"]!="SIGNED_TASK_PERSISTED_NOT_DELIVERED"){
+       (operation!="d3ManagementTaskExport"&&r["status"]!="SIGNED_TASK_PERSISTED_NOT_DELIVERED")||
+       (operation=="d3ManagementTaskReadback"&&!r["taskText"].is_null()&&
+           !r["taskText"].as_str().is_some_and(|v|!v.trim().is_empty()&&original_text_len(v)<=10000)){
         return Err(invalid());
     }
     Ok(r.clone())
