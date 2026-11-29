@@ -517,3 +517,13 @@ body{padding:11px;background:#172238}
   .v8-app:not(.menu-open) .v8-unified-nav>.v8-rail-profile{justify-content:center;padding:7px 0}
   .v8-app:not(.menu-open) .v8-unified-nav .v8-rail-space{flex:1}
 }
+
+/* Management organization design uses existing V8 surfaces and controls. */
+.v8-management-panel .section-head{flex-wrap:wrap}
+.v8-management-form>label,.v8-management-form .form-grid>label{display:flex;flex-direction:column;gap:5px;margin-bottom:9px}
+.v8-management-options{min-width:0;margin:10px 0;padding:10px 12px;border:1px solid var(--ac-line);border-radius:9px}
+.v8-management-options legend{padding:0 5px;font-weight:600;color:var(--ac-text)}
+.v8-management-options .v8-management-check{display:flex;align-items:flex-start;gap:8px;margin:5px 0;color:var(--ac-text)}
+.v8-management-check input{width:16px;height:16px;flex:none;margin-top:2px}
+.v8-management-panel .simple-row{flex-wrap:wrap}
+.v8-management-panel .simple-row .actions{flex:0 1 auto;margin:0}

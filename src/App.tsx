@@ -6,6 +6,7 @@ import {readAtlasSourceFile} from './atlas-file-import.mjs';
 import NativeAtlasPanel from './NativeAtlasPanel';
 import CorporatePanel from './CorporatePanel';
 import ManagerContextPanel from './ManagerContextPanel';
+import ManagementStructurePanel,{type ManagementPlan} from './ManagementStructurePanel';
 import AdminDashboard, {AdminCompanyStructure} from './AdminDashboard';
 import AdminResultRoute from './AdminResultRoute';
 import {retainSignedWorkspaceForPage,mayOpenSignedWorkspaceOnPage} from './signed-workspace-navigation.mjs';
@@ -22,7 +23,7 @@ type Participant = {id: string; name: string; roleLabel: string; credentialState
 type AtlasRef = {projectId:string;revision:string;workId?:string};
 type SourceResultRef={organizationId:string;workspaceId:string;taskId:string;taskRevisionId:string;resultRevisionId:string;acceptanceId:string;applicationRevisionIds?:ReadonlyArray<string>};
 type Assignment = {sourceResultRef?:SourceResultRef|null;id: string; title: string; workspaceId: string; assigneeId: string | null; reviewerId: string | null; description: string; criteria: string; dueDate: string; priority: string; editNumber: number; status: string; atlasRef: AtlasRef|null; createdAt: string; updatedAt: string};
-type Organization = {id: string; name: string; kind: string; workspaces: {id: string; name: string; atlasRef?: AtlasRef|null}[]; participants: Participant[]; assignments: Assignment[];atlasResourceBindings?:{resourceId:string;participantId:string}[]};
+type Organization = {id: string; name: string; kind: string; workspaces: {id: string; name: string; atlasRef?: AtlasRef|null}[]; participants: Participant[]; assignments: Assignment[];atlasResourceBindings?:{resourceId:string;participantId:string}[];managementPlan?:ManagementPlan};
 type Draft = {format: string; version: number; organizations: Organization[]; activeOrganizationId: string | null; updatedAt: string};
 type AtlasPortfolioView = {source:string;revision:string;authorization:string;mode:string;projects:Array<{id:string;name:string;status:string;owner:string;dueDate:string;total:number;done:number;blocked:number;progress:number|null;stages:number;workItems:Array<{id:string;title:string;state:string;dueDate:string;priority:string;assignee:string;resourceId:string|null;resourceLabel:string;allocationPct:number|null}>}>;dependencies:Array<{from:string;to:string;kind:string}>};
 type AtlasCopyDelta={previousRevision:string;revision:string;sharedProjects:number;addedProjects:number;removedProjects:number;changedProjects:number;addedWorks:number;removedWorks:number;changedWorks:number;changedDependencies:number;revisionRelation:string;contentChanged:boolean};
@@ -40,6 +41,16 @@ const workStatusLabels:Record<string,string>={
 };
 const initialEditor = (org: Organization): Editor => ({title:'', workspaceId: org.workspaces[0]?.id ?? '', assigneeId: org.participants[0]?.id ?? '', reviewerId: org.participants[1]?.id ?? org.participants[0]?.id ?? '', description:'', criteria:'', dueDate:'', priority:'normal',atlasRef:org.workspaces[0]?.atlasRef??null,sourceResultRef:null});
 const errors: Record<string,string> = {
+  MANAGEMENT_PLAN_INVALID:'Проверьте сохранённый план структуры организации.',
+  MANAGEMENT_UNIT_INVALID:'Проверьте название и состав подразделения.',
+  MANAGEMENT_UNIT_NOT_FOUND:'Подразделение не найдено в этой организации.',
+  MANAGEMENT_UNIT_CYCLE:'Подразделение не может находиться внутри самого себя.',
+  MANAGEMENT_UNIT_IN_USE:'Сначала измените вложенные подразделения и связанные назначения.',
+  MANAGEMENT_APPOINTMENT_INVALID:'Проверьте управленческое назначение.',
+  MANAGEMENT_APPOINTMENT_NOT_FOUND:'Назначение не найдено в этой организации.',
+  MANAGEMENT_ROLE_INVALID:'Выберите допустимый шаблон роли.',
+  MANAGEMENT_SCOPE_INVALID:'Укажите область ответственности.',
+  MANAGEMENT_ACTION_INVALID:'Проверьте список запрашиваемых полномочий.',
   DRAFT_FORMAT_INVALID:'Это не файл черновиков Admin Center.',
   DRAFT_JSON_INVALID:'Файл повреждён или имеет неподдерживаемый формат.',
   DRAFT_SIZE_INVALID:'Файл черновиков превышает допустимый размер.',
@@ -895,6 +906,8 @@ export default function App() {
       </section>}
 
       {org && page==='people' && <>
+        <ManagementStructurePanel key={org.id} organization={org} command={command}
+          onOpenPerson={id=>{const person=org.participants.find(p=>p.id===id);if(person)openInspectorPreview('person',person.id,person.name);}}/>
         <section className="card v8-people-structure">
           <div className="section-head"><h2>Структура компании</h2><span className="status neutral">Рабочие области · роли · ответственность</span></div>
           <p className="muted">Состав организации строится из сохранённых рабочих областей и сотрудников. Подписанные полномочия T3 проверяются отдельно.</p>
@@ -1068,7 +1081,9 @@ export default function App() {
             <div className="eyebrow">СОТРУДНИК</div><h2>{previewPerson.name}</h2>
             <div className="inspector-card"><strong>Функция</strong><p>{previewPerson.roleLabel||'Не указана'}</p>
               <strong>Personal Agent</strong><p>{previewPerson.personalAgentPlan==='PLANNED'?'Место запланировано':'Место не запланировано'}</p>
-              <strong>Подписанные права</strong><p>Проверяются отдельно в исходном T3 Kernel.</p>
+              <strong>Подразделения</strong><p>{org?.managementPlan?.units.filter(u=>u.participantIds.includes(previewPerson.id)).map(u=>u.name).join(', ')||'В плане не указаны'}</p>
+              <strong>Управленческие назначения</strong><p>{org?.managementPlan?.appointments.filter(a=>a.participantId===previewPerson.id).map(a=>a.title).join(', ')||'В плане не указаны'}</p>
+              <strong>Подписанные права</strong><p>Проверяются отдельно в исходном T3 Kernel. План назначений не предоставляет доступ.</p>
             </div>
             <button className="secondary" type="button" onClick={()=>openEmployeeConnection(previewPerson.id)}>
               Открыть подключение T3

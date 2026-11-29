@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {emptyDraft, applyDraftCommand as apply, encodeDraft, decodeDraft, overview, assignmentText} from '../src/organization.mjs';
+import {emptyDraft, applyDraftCommand as apply, encodeDraft, decodeDraft, overview, assignmentText, managementRoleTemplate} from '../src/organization.mjs';
 const time = '2026-11-04T12:00:00.000Z';
 function fixture() {
   let sequence = 0, state = emptyDraft(time);
@@ -164,4 +164,47 @@ test('applied group pointer survives draft save and reload and rejects invalid r
  assert.deepEqual(decodeDraft(encodeDraft(f.state)).organizations[0].assignments[0].sourceResultRef,ref);
  for(const group of [['b'.repeat(64)],['b'.repeat(64),'b'.repeat(64)],['d'.repeat(64),'e'.repeat(64)]])
    assert.throws(()=>f.run({...f.assignment,sourceResultRef:{...ref,applicationRevisionIds:group}}),/DRAFT_SOURCE_RESULT_REFERENCE_INVALID/);
+});
+
+test('management design roundtrips, supports hierarchy and multiple roles without effective access',()=>{
+ const f=fixture(),org=f.state.organizations[0],person=org.participants[0].id,ws=org.workspaces[0].id;
+ f.run({type:'SAVE_MANAGEMENT_UNIT',organizationId:f.orgId,name:'Производство',parentId:null,participantIds:[person],workspaceIds:[ws]});
+ const unit=f.state.organizations[0].managementPlan.units[0].id;
+ f.run({type:'SAVE_MANAGEMENT_UNIT',organizationId:f.orgId,name:'Цех',parentId:unit,participantIds:[person],workspaceIds:[ws]});
+ const ap={type:'SAVE_MANAGEMENT_APPOINTMENT',organizationId:f.orgId,participantId:person,role:'DEPARTMENT_HEAD',
+  title:'Начальник производства',scope:{kind:'DEPARTMENT',ids:[unit]},requestedActions:managementRoleTemplate('DEPARTMENT_HEAD')};
+ f.run(ap);
+ f.run({...ap,role:'ADMINISTRATOR',title:'Администратор',scope:{kind:'WORKSPACE',ids:[ws]},requestedActions:['people','seats']});
+ const persisted=decodeDraft(encodeDraft(f.state)).organizations[0];
+ assert.equal(persisted.managementPlan.units.length,2);
+ assert.equal(persisted.managementPlan.appointments.length,2);
+ assert.deepEqual(persisted.managementPlan.appointments[1].requestedActions,['people','seats']);
+ assert.equal(persisted.participants[0].credentialState,'NOT_ENROLLED');
+ assert.equal(Object.hasOwn(persisted.managementPlan.appointments[0],'grantId'),false);
+});
+test('management structure rejects a cycle, foreign resources and removal of a used department',()=>{
+ const f=fixture(),org=f.state.organizations[0],person=org.participants[0].id;
+ const unit={type:'SAVE_MANAGEMENT_UNIT',organizationId:f.orgId,name:'Отдел',parentId:null,participantIds:[person],workspaceIds:[]};
+ f.run(unit);const first=f.state.organizations[0].managementPlan.units[0].id;
+ f.run({...unit,parentId:first,name:'Группа'});
+ const child=f.state.organizations[0].managementPlan.units[1].id;
+ assert.throws(()=>f.run({...unit,unitId:first,parentId:child}),/MANAGEMENT_UNIT_CYCLE/);
+ assert.throws(()=>f.run({...unit,workspaceIds:['foreign']}),/WORKSPACE_NOT_FOUND/);
+ assert.throws(()=>f.run({type:'REMOVE_MANAGEMENT_UNIT',organizationId:f.orgId,unitId:first}),/MANAGEMENT_UNIT_IN_USE/);
+ assert.equal(f.state.organizations[0].managementPlan.units.length,2);
+});
+test('management requests are scoped and cannot import a claimed grant',()=>{
+ const f=fixture(),person=f.state.organizations[0].participants[0].id,ws=f.state.organizations[0].workspaces[0].id;
+ const ap={type:'SAVE_MANAGEMENT_APPOINTMENT',organizationId:f.orgId,participantId:person,role:'ADMINISTRATOR',
+  title:'Администратор',scope:{kind:'WORKSPACE',ids:[ws]},requestedActions:['people']};
+ assert.throws(()=>f.run({...ap,scope:{kind:'WORKSPACE',ids:[]}}),/MANAGEMENT_SCOPE_INVALID/);
+ assert.throws(()=>f.run({...ap,requestedActions:['grant.issue']}),/MANAGEMENT_ACTION_INVALID/);
+ f.run(ap);
+ const tampered=JSON.parse(encodeDraft(f.state));tampered.organizations[0].managementPlan.appointments[0].grantId='forged';
+ assert.throws(()=>decodeDraft(JSON.stringify(tampered)),/MANAGEMENT_APPOINTMENT_INVALID/);
+ const id=f.state.organizations[0].managementPlan.appointments[0].id;
+ f.run({...ap,appointmentId:id,requestedActions:['people','seats']});
+ assert.deepEqual(f.state.organizations[0].managementPlan.appointments[0].requestedActions,['people','seats']);
+ f.run({type:'REMOVE_MANAGEMENT_APPOINTMENT',organizationId:f.orgId,appointmentId:id});
+ assert.equal(f.state.organizations[0].managementPlan.appointments.length,0);
 });

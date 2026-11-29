@@ -12,6 +12,114 @@ const unique = rows => new Set(rows.map(row => row.id)).size === rows.length;
 const iso = value => typeof value === 'string' && Number.isFinite(Date.parse(value));
 const day = value => value === '' || (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value);
 
+/* Organization design in the existing preparation draft. No grant, signer,
+   identity, authorization decision or separate persistence lives here. */
+export const MANAGEMENT_ACTIONS=Object.freeze({
+  observe:'Просмотр деятельности',
+  issue:'Выдача поручений',
+  review:'Приёмка результатов',
+  apply:'Применение результатов',
+  projects:'Координация проектов Atlas',
+  people:'Подключение сотрудников',
+  seats:'Распределение лицензий',
+  access:'Настройка полномочий'
+});
+export const MANAGEMENT_ROLES=Object.freeze({
+  DIRECTOR:'Директор',ADMINISTRATOR:'Администратор',DEPUTY:'Заместитель',
+  DEPARTMENT_HEAD:'Начальник подразделения',CUSTOM:'Другая роль'
+});
+const defaultManagementActions=Object.freeze({
+  DIRECTOR:Object.keys(MANAGEMENT_ACTIONS),
+  ADMINISTRATOR:['observe','people','seats','access'],
+  DEPUTY:['observe','issue','review','projects'],
+  DEPARTMENT_HEAD:['observe','issue','review','projects'],
+  CUSTOM:[]
+});
+/** A proposal template, NEVER an effective permission. @param {string} role */
+export function managementRoleTemplate(role){
+  requireValue(Object.hasOwn(MANAGEMENT_ROLES,role),'MANAGEMENT_ROLE_INVALID');
+  return [...defaultManagementActions[role]];
+}
+const managementEmpty=()=>({units:[],appointments:[]});
+const exactKeys=(row,keys)=>row&&typeof row==='object'&&!Array.isArray(row)&&
+  Object.keys(row).length===keys.length&&keys.every(k=>Object.hasOwn(row,k));
+const validList=(rows,max=2000)=>Array.isArray(rows)&&rows.length<=max&&
+  rows.every(row=>typeof row==='string'&&row.length>0&&row.length<=160)&&
+  new Set(rows).size===rows.length;
+function validateManagementPlan(org){
+  if(org.managementPlan===undefined)return;
+  const plan=org.managementPlan;
+  requireValue(exactKeys(plan,['units','appointments'])&&Array.isArray(plan.units)&&
+    Array.isArray(plan.appointments)&&plan.units.length<=2000&&plan.appointments.length<=2000,
+    'MANAGEMENT_PLAN_INVALID');
+  for(const unit of plan.units){
+    requireValue(exactKeys(unit,['id','name','parentId','participantIds','workspaceIds']),
+      'MANAGEMENT_UNIT_INVALID');
+    text(unit.id,'MANAGEMENT_UNIT_INVALID',160);text(unit.name,'MANAGEMENT_UNIT_INVALID',160);
+    requireValue(unit.parentId===null||typeof unit.parentId==='string','MANAGEMENT_UNIT_INVALID');
+    requireValue(validList(unit.participantIds)&&validList(unit.workspaceIds),'MANAGEMENT_UNIT_INVALID');
+    for(const person of unit.participantIds)byId(org.participants,person,'PARTICIPANT_NOT_FOUND');
+    for(const workspace of unit.workspaceIds)byId(org.workspaces,workspace,'WORKSPACE_NOT_FOUND');
+  }
+  requireValue(unique(plan.units),'MANAGEMENT_UNIT_INVALID');
+  const units=new Map(plan.units.map(unit=>[unit.id,unit]));
+  for(const unit of plan.units){
+    const seen=new Set([unit.id]);let parent=unit.parentId;
+    while(parent!==null){
+      requireValue(units.has(parent),'MANAGEMENT_UNIT_NOT_FOUND');
+      requireValue(!seen.has(parent),'MANAGEMENT_UNIT_CYCLE');
+      seen.add(parent);parent=units.get(parent).parentId;
+    }
+  }
+  for(const ap of plan.appointments){
+    requireValue(exactKeys(ap,['id','participantId','role','title','scope','requestedActions']),
+      'MANAGEMENT_APPOINTMENT_INVALID');
+    text(ap.id,'MANAGEMENT_APPOINTMENT_INVALID',160);
+    byId(org.participants,ap.participantId,'PARTICIPANT_NOT_FOUND');
+    requireValue(Object.hasOwn(MANAGEMENT_ROLES,ap.role),'MANAGEMENT_ROLE_INVALID');
+    text(ap.title,'MANAGEMENT_APPOINTMENT_INVALID',160);
+    requireValue(exactKeys(ap.scope,['kind','ids'])&&
+      ['ORGANIZATION','DEPARTMENT','WORKSPACE'].includes(ap.scope.kind)&&validList(ap.scope.ids),
+      'MANAGEMENT_SCOPE_INVALID');
+    requireValue(ap.scope.kind==='ORGANIZATION'?ap.scope.ids.length===0:ap.scope.ids.length>0,
+      'MANAGEMENT_SCOPE_INVALID');
+    if(ap.scope.kind==='DEPARTMENT')for(const unit of ap.scope.ids)
+      requireValue(units.has(unit),'MANAGEMENT_UNIT_NOT_FOUND');
+    if(ap.scope.kind==='WORKSPACE')for(const workspace of ap.scope.ids)
+      byId(org.workspaces,workspace,'WORKSPACE_NOT_FOUND');
+    requireValue(validList(ap.requestedActions,Object.keys(MANAGEMENT_ACTIONS).length)&&
+      ap.requestedActions.every(a=>Object.hasOwn(MANAGEMENT_ACTIONS,a)),'MANAGEMENT_ACTION_INVALID');
+  }
+  requireValue(unique(plan.appointments),'MANAGEMENT_APPOINTMENT_INVALID');
+}
+function updateManagementPlan(org,command,id){
+  const plan=org.managementPlan??managementEmpty();
+  if(command.type==='SAVE_MANAGEMENT_UNIT'){
+    const old=command.unitId?byId(plan.units,command.unitId,'MANAGEMENT_UNIT_NOT_FOUND'):null;
+    const unit={id:old?.id??id(),name:text(command.name,'MANAGEMENT_UNIT_INVALID',160),
+      parentId:command.parentId??null,participantIds:clone(command.participantIds),
+      workspaceIds:clone(command.workspaceIds)};
+    if(old)plan.units[plan.units.indexOf(old)]=unit;else plan.units.push(unit);
+  }else if(command.type==='REMOVE_MANAGEMENT_UNIT'){
+    byId(plan.units,command.unitId,'MANAGEMENT_UNIT_NOT_FOUND');
+    requireValue(!plan.units.some(u=>u.parentId===command.unitId)&&
+      !plan.appointments.some(a=>a.scope.kind==='DEPARTMENT'&&a.scope.ids.includes(command.unitId)),
+      'MANAGEMENT_UNIT_IN_USE');
+    plan.units=plan.units.filter(u=>u.id!==command.unitId);
+  }else if(command.type==='SAVE_MANAGEMENT_APPOINTMENT'){
+    const old=command.appointmentId?byId(plan.appointments,command.appointmentId,'MANAGEMENT_APPOINTMENT_NOT_FOUND'):null;
+    const ap={id:old?.id??id(),participantId:command.participantId,role:command.role,
+      title:text(command.title,'MANAGEMENT_APPOINTMENT_INVALID',160),
+      scope:clone(command.scope),requestedActions:clone(command.requestedActions)};
+    if(old)plan.appointments[plan.appointments.indexOf(old)]=ap;else plan.appointments.push(ap);
+  }else if(command.type==='REMOVE_MANAGEMENT_APPOINTMENT'){
+    byId(plan.appointments,command.appointmentId,'MANAGEMENT_APPOINTMENT_NOT_FOUND');
+    plan.appointments=plan.appointments.filter(a=>a.id!==command.appointmentId);
+  }else fail('COMMAND_UNKNOWN');
+  org.managementPlan=plan;
+  validateManagementPlan(org);
+}
+
 export function emptyDraft(now = new Date().toISOString()) {
   return {format: DRAFT_FORMAT, version: 1, organizations: [], activeOrganizationId: null, updatedAt: now};
 }
@@ -49,6 +157,7 @@ export function validateDraft(state) {
       byId(org.participants,binding.participantId,'PARTICIPANT_NOT_FOUND');
     }
     for (const assignment of org.assignments) validateAssignment(org, assignment);
+    validateManagementPlan(org);
   }
   requireValue(state.activeOrganizationId === null || state.organizations.some(org => org.id === state.activeOrganizationId), 'ACTIVE_ORGANIZATION_INVALID');
   return state;
@@ -143,6 +252,8 @@ export function applyDraftCommand(current, command, {id = () => crypto.randomUUI
       const next=(org.atlasResourceBindings??[]).filter(row=>row.resourceId!==resourceId);
       if(command.participantId!==null)next.push({resourceId,participantId:command.participantId});
       org.atlasResourceBindings=next;
+    } else if (['SAVE_MANAGEMENT_UNIT','REMOVE_MANAGEMENT_UNIT','SAVE_MANAGEMENT_APPOINTMENT','REMOVE_MANAGEMENT_APPOINTMENT'].includes(command.type)) {
+      updateManagementPlan(org,command,id);
     } else if (command.type === 'SAVE_ASSIGNMENT') {
       const old = command.assignmentId ? byId(org.assignments, command.assignmentId, 'ASSIGNMENT_NOT_FOUND') : null;
       if (old) requireValue(old.editNumber === command.expectedEditNumber, 'DRAFT_EDIT_CONFLICT');
