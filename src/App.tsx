@@ -1,6 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {CENTER_PRODUCT_VERSION} from './product-version.mjs';
-import {emptyDraft, applyDraftCommand, decodeDraft, encodeDraft, overview} from './organization.mjs';
+import {emptyDraft, applyDraftCommand, decodeDraft, encodeDraft} from './organization.mjs';
 import {linkableAtlasProject, linkableAtlasWork, atlasLinkReadback, atlasWorkReadback, compareAtlasSourceCopies, selectAtlasReferenceSource, selectAtlasTargetWorkspace, atlasWorkspaceBindingMatches, prepareAtlasAssignmentFields, atlasResourceForWork} from './atlas-integration.mjs';
 import {readAtlasSourceFile} from './atlas-file-import.mjs';
 import NativeAtlasPanel from './NativeAtlasPanel';
@@ -246,18 +246,12 @@ export default function App() {
   const previewProject=selectedPreview?.kind==='atlas-project'?observedAtlas?.projects.find(p=>p.id===selectedPreview.id):null;
   const fileLinksToReview=atlasView?(org?.assignments??[]).filter(a=>
     a.atlasRef?.workId&&atlasWorkReadback(atlasView,a.atlasRef)!=='SOURCE_REVISION_MATCHES').length:0;
-  const stats = overview(state);
   const title = pages.find(row => row[0] === page)![1];
-  const navGroups:Record<Page,Page[]>={
-    overview:['overview','context'],context:['context','overview'],
-    work:['work','resources','results'],results:['results','work','people'],
-    people:['people','programs','results'],resources:['resources','work','context'],
-    programs:['programs','people'],data:['data','programs','results']
-  };
+  // Presentation only: these groups do not confer authority.
+  const navigationOrder:Page[]=['overview','work','results','people','programs','resources','context'];
   const queryText=navQuery.trim().toLocaleLowerCase('ru');
-  const contextualPages=pages.filter(([id,label])=>
-    queryText?label.toLocaleLowerCase('ru').includes(queryText)
-      :navGroups[page].includes(id));
+  const contextualPages=queryText?pages.filter(([,label])=>
+    label.toLocaleLowerCase('ru').includes(queryText)):[];
   const draftMatches=queryText&&org?[
     ...org.participants.map(p=>({key:'p:'+p.id,name:p.name,label:'Сотрудник',page:'people' as Page})),
     ...org.workspaces.map(w=>({key:'w:'+w.id,name:w.name,label:'Рабочая область',page:'resources' as Page})),
@@ -743,28 +737,29 @@ export default function App() {
       <div className="v8-headspacer"/>
       <button type="button" className="v8-topicon" title="Панель просмотра" aria-label="Панель просмотра" onClick={()=>setInspectorVisible(value=>!value)}>◧</button>
     </header>
-    <nav className="v8-rail" aria-label="Основные разделы">
-      {pages.filter(([id])=>id!=='data').map(([id,label])=><button key={id} type="button"
-        className={page===id?'active':''} aria-label={id==='overview'?'Обзор · Admin Center':label}
-        title={label} data-testid={`nav-${id}`} onClick={()=>go(id)}>
-        <V8RailIcon name={id}/>
-      </button>)}
-      <div className="v8-rail-space"/>
-      <div className="v8-rail-rule"/>
-      <button type="button" title="Выбрать организацию" aria-label="Выбрать организацию" onClick={()=>go('overview')}><V8RailIcon name="context"/></button>
-      <button type="button" className="v8-rail-profile" data-testid="nav-data" aria-label="Профиль и настройки" title="Профиль и настройки" onClick={()=>go('data')}>
-        <img className="v8-profile-mark" src={iwxaBrandMark} alt="IWXA Admin Center"/>
-      </button>
-    </nav>
-    <aside className="sidebar" aria-label="Навигация по разделам">
+    <aside className="v8-rail v8-unified-nav" aria-label="Навигация по разделам">
+      <nav className="v8-rail-links" aria-label="Основные разделы">
+        {navigationOrder.map(id=>{
+          const label=pages.find(row=>row[0]===id)![1];
+          const secondary=id==='results'||id==='programs';
+          return <button key={id} type="button"
+            className={(page===id?'active ':'')+(secondary?'v8-nav-secondary':'')}
+            aria-current={page===id?'page':undefined}
+            aria-label={id==='overview'?'Обзор · Admin Center':label}
+            title={label} data-testid={`nav-${id}`} onClick={()=>go(id)}>
+            <V8RailIcon name={id}/><span className="v8-rail-label">{label}</span>
+          </button>;
+        })}
+      </nav>
+      <div className="sidebar" aria-label="Поиск и организация">
       <div className="v8-nav-search"><span aria-hidden="true">⌕</span><input type="search"
         value={navQuery} onChange={e=>setNavQuery(e.target.value)} aria-label="Найти раздел"
         placeholder="Найти работу или команду"/></div>
-      <div className="v8-nav-caption">{queryText?'РЕЗУЛЬТАТЫ ПОИСКА':'РАЗДЕЛ'}</div>
-      <nav>{contextualPages.map(([id,label])=>
+      {queryText&&<div className="v8-nav-caption">РЕЗУЛЬТАТЫ ПОИСКА</div>}
+      {queryText&&<nav aria-label="Результаты поиска">{contextualPages.map(([id,label])=>
         <button key={id} className={`nav-link ${page===id?'active':''}`} aria-current={page===id?'page':undefined}
           onClick={()=>{setNavQuery('');go(id);}}>
-          <span className="nav-icon" aria-hidden="true"><V8RailIcon name={id}/></span><span>{label}</span>{id==='work'&&!!stats.drafts&&<em>{stats.drafts}</em>}
+          <span className="nav-icon" aria-hidden="true"><V8RailIcon name={id}/></span><span>{label}</span>
         </button>)}
         {draftMatches.length>0&&<div className="v8-nav-caption">ЧЕРНОВИКИ ОРГАНИЗАЦИИ</div>}
         {draftMatches.map(hit=><button key={hit.key} className="nav-link" type="button"
@@ -773,7 +768,8 @@ export default function App() {
           }else go(hit.page);}}>
           <span className="nav-icon" aria-hidden="true">·</span><span>{hit.name}<small className="v8-nav-kind">{hit.label}</small></span>
         </button>)}
-      </nav>
+        {!contextualPages.length&&!draftMatches.length&&<p className="v8-nav-caption">Совпадений нет</p>}
+      </nav>}
       <div className="sidebar-bottom">
         <div className="organization-select">
           <label htmlFor="active-organization">Текущая организация</label>
@@ -785,10 +781,18 @@ export default function App() {
           <button className="sidebar-add" onClick={()=>{if(editor){setError('Сначала сохраните открытый редактор.');return;}setCreatingOrg(true);go('overview');}}>＋ Добавить организацию</button>
         </div>
       </div>
+
+      </div>
+      <div className="v8-rail-space"/>
+      <div className="v8-rail-rule"/>
+      <button type="button" className="v8-rail-profile" data-testid="nav-data" aria-label="Профиль и настройки" title="Профиль и настройки" onClick={()=>go('data')}>
+        <img className="v8-profile-mark" src={iwxaBrandMark} alt="IWXA Admin Center"/>
+        <span className="v8-rail-label">Профиль и настройки</span>
+      </button>
     </aside>
 
     <main ref={mainScrollRef} className="main">
-      <header className="top" aria-label="Текущий раздел"><div className="v8-page-location"><strong>{title}</strong><small>{org?.name??'IWXA Admin Center · рабочее место руководителя'}</small></div>
+      <header className="top" aria-label="Текущий раздел"><div className="v8-page-location"><strong>{title}</strong><small>{org?.name??'IWXA Admin Center · рабочее место организации'}</small></div>
        {signedWorkspaceOrg&&<>
         {signedWorkspaceVisible
           ? <button className="secondary" data-testid="d3-return-to-review"
@@ -800,7 +804,7 @@ export default function App() {
           onClick={()=>{void closeSignedWorkspace().catch(()=>setError('Не удалось завершить Workspace T3.'));}}>×</button>
        </>}
        <button className="secondary top-save" onClick={saveFile} disabled={!org||saving}>{nativeHost?'Сохранить на компьютере':'Сохранить файл'}</button></header>
-      {page!=='overview'&&page!=='results'&&<div className="page-heading"><div><div className="eyebrow">РАБОЧЕЕ МЕСТО РУКОВОДИТЕЛЯ</div><h1>{title}</h1></div><span className="status neutral">Черновики</span></div>}
+      {page!=='overview'&&page!=='results'&&<div className="page-heading"><div><div className="eyebrow">УПРАВЛЕНИЕ ОРГАНИЗАЦИЕЙ</div><h1>{title}</h1></div><span className="status neutral">Черновики</span></div>}
       {error && <div className="notice error" role="alert">{error}</div>}
       {message && <div className="notice" role="status">{message}</div>}
       {page==='overview'&&<AdminDashboard key={org?.id??'_start'} organization={org}
