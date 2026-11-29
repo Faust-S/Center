@@ -6,6 +6,7 @@ export default function ManagementResultPanel({view,invoke,run,busy}:Props){
  const [inbox,setInbox]=useState<any>(null),[selected,setSelected]=useState<any>(null);
  const [notice,setNotice]=useState(''),[reason,setReason]=useState(''),[rejecting,setRejecting]=useState(false);
  const [attempted,setAttempted]=useState(false);
+ const [application,setApplication]=useState<any>(null),[applyAttempted,setApplyAttempted]=useState(false);
  const active=useRef(true),started=useRef(false);
  const h=view.holder;
  useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
@@ -15,8 +16,18 @@ export default function ManagementResultPanel({view,invoke,run,busy}:Props){
    const result=await invoke('center_management_holder_result',{binding,operation,input});
    if(result?.status==='CANCELLED')return result;
    if(!Object.entries(binding).every(([k,v])=>result?.[k]===v)||
-      result.externalContextCoreApplied!==false||result.companyWideDecisionVerified!==false)
+      result.companyWideDecisionVerified!==false)
       throw Error('CEN_MANAGEMENT_RESULT_SCOPE_REQUIRED');
+   if(['d3ManagementResultApplicationReadback','d3ManagementResultApply','d3ManagementResultRecover'].includes(operation)){
+     if(result.schema!=='IWXA_T3_MANAGEMENT_APPLICATION_READBACK/1'||
+        !['packageSha256','acceptanceId','resultRevisionId'].every(k=>result[k]===input[k])||
+        result.applicationAuthorized!==false||result.targetKernelReadback!==(result.status==='KERNEL_CONFIRMED')||
+        result.externalContextCoreApplied!==result.targetKernelReadback||
+        result.applicationAttempted!==(operation==='d3ManagementResultApply'&&result.status==='KERNEL_CONFIRMED'))
+       throw Error('CEN_MANAGEMENT_APPLICATION_READBACK_REQUIRED');
+     return result;
+   }
+   if(result.externalContextCoreApplied!==false)throw Error('CEN_MANAGEMENT_RESULT_SCOPE_REQUIRED');
    if(result.schema==='IWXA_T3_MANAGEMENT_RESULT_HOLD/1'&&result.status==='SOURCE_HOLD'&&
       result.originalReadback===false&&['d3ManagementResultReceive','d3ManagementResultReadback'].includes(operation))
       return result;
@@ -33,7 +44,7 @@ export default function ManagementResultPanel({view,invoke,run,busy}:Props){
  const show=(result:any)=>{
    if(result.schema!=='IWXA_T3_MANAGEMENT_RESULT_REVIEW/1'||result.signatureVerified!==true||
       result.organizationRecipient!==true)throw Error('CEN_MANAGEMENT_RESULT_REVIEW_REQUIRED');
-   setSelected(result);
+   setSelected(result);setApplication(null);setApplyAttempted(false);
  };
  const open=()=>void run(async()=>{
    setNotice('');setRejecting(false);setReason('');
@@ -77,7 +88,49 @@ export default function ManagementResultPanel({view,invoke,run,busy}:Props){
    setNotice(decision==='ACCEPT'?'Результат принят. Изменения рабочей области ещё не применены.':'Результат отклонён. Решение сохранено в исходном журнале.');
    await loadInbox();
  });
- const back=()=>{setSelected(null);setAttempted(false);setNotice('');setReason('');setRejecting(false);};
+ const applicationSelection=()=>selected?.decisionState==='ACCEPTED'&&selected.acceptanceId?
+   {packageSha256:selected.packageSha256,acceptanceId:selected.acceptanceId,resultRevisionId:selected.resultRevisionId}:null;
+ const showApplication=(result:any)=>{
+   setApplication(result);
+   const messages:Record<string,string>={
+     SOURCE_READY:'Исходный результат и ваши полномочия подтверждены. Применение ещё не выполнено.',
+     ACCESS_REQUIRED:'Для применения необходимо отдельное право руководителя.',
+     SOURCE_HOLD:'Исходная принятая редакция не подтверждена. Уточните сведения и полномочия.',
+     TARGET_AUTHORITY_HOLD:'Не удалось подтвердить право изменения выбранной рабочей области.',
+     SOURCE_CHANGED:'Исходные сведения изменились. Выполните новую проверку перед применением.',
+     WORKSPACE_REQUIRED:'Исходная служебная область ещё не подготовлена. Обратитесь к администратору.',
+     RECOVERY_REQUIRED:'Эффект уже обнаружен. Проверьте сохранённую запись без повторного применения.',
+     OUTCOME_UNKNOWN:'Сохранённая запись применения не подтверждена. Автоматического повтора не будет.',
+     KERNEL_CONFIRMED:'Запись применения подтверждена исходной рабочей системой. План Atlas не изменён.'
+   };
+   setNotice(messages[result.status]||'Состояние применения требует уточнения.');
+ };
+ const prepareApply=()=>void run(async()=>{
+   const selection=applicationSelection();
+   if(!selection)return;
+   setApplication(null);setNotice('');
+   const result=await command('d3ManagementResultApplicationReadback',selection);
+   if(active.current&&result.status!=='CANCELLED'){setApplyAttempted(false);showApplication(result);}
+ });
+ const executeApply=()=>void run(async()=>{
+   const selection=applicationSelection(),prepared=application;
+   if(!selection||prepared?.status!=='SOURCE_READY'||!view.applicationAvailable||applyAttempted)return;
+   setApplyAttempted(true);setNotice('');
+   const result=await command('d3ManagementResultApply',{...selection,grantId:prepared.grantId,
+     effectKey:prepared.effectKey,payloadDigest:prepared.payloadDigest,sourceLedgerDigest:prepared.sourceLedgerDigest,
+     sourceLedgerSequence:prepared.sourceLedgerSequence,confirmed:true});
+   if(!active.current)return;
+   if(result.status==='CANCELLED'){setApplyAttempted(false);return;}
+   showApplication(result);
+ });
+ const recoverApply=()=>void run(async()=>{
+   const selection=applicationSelection();
+   if(!selection||!view.applicationAvailable)return;
+   setNotice('');
+   const result=await command('d3ManagementResultRecover',selection);
+   if(active.current&&result.status!=='CANCELLED'){setApplyAttempted(true);showApplication(result);}
+ });
+ const back=()=>{setSelected(null);setAttempted(false);setApplication(null);setApplyAttempted(false);setNotice('');setReason('');setRejecting(false);};
  return <section className="v8-dashboard" data-testid="management-result-panel">
    <div className="v8-dashboard-heading"><div><div className="v8-eyebrow">УПРАВЛЕНЧЕСКИЕ РЕШЕНИЯ</div>
      <h1>Результаты</h1><p>{h.organizationName} · {h.personName}</p></div>
@@ -113,13 +166,32 @@ export default function ManagementResultPanel({view,invoke,run,busy}:Props){
            <button type="button" className="primary" disabled={busy||attempted||!reason.trim()}
              onClick={()=>decide('REJECT')}>Подтвердить отклонение</button></div>}
        </>}
+       {selected.decisionState==='ACCEPTED'&&<div className="nested-form" data-testid="management-result-application">
+         <h3>Применение результата</h3>
+         <p>Приёмка и применение выполняются отдельно. Сохраняется служебная запись в исходной рабочей системе, а не изменение плана или рабочих документов.</p>
+         {application?.status==='KERNEL_CONFIRMED'?<p className="status neutral">Запись применения подтверждена</p>:<>
+           {h.groupStates?.apply!=='SIGNED_ACTIVE'?<p className="muted">Нет действующего права применения.</p>:<>
+             {!view.applicationAvailable&&<p className="muted">Откройте рабочую область и вернитесь к результату после её подключения.</p>}
+             <div className="actions">
+               <button type="button" className="secondary" disabled={busy} onClick={prepareApply}>Проверить возможность применения</button>
+               <button type="button" className="primary" disabled={busy||!view.applicationAvailable||applyAttempted||application?.status!=='SOURCE_READY'}
+                 onClick={executeApply}>Применить</button>
+               <button type="button" className="secondary" disabled={busy||!view.applicationAvailable}
+                 onClick={recoverApply}>Проверить сохранённую запись</button>
+             </div>
+           </>}
+         </>}
+         {application?.status==='KERNEL_CONFIRMED'&&<details><summary>Подтверждение исходной записи</summary>
+           <p style={{overflowWrap:'anywhere'}}>Объект: {application.objectId}<br/>Событие: {application.eventId}</p>
+         </details>}
+       </div>}
        <details><summary>Исходные сведения</summary>
          <p style={{overflowWrap:'anywhere'}}>Поручение: {selected.taskId}<br/>Редакция: {selected.taskRevisionId}<br/>
            Редакция результата: {selected.resultRevisionId}<br/>Пакет: {selected.packageSha256}</p>
          <p>Состояние сверки: {selected.classification}</p>
          {selected.acceptanceId&&<p style={{overflowWrap:'anywhere'}}>Решение: {selected.acceptanceId}</p>}
        </details>
-       <p className="muted">Решение зафиксировано только в журнале этого корпоративного подключения. Применение в Workspace и получение решения другими участниками не подтверждаются автоматически.</p>
+       <p className="muted">Решение зафиксировано в журнале этого корпоративного подключения. Получение решения другими участниками и изменение рабочих данных не подтверждаются автоматически.</p>
      </section>:<section className="card padded">
        <div className="section-head"><h2>Полученные результаты</h2>
          <button className="secondary" type="button" disabled={busy} onClick={()=>refresh()}>Обновить</button></div>
