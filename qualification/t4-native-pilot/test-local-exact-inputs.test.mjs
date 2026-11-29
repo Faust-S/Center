@@ -11,8 +11,8 @@ function fixture(){
   const row=(commit,tree)=>({commit,tree,files:1,bytes:1,private_source_exported:false,working_tree_used:false});
   const evidence={schema:'IWXA_K036_LOCAL_EXACT_INPUTS/1',sourceParent:parent,packagingOnly:true,
     t2:row('c28e01876f3230307b7f20449f7ef54374367c93','3d774222c9aaa1521ded9eb23d2f5fcdb55b8cbd'),
-    t3:row('60cdb441846ee79d0618f3e36c59a92788eb3d03','488f65a6b1cbdd891f2889d788ddaa790048e8e5'),
-    core:row('0f7eb79f1dd8e155c314d529640aa302fecb7683','e640c35404374f7f9f0d36beb0c3a50cea7923f9')};
+    t3:row('ca86c20f819782f21b2ef98297cebe776c918bf5','a78800fa3aa585b1669fc4e23ec8bb6c28b62397'),
+    core:row('42c455b4c2b1d80a42b4510900f951b90a09dda6','f0c2dfee254683f3e4e1d5c26942447d9a01df07')};
   const descriptor=join(top,'inputs.json');
   const args={t2:join(top,'t2'),core:join(top,'core'),temp:join(top,'iwxa-k036-canonical-event-merge'),descriptor,env:{},platform:'linux',version:'v22.16.0'};
   const write=()=>writeFileSync(descriptor,JSON.stringify(evidence),{mode:0o600});write();
