@@ -1,0 +1,11 @@
+{
+  "candidate": "66d857c0b9e143ad916fa9a58b1a7d150a2b368d",
+  "tree": "bb4d1af2b6f118b1c0b915e0aaf23711fec35c1b",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M32_1_10_NATIVE_CHOOSER_RETURN",
+  "reason": "QUALIFY_OBSERVED_ANDROID_CHOOSER_RETURN_AND_IMMUTABLE_RESULT",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "eff778399f87fbde438094c99155c5c2580f411e"
+}
