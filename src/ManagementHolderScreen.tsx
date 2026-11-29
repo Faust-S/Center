@@ -1,0 +1,110 @@
+import React,{useEffect,useRef,useState} from 'react';
+type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
+type Props={invoke:Invoke;brandMark:string;initial:any;onExit:()=>void};
+const groups=[
+ {id:'observe',title:'Просмотр работы и деятельности',available:true},
+ {id:'issue',title:'Назначение поручений',available:false},
+ {id:'review',title:'Приёмка результатов',available:false},
+ {id:'apply',title:'Применение результатов',available:false}
+];
+const states:Record<string,string>={SIGNED_ACTIVE:'Подписано',NOT_RECEIVED:'Не получено',HOLD:'Требует обновления'};
+export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}:Props){
+ const [view,setView]=useState<any>(initial?.status==='D3_HOLDER_READY'?initial:null);
+ const [busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [shown,setShown]=useState(initial?.workspaceVisible===true);
+ const locked=useRef(false),live=useRef(true);
+ useEffect(()=>{
+   live.current=true;
+   return()=>{live.current=false;};
+ },[]);
+ const run=async(action:()=>Promise<void>)=>{
+   if(locked.current)return;
+   locked.current=true;setBusy(true);setError('');
+   try{await action();}catch{
+     if(live.current)setError('Не удалось подтвердить корпоративный сеанс. Если Agent использует это подключение, завершите его сеанс и повторите вход. При истёкших правах получите обновлённое приглашение.');
+   }finally{locked.current=false;if(live.current)setBusy(false);}
+ };
+ const accept=(value:any)=>{
+   if(value?.status==='CANCELLED')return;
+   if(value?.status!=='D3_HOLDER_READY'||value.holder?.originalReadback!==true||
+      value.holder?.independentHolder!==true||value.holder?.holderProofVerified!==true){
+     setView(null);setShown(false);throw Error('CEN_MANAGEMENT_HOLDER_READBACK_REQUIRED');
+   }
+   setView(value);setShown(value.workspaceVisible===true);
+ };
+ const read=async()=>{
+   const value=await invoke('center_management_holder_state');
+   accept(value);
+ };
+ const h=view?.holder;
+ return <div className="app v8-app">
+   <header className="v8-titlebar" aria-label="IWXA Admin Center">
+     <img className="v8-logo" src={brandMark} alt="IWXA Admin Center"/>
+     <span className="v8-title-divider"/>
+     <strong className="v8-title">IWXA Admin Center</strong>
+     <div className="v8-headspacer"/>
+     <button type="button" className="v8-topicon" title="Завершить сеанс" aria-label="Завершить сеанс"
+       disabled={busy} onClick={()=>void run(async()=>{await invoke('center_management_holder_close');onExit();})}>×</button>
+   </header>
+   <aside className="v8-rail v8-unified-nav" aria-label="Рабочее место руководителя">
+     <nav className="v8-rail-links" aria-label="Основные разделы">
+       <button type="button" className={!shown?'active':''} aria-label="Мой доступ"
+         disabled={busy} onClick={()=>void run(async()=>{
+           if(shown){await invoke('center_corporate_hide_signed_workspace');setShown(false);}
+           if(view)await read();
+         })}><span aria-hidden="true">◉</span><span className="v8-rail-label">Мой доступ</span></button>
+       <button type="button" className={shown?'active':''} aria-label="Рабочая область"
+         disabled={busy||view?.workspaceAvailable!==true} onClick={()=>void run(async()=>{
+           await invoke('center_management_holder_workspace');setShown(true);
+         })}><span aria-hidden="true">▤</span><span className="v8-rail-label">Рабочая область</span></button>
+     </nav>
+     <div className="v8-rail-space"/>
+     <button type="button" className="v8-rail-profile" disabled={busy} aria-label="Выйти из рабочего места"
+       onClick={()=>void run(async()=>{await invoke('center_management_holder_close');onExit();})}>
+       <img className="v8-profile-mark" src={brandMark} alt=""/>
+       <span className="v8-rail-label">Завершить сеанс</span>
+     </button>
+   </aside>
+   <main className="main">
+     <header className="top"><div className="v8-page-location">
+       <strong>{shown?'Рабочая область':'Мой доступ'}</strong>
+       <small>{h?.organizationName??'Вход по корпоративному подключению'}</small></div>
+       {shown?<button type="button" className="secondary" disabled={busy}
+         onClick={()=>void run(async()=>{await invoke('center_corporate_hide_signed_workspace');setShown(false);await read();})}>К моему доступу</button>:
+         <button type="button" className="secondary" disabled={busy} onClick={()=>void run(async()=>{
+           await invoke('center_management_holder_close');onExit();
+         })}>Завершить сеанс</button>}
+     </header>
+     {error&&<div className="notice error" role="alert">{error}</div>}
+     {!h?<section className="card padded">
+       <div className="page-heading"><div><div className="eyebrow">РАБОЧЕЕ МЕСТО РУКОВОДИТЕЛЯ</div><h1>Подключение к организации</h1></div></div>
+       <p>Откройте папку своего уже подключённого корпоративного профиля. Используется ваш существующий ключ Windows, а не ключ директора или администратора.</p>
+       <p className="muted">Сначала получите и примите подписанное приглашение с управленческими правами в Personal Agent. Если профиль открыт в Agent, завершите его корпоративный сеанс, чтобы не открывать одно хранилище двумя владельцами.</p>
+       <button type="button" className="primary" data-testid="management-holder-connect" disabled={busy}
+         onClick={()=>void run(async()=>accept(await invoke('center_management_holder_open')))}>
+         {busy?'Подключаем...':'Открыть своё подключение'}</button>
+     </section>:<>
+       <section className="card padded" data-testid="management-holder-profile">
+         <div className="section-head"><h2>{h.personName}</h2><span className="status neutral">Собственное подключение</span></div>
+         <p>{h.organizationName}</p>
+         <p className="muted">Рабочая область: {h.workspaceId}. Личность подтверждена исходным ключом на момент чтения. Каждая операция проверяет полномочия заново.</p>
+         <div className="actions">
+           <button type="button" className="primary" disabled={busy||view.workspaceAvailable!==true}
+             onClick={()=>void run(async()=>{await invoke('center_management_holder_workspace');setShown(true);})}>Открыть рабочую область</button>
+           <button type="button" className="secondary" disabled={busy}
+             onClick={()=>void run(read)}>Обновить доступ</button>
+         </div>
+       </section>
+       <section className="card padded">
+         <h2>Мои полномочия</h2>
+         {groups.map(group=><div className="simple-row" key={group.id}>
+           <div><strong>{group.title}</strong>
+             <small>{group.available?'Просмотр исходных данных в доступной рабочей области':'Операция программы ещё не подключена к этому режиму'}</small></div>
+           <span className="status neutral">{states[h.groupStates?.[group.id]]??'Не подтверждено'}</span>
+         </div>)}
+         <p className="muted">Доступен первый режим просмотра. Подписанное право на поручение, приёмку или применение не означает, что соответствующая операция программы уже подключена.</p>
+       </section>
+     </>}
+   </main>
+ </div>;
+}

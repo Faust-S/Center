@@ -1,3 +1,4 @@
+import ManagementHolderScreen from './ManagementHolderScreen';
 import React, {useEffect, useRef, useState} from 'react';
 import {CENTER_PRODUCT_VERSION} from './product-version.mjs';
 import {emptyDraft, applyDraftCommand, decodeDraft, encodeDraft} from './organization.mjs';
@@ -101,6 +102,18 @@ function V8RailIcon({name}:{name:Page}) {
 export default function App() {
   const nativeHost = Boolean((window as any).__TAURI_INTERNALS__);
   const [nativeRestoring,setNativeRestoring] = useState(nativeHost);
+  const [holderChecked,setHolderChecked]=useState(!nativeHost);
+  const [holderScreen,setHolderScreen]=useState(false);
+  const [holderInitial,setHolderInitial]=useState<any>(null);
+  useEffect(()=>{
+    if(!nativeHost)return;
+    let live=true;
+    void nativeInvoke('center_management_holder_state').then(value=>{
+      if(live&&value?.status==='D3_HOLDER_READY'){setHolderInitial(value);setHolderScreen(true);}
+    }).catch(()=>{/* Older installed bridges have no holder mode. The native owner closes invalid holder sessions. */})
+      .finally(()=>{if(live)setHolderChecked(true);});
+    return()=>{live=false;};
+  },[nativeHost]);
   const [state,setState] = useState<Draft>(() => emptyDraft() as Draft);
   const [page,setPage] = useState<Page>('overview');
   const mainScrollRef=useRef<HTMLElement|null>(null);
@@ -231,7 +244,7 @@ export default function App() {
     return ()=>window.removeEventListener('beforeunload',beforeUnload);
   },[nativeHost]);
   useEffect(() => {
-    if (!nativeHost) return;
+    if (!nativeHost||!holderChecked||holderScreen||!nativeRestoring) return;
     let cancelled=false;
     nativeInvoke('center_draft_read_local').then((content: string|null)=>{
       if(cancelled || content===null)return;
@@ -243,7 +256,7 @@ export default function App() {
       if(!cancelled)setError('Локальный черновик не открыт. Исходные данные сохранены: '+String(e));
     }).finally(()=>{if(!cancelled)setNativeRestoring(false)});
     return ()=>{cancelled=true};
-  }, []);
+  }, [nativeHost,holderChecked,holderScreen,nativeRestoring]);
   const org = state.organizations.find(row => row.id === state.activeOrganizationId);
   activeOrganizationRef.current=state.activeOrganizationId;
   const atlasView = atlasFile?.organizationId===org?.id ? atlasFile?.view ?? null : null;
@@ -285,7 +298,7 @@ export default function App() {
   // exactly which signed organization owns it and whether it is hidden.
   // Recover this ONE child without reopening any signer or browser Kernel.
   useEffect(()=>{
-    if(!nativeHost||nativeRestoring)return;
+    if(!nativeHost||nativeRestoring||!holderChecked||holderScreen)return;
     if(!org){
       // Without a restored organization a previously signed child must not
       // cover the empty startup screen under an unknown corporate scope.
@@ -318,7 +331,7 @@ export default function App() {
       if(active)setError('Не удалось проверить открытый подписанный T3. Завершите его сеанс перед продолжением.');
     });
     return()=>{active=false};
-  },[nativeHost,nativeRestoring,org?.id]);
+  },[nativeHost,nativeRestoring,org?.id,holderChecked,holderScreen]);
   const command = (value: any) => {
     try {
       const next = applyDraftCommand(state,value) as Draft;
@@ -327,7 +340,7 @@ export default function App() {
     } catch(e) {problem(e); return false;}
   };
   useEffect(()=>{
-    if(!signedWorkspaceOrg||!nativeHost)return;
+    if(!signedWorkspaceOrg||!nativeHost||holderScreen)return;
     // D2 manager search lives on Overview/Corporate Context. Closing the
     // ORIGINAL Kernel when moving there makes signed Object/Event reads
     // impossible. Keep the SAME signed child alive, hidden, only for the
@@ -338,7 +351,7 @@ export default function App() {
       .then(()=>{if(active){setSignedWorkspaceOrg(null);setSignedWorkspaceVisible(false)}})
       .catch(()=>{if(active)setError('Не удалось закрыть подписанную Workspace T3. Закройте её перед сменой организации.')});
     return ()=>{active=false};
-  },[signedWorkspaceOrg,page,state.activeOrganizationId,nativeHost]);
+  },[signedWorkspaceOrg,page,state.activeOrganizationId,nativeHost,holderScreen]);
   const openSignedWorkspace=async(organizationId:string)=>{
     if(!nativeHost||!mayOpenSignedWorkspaceOnPage(
       page,state.activeOrganizationId,organizationId,signedWorkspaceOrg))
@@ -721,7 +734,21 @@ export default function App() {
     <button className="primary" data-testid="create-org">Создать черновик организации</button>
   </form>;
 
-  if(nativeRestoring)return <div className="app"><main className="main"><div className="card padded" role="status">Открываем сохранённую работу...</div></main></div>;
+  const enterHolder=async()=>{
+    if(dirty||editor||saving){setError('Сначала сохраните текущую работу и закройте редактор.');return;}
+    setV8Menu('');
+    try{
+      await closeSignedWorkspace();
+      checkedNativeChildFor.current=null;
+      setHolderInitial(null);setHolderScreen(true);
+    }catch{setError('Сначала завершите текущий корпоративный сеанс.');}
+  };
+  if(holderChecked&&holderScreen)return <ManagementHolderScreen invoke={nativeInvoke}
+    brandMark={iwxaBrandMark} initial={holderInitial} onExit={()=>{
+      setHolderInitial(null);setHolderScreen(false);checkedNativeChildFor.current=null;
+      setSignedWorkspaceGeneration(n=>n+1);
+    }}/>;
+  if(!holderChecked||nativeRestoring)return <div className="app"><main className="main"><div className="card padded" role="status">Открываем сохранённую работу...</div></main></div>;
   return <div className={`app v8-app ${menuOpen?'menu-open':''} ${inspectorVisible?'with-inspector':''}`}
       style={{'--v8-inspector-width':inspectorWidth+'px'} as React.CSSProperties}>
     <header className="v8-titlebar" aria-label="IWXA Admin Center">
@@ -739,6 +766,7 @@ export default function App() {
             <button onClick={()=>{setV8Menu('');void saveFile();}}>Сохранить черновики</button>
             <button onClick={()=>{setV8Menu('');void openFile();}}>Открыть файл</button>
             <button onClick={()=>{setV8Menu('');void exportFile();}}>Экспортировать JSON</button>
+            {nativeHost&&<button data-testid="open-management-holder" onClick={()=>void enterHolder()}>Войти по корпоративному подключению</button>}
           </>}
           {kind==='edit'&&<>
             <button onClick={()=>{setV8Menu('');if(org)startAssignment();else {setCreatingOrg(true);go('overview');}}}>Новое поручение</button>
@@ -758,6 +786,8 @@ export default function App() {
         </div>}
       </div>)}
       <div className="v8-headspacer"/>
+      {nativeHost&&<button type="button" className="v8-topicon" title="Войти по корпоративному подключению"
+        aria-label="Войти по корпоративному подключению" onClick={()=>void enterHolder()}>♙</button>}
       <button type="button" className="v8-topicon" title="Панель просмотра" aria-label="Панель просмотра" onClick={()=>setInspectorVisible(value=>!value)}>◧</button>
     </header>
     <aside className="v8-rail v8-unified-nav" aria-label="Навигация по разделам">
