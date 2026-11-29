@@ -11,7 +11,7 @@ type Widget={id:string;size:WidgetSize};
 type WidgetSpec={id:string;name:string;size:WidgetSize;group:string};
 export const DASHBOARD_WIDGETS:WidgetSpec[]=[
  {id:'summary',name:'Сводка организации',size:'wide',group:'Руководитель'},
- {id:'attention',name:'Требует внимания',size:'half',group:'Руководитель'},
+ {id:'attention',name:'Требует внимания',size:'wide',group:'Руководитель'},
  {id:'quick',name:'Быстрые действия',size:'half',group:'Руководитель'},
  {id:'assignments',name:'Поручения',size:'half',group:'Работа'},
  {id:'structure',name:'Структура компании',size:'wide',group:'Организация'},
@@ -182,6 +182,7 @@ export default function AdminDashboard({organization,nativeHost,atlasView,manage
     ['Personal Agent',org?.participants.filter(p=>p.personalAgentPlan==='PLANNED').length??0,'Запланированные места']
    ].map(([name,count,sub])=><div className="v8-summary-stat" key={String(name)}><span>{name}</span><strong>{count}</strong><small>{sub}</small></div>)}
    </div>;
+  if(id==='attention'&&original&&managerContext)return managerContext;
   if(id==='attention')return <div className="v8-widget-rows">
    {(attention(org).length?attention(org):[{id:'clear',title:'По черновикам вопросов нет',detail:'Для проверки полученных результатов обновите сведения организации.',page:'results' as PageId,assignmentId:undefined}]).map(a=>
     <button type="button" key={a.id} className="v8-attention" onClick={()=>{if(a.id==='org'&&!organization){onCreateOrganization();return;}if(a.assignmentId){openAssignment(a.assignmentId);return;}go(a.page);}}>
@@ -201,7 +202,11 @@ export default function AdminDashboard({organization,nativeHost,atlasView,manage
     <div className="v8-empty-line">Поручений ещё нет. Создайте первое и назначьте исполнителя.</div>}
     <div className="v8-card-actions">{action('Поручения',()=>go('work'))}</div></div>;
   if(id==='structure')return org?<AdminCompanyStructure organization={org} onNavigate={go} onOpenAssignment={openAssignment} onEnrollEmployee={isDemo?undefined:onEnrollEmployee} compact/>:<div className="v8-empty-line">Структура компании появится после создания организации.</div>;
-  if(id==='context')return original?managerContext:<div className="v8-empty-line">Поиск, вопросы руководителя и чтение T3 появятся после создания организации.</div>;
+  if(id==='context')return original?
+    (widgets.some(w=>w.id==='attention')&&managerContext?
+      <div className="v8-widget-rows"><p className="muted">Поиск и вопросы доступны в очереди решений. Полная карта организации, источники и рабочие связи открываются в контексте.</p>
+      <div className="v8-card-actions">{action('Открыть контекст организации',()=>go('context'))}</div></div>:managerContext):
+    <div className="v8-empty-line">Контекст организации появится после её создания.</div>;
   if(id==='workspaces')return <div className="v8-widget-rows">{org?.workspaces.length?org.workspaces.slice(0,8).map(w=>
     <button key={w.id} className="v8-task-row" type="button" onClick={()=>go('resources')}><strong>{w.name}</strong><small>{org.assignments.filter(t=>t.workspaceId===w.id).length} поручений{w.atlasRef?' · связан Atlas':''}</small></button>):
     <p className="v8-empty-line">Рабочих областей пока нет</p>}

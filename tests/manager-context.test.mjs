@@ -53,3 +53,13 @@ test('search is Unicode-aware, bounded, token-based and cannot bridge organizati
  assert.deepEqual(searchManagerContext(buildManagerContext(north),'поставщиков несуществующее'),[]);
  assert.deepEqual(searchManagerContext(buildManagerContext(north),'поставщиков',0),[]);
 });
+
+test('the existing decision queue opens a draft missing its responsible reviewer',()=>{
+ const north=org('north','Группа');
+ const items=managerAttention(north,{today:'2026-10-01'});
+ const reviewer=items.find(item=>item.key==='reviewer:north-task');
+ assert.equal(reviewer?.assignmentId,'north-task');
+ assert.equal(reviewer?.destination,'work');
+ north.assignments[0].reviewerId=north.participants[0].id;
+ assert.equal(managerAttention(north,{today:'2026-10-01'}).some(item=>item.key==='reviewer:north-task'),false);
+});

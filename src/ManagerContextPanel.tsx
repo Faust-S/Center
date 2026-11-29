@@ -161,7 +161,7 @@ export default function ManagerContextPanel({organization,atlasView,view,atlasSt
    ...(owner?.status==='SIGNED_D3_READBACK'&&owner.organizationId===organization.id
      ?owner.attention:[]),
    ...managerAttention(organization,{
-     today:new Date().toLocaleDateString('en-CA',{timeZone:'UTC'}),atlasStatus
+     today:new Date().toLocaleDateString('en-CA'),atlasStatus
    })
  ] as Alert[],[organization,atlasStatus,owner]);
  const hits=useMemo(()=>searchManagerContext(rows,query,view==='overview'?6:24) as Entry[],
@@ -212,14 +212,26 @@ export default function ManagerContextPanel({organization,atlasView,view,atlasSt
    results:owner?.inboxLoaded&&owner.organizationId===organization.id
      ?'Пакетов: '+owner.inboxTotal:'Журнал Reconciliation не прочитан'
  };
+ const refreshButton=(
+       <button className="secondary" type="button" data-testid="manager-read-signed"
+         disabled={!invoke||loading||activityLoading} onClick={()=>{void refreshSigned()}}>
+         {loading?'Читаем T3...':'Обновить сведения организации'}
+       </button>
+ );
  const attentionSection=(
    <div className="card padded manager-attention" data-testid="manager-attention">
-     <div className="section-head"><h2>Требует внимания</h2><small className="muted">Черновики{owner?.inboxLoaded?' и оригинальный T3':''}</small></div>
-     {alerts.length?alerts.slice(0,full?12:4).map(a=><button type="button" key={a.key}
+     <div className="section-head"><h2>Очередь решений</h2>{!full&&refreshButton}</div>
+     <p className="muted" role="status">{loading?'Обновляем сведения выбранной организации.':
+       owner?.inboxLoaded?(owner.inboxTruncated?'Прочитана часть полученных пакетов.':'Полученные пакеты перечитаны.')+
+       ' Рабочая область: '+owner.workspaceId+'. Черновики показаны отдельно.':
+       ownerIssue||inboxIssue?'Не удалось подтвердить все сведения. Показана доступная часть.':
+       'Полученные результаты ещё не проверены. Показаны доступные черновики.'}</p>
+     {alerts.length?alerts.slice(0,full?12:6).map(a=><button type="button" key={a.key}
        className="manager-attention-item" onClick={()=>openAlert(a)} data-testid="manager-attention-item">
-       <span><strong>{a.title}</strong><small>{a.detail}</small></span><span aria-hidden="true">›</span>
+       <span><strong>{a.title}</strong><small>{a.key.startsWith('signed-inbox:')?'Полученный пакет · ':'Черновик · '}{a.detail}</small></span><span aria-hidden="true">›</span>
      </button>):<p className="muted">В доступных черновиках нет выявленных вопросов. Состояние неподключённого корпоративного владельца здесь не оценивалось.</p>}
-     {!full&&<button type="button" className="quiet" data-testid="open-context-map" onClick={()=>onNavigate('context')}>Открыть карту организации и полный поиск →</button>}
+     {alerts.length>(full?12:6)&&<p className="muted">Показана часть выявленных вопросов. Откройте контекст и исходные журналы.</p>}
+    {!full&&<button type="button" className="quiet" data-testid="open-context-map" onClick={()=>onNavigate('context')}>Открыть карту организации и полный поиск →</button>}
    </div>
  );
  return <section className="manager-context" data-testid={full?'manager-context-detail':'manager-context-overview'}>
@@ -238,10 +250,7 @@ export default function ManagerContextPanel({organization,atlasView,view,atlasSt
        Оригинальные Object/Event доступны после отдельного подписанного права DATA и ручного чтения.
        Снимки не являются сквозным семантическим поиском. Личные данные Agent не читаются.</p>
      <div className="manager-owner-readback" data-testid="manager-owner-readback">
-       <button className="secondary" type="button" data-testid="manager-read-signed"
-         disabled={!invoke||loading||activityLoading} onClick={()=>{void refreshSigned()}}>
-         {loading?'Читаем T3...':'Обновить сведения организации'}
-       </button>
+       {full&&refreshButton}
        {!invoke&&<small className="muted">Нативный T3 недоступен в браузере. Пробные права не создаются.</small>}
        {owner?.status==='NOT_CONNECTED'&&<small className="muted">Подписанный владелец T3 D3 для этой организации не подключён. Откройте «Результаты» для подключения.</small>}
        {owner?.status==='SIGNED_D3_READBACK'&&owner.organizationId===organization.id&&

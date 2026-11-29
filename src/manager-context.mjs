@@ -107,6 +107,10 @@ export function managerAttention(organization, {today = '', atlasStatus = null} 
       add('assignee:' + task.id, 'Выбрать исполнителя: ' + task.title,
         'У черновика пока нет назначенного исполнителя.', 'work', task.id);
     }
+    if (!task.reviewerId) {
+      add('reviewer:' + task.id, 'Выбрать принимающего: ' + task.title,
+        'У черновика пока не определён ответственный за приёмку.', 'work', task.id);
+    }
     if (today && task.dueDate && task.dueDate < today) {
       add('date:' + task.id, 'Проверить срок черновика: ' + task.title,
         'Указанная в черновике дата уже прошла. Это не подтверждённая просрочка выданной Task.',
