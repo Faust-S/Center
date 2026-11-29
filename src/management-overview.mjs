@@ -13,6 +13,7 @@ const page=(r,key)=>{
     'CEN_MANAGEMENT_OVERVIEW_PAGE_INVALID');
   return {state:'READ',total:r.total,examined:r.rows.length,complete:r.total===r.rows.length};
 };
+/** @param {{view?:any,invoke?:(command:string,args:Record<string,unknown>)=>Promise<any>,isCurrent?:()=>boolean}} [options] */
 export async function readManagementOverview({view,invoke,isCurrent=()=>true}={}){
   const h=view?.holder;
   check(view?.status==='D3_HOLDER_READY'&&h?.originalReadback===true&&
