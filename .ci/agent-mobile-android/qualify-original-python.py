@@ -103,7 +103,12 @@ def main():
                   "-r","requirements.txt","pytest==9.0.2"],timeout=300)
             host=run([sys.executable,"mobile/qualification/qualify-original-work-graph.py",
                       "--source",str(source),"--revision",pin,"--tree",tree],timeout=900)
+            import runpy
+            gate=runpy.run_path(str(mobile/"qualification/qualify-original-work-graph.py"))
+            catalog=list(gate["expected_cases"]([mobile/"qualification/python-core-product"/name
+                                                  for name in gate["SUITES"]]))
             observations={}
+            indices=[]
             for line in host.stdout.decode("utf-8","replace").splitlines():
                 match=re.fullmatch(r"M26_HOST_(TESTS|FAILURES|SKIPS)=([0-9]{1,5})",line)
                 if match:
@@ -111,8 +116,15 @@ def main():
                 match=re.fullmatch(r"M26_HOST_(SOURCE_IDENTITY|DEPENDENCIES|ARCHIVE|IMPORTS|CATALOG|INTEGRATION)=(PASS|FAIL)",line)
                 if match:
                     observations[match[1]]=match[2]
+                if line.startswith("M26_HOST_FAIL_TEST="):
+                    name=line.split("=",1)[1]
+                    if name in catalog:indices.append(catalog.index(name)+1)
             for key,value in sorted(observations.items()):
                 status("M30_HOST_"+key,value)
+            for index in sorted(set(indices)):
+                status("M30_HOST_FAILED_CASE_INDEX",index)
+            status("M30_HOST_FAILURE_INDEX_COUNT",len(set(indices)))
+            check(len(catalog)==132,"M30_HOST_CATALOG_SIZE")
             check(host.returncode==0 and observations.get("INTEGRATION")=="PASS" and
                   observations.get("TESTS")==132 and observations.get("FAILURES")==0 and
                   observations.get("SKIPS")==0,"M30_HOST_INTEGRATION")

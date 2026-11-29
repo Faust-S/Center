@@ -1,4 +1,4 @@
-name: IWXA mobile M30.4 original host and installed Android qualification
+name: IWXA mobile M30.5 original host and installed Android qualification
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     env:
-      PRIVATE_PIN: '5a49157e8753408f1c7e910b52d4a281836069e0'
-      PRIVATE_TREE: '4ba3982852d0ee786237c20b3fde660269f97151'
+      PRIVATE_PIN: 'a3c3652f1d836cdb001c6b81101794515498a7dd'
+      PRIVATE_TREE: '3d9d03a844f432f57cb5869a1641fa1aef50a643'
       T3_PIN: 'ff27d248d224d04d8d06142842bad9087d9ab277'
       T3_TREE: '02ce7263c3122d5f9fa1580ff9948996a4e4c9eb'
     steps:
