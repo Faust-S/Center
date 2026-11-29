@@ -315,13 +315,21 @@ function Prepare-AtlasDraft($process,[string]$title,[string]$expectedPerson){
  Need ([string]$draftRow.atlasRef.revision -ceq $ref.revision) 'EMPLOYEE_LICENSED_ATLAS_DRAFT_REVISION_MISMATCH'
  Stage 'CENTER_ATLAS_DRAFT_REOPEN_EMPLOYEE'
  $null=Open-ExactEmployee $process $expectedPerson
- Stage 'CENTER_ATLAS_DRAFT_SIGNED_TEXT'
- # A long native WebView2 option need not be exposed as an on-screen
- # SelectionItem in the host's UIA subtree. Reuse the proven closed-select
- # keyboard route only for this single, independently verified fixture row.
  $workspaceDrafts=@($saved.organizations|Where-Object {$_.id -ceq $receipt.organizationId}|
   ForEach-Object {$_.assignments}|Where-Object {$_.workspaceId -ceq $workspace.id})
  Need ($workspaceDrafts.Count -eq 1 -and $workspaceDrafts[0].id -ceq $draftRow.id) 'EMPLOYEE_LICENSED_ATLAS_DRAFT_SELECTION_AMBIGUOUS'
+ # Reopening the employee invalidates the original invitation receipt.
+ # Return only the persisted draft identity. Export and deliver the current
+ # signed invitation in this same reopened employee view before selection.
+ return [pscustomobject]@{workRef=$ref;draftRow=$draftRow}
+}
+function Select-PreparedAtlasDraft($process,[string]$title,$prepared){
+ Stage 'CENTER_ATLAS_DRAFT_SIGNED_TEXT'
+ $ref=$prepared.workRef
+ $draftRow=$prepared.draftRow
+ # A long native WebView2 option need not be exposed as an on-screen
+ # SelectionItem in the host's UIA subtree. Reuse the proven closed-select
+ # keyboard route only for the independently verified sole fixture row.
  Select-ComboIndex $process 'Подготовить из черновика этой рабочей области' 1
  # A positional keyboard action is not proof of selection. Observe the
  # original controlled text after React commits; never sign on a guess.
@@ -539,6 +547,15 @@ try{
  Press $cen 'Перечитать распределение'
  Check-SeatCapacity $cen 1
  Record 'CENTER_SEAT_COLD_READBACK'
+ $taskId='task:licensed-'+[guid]::NewGuid().ToString('N')
+ $taskText='Check the supplier invoice: 12 units at 45 currency units each and delivery at 80. Calculate the total and explain the calculation.'
+ $preparedAtlasDraft=$null
+ if($atlasMode){
+  Stage 'CENTER_ATLAS_LINKED_DRAFT'
+  $preparedAtlasDraft=Prepare-AtlasDraft $cen $taskText $person
+ }
+ # Export once, AFTER any navigation that reopens the employee. The
+ # original UI deliberately clears employeeInviteReceipt on reopen.
  Stage 'CENTER_EXPORT_CURRENT_MEMBERSHIP'
  Native-FileDialog $cen 'Сохранить персональное приглашение .iwxa' $invite $false
  Wait-Text $cen 'Подписанный .iwxa сохранён, доставка не подтверждена' 240
@@ -565,14 +582,15 @@ try{
  Wait-Text $agent 'Подписанный тариф подтверждён на момент чтения' 360
  Wait-Text $agent 'Ваше назначение подтверждено на момент чтения' 360
  Record 'AGENT_ORIGINAL_LICENSE_AND_OWN_SEAT'
- Stage 'CENTER_SIGN_ADDRESSED_TASK'
- $taskId='task:licensed-'+[guid]::NewGuid().ToString('N')
- $taskText='Check the supplier invoice: 12 units at 45 currency units each and delivery at 80. Calculate the total and explain the calculation.'
+ Stage 'CENTER_CURRENT_INVITATION_FOR_TASK'
+ # Both original grant readbacks and the export receipt must still belong
+ # to this employee. Do not reopen the roster or issue new grants here.
+ Need (Has-Text $cen 'Подписанный .iwxa сохранён, доставка не подтверждена') 'EMPLOYEE_LICENSED_TASK_INVITATION_RECEIPT_MISSING'
+ Need (!(Has-Text $cen 'После выдачи DATA-гранта сохраните персональное приглашение .iwxa')) 'EMPLOYEE_LICENSED_TASK_INVITATION_NOT_CURRENT'
  if($atlasMode){
-  Stage 'CENTER_ATLAS_LINKED_DRAFT'
-  $atlasRef=Prepare-AtlasDraft $cen $taskText $person
-  Stage 'CENTER_SIGN_ADDRESSED_TASK'
+  $atlasRef=Select-PreparedAtlasDraft $cen $taskText $preparedAtlasDraft
  }
+ Stage 'CENTER_SIGN_ADDRESSED_TASK'
  Enter $cen 'Исходный ID поручения' $taskId
  if(!$atlasMode){Enter $cen 'Текст поручения' $taskText}
  Press-VerifiedEmployeeButton $cen '3. Подписать Task этому сотруднику'
