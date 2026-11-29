@@ -1,0 +1,11 @@
+{
+  "candidate": "c097836800e2b4fc7b4d2eba10aa9ce0df8cb65e",
+  "tree": "b2ed01e37a72abd3d7dc467e89806abf8670f003",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M30_6_ORIGINAL_PDF_DOCX_AND_ANDROID",
+  "reason": "QUALIFY_EXACT_ORIGINAL_DOCUMENT_EXTRACTION_AND_NATIVE_RESULT",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "deff06019e90bf3d96dbc8b75a342381c6863295"
+}
