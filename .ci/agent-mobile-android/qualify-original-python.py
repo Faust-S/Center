@@ -215,7 +215,7 @@ def main():
                 if match:counts[match[1]]=int(match[2])
             for key,value in sorted(counts.items()):
                 status("M30_DOCUMENT_JS_"+key.upper(),value)
-            check(js.returncode==0 and counts.get("tests")==77 and counts.get("pass")==77 and
+            check(js.returncode==0 and counts.get("tests")==84 and counts.get("pass")==84 and
                   counts.get("fail")==0 and counts.get("skipped")==0,"M30_DOCUMENT_JS")
             status("M30_DOCUMENT_JS","PASS")
             stage("BACKGROUND_WITNESS_SYNTAX",[sys.executable,"-m","py_compile",

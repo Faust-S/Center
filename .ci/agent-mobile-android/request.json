@@ -1,9 +1,9 @@
 {
-  "candidate": "1ba3cd0f99770c9c566b0724f8aafc24fb5162f6",
-  "tree": "82186b6b257baeefa1aade8f4d7700ada27cc51e",
+  "candidate": "bec87e8c04eee05a83ae9b116294e58718dcfb54",
+  "tree": "2f517f8e341347d25d963ed740bdf4126e6a1619",
   "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
   "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
-  "scope": "M31_3_CAPTURED_GITHUB_COMPARISON",
-  "reason": "QUALIFY_EXISTING_GITHUB_TRANSPORT_PROJECTION_AND_OFFLINE_ORIGINAL_TASK",
+  "scope": "M31_4_GITHUB_OBSIDIAN_RECONCILIATION",
+  "reason": "QUALIFY_EXACT_DIFF_AND_SELECTED_SOURCE_RECONCILIATION",
   "physical": "NOT_RUN"
 }

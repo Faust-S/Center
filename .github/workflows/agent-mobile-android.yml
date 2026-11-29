@@ -1,4 +1,4 @@
-name: IWXA mobile M31.3 captured GitHub revision comparison
+name: IWXA mobile M31.4 GitHub and Obsidian reconciliation
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     env:
-      PRIVATE_PIN: '1ba3cd0f99770c9c566b0724f8aafc24fb5162f6'
-      PRIVATE_TREE: '82186b6b257baeefa1aade8f4d7700ada27cc51e'
+      PRIVATE_PIN: 'bec87e8c04eee05a83ae9b116294e58718dcfb54'
+      PRIVATE_TREE: '2f517f8e341347d25d963ed740bdf4126e6a1619'
       T3_PIN: 'ff27d248d224d04d8d06142842bad9087d9ab277'
       T3_TREE: '02ce7263c3122d5f9fa1580ff9948996a4e4c9eb'
     steps:
