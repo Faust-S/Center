@@ -56,8 +56,19 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
  };
  const read=async()=>{
    const value=await invoke('center_management_holder_state');
-   accept(value);
+   accept(value);return value;
  };
+ const connectApplication=()=>void run(async()=>{
+   await invoke('center_management_holder_workspace',{applicationOnly:true});
+   setShown(false);
+   // Native realm attachment is asynchronous. Re-read original state rather
+   // than treating a created WebView as proof of a connected Kernel.
+   for(let i=0;i<12&&live.current;i++){
+     const value=await read();
+     if(value?.applicationAvailable===true||value?.applicationConnectAvailable!==true)break;
+     await new Promise(resolve=>setTimeout(resolve,400));
+   }
+ });
  const h=view?.holder;
  return <div className="app v8-app">
    <header className="v8-titlebar" aria-label="IWXA Admin Center">
@@ -130,7 +141,7 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
          {view.resultAvailable===true&&<button className="secondary" type="button" disabled={busy} onClick={()=>setSection('results')}>Результаты на приёмку</button>}
        </div>}
        {!shown&&section==='results'&&<ManagementResultPanel key={h.organizationId+'|'+h.workspaceId+'|'+h.personId+'|'+connectionGeneration}
-         view={view} invoke={invoke} run={run} busy={busy}/>}
+         view={view} invoke={invoke} run={run} busy={busy} onConnectApplication={connectApplication}/>}
        {!shown&&section==='tasks'&&<ManagementTaskPanel key={h.organizationId+'|'+h.workspaceId+'|'+h.personId+'|'+connectionGeneration}
          view={view} invoke={invoke} run={run} busy={busy} recoveryTaskId={recoveryTaskId}
          onRememberTaskId={setRecoveryTaskId}/>}
@@ -160,7 +171,7 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
              <small>{group.id==='observe'?'Просмотр исходных данных в доступной рабочей области':
                group.id==='issue'?(view.taskAvailable===true?'Назначение и передача только разрешённым получателям':'Необходим действующий подписанный маршрут назначения'):
                group.id==='review'?(view.resultAvailable===true?'Приёмка результатов собственных поручений':'Необходим действующий подписанный маршрут приёмки'):
-               (view.applicationAvailable===true?'Отдельное применение принятых результатов и проверка исходной записи':h.groupStates?.apply==='SIGNED_ACTIVE'?'Подключите исходную рабочую область и проверьте право приёмки':'Необходимо отдельное подписанное право применения')}</small></div>
+               (view.applicationAvailable===true?'Отдельное применение принятых результатов и проверка исходной записи':h.groupStates?.apply==='SIGNED_ACTIVE'?'Подключите рабочую систему для применения и проверьте право приёмки':'Необходимо отдельное подписанное право применения')}</small></div>
            <span className="status neutral">{states[h.groupStates?.[group.id]]??'Не подтверждено'}</span>
          </div>)}
          <p className="muted">Для назначения требуется отдельное право передачи конкретному исполнителю. Приёмка отделена от применения результата. Применение требует отдельного подтверждения и подключённой рабочей области.</p>

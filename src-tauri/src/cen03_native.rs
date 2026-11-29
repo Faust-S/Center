@@ -1217,7 +1217,8 @@ fn original_signed_workspace_origins(view:&Value)
     ->Result<(tauri::Url,String,String),String>{
     let s=&view["snapshot"];
     let holder=view["status"]=="D3_HOLDER_READY"&&s["holderMode"]==true&&
-        s["managementWorkspaceAvailable"]==true&&s["d3RecipientAvailable"]==false;
+        (s["managementWorkspaceAvailable"]==true||s["managementApplicationConnectAvailable"]==true)&&
+        s["d3RecipientAvailable"]==false;
     if s["product"]!="admin"||(!holder&&s["d3RecipientAvailable"]!=true)||
         s["T3_READY"]!=false||
         !s["originalControlEpoch"].as_u64().is_some_and(|n|n>0) {
@@ -1408,12 +1409,12 @@ pub async fn center_corporate_open_signed_workspace(
         // The URL is taken ONLY from the same installed DPAPI/Ed25519 owner
         // that Center uses for Task/Result. No WebView input can select a URL.
         let view=private_owner_state(&app,&organization_id)?;
-        mount_existing_signed_workspace(&app,&view)
+        mount_existing_signed_workspace(&app,&view,true)
     }).await.map_err(|_|"CEN_D3_ORIGINAL_WORKSPACE_WORKER_FAILED".to_owned())?
 }
 
 
-fn mount_existing_signed_workspace(app:&AppHandle,view:&Value)->Result<(),String>{
+fn mount_existing_signed_workspace(app:&AppHandle,view:&Value,visible:bool)->Result<(),String>{
         let (url,ui_origin,kernel_origin)=
             original_signed_workspace_origins(view)?;
         // Keep a single WebView. The separate browser Kernel realm remains
@@ -1423,9 +1424,17 @@ fn mount_existing_signed_workspace(app:&AppHandle,view:&Value)->Result<(),String
             // the signed T3 child and original Kernel stay alive. Reuse that
             // SAME child under the already revalidated native owner instead
             // of marooning the user behind an ALREADY_OPEN error.
-            restore_original_signed_workspace_view(app,&existing)?;
-            record_signed_workspace_visible(app,true)?;
-            let _=existing.set_focus();
+            if visible{
+                restore_original_signed_workspace_view(app,&existing)?;
+                let _=existing.set_focus();
+            }else{
+                existing.set_auto_resize(false)
+                    .map_err(|_|"CEN_D3_ORIGINAL_WORKSPACE_PARK_RESIZE_FAILED")?;
+                existing.set_size(tauri::LogicalSize::new(1.0,1.0))
+                    .map_err(|_|"CEN_D3_ORIGINAL_WORKSPACE_PARK_BOUNDS_FAILED")?;
+                if let Some(main)=app.get_webview("main"){let _=main.set_focus();}
+            }
+            record_signed_workspace_visible(app,visible)?;
             return Ok(());
         }
         let window=app.get_window("main")
@@ -1445,16 +1454,18 @@ fn mount_existing_signed_workspace(app:&AppHandle,view:&Value)->Result<(),String
         let y=91.0;
         let builder=tauri::webview::WebviewBuilder::new(
             SIGNED_WORKSPACE_WEBVIEW,tauri::WebviewUrl::External(url)
-        ).auto_resize()
+        )
         .on_navigation(move|candidate|
             signed_workspace_navigation_allowed(
                 &candidate,&ui_origin,&kernel_origin))
         .on_new_window(|_,_|tauri::webview::NewWindowResponse::Deny);
-        window.add_child(builder,
-            tauri::LogicalPosition::new(x,y),
-            tauri::LogicalSize::new(logical.width-x,logical.height-y))
+        let builder=if visible{builder.auto_resize()}else{builder};
+        let (width,height)=if visible{(logical.width-x,logical.height-y)}else{(1.0,1.0)};
+        window.add_child(builder,tauri::LogicalPosition::new(x,y),
+            tauri::LogicalSize::new(width,height))
             .map_err(|_|"CEN_D3_ORIGINAL_WORKSPACE_CREATE_FAILED")?;
-        record_signed_workspace_visible(app,true)?;
+        record_signed_workspace_visible(app,visible)?;
+        if !visible{if let Some(main)=app.get_webview("main"){let _=main.set_focus();}}
         Ok(())
 }
 
@@ -1476,6 +1487,9 @@ fn management_holder_view(result:&Value,organization_id:&str)->Result<Value,Stri
        h["authorizationEstablished"]!=false||h["productionActivation"]!=false||
        !s["originalKernelAttached"].is_boolean()||
        !s["managementInvitationReceived"].is_boolean()||
+       (!s["managementApplicationConnectAvailable"].is_null()&&
+          s["managementApplicationConnectAvailable"]!=json!(h["groupStates"]["apply"]=="SIGNED_ACTIVE"&&
+            h["groupStates"]["review"]=="SIGNED_ACTIVE"))||
        (!s["managementApplicationAvailable"].is_null()&&!s["managementApplicationAvailable"].is_boolean())||
        (s["managementApplicationAvailable"]==true&&
            (s["originalKernelAttached"]!=true||h["groupStates"]["apply"]!="SIGNED_ACTIVE"||
@@ -1552,7 +1566,10 @@ fn read_management_holder_locked(app:&AppHandle,guard:&mut Session)->Result<Valu
 fn public_management_holder_state(view:Value,visible:bool)->Value{
     let projected=public_signed_workspace_projection(view);
     json!({"status":"D3_HOLDER_READY","holder":projected["snapshot"]["managementHolder"],
-        "workspaceAvailable":projected["snapshot"]["originalSignedWorkspaceAvailable"],
+        "workspaceAvailable":projected["snapshot"]["originalSignedWorkspaceAvailable"]==true&&
+            projected["snapshot"]["managementWorkspaceAvailable"]==true,
+        "applicationConnectAvailable":projected["snapshot"]["originalSignedWorkspaceAvailable"]==true&&
+            projected["snapshot"]["managementApplicationConnectAvailable"]==true,
         "workspaceVisible":visible,"kernelAttached":projected["snapshot"]["originalKernelAttached"],
         "invitationReceived":projected["snapshot"]["managementInvitationReceived"],
         "queueSupported":projected["snapshot"]["managementQueueAvailable"].is_boolean(),
@@ -1620,17 +1637,24 @@ pub async fn center_management_holder_state(app:AppHandle)->Result<Value,String>
     }).await.map_err(|_|"CEN_D3_MANAGEMENT_HOLDER_WORKER_FAILED".to_owned())?
 }
 #[tauri::command]
-pub async fn center_management_holder_workspace(app:AppHandle)->Result<(),String>{
+pub async fn center_management_holder_workspace(app:AppHandle,application_only:Option<bool>)->Result<(),String>{
     tauri::async_runtime::spawn_blocking(move||{
         let view={
             let state=app.state::<Mutex<Session>>();
             let mut guard=state.lock().map_err(|_|"CEN_D3_ORIGINAL_HOST_SESSION_UNAVAILABLE")?;
             read_management_holder_locked(&app,&mut guard)?
         };
-        if view["snapshot"]["managementWorkspaceAvailable"]!=true{
+        let application=application_only==Some(true);
+        if application{
+            if view["snapshot"]["managementApplicationConnectAvailable"]!=true{
+                return Err("CEN_D3_MANAGEMENT_HOLDER_APPLICATION_REQUIRED".into());
+            }
+        }else if view["snapshot"]["managementWorkspaceAvailable"]!=true{
             return Err("CEN_D3_MANAGEMENT_HOLDER_OBSERVE_REQUIRED".into());
         }
-        mount_existing_signed_workspace(&app,&view)
+        // The same original realm may be render-active at 1px without
+        // authorizing or displaying the corporate Workspace to this holder.
+        mount_existing_signed_workspace(&app,&view,!application)
     }).await.map_err(|_|"CEN_D3_MANAGEMENT_HOLDER_WORKER_FAILED".to_owned())?
 }
 

@@ -1,8 +1,8 @@
 import React,{useEffect,useRef,useState} from 'react';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
-type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean};
+type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean;onConnectApplication:()=>void};
 const labels:Record<string,string>={PENDING:'Ожидает решения',ACCEPTED:'Принят',REJECTED:'Отклонён',HOLD:'Требует уточнения'};
-export default function ManagementResultPanel({view,invoke,run,busy}:Props){
+export default function ManagementResultPanel({view,invoke,run,busy,onConnectApplication}:Props){
  const [inbox,setInbox]=useState<any>(null),[selected,setSelected]=useState<any>(null);
  const [notice,setNotice]=useState(''),[reason,setReason]=useState(''),[rejecting,setRejecting]=useState(false);
  const [attempted,setAttempted]=useState(false);
@@ -171,7 +171,11 @@ export default function ManagementResultPanel({view,invoke,run,busy}:Props){
          <p>Приёмка и применение выполняются отдельно. Сохраняется служебная запись в исходной рабочей системе, а не изменение плана или рабочих документов.</p>
          {application?.status==='KERNEL_CONFIRMED'?<p className="status neutral">Запись применения подтверждена</p>:<>
            {h.groupStates?.apply!=='SIGNED_ACTIVE'?<p className="muted">Нет действующего права применения.</p>:<>
-             {!view.applicationAvailable&&<p className="muted">Откройте рабочую область и вернитесь к результату после её подключения.</p>}
+             {!view.applicationAvailable&&<div className="actions">
+               <p className="muted">Подключите рабочую систему для применения. Отдельное право просмотра рабочих документов не требуется.</p>
+               <button type="button" className="secondary" disabled={busy||!view.applicationConnectAvailable}
+                 onClick={onConnectApplication}>Подключить рабочую систему</button>
+             </div>}
              <div className="actions">
                <button type="button" className="secondary" disabled={busy} onClick={prepareApply}>Проверить возможность применения</button>
                <button type="button" className="primary" disabled={busy||!view.applicationAvailable||applyAttempted||application?.status!=='SOURCE_READY'}
