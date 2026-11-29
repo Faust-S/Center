@@ -212,7 +212,18 @@ export default function ManagerContextPanel({organization,atlasView,view,atlasSt
    results:owner?.inboxLoaded&&owner.organizationId===organization.id
      ?'Пакетов: '+owner.inboxTotal:'Журнал Reconciliation не прочитан'
  };
+ const attentionSection=(
+   <div className="card padded manager-attention" data-testid="manager-attention">
+     <div className="section-head"><h2>Требует внимания</h2><small className="muted">Черновики{owner?.inboxLoaded?' и оригинальный T3':''}</small></div>
+     {alerts.length?alerts.slice(0,full?12:4).map(a=><button type="button" key={a.key}
+       className="manager-attention-item" onClick={()=>openAlert(a)} data-testid="manager-attention-item">
+       <span><strong>{a.title}</strong><small>{a.detail}</small></span><span aria-hidden="true">›</span>
+     </button>):<p className="muted">В доступных черновиках нет выявленных вопросов. Состояние неподключённого корпоративного владельца здесь не оценивалось.</p>}
+     {!full&&<button type="button" className="quiet" data-testid="open-context-map" onClick={()=>onNavigate('context')}>Открыть карту организации и полный поиск →</button>}
+   </div>
+ );
  return <section className="manager-context" data-testid={full?'manager-context-detail':'manager-context-overview'}>
+   {!full&&attentionSection}
    <div className="card padded manager-search">
      <div className="section-head"><h2>{full?'Поиск по доступному контексту':'Что нужно найти или решить?'}</h2>
        {!full&&<button type="button" className="secondary" onClick={()=>onNavigate('overview')}>Текущая организация</button>}
@@ -229,7 +240,7 @@ export default function ManagerContextPanel({organization,atlasView,view,atlasSt
      <div className="manager-owner-readback" data-testid="manager-owner-readback">
        <button className="secondary" type="button" data-testid="manager-read-signed"
          disabled={!invoke||loading||activityLoading} onClick={()=>{void refreshSigned()}}>
-         {loading?'Читаем T3...':'Обновить подписанные сведения T3'}
+         {loading?'Читаем T3...':'Обновить сведения организации'}
        </button>
        {!invoke&&<small className="muted">Нативный T3 недоступен в браузере. Пробные права не создаются.</small>}
        {owner?.status==='NOT_CONNECTED'&&<small className="muted">Подписанный владелец T3 D3 для этой организации не подключён. Откройте «Результаты» для подключения.</small>}
@@ -323,14 +334,7 @@ export default function ManagerContextPanel({organization,atlasView,view,atlasSt
        </div>}
      </div>}
    </section>
-   <div className="card padded manager-attention" data-testid="manager-attention">
-     <div className="section-head"><h2>Требует внимания</h2><small className="muted">Черновики{owner?.inboxLoaded?' и оригинальный T3':''}</small></div>
-     {alerts.length?alerts.slice(0,full?12:4).map(a=><button type="button" key={a.key}
-       className="manager-attention-item" onClick={()=>openAlert(a)} data-testid="manager-attention-item">
-       <span><strong>{a.title}</strong><small>{a.detail}</small></span><span aria-hidden="true">›</span>
-     </button>):<p className="muted">В доступных черновиках нет выявленных вопросов. Состояние неподключённого корпоративного владельца здесь не оценивалось.</p>}
-     {!full&&<button type="button" className="quiet" data-testid="open-context-map" onClick={()=>onNavigate('context')}>Открыть карту организации и полный поиск →</button>}
-   </div>
+   {full&&attentionSection}
    {full&&<>
      <section className="card padded" data-testid="corporate-interactive-map">
        <div className="section-head"><h2>Как устроена работа организации</h2><span className="status neutral">Интерактивная карта</span></div>

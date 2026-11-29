@@ -23,7 +23,7 @@ export const DASHBOARD_WIDGETS:WidgetSpec[]=[
  {id:'agent',name:'Personal Agent и лицензии',size:'half',group:'Программы'},
  {id:'calendar',name:'Сроки поручений',size:'half',group:'Работа'}
 ];
-const initialIds=['summary','attention','quick','assignments','structure','context'];
+const initialIds=['attention','quick','context','summary','assignments','structure'];
 const specOf=(id:string)=>DASHBOARD_WIDGETS.find(w=>w.id===id);
 const initial=():Widget[]=>initialIds.map(id=>({id,size:specOf(id)!.size}));
 const storageKey=(id:string)=>'iwxa.admin-center.v8.dashboard.'+id;
@@ -146,7 +146,7 @@ function attention(org:DashboardOrganization|null):DashboardAttention[] {
  if(!org.participants.length)rows.push({id:'people',title:'Нет сотрудников',detail:'Укажите участников и их роли.',page:'people'});
  for(const task of org.assignments){
   if(!task.assigneeId)rows.push({id:task.id+'a',title:task.title,detail:'Исполнитель не выбран.',page:'work',assignmentId:task.id});
-  if(!task.reviewerId)rows.push({id:task.id+'r',title:task.title,detail:'Не указан принимающий Result.',page:'work',assignmentId:task.id});
+  if(!task.reviewerId)rows.push({id:task.id+'r',title:task.title,detail:'Не указан принимающий результат.',page:'work',assignmentId:task.id});
   if(task.dueDate&&task.dueDate<new Date().toISOString().slice(0,10))
    rows.push({id:task.id+'d',title:task.title,detail:'Срок черновика уже прошёл.',page:'work',assignmentId:task.id});
  }
@@ -183,14 +183,14 @@ export default function AdminDashboard({organization,nativeHost,atlasView,manage
    ].map(([name,count,sub])=><div className="v8-summary-stat" key={String(name)}><span>{name}</span><strong>{count}</strong><small>{sub}</small></div>)}
    </div>;
   if(id==='attention')return <div className="v8-widget-rows">
-   {(attention(org).length?attention(org):[{id:'clear',title:'По черновикам вопросов нет',detail:'Подписанный T3 отдельно не прочитан.',page:'results' as PageId,assignmentId:undefined}]).map(a=>
+   {(attention(org).length?attention(org):[{id:'clear',title:'По черновикам вопросов нет',detail:'Для проверки полученных результатов обновите сведения организации.',page:'results' as PageId,assignmentId:undefined}]).map(a=>
     <button type="button" key={a.id} className="v8-attention" onClick={()=>{if(a.id==='org'&&!organization){onCreateOrganization();return;}if(a.assignmentId){openAssignment(a.assignmentId);return;}go(a.page);}}>
      <span className="v8-attention-dot" aria-hidden="true"/><span><strong>{a.title}</strong><small>{a.detail}</small></span><span aria-hidden="true">›</span>
     </button>)}</div>;
   if(id==='quick')return <div className="v8-quick-grid">
    {[
-    ['Новое поручение',onNewAssignment],['Добавить сотрудника',()=>go('people')],
-    ['Структура компании',()=>go('people')],['Проверить T3',()=>go('results')],
+    ['Добавить сотрудника',()=>go('people')],
+    ['Результаты и приёмка',()=>go('results')],
     ['Планы Atlas',()=>go('resources')],['Рабочие области',()=>go('resources')]
    ].map(([label,fn])=><button type="button" key={String(label)} onClick={fn as ()=>void}>{String(label)}<span>›</span></button>)}
    </div>;
@@ -237,8 +237,9 @@ export default function AdminDashboard({organization,nativeHost,atlasView,manage
   return null;
  };
  return <section className="v8-dashboard" data-testid="admin-v8-dashboard">
-  <div className="v8-dashboard-heading"><div><div className="v8-eyebrow">ПАНЕЛЬ УПРАВЛЕНИЯ</div><h1>Главная</h1><p>Настройте рабочий стол под свою организацию</p></div>
-   <div className="v8-dashboard-actions"><button className="primary" type="button" onClick={()=>setCatalog(v=>!v)} data-testid="dashboard-add-widget">＋ Добавить блок</button>
+  <div className="v8-dashboard-heading"><div><div className="v8-eyebrow">ПАНЕЛЬ УПРАВЛЕНИЯ</div><h1>Главная</h1><p>{organization?'Работа, решения и команда выбранной организации':'Настройте рабочий стол под свою организацию'}</p></div>
+   <div className="v8-dashboard-actions">{organization&&action('Новое поручение',onNewAssignment,'primary')}
+    <button className="secondary" type="button" onClick={()=>setCatalog(v=>!v)} data-testid="dashboard-add-widget">＋ Добавить блок</button>
     <button className="secondary" type="button" onClick={()=>setEdit(v=>!v)} data-testid="dashboard-edit">{edit?'Готово':'Настроить'}</button>
     <button className="secondary" type="button" onClick={()=>{setRows(initial());setEdit(false);setCatalog(false);}} data-testid="dashboard-reset">Сбросить вид</button>
    </div>
