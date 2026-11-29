@@ -1,11 +1,11 @@
 """Admit one exact private source check; no private credentials read here."""
 import json,os,re,subprocess
 from pathlib import Path
-CANDIDATE_PIN='fa2f5ee0da238dc0454c87d352f2e0e5b29bd5ea'
-CANDIDATE_TREE='b3aa12786efe9fa1f25484e0c643f144a90a88d0'
+CANDIDATE_PIN='23cac52a4beadc6237fdc76ae2c297a02979ec55'
+CANDIDATE_TREE='3be111a55c4b9ae0a779c074369847252312838d'
 WORKFLOW='agent067-unified'
 REQUEST='.github/ci-requests/'+WORKFLOW+'.json'
-EXPECTED={"candidate":"fa2f5ee0da238dc0454c87d352f2e0e5b29bd5ea","tree":"b3aa12786efe9fa1f25484e0c643f144a90a88d0","scope":"UNIFIED_067_SOURCE_AND_ORIGINAL_T3_PREVIEW_BUILD","product_accepted":False,"workspace_knowledge":"b214ed6b7d3fc21479b6513d0598bb1e72e9f8ab","stable_platform":"55bce290ae6ae46504ce3952112d9ec80792b2a3"}
+EXPECTED={"candidate":"23cac52a4beadc6237fdc76ae2c297a02979ec55","tree":"3be111a55c4b9ae0a779c074369847252312838d","scope":"UNIFIED_067_SOURCE_AND_ORIGINAL_T3_PREVIEW_BUILD","product_accepted":False,"workspace_knowledge":"b214ed6b7d3fc21479b6513d0598bb1e72e9f8ab","stable_platform":"55bce290ae6ae46504ce3952112d9ec80792b2a3"}
 def require(ok):
     if not ok: raise ValueError('ADMISSION_DENIED')
 def git(*args):

@@ -168,7 +168,7 @@ def build(q,python):
     status('UNIFIED_ONE_DIST','PASS')
     delivery=Path(os.environ['RUNNER_TEMP'])/'iwxa-agent067-unified-delivery'
     delivery.mkdir(exist_ok=False)
-    envelope=delivery/'IWXA-Personal-Agent-0.6.7-unified-fa2f5ee0.iwxae'
+    envelope=delivery/'IWXA-Personal-Agent-0.6.7-unified-23cac52a.iwxae'
     sha,sealed=encrypt_file(setup,envelope,Path(__file__).with_name('delivery-recipient.pem').read_bytes())
     meta={'version':VERSION,'source_commit':PIN,'source_tree':TREE,'setup_core_commit':SETUP_PIN,
           'workspace_knowledge':KNOWLEDGE,'platform_version':'0.4.0',
@@ -189,7 +189,8 @@ def main():
         checked=q.checkout(token,PIN,TREE);token=''
         if checked:
             py=q.venv('unifiedqa',['requirements-ci.txt','qualification/modeling-preparation/requirements.txt'])
-            if py is not None and original_source_checks(q,py):
+            native_ok=py is not None and q.run('UNIFIED_ORTOOLS_QA',[py,'-m','pip','install','--disable-pip-version-check','--no-cache-dir','ortools==9.14.6206'],timeout=600)[0]==0
+            if native_ok and original_source_checks(q,py):
                 good=build(q,py)
     except Exception:
         status('UNIFIED_INTERNAL','FAIL')
