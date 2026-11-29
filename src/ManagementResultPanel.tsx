@@ -88,6 +88,23 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
    setNotice(decision==='ACCEPT'?'Результат принят. Изменения рабочей области ещё не применены.':'Результат отклонён. Решение сохранено в исходном журнале.');
    await loadInbox();
  });
+ const exportDecision=()=>void run(async()=>{
+   const reviewed=selected;
+   if(!view.decisionExportAvailable||!reviewed?.acceptanceId||
+      !['ACCEPTED','REJECTED'].includes(reviewed.decisionState))return;
+   setNotice('');
+   const result=await command('d3ManagementResultDecisionExport',{
+     packageSha256:reviewed.packageSha256,acceptanceId:reviewed.acceptanceId,
+     resultRevisionId:reviewed.resultRevisionId,decisionState:reviewed.decisionState,confirmed:true});
+   if(!active.current||result.status==='CANCELLED')return;
+   if(result.schema!=='IWXA_T3_MANAGEMENT_DECISION_EXPORT/1'||
+      result.status!=='SIGNED_DECISION_EXPORTED_NOT_DELIVERED'||result.signatureVerified!==true||
+      result.decisionDelivered!==false||result.packageSha256!==reviewed.packageSha256||
+      result.acceptanceId!==reviewed.acceptanceId||result.resultRevisionId!==reviewed.resultRevisionId||
+      result.decisionState!==reviewed.decisionState||result.executorId!==reviewed.executorId||
+      result.managerPersonId!==h.personId)throw Error('CEN_MANAGEMENT_DECISION_EXPORT_REQUIRED');
+   setNotice('Подписанное решение сохранено. Передайте файл исполнителю. Получение решения ещё не подтверждено.');
+ });
  const applicationSelection=()=>selected?.decisionState==='ACCEPTED'&&selected.acceptanceId?
    {packageSha256:selected.packageSha256,acceptanceId:selected.acceptanceId,resultRevisionId:selected.resultRevisionId}:null;
  const showApplication=(result:any)=>{
@@ -166,6 +183,14 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
            <button type="button" className="primary" disabled={busy||attempted||!reason.trim()}
              onClick={()=>decide('REJECT')}>Подтвердить отклонение</button></div>}
        </>}
+       {['ACCEPTED','REJECTED'].includes(selected.decisionState)&&view.decisionExportAvailable===true&&
+       <div className="nested-form" data-testid="management-result-decision-export">
+         <h3>Сообщить исполнителю</h3>
+         <p>Передайте подписанное решение именно по этой редакции результата. Это не изменяет рабочие документы и не применяет результат.</p>
+         {selected.decisionState==='REJECTED'&&<p className="muted">Файл подтверждает отклонение. Причина остаётся в исходном журнале и в этот пакет не включена.</p>}
+         <button type="button" className="secondary" disabled={busy||!selected.acceptanceId}
+           onClick={exportDecision}>Сохранить решение .iwxa</button>
+       </div>}
        {selected.decisionState==='ACCEPTED'&&<div className="nested-form" data-testid="management-result-application">
          <h3>Применение результата</h3>
          <p>Приёмка и применение выполняются отдельно. Сохраняется служебная запись в исходной рабочей системе, а не изменение плана или рабочих документов.</p>

@@ -1494,6 +1494,8 @@ fn management_holder_view(result:&Value,organization_id:&str)->Result<Value,Stri
        (s["managementApplicationAvailable"]==true&&
            (s["originalKernelAttached"]!=true||h["groupStates"]["apply"]!="SIGNED_ACTIVE"||
             h["groupStates"]["review"]!="SIGNED_ACTIVE"||s["managementResultAvailable"]!=true))||
+       (!s["managementDecisionExportAvailable"].is_null()&&!s["managementDecisionExportAvailable"].is_boolean())||
+       (s["managementDecisionExportAvailable"]==true&&s["managementResultAvailable"]!=true)||
        (!s["managementResultAvailable"].is_null()&&!s["managementResultAvailable"].is_boolean())||
        (s["managementResultAvailable"]==true&&h["groupStates"]["review"]!="SIGNED_ACTIVE")||
        (!s["managementTaskInventoryAvailable"].is_null()&&!s["managementTaskInventoryAvailable"].is_boolean())||
@@ -1579,6 +1581,7 @@ fn public_management_holder_state(view:Value,visible:bool)->Value{
         "taskAvailable":projected["snapshot"]["managementTaskAvailable"]==true,
         "taskInventoryAvailable":projected["snapshot"]["managementTaskInventoryAvailable"]==true,
         "resultAvailable":projected["snapshot"]["managementResultAvailable"]==true,
+        "decisionExportAvailable":projected["snapshot"]["managementDecisionExportAvailable"]==true,
         "applicationAvailable":projected["snapshot"]["managementApplicationAvailable"]==true})
 }
 
@@ -1977,6 +1980,7 @@ fn management_result_input(operation:&str,input:&Value)->bool{
         "d3ManagementResultInbox"=>&["offset"],
         "d3ManagementResultReceive"=>&[],
         "d3ManagementResultReadback"=>&["packageSha256","offset"],
+        "d3ManagementResultDecisionExport"=>&["packageSha256","acceptanceId","resultRevisionId","decisionState","confirmed"],
         "d3ManagementResultApplicationReadback"|"d3ManagementResultRecover"=>&["packageSha256","acceptanceId","resultRevisionId"],
         "d3ManagementResultApply"=>&["packageSha256","acceptanceId","resultRevisionId","grantId","effectKey",
             "payloadDigest","sourceLedgerDigest","sourceLedgerSequence","confirmed"],
@@ -1987,6 +1991,10 @@ fn management_result_input(operation:&str,input:&Value)->bool{
     };
     if !input.as_object().is_some_and(|m|m.len()==fields.len()&&fields.iter().all(|k|m.contains_key(*k))){return false;}
     if operation=="d3ManagementResultReceive"{return true;}
+    if operation=="d3ManagementResultDecisionExport"{
+        return input["confirmed"]==true&&matches!(input["decisionState"].as_str(),Some("ACCEPTED"|"REJECTED"))&&
+          ["packageSha256","acceptanceId","resultRevisionId"].iter().all(|k|validate_hex(input[*k].as_str()));
+    }
     if matches!(operation,"d3ManagementResultApplicationReadback"|"d3ManagementResultRecover"|"d3ManagementResultApply"){
         return ["packageSha256","acceptanceId","resultRevisionId"].iter().all(|k|validate_hex(input[*k].as_str()))&&
           (operation!="d3ManagementResultApply"||
@@ -2084,6 +2092,26 @@ fn management_result_readback(reply:&Value,binding:&Value,operation:&str,input:&
         return Ok(r.clone());
     }
     if r["originalReadback"]!=true{return Err(invalid());}
+    if operation=="d3ManagementResultDecisionExport"{
+        let fields=["schema","taskId","taskRevisionId","resultRevisionId","executorId","managerPersonId",
+          "organizationId","workspaceId","transferId","packageSha256","reviewGrantId","externalContextCoreApplied",
+          "companyWideDecisionVerified","acceptanceId","decisionState","ackId","acknowledgmentDigest",
+          "acknowledgmentPackageSha256","signatureVerified","decisionDelivered","originalReadback",
+          "status","bytes","actorId","contextId","contextEpoch"];
+        if r["schema"]!="IWXA_T3_MANAGEMENT_DECISION_EXPORT/1"||
+           r["status"]!="SIGNED_DECISION_EXPORTED_NOT_DELIVERED"||
+           r["decisionDelivered"]!=false||r["signatureVerified"]!=true||
+           r["managerPersonId"]!=binding["actorId"]||r["executorId"]==binding["actorId"]||
+           !management_task_id(&r["taskId"])||
+           !["executorId","reviewGrantId","transferId","ackId"].iter().all(|k|r[*k].as_str().is_some_and(t3::valid_identifier))||
+           !["taskRevisionId","acknowledgmentDigest","acknowledgmentPackageSha256"].iter().all(|k|validate_hex(r[*k].as_str()))||
+           !["packageSha256","acceptanceId","resultRevisionId","decisionState"].iter().all(|k|r[*k]==input[*k])||
+           !r["bytes"].as_u64().is_some_and(|n|n>0&&n<=MAX_IWXA)||
+           !r.as_object().is_some_and(|m|m.len()==fields.len()&&fields.iter().all(|k|m.contains_key(*k))){
+            return Err(invalid());
+        }
+        return Ok(r.clone());
+    }
     if operation=="d3ManagementResultInbox"{
         let rows=r["rows"].as_array().ok_or_else(invalid)?;
         let total=management_queue_count(&r["total"]).ok_or_else(invalid)?;
@@ -2140,6 +2168,7 @@ pub async fn center_management_holder_result(app:AppHandle,binding:Value,operati
             binding==json!({"organizationId":s["organizationId"],"workspaceId":s["workspaceId"],
                 "actorId":s["actorId"],"contextId":s["contextId"],"contextEpoch":s["contextEpoch"]})&&
               s["managementResultAvailable"]==true&&
+              (operation!="d3ManagementResultDecisionExport"||s["managementDecisionExportAvailable"]==true)&&
               (!matches!(operation.as_str(),"d3ManagementResultApply"|"d3ManagementResultRecover")||
                 s["managementApplicationAvailable"]==true)
         };
@@ -2157,6 +2186,13 @@ pub async fn center_management_holder_result(app:AppHandle,binding:Value,operati
             if !meta.is_file()||meta.file_type().is_symlink()||meta.len()==0||meta.len()>MAX_IWXA{
                 return Err("CEN_D3_IWXA_SOURCE_INVALID".into());
             }
+            Some(path)
+        }else if operation=="d3ManagementResultDecisionExport"{
+            // Explicit local save of a signed attestation, not a second
+            // acceptance or an application of the Result.
+            let Some(path)=rfd::FileDialog::new().set_title("Сохранить решение для сотрудника")
+                .set_file_name("iwxa-result-decision.iwxa").add_filter("IWXA",&["iwxa"]).save_file()
+                else{return Ok(json!({"status":"CANCELLED"}));};
             Some(path)
         }else if operation=="d3ManagementResultApply"{
             let answer=rfd::MessageDialog::new().set_title("IWXA: применение результата")
