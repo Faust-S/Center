@@ -1,0 +1,10 @@
+{
+  "workflow": "agent067-workflow-result-link",
+  "prepared": "1b4f811f41ae8c157d15c3c31db197e3cb1e6113",
+  "profile": "original-workflow-result-link-readback",
+  "pins": {
+    "professionalAgent": "ea5cb9b2ba5df883d9f8f982807920f6f3af5b9a",
+    "workspaceKnowledge": "b214ed6b7d3fc21479b6513d0598bb1e72e9f8ab"
+  },
+  "reason": "Qualify the original saved native program Result lineage on explicit readback and the existing Programs UI, without recompiling Setup or reinstalling engines"
+}
