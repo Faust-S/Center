@@ -114,6 +114,7 @@ export default function App() {
   const [managementUnitFocus,setManagementUnitFocus]=useState<{organizationId:string;unitId:string;request:number}|null>(null);
   const managementUnitRequest=useRef(0);
   useEffect(()=>setManagementUnitFocus(null),[state.activeOrganizationId]);
+  useEffect(()=>{if(page!=='people')setManagementUnitFocus(null);},[page]);
   const [seatRouteOrganization,setSeatRouteOrganization]=useState<string|null>(null);
   useEffect(()=>setSeatRouteOrganization(null),[state.activeOrganizationId]);
   // UI-only presence of the original signed child WebView; signing state,
@@ -322,7 +323,7 @@ export default function App() {
     try {
       const next = applyDraftCommand(state,value) as Draft;
       revisionRef.current++;
-      setState(next); setDirty(true); setError(''); setMessage('Черновик изменён. Сохраните его в файл.'); return true;
+      setState(next); setDirty(true); setError(''); setMessage(nativeHost?'Изменения подготовлены. Сохраните их на компьютере.':'Изменения подготовлены. Сохраните файл.'); return true;
     } catch(e) {problem(e); return false;}
   };
   useEffect(()=>{
@@ -682,7 +683,7 @@ export default function App() {
       if(!saved)throw Error('Не удалось сохранить черновик');
       if(revisionRef.current===revision){
         setDirty(false);setError('');
-        setMessage('Черновики сохранены на этом компьютере. Подписанные полномочия T3 пока не подключены.');
+        setMessage('Черновики и структура сохранены на этом компьютере. Подписанные полномочия не изменены.');
       }else{
         setDirty(true);setError('');
         setMessage('Черновики изменены во время сохранения. Сохраните новую редакцию повторно.');
@@ -927,7 +928,7 @@ export default function App() {
              onEnrollEmployee={openEmployeeConnection} onOpenDepartment={openManagementUnit}
              onOpenAssignment={id=>{const task=org.assignments.find(item=>item.id===id);if(task)startAssignment(task);}}/>
         </section>
-        <CorporateTeamReadback key={org.id} organizationId={org.id} invoke={nativeHost?nativeInvoke:null}
+        <CorporateTeamReadback key={org.id+'|'+signedWorkspaceGeneration} organizationId={org.id} invoke={nativeHost?nativeInvoke:null}
           sourceGeneration={signedWorkspaceGeneration} onOpenSeats={openCorporateSeats}/>
         <section className="card v8-people-structure"><h2>Матрица сотрудников и подключений</h2>
           <div className="v8-role-grid">
