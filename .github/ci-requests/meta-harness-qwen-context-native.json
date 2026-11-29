@@ -1,0 +1,10 @@
+{
+  "schema": "IWXA_CI_ONCE/1",
+  "workflow": "meta-harness-qwen-context-native",
+  "prepared_sha": "30729367710b64a5a524996b90a7d5975e65c0bd",
+  "profile": "native-qwen-combined-audit",
+  "revisions": {
+    "agent": "bf130c31fde3cb56a098047a399ff9cf50d7bf13",
+    "agent_tree": "2d75a2057d9a9ea6e15331152c587f067a7f0246"
+  }
+}
