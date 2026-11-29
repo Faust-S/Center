@@ -323,3 +323,80 @@ export function readOriginalManagementGrantView(value,args){
  }
  return v;
 }
+
+const managementGroupSizes=Object.freeze({observe:2,issue:1,review:1,apply:1});
+const managementGroupKeys=Object.keys(managementGroupSizes);
+const managementSetSchema='IWXA_T3_ORIGINAL_MANAGEMENT_GRANT_SET_VIEW/1';
+/** @param {any} owner @param {any} observation @param {string} employeePersonId */
+export function prepareOriginalManagementRightsRead(owner,observation,employeePersonId){
+ const args=prepareOriginalManagementRead(owner,observation,employeePersonId);
+ check(owner.snapshot.d3EmployeeManagementRightsAvailable===true,'CEN_D3_MANAGEMENT_SET_UNAVAILABLE');
+ return {...args,operation:'d3EmployeeManagementRightsReadback'};
+}
+/** @param {any} value @param {any} args */
+export function readOriginalManagementRightsView(value,args){
+ const code='CEN_D3_MANAGEMENT_GRANT_SET_READBACK_INVALID',write=args?.operation==='d3EmployeeManagementRightsIssue';
+ check((write||args?.operation==='d3EmployeeManagementRightsReadback')&&
+   exactManagement(value,[...managementKeys,'groupStates','managementGrantIds','maxTtlSeconds'])&&
+   value.schema===managementSetSchema&&value.grantIssued===write&&
+   exactManagement(value.groupStates,managementGroupKeys)&&managementGroupKeys.every(k=>
+     ['NOT_ISSUED','POLICY_UNAVAILABLE','HOLD','SIGNED_ACTIVE'].includes(value.groupStates[k]))&&
+   count(value.maxTtlSeconds)&&Array.isArray(value.managementGrantIds)&&
+   value.managementGrantIds.length===managementGroupKeys.reduce((sum,k)=>
+     sum+(value.groupStates[k]==='SIGNED_ACTIVE'?managementGroupSizes[k]:0),0)&&
+   value.managementGrantIds.every(id)&&new Set(value.managementGrantIds).size===value.managementGrantIds.length,code);
+ const {groupStates,managementGrantIds,maxTtlSeconds,...base}=value;
+ readOriginalManagementGrantView({...base,schema:'IWXA_T3_ORIGINAL_MANAGEMENT_GRANT_VIEW/1',grantIssued:false},
+   {...args,operation:'d3EmployeeManagementGrantReadback'});
+ check(managementGrantIds.every(grantId=>{
+   const row=value.grants.find(g=>g.grantId===grantId);
+   return row?row.recordState==='SIGNED_ACTIVE':value.truncated===true;
+ }),code);
+ if(write)check(value.registryDigest!==args.input.expectedRegistryDigest&&
+   args.input.groups.every(k=>groupStates[k]==='SIGNED_ACTIVE'),code);
+ return value;
+}
+/** @param {any} owner @param {any} observation @param {any} view @param {number} now */
+function currentManagementRights(owner,observation,view,now){
+ const args=prepareOriginalManagementRightsRead(owner,observation,view?.employeePersonId);
+ readOriginalManagementRightsView({...view,grantIssued:false},args);
+ check(Number.isSafeInteger(now)&&now<Date.parse(view.statusValidUntil),'CEN_D3_MANAGEMENT_VIEW_EXPIRED');
+ return args;
+}
+/** @param {any} owner @param {any} observation @param {any} view
+ * @param {string[]} groups @param {number} ttlSeconds @param {number} [now] */
+export function prepareOriginalManagementRightsIssue(owner,observation,view,groups,ttlSeconds,now=Date.now()){
+ const args=currentManagementRights(owner,observation,view,now);
+ const elapsed=Math.max(0,Math.ceil((now-Date.parse(view.observedAt))/1000));
+ check(Array.isArray(groups)&&groups.length>0&&groups.length<=4&&new Set(groups).size===groups.length&&
+   groups.every(k=>managementGroupKeys.includes(k)&&view.groupStates[k]==='NOT_ISSUED')&&
+   Number.isSafeInteger(ttlSeconds)&&ttlSeconds>0&&ttlSeconds<=view.maxTtlSeconds-elapsed,
+   'CEN_D3_MANAGEMENT_INTENT_INVALID');
+ return {...args,operation:'d3EmployeeManagementRightsIssue',
+   input:{...args.input,groups:[...groups],ttlSeconds,expectedRegistryDigest:view.registryDigest,confirmed:true}};
+}
+/** @param {any} owner @param {any} observation @param {any} view @param {number} [now] */
+export function prepareOriginalManagementInvitationExport(owner,observation,view,now=Date.now()){
+ const args=currentManagementRights(owner,observation,view,now);
+ check(view.managementGrantIds.length>0,'CEN_D3_MANAGEMENT_INVITATION_NO_ACTIVE_RIGHTS');
+ return {...args,operation:'d3EmployeeExportInvite',
+   input:{...args.input,includeManagementRights:true,expectedManagementRegistryDigest:view.registryDigest}};
+}
+/** @param {any} receipt @param {any} args @param {any} view */
+export function readOriginalManagementInvitationReceipt(receipt,args,view){
+ const v=receipt,code='CEN_D3_MANAGEMENT_INVITATION_READBACK_INVALID';
+ check(args?.operation==='d3EmployeeExportInvite'&&args.input?.includeManagementRights===true&&
+   exactManagement(v,['schema','state','employeePersonId','enrollmentId','recipientId','workspaceId','originalSigned',
+     'originalKernelReadback','statusSequence','packageSha256','bytes','invitationDelivered','automaticTransfer',
+     'managementGrantIds','managementRegistryDigest','managementRightsIncluded','independentManagementSession'])&&
+   v.schema==='IWXA_T3_ORIGINAL_EMPLOYEE_INVITATION_EXPORT/1'&&v.state==='SIGNED_INVITATION_EXPORTED_NOT_DELIVERED'&&
+   v.employeePersonId===args.input.employeePersonId&&v.recipientId===v.employeePersonId&&
+   v.enrollmentId===args.input.enrollmentId&&v.workspaceId===args.binding.workspaceId&&
+   v.managementRegistryDigest===args.input.expectedManagementRegistryDigest&&v.managementRegistryDigest===view.registryDigest&&
+   v.statusSequence===view.statusSequence&&v.originalSigned===true&&v.originalKernelReadback===true&&
+   v.invitationDelivered===false&&v.automaticTransfer===false&&v.managementRightsIncluded===true&&
+   v.independentManagementSession===false&&sha(v.packageSha256)&&count(v.bytes)&&v.bytes>0&&v.bytes<=32*1024*1024&&
+   Array.isArray(v.managementGrantIds)&&v.managementGrantIds.length===view.managementGrantIds.length&&
+   new Set(v.managementGrantIds).size===v.managementGrantIds.length&&v.managementGrantIds.every(id=>view.managementGrantIds.includes(id)),code);
+ return v;
+}

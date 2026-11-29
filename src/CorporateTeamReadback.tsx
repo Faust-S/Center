@@ -1,11 +1,27 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {prepareOriginalTeamRead,readOriginalSeatView,prepareOriginalManagementRead,readOriginalManagementGrantView} from '../runtime/cen03-corporate-seats.mjs';
+import {prepareOriginalTeamRead,readOriginalSeatView,prepareOriginalManagementRead,readOriginalManagementGrantView,prepareOriginalManagementRightsRead,readOriginalManagementRightsView,prepareOriginalManagementRightsIssue,prepareOriginalManagementInvitationExport,readOriginalManagementInvitationReceipt} from '../runtime/cen03-corporate-seats.mjs';
 
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
 type Props={organizationId:string;invoke:Invoke|null;sourceGeneration:number;onOpenSeats:()=>void};
 type Observation={view:any;observedAt:string;actorId:string;contextId:string;contextEpoch:number;managementAvailable:boolean};
 const labels:Record<string,string>={ACTIVE:'Действующее место',SUSPENDED:'Приостановлено',REVOKED:'Отозвано',SUPERSEDED:'Заменено'};
 
+const managementGroups=[
+ {id:'observe',name:'Просматривать работу',description:'Чтение рабочей области и деятельности'},
+ {id:'issue',name:'Назначать поручения',description:'Назначение, без автоматического права передачи Task'},
+ {id:'review',name:'Принимать результаты',description:'Приёмка или отклонение результата'},
+ {id:'apply',name:'Применять результаты',description:'Отдельное действие после приёмки'}
+];
+const groupLabels:Record<string,string>={NOT_ISSUED:'Не выдано',POLICY_UNAVAILABLE:'Не предусмотрено исходной политикой',HOLD:'Требует проверки реестра',SIGNED_ACTIVE:'Подписано'};
+function durationChoices(max:number){
+ const upper=Math.max(0,Math.floor((max-60)/60)*60);
+ return [...new Set([60,300,900,3600,28800,86400,604800,2592000,upper])]
+  .filter(n=>n>0&&n<=upper).sort((a,b)=>a-b);
+}
+function durationLabel(seconds:number){
+ const d=Math.floor(seconds/86400),h=Math.floor(seconds%86400/3600),m=Math.floor(seconds%3600/60);
+ return [d?d+' дн.':'',h?h+' ч.':'',m?m+' мин.':''].filter(Boolean).join(' ');
+}
 const grantLabels:Record<string,string>={SIGNED_ACTIVE:'Действует на момент чтения',SUSPENDED:'Приостановлено',REVOKED:'Отозвано',SUPERSEDED:'Заменено',EXPIRED:'Истёк срок'};
 const actionLabels:Record<string,string>={
  'work.prepare':'Подготовка работы','task.assign':'Назначение поручений','package.accept':'Приёмка результата',
@@ -22,13 +38,19 @@ export default function CorporateTeamReadback({organizationId,invoke,sourceGener
  const [grantView,setGrantView]=useState<any>(null);
  const [grantTarget,setGrantTarget]=useState('');
  const [grantPhase,setGrantPhase]=useState<'IDLE'|'READING'|'READY'|'FAILED'|'CHANGED'>('IDLE');
+ const [groups,setGroups]=useState<string[]>([]);
+ const [ttl,setTtl]=useState(0);
+ const [grantNotice,setGrantNotice]=useState('');
+ const [grantAction,setGrantAction]=useState<'READ'|'ISSUE'|'EXPORT'>('READ');
  const request=useRef(0);
+ const managementBusy=useRef(false);
  const active=useRef({organizationId,sourceGeneration});
  active.current={organizationId,sourceGeneration};
  useEffect(()=>{
    request.current++;setObservation(null);setPhase('IDLE');
-   setGrantView(null);setGrantTarget('');setGrantPhase('IDLE');
-   return()=>{request.current++};
+   setGrantView(null);setGrantTarget('');setGrantPhase('IDLE');setGroups([]);setTtl(0);setGrantNotice('');
+   managementBusy.current=false;
+   return()=>{request.current++;managementBusy.current=false};
  },[organizationId,sourceGeneration]);
  const read=async(employeeOffset=0)=>{
    if(!invoke||phase==='READING'||grantPhase==='READING')return;
@@ -36,7 +58,7 @@ export default function CorporateTeamReadback({organizationId,invoke,sourceGener
    if(employeeOffset&&!expected)return;
    const current=()=>seq===request.current&&active.current.organizationId===organizationId&&active.current.sourceGeneration===sourceGeneration;
    setObservation(null);setPhase('READING');
-   setGrantView(null);setGrantTarget('');setGrantPhase('IDLE');
+   setGrantView(null);setGrantTarget('');setGrantPhase('IDLE');setGroups([]);setTtl(0);setGrantNotice('');
    try{
      const owner=await invoke('center_corporate_state',{organizationId});
      if(!current())return;
@@ -60,10 +82,12 @@ export default function CorporateTeamReadback({organizationId,invoke,sourceGener
    }catch{if(current())setPhase('FAILED');}
  };
  const readManagement=async(employeePersonId:string)=>{
-   if(!invoke||!observation?.managementAvailable||phase!=='READY'||grantPhase==='READING')return;
+   if(!invoke||!observation?.managementAvailable||phase!=='READY'||grantPhase==='READING'||managementBusy.current)return;
+   managementBusy.current=true;
    const prior=observation,seq=++request.current;
    const current=()=>seq===request.current&&active.current.organizationId===organizationId&&active.current.sourceGeneration===sourceGeneration;
-   setGrantTarget(employeePersonId);setGrantView(null);setGrantPhase('READING');
+   setGrantTarget(employeePersonId);setGrantView(null);setGrantPhase('READING');setGrantAction('READ');
+   setGroups([]);setTtl(0);setGrantNotice('');
    try{
      const owner=await invoke('center_corporate_state',{organizationId});
      if(!current())return;
@@ -72,11 +96,53 @@ export default function CorporateTeamReadback({organizationId,invoke,sourceGener
         owner?.snapshot?.organizationId!==organizationId){
        setObservation(null);setPhase('CHANGED');setGrantPhase('CHANGED');return;
      }
-     const args=prepareOriginalManagementRead(owner,prior,employeePersonId);
-     const value=readOriginalManagementGrantView(await invoke('center_corporate_action',args),args);
+     const extended=owner.snapshot.d3EmployeeManagementRightsAvailable===true;
+     const args=extended?prepareOriginalManagementRightsRead(owner,prior,employeePersonId):
+       prepareOriginalManagementRead(owner,prior,employeePersonId);
+     const result=await invoke('center_corporate_action',args);
+     const value=extended?readOriginalManagementRightsView(result,args):readOriginalManagementGrantView(result,args);
      if(!current())return;
      setGrantView(value);setGrantPhase('READY');
+     if(extended)setTtl(durationChoices(value.maxTtlSeconds).filter(n=>n<=86400).at(-1)??0);
    }catch{if(current())setGrantPhase('FAILED');}
+   finally{if(current())managementBusy.current=false;}
+ };
+ const changeManagement=async(kind:'ISSUE'|'EXPORT')=>{
+   if(!invoke||!observation||!grantView?.groupStates||grantPhase!=='READY'||managementBusy.current)return;
+   managementBusy.current=true;
+   const prior=observation,view=grantView,seq=++request.current;
+   const current=()=>seq===request.current&&active.current.organizationId===organizationId&&active.current.sourceGeneration===sourceGeneration;
+   setGrantView(null);setGrantPhase('READING');setGrantAction(kind);setGrantNotice('');
+   try{
+     const owner=await invoke('center_corporate_state',{organizationId});
+     if(!current())return;
+     const args=kind==='ISSUE'?prepareOriginalManagementRightsIssue(owner,prior,view,groups,ttl):
+       prepareOriginalManagementInvitationExport(owner,prior,view);
+     const result=await invoke('center_corporate_action',args);
+     if(!current())return;
+     if(result?.status==='CANCELLED'){
+       setGrantView(view);setGrantPhase('READY');setGrantNotice('Действие отменено.');
+       return;
+     }
+     if(kind==='ISSUE'){
+       const value=readOriginalManagementRightsView(result,args);
+       if(value.statusSequence<=view.statusSequence)throw Error('CEN_D3_MANAGEMENT_ISSUE_SEQUENCE_CHANGED');
+       setGrantView(value);setGroups([]);
+       setTtl(durationChoices(value.maxTtlSeconds).filter(n=>n<=86400).at(-1)??0);
+       setGrantNotice('Права подписаны в исходном реестре. Сохраните обновлённое приглашение для сотрудника.');
+     }else{
+       readOriginalManagementInvitationReceipt(result,args,view);
+       setGrantView(view);
+       setGrantNotice('Приглашение сохранено. Передайте файл сотруднику. Получение пока не подтверждено.');
+     }
+     setGrantPhase('READY');
+   }catch{
+     if(current()){
+       setGrantPhase('FAILED');setGroups([]);setTtl(0);
+       setGrantNotice(kind==='ISSUE'?'Результат выдачи не подтверждён. Сначала снова прочитайте исходные полномочия.':
+         'Сохранение приглашения не подтверждено. Обновите сведения о правах.');
+     }
+   }finally{if(current())managementBusy.current=false;}
  };
  const v=observation?.view;
  return <section className="card padded" data-testid="corporate-team-readback">
@@ -109,13 +175,40 @@ export default function CorporateTeamReadback({organizationId,invoke,sourceGener
      {v.employeeTotal===0&&<p className="muted">В прочитанном списке нет подходящих независимых сотрудников.</p>}
 
      {!observation?.managementAvailable&&<p className="muted">Установленный оригинальный T3 пока не предоставляет обзор подписанных управленческих прав.</p>}
-     {grantPhase==='READING'&&<p role="status">Читаем полномочия сотрудника {grantTarget}.</p>}
+     {grantPhase==='READING'&&<p role="status">{grantAction==='ISSUE'?'Подтверждение и запись полномочий':grantAction==='EXPORT'?'Сохранение приглашения':'Чтение полномочий'}: {grantTarget}.</p>}
+     {grantNotice&&<p role="status">{grantNotice}</p>}
      {grantPhase==='FAILED'&&<p role="alert">Не удалось подтвердить полномочия сотрудника {grantTarget}. Прежние сведения не показаны.</p>}
      {grantView&&<section className="nested-form" data-testid="employee-management-grant-view">
        <div className="section-head"><h3>Подписанные права сотрудника</h3>
-         <button type="button" className="quiet" onClick={()=>{setGrantView(null);setGrantTarget('');setGrantPhase('IDLE');}}>Закрыть</button></div>
+         <button type="button" className="quiet" onClick={()=>{setGrantView(null);setGrantTarget('');setGrantPhase('IDLE');setGroups([]);setGrantNotice('');}}>Закрыть</button></div>
        <p><strong>{grantView.employeePersonId}</strong> · роль членства {grantView.membershipRoleId}</p>
        <p className="muted">Рабочая область {grantView.workspaceId}. Сведения на {new Date(grantView.observedAt).toLocaleString('ru-RU')}. Для выполнения операции требуется независимый подписанный сеанс и проверка в момент действия.</p>
+       {grantView.groupStates&&<div className="nested-form">
+         <h3>Управленческие полномочия</h3>
+         <p className="muted">Выберите только нужные функции в указанной рабочей области. Приёмка не включает применение результата.</p>
+         {managementGroups.map(group=><div key={group.id} className="simple-row">
+           <label>
+             <input type="checkbox" checked={groups.includes(group.id)}
+               disabled={grantView.groupStates[group.id]!=='NOT_ISSUED'}
+               onChange={event=>setGroups(old=>event.target.checked?[...old,group.id]:old.filter(id=>id!==group.id))}/>
+             <strong>{group.name}</strong>
+             <small>{group.description}</small>
+           </label>
+           <span className="status neutral">{groupLabels[grantView.groupStates[group.id]]}</span>
+         </div>)}
+         <div className="actions">
+           <label>Срок действия <select value={ttl} disabled={!groups.length||!ttl} onChange={event=>setTtl(Number(event.target.value))}>
+             {!ttl&&<option value={0}>Срок недоступен</option>}
+             {durationChoices(grantView.maxTtlSeconds).map(n=><option key={n} value={n}>{durationLabel(n)}</option>)}
+           </select></label>
+           <button type="button" className="primary" data-testid="management-rights-issue"
+             disabled={!groups.length||!ttl} onClick={()=>void changeManagement('ISSUE')}>Выдать права</button>
+           <button type="button" className="secondary" data-testid="management-invitation-export"
+             disabled={!grantView.managementGrantIds.length} onClick={()=>void changeManagement('EXPORT')}>Сохранить приглашение</button>
+         </div>
+         <p className="muted">Передача файла и самостоятельный вход руководителя ещё не подтверждаются этой операцией.</p>
+       </div>}
+       <details><summary>Все подписанные права и сроки</summary>
        {grantView.grants.map((g:any)=><div className="inspector-card" key={g.grantId}>
          <strong>{g.actions.map((action:string)=>actionLabels[action]??action).join(', ')}</strong>
          <p><span className="status neutral">{grantLabels[g.recordState]}</span></p>
@@ -127,7 +220,8 @@ export default function CorporateTeamReadback({organizationId,invoke,sourceGener
        </div>)}
        {!grantView.grants.length&&<p className="muted">В этой области нет прочитанных проверенных записей прав.</p>}
        {(grantView.unverifiedCount>0||grantView.truncated)&&<p className="muted">Не все записи подтверждены или показаны. Обзор неполный.</p>}
-       <p className="muted">Самостоятельный управленческий сеанс сотрудника пока не подключён. Выдача и отзыв прав из этого обзора не выполняются.</p>
+       </details>
+       <p className="muted">{grantView.groupStates?'Самостоятельный вход руководителя и отзыв прав из этого раздела пока не подключены.':'Самостоятельный управленческий сеанс сотрудника пока не подключён. Для выдачи прав требуется обновлённый оригинальный T3.'}</p>
      </section>}
      <p className="muted">Локальные имена не сопоставляются с подписанными идентификаторами автоматически. Для настройки используйте оригинальное подключение сотрудника.</p>
      <div className="actions">

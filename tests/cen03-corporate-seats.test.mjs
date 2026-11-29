@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readOriginalSeatView,defaultOriginalEmployeeRosterChoice,prepareOriginalSeatCommand,readOriginalSeatChange,readOriginalSeatPolicy,readOriginalSeatCommandRecovery,seatIntentKey,readSeatIntent,saveSeatIntent,clearSeatIntent,prepareOriginalSeatDelivery,readOriginalSeatDelivery,corporateSeatRouteStage,readOriginalEmployeeRegistryReceipt,observeOriginalEmployeeRegistry,originalSeatRegistryScopeMatches,prepareOriginalTeamRead,prepareOriginalManagementRead,readOriginalManagementGrantView}
+import {readOriginalSeatView,defaultOriginalEmployeeRosterChoice,prepareOriginalSeatCommand,readOriginalSeatChange,readOriginalSeatPolicy,readOriginalSeatCommandRecovery,seatIntentKey,readSeatIntent,saveSeatIntent,clearSeatIntent,prepareOriginalSeatDelivery,readOriginalSeatDelivery,corporateSeatRouteStage,readOriginalEmployeeRegistryReceipt,observeOriginalEmployeeRegistry,originalSeatRegistryScopeMatches,prepareOriginalTeamRead,prepareOriginalManagementRead,readOriginalManagementGrantView,prepareOriginalManagementRightsRead,readOriginalManagementRightsView,prepareOriginalManagementRightsIssue,prepareOriginalManagementInvitationExport,readOriginalManagementInvitationReceipt}
  from '../runtime/cen03-corporate-seats.mjs';
 const H='a'.repeat(64),org='org:one',ws='workspace:one';
 const member={personId:'person:one',enrollmentId:'enrollment:one'};
@@ -240,4 +240,47 @@ test('management readback binds roster person, current native context and signed
   assert.throws(()=>readOriginalManagementGrantView({...receipt,...bad},args),/READBACK_INVALID/);
  }
  assert.throws(()=>readOriginalManagementGrantView({...receipt,grants:[{...receipt.grants[0],expiresAt:receipt.observedAt}]},args),/READBACK_INVALID/);
+});
+
+test('management issue and invitation stay bound to the exact original readback',()=>{
+ const snapshot={product:'admin',organizationId:org,workspaceId:ws,actorId:'person:manager',contextId:'context:current',contextEpoch:7,
+  d3RecipientAvailable:true,productionActivation:false,T3_READY:false,d3EmployeeEnrollmentAvailable:true,
+  d3EmployeeManagementGrantReadbackAvailable:true,d3EmployeeManagementRightsAvailable:true};
+ const owner={status:'D3_OWNER_READY',snapshot};
+ const observation={view:read(view()),actorId:snapshot.actorId,contextId:snapshot.contextId,contextEpoch:snapshot.contextEpoch};
+ const args=prepareOriginalManagementRightsRead(owner,observation,member.personId);
+ const time='2026-11-29T12:00:00.000Z',until='2026-11-30T12:00:00.000Z';
+ const initial={schema:'IWXA_T3_ORIGINAL_MANAGEMENT_GRANT_SET_VIEW/1',...args.binding,...args.input,
+  credentialKeyId:'key:employee',membershipRoleId:'worker',registryDigest:H,statusSequence:7,
+  observedAt:time,statusValidUntil:until,total:0,unverifiedCount:0,truncated:false,grants:[],
+  groupStates:{observe:'NOT_ISSUED',issue:'NOT_ISSUED',review:'NOT_ISSUED',apply:'POLICY_UNAVAILABLE'},
+  managementGrantIds:[],maxTtlSeconds:3600,
+  originalReadback:true,authorizationEstablished:false,independentManagementSession:false,grantIssued:false,productionActivation:false};
+ assert.equal(readOriginalManagementRightsView(initial,args),initial);
+ const issue=prepareOriginalManagementRightsIssue(owner,observation,initial,['review'],900,Date.parse(time));
+ assert.equal(issue.operation,'d3EmployeeManagementRightsIssue');
+ assert.deepEqual(issue.input,{...args.input,groups:['review'],ttlSeconds:900,expectedRegistryDigest:H,confirmed:true});
+ assert.throws(()=>prepareOriginalManagementRightsIssue(owner,observation,initial,['apply'],900,Date.parse(time)),/INTENT_INVALID/);
+ assert.throws(()=>prepareOriginalManagementRightsIssue(owner,observation,initial,['review'],3601,Date.parse(time)),/INTENT_INVALID/);
+ assert.throws(()=>prepareOriginalManagementRightsIssue(owner,observation,initial,['review'],900,Date.parse(until)),/VIEW_EXPIRED/);
+ assert.throws(()=>prepareOriginalManagementInvitationExport(owner,observation,initial,Date.parse(time)),/NO_ACTIVE_RIGHTS/);
+ const grant={grantId:'grant:review:one',roleId:'reviewer',rightClass:'ACCEPTANCE',actions:['package.accept','package.reject'],
+  resources:['workspace:'+ws],purposes:['package-reconciliation'],expiresAt:until,remainingDepth:0,recordState:'SIGNED_ACTIVE'};
+ const next={...initial,registryDigest:'9'.repeat(64),statusSequence:8,grantIssued:true,total:1,grants:[grant],
+  groupStates:{...initial.groupStates,review:'SIGNED_ACTIVE'},managementGrantIds:[grant.grantId]};
+ assert.equal(readOriginalManagementRightsView(next,issue),next);
+ assert.throws(()=>readOriginalManagementRightsView({...next,registryDigest:H},issue),/SET_READBACK_INVALID/);
+ assert.throws(()=>readOriginalManagementRightsView({...next,managementGrantIds:[]},issue),/SET_READBACK_INVALID/);
+ const exportArgs=prepareOriginalManagementInvitationExport(owner,observation,next,Date.parse(time));
+ assert.equal(exportArgs.input.expectedManagementRegistryDigest,next.registryDigest);
+ assert.equal(exportArgs.input.includeManagementRights,true);
+ const receipt={schema:'IWXA_T3_ORIGINAL_EMPLOYEE_INVITATION_EXPORT/1',state:'SIGNED_INVITATION_EXPORTED_NOT_DELIVERED',
+  employeePersonId:member.personId,recipientId:member.personId,enrollmentId:member.enrollmentId,workspaceId:ws,
+  originalSigned:true,originalKernelReadback:true,statusSequence:next.statusSequence,packageSha256:H,bytes:1024,
+  invitationDelivered:false,automaticTransfer:false,managementGrantIds:next.managementGrantIds,
+  managementRegistryDigest:next.registryDigest,managementRightsIncluded:true,independentManagementSession:false};
+ assert.equal(readOriginalManagementInvitationReceipt(receipt,exportArgs,next),receipt);
+ for(const bad of [{invitationDelivered:true},{managementRegistryDigest:H},{managementGrantIds:[]},{recipientId:'person:other'},{independentManagementSession:true}]){
+  assert.throws(()=>readOriginalManagementInvitationReceipt({...receipt,...bad},exportArgs,next),/INVITATION_READBACK_INVALID/);
+ }
 });
