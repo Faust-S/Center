@@ -1,4 +1,4 @@
-name: IWXA mobile M32.1.7 independent reply and background navigation
+name: IWXA mobile M32.1.7 rate-limit recovery and independent reply
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -58,6 +58,8 @@ jobs:
           command -v kotlinc
           command -v cmake
           echo PUBLIC_WHEELHOUSE=PASS
+      - name: Verify bounded public Gradle rate-limit retry policy
+        run: python3 .ci/agent-mobile-android/test_gradle_retry.py
       - name: Qualify original work, Obsidian and captured GitHub comparison
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}

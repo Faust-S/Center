@@ -14,6 +14,7 @@ import tempfile
 import time
 import xml.etree.ElementTree as ET
 import zipfile
+from gradle_retry import retry_delay
 
 def status(name,value):
     print(name+"="+str(value),flush=True)
@@ -90,16 +91,25 @@ def main():
                 if m and ("error:" in line or line.startswith("e:")):
                     status(label+"_LOCATION",m[1]+":"+m[2]+":"+(m[3] or "0"))
                     if "keySet" in line:status(label+"_CODE","ANDROID_JSON_KEYSET")
-        def stage(label,args,cwd=source,timeout=600,stdin=None):
+        def stage(label,args,cwd=source,timeout=600,stdin=None,rate_limit_retry=False):
             status("STAGE_STARTED",label)
-            try:
-                p=run(args,cwd,timeout,stdin=stdin)
-            except subprocess.TimeoutExpired:
-                status(label,"TIMEOUT");raise StageFailure(label)
-            if p.returncode:
-                diagnose(label,p.stdout);status(label,"FAIL");raise StageFailure(label)
-            status(label,"PASS")
-            return p.stdout
+            for attempt in range(2 if rate_limit_retry else 1):
+                try:
+                    p=run(args,cwd,timeout,stdin=stdin)
+                except subprocess.TimeoutExpired:
+                    status(label,"TIMEOUT");raise StageFailure(label)
+                if not p.returncode:
+                    status(label,"PASS")
+                    return p.stdout
+                diagnose(label,p.stdout)
+                delay=retry_delay(p.stdout) if rate_limit_retry and attempt==0 else None
+                if delay is None:
+                    status(label,"FAIL");raise StageFailure(label)
+                status(label+"_RETRY_REASON","HTTP_429")
+                status(label+"_RETRY_DELAY_SECONDS",delay)
+                time.sleep(delay)
+                status(label+"_RETRY_ATTEMPT",2)
+            raise StageFailure(label)
         def check(condition,label):
             if not condition:
                 status(label,"FAIL");raise StageFailure(label)
@@ -313,7 +323,7 @@ def main():
                   build.get("release_variant") is True and build.get("scope")=="MEMORY_AUTOMATION_PRODUCT_PORT","PYTHON_PRODUCT_BUILD_RECEIPT")
             stage("TASK_RECEIPT_PREFLIGHT",[py,str(witness),"--adb",str(sdkroot/"platform-tools/adb"),
                    "--receipt",str(build_receipt),"--source-receipt",str(source_receipt),"--receipt-only"],timeout=60)
-            stage("PYTHON_GRADLE_CONFIGURATION",["bash","./gradlew","help","--no-daemon","--console=plain"],mobile/"android",600)
+            stage("PYTHON_GRADLE_CONFIGURATION",["bash","./gradlew","help","--no-daemon","--console=plain"],mobile/"android",600,rate_limit_retry=True)
             stage("LLAMA_NATIVE_INPUTS",["node","scripts/prepare-llama.mjs","--fetch"],mobile,2400)
             stage("SPEECH_NATIVE_INPUTS",["node","scripts/prepare-speech.mjs","--fetch"],mobile,600)
             stage("PUBLIC_QA_MODEL_INPUT",["node","scripts/prepare-qa-model.mjs","--fetch"],mobile,300)
