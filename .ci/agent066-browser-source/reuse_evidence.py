@@ -28,9 +28,9 @@ JOBS = {
 }
 
 WITNESS_CHANGES = {
-    b'tests/test_setup_core_browser_installed.py': ('82137f0317ea716af85e30aed65de8def42b5098','a539f9d6fdbbe769a20124c240c6843666ddcaf3'),
-    b'tools/qualify_setup_core_browser_gui.ps1': ('4490bb7a4ad80233e64d946cb8692dd467a4d89f','ff4195f0b5d0d12683c3f034071d598279e52a6f'),
-    b'tools/qualify_setup_core_browser_installed.py': ('dec7b867ab6e0c6d0542772b18e88ffece394714','db8ba0eeb9ee521a6a1f3cfed0709667b97a3462'),
+    b'tests/test_setup_core_browser_installed.py': ('82137f0317ea716af85e30aed65de8def42b5098','89a8d8b30d1a629cd0300b18b5aa1336d12671de'),
+    b'tools/qualify_setup_core_browser_gui.ps1': ('4490bb7a4ad80233e64d946cb8692dd467a4d89f','1791ada85ce322b5684c20b1e7edd9eb67cab744'),
+    b'tools/qualify_setup_core_browser_installed.py': ('dec7b867ab6e0c6d0542772b18e88ffece394714','84e1d8f00de939b576e462c7bfe4c03eeb16afca'),
 }
 
 
