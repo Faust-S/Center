@@ -1,3 +1,4 @@
+import ManagementWorkQueue from './ManagementWorkQueue';
 import React,{useEffect,useRef,useState} from 'react';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
 type Props={invoke:Invoke;brandMark:string;initial:any;onExit:()=>void};
@@ -13,6 +14,8 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
  const [busy,setBusy]=useState(false),[error,setError]=useState(
    initial?.status==='HOLDER_RECONNECT_REQUIRED'?'Сеанс завершён. Откройте своё корпоративное подключение снова.':'');
  const [shown,setShown]=useState(initial?.workspaceVisible===true);
+ const [section,setSection]=useState<'work'|'access'>('work');
+ const [connectionGeneration,setConnectionGeneration]=useState(0);
  const locked=useRef(false),live=useRef(true);
  useEffect(()=>{
    live.current=true;
@@ -43,6 +46,11 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
    }
    setView(value);setShown(value.workspaceVisible===true);
  };
+ const connect=async(receiveInvitation:boolean)=>{
+   const value=await invoke('center_management_holder_open',{receiveInvitation});
+   if(value?.status==='CANCELLED')return;
+   accept(value);setConnectionGeneration(n=>n+1);setSection('work');
+ };
  const read=async()=>{
    const value=await invoke('center_management_holder_state');
    accept(value);
@@ -59,10 +67,15 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
    </header>
    <aside className="v8-rail v8-unified-nav" aria-label="Рабочее место руководителя">
      <nav className="v8-rail-links" aria-label="Основные разделы">
-       <button type="button" className={!shown?'active':''} aria-label="Мой доступ"
+       <button type="button" className={!shown&&section==='work'?'active':''} aria-label="Рабочий стол"
+         disabled={busy||!h} onClick={()=>void run(async()=>{
+           if(shown){await invoke('center_corporate_hide_signed_workspace');setShown(false);}
+           setSection('work');await read();
+         })}><span aria-hidden="true">▤</span><span className="v8-rail-label">Рабочий стол</span></button>
+       <button type="button" className={!shown&&section==='access'?'active':''} aria-label="Мой доступ"
          disabled={busy} onClick={()=>void run(async()=>{
            if(shown){await invoke('center_corporate_hide_signed_workspace');setShown(false);}
-           if(view)await read();
+           setSection('access');if(view)await read();
          })}><span aria-hidden="true">◉</span><span className="v8-rail-label">Мой доступ</span></button>
        <button type="button" className={shown?'active':''} aria-label="Рабочая область"
          disabled={busy||view?.workspaceAvailable!==true} onClick={()=>void run(async()=>{
@@ -78,10 +91,10 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
    </aside>
    <main className="main">
      <header className="top"><div className="v8-page-location">
-       <strong>{shown?'Рабочая область':'Мой доступ'}</strong>
+       <strong>{shown?'Рабочая область':h&&section==='work'?'Рабочий стол':'Мой доступ'}</strong>
        <small>{h?.organizationName??'Вход по корпоративному подключению'}</small></div>
        {shown?<button type="button" className="secondary" disabled={busy}
-         onClick={()=>void run(async()=>{await invoke('center_corporate_hide_signed_workspace');setShown(false);await read();})}>К моему доступу</button>:
+         onClick={()=>void run(async()=>{await invoke('center_corporate_hide_signed_workspace');setShown(false);setSection('work');await read();})}>К рабочему столу</button>:
          <button type="button" className="secondary" disabled={busy} onClick={()=>void run(async()=>{
            await invoke('center_management_holder_close');onExit();
          })}>Завершить сеанс</button>}
@@ -93,12 +106,17 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
        <p className="muted">Если подключение ещё не содержит управленческих прав, получите подписанный файл приглашения. Если профиль открыт в Agent, завершите его корпоративный сеанс, чтобы не открывать одно хранилище двумя владельцами.</p>
        <div className="actions">
          <button type="button" className="primary" data-testid="management-holder-connect" disabled={busy}
-           onClick={()=>void run(async()=>accept(await invoke('center_management_holder_open',{receiveInvitation:false})))}>
+           onClick={()=>void run(()=>connect(false))}>
            {busy?'Подключаем...':'Открыть своё подключение'}</button>
          <button type="button" className="secondary" data-testid="management-holder-receive" disabled={busy}
-           onClick={()=>void run(async()=>accept(await invoke('center_management_holder_open',{receiveInvitation:true})))}>Получить приглашение .iwxa</button>
+           onClick={()=>void run(()=>connect(true))}>Получить приглашение .iwxa</button>
        </div>
      </section>:<>
+       {!shown&&section==='work'&&<ManagementWorkQueue key={h.organizationId+'|'+h.workspaceId+'|'+h.personId+'|'+connectionGeneration}
+         view={view} invoke={invoke} run={run} busy={busy}
+         onOpenWorkspace={()=>void run(async()=>{await invoke('center_management_holder_workspace');setShown(true);})}
+         onRefreshAccess={()=>void run(read)}/>}
+       {!shown&&section==='access'&&<>
        <section className="card padded" data-testid="management-holder-profile">
          <div className="section-head"><h2>{h.personName}</h2><span className="status neutral">Собственное подключение</span></div>
          <p>{h.organizationName}</p>
@@ -110,7 +128,7 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
            <button type="button" className="secondary" disabled={busy}
              onClick={()=>void run(read)}>Обновить доступ</button>
            <button type="button" className="secondary" disabled={busy}
-             onClick={()=>void run(async()=>accept(await invoke('center_management_holder_open',{receiveInvitation:true})))}>Обновить приглашение</button>
+             onClick={()=>void run(()=>connect(true))}>Обновить приглашение</button>
          </div>
        </section>
        <section className="card padded">
@@ -122,6 +140,7 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
          </div>)}
          <p className="muted">Доступен первый режим просмотра. Подписанное право на поручение, приёмку или применение не означает, что соответствующая операция программы уже подключена.</p>
        </section>
+       </>}
      </>}
    </main>
  </div>;
