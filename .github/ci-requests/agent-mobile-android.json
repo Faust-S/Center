@@ -1,0 +1,11 @@
+{
+  "candidate": "efc94851de8cc5b79b817cf164f5cfa75b6a7b6b",
+  "tree": "02cb6bff39673871f7f4a2a17c5bb09444806b88",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M32_1_9_NATIVE_REPLY_DIALOG_IDENTIFICATION",
+  "reason": "VERIFY_SYSTEM_DIALOG_TITLE_AND_CASE_INDEPENDENT_BUTTON_LABELS",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "f58ad2cddb0f03b114a5056536d4a20261faccca"
+}
