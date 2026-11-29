@@ -1,0 +1,11 @@
+{
+  "candidate": "a3f216a0d4d30afa3d9ea2577ded0d9bcf33cc38",
+  "tree": "90bb5b805ce89aad0d135730b0946a1f90371182",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M32_1_13_ANDROID_ICU_QWEN_REPLY",
+  "reason": "QUALIFY_LEGACY_NATIVE_REGRESSION_AND_ICU_FILTER_BEFORE_TWO_QWEN_REPLY_CASES",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "ecd7707b1e93190b63103a563c22878f754063f3"
+}
