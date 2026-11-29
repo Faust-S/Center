@@ -103,6 +103,54 @@ def main():
         def check(condition,label):
             if not condition:
                 status(label,"FAIL");raise StageFailure(label)
+        def native_source_case(adb,phase,case_id,label,expected,fail_codes=(),stages=()):
+            # Independent native scenarios must all run, but none is credited
+            # unless the exact receipt set and JUnit result both pass.
+            status("STAGE_STARTED",label)
+            try:
+                p=run([adb,"shell","am","instrument","-w","-r","-e","class",
+                       "ru.iwxa.agent.mobile.OriginalTaskProductInstalledTest#installedTask",
+                       "-e","iwxa_task_phase",phase,"-e","iwxa_task_case",case_id,
+                       "ru.iwxa.agent.mobile.test/androidx.test.runner.AndroidJUnitRunner"],timeout=600)
+            except subprocess.TimeoutExpired:
+                status(label,"TIMEOUT")
+                return False
+            received=[]
+            last_stage=None
+            for line in p.stdout.decode("utf-8","replace").splitlines():
+                if line.startswith("INSTRUMENTATION_STATUS: iwxa_task_check="):
+                    value=line.split("=",1)[1].strip()
+                    if value in expected:
+                        received.append(value);status(label+"_CHECK",value)
+                elif line.startswith("INSTRUMENTATION_STATUS: iwxa_watch_stage="):
+                    value=line.split("=",1)[1].strip()
+                    if value in stages:
+                        last_stage=value
+                        status(label+"_STAGE",value)
+            passed=(p.returncode==0 and len(received)==len(expected) and set(received)==expected and
+                    re.search(rb"OK \(1 test\)",p.stdout) is not None)
+            if not passed:
+                if last_stage:status(label+"_LAST_STAGE",last_stage)
+                diagnose(label,p.stdout)
+                for code in fail_codes:
+                    if code.encode() in p.stdout:status(label+"_FAILURE_CHECK",code)
+                for classification,pattern in (
+                    ("INSTRUMENTATION_CRASH",rb"Process crashed|INSTRUMENTATION_FAILED"),
+                    ("ILLEGAL_STATE",rb"java\.lang\.IllegalStateException"),
+                    ("SECURITY",rb"java\.lang\.SecurityException"),
+                    ("NULL_POINTER",rb"java\.lang\.NullPointerException"),
+                    ("JSON",rb"org\.json\.JSONException"),
+                    ("IO",rb"java\.io\.IOException"),
+                    ("STALE_OBJECT",rb"StaleObjectException"),
+                    ("ACTIVITY_LIFECYCLE",rb"ActivityScenario|ActivityNotFoundException"),
+                    ("MISSING_RECEIPT",rb"OK \(1 test\)"),
+                ):
+                    if re.search(pattern,p.stdout):status(label+"_FAILURE_CLASS",classification)
+                # Fixed package identifiers only. A failed test must not leave
+                # an active instrumented process before another witness.
+                run([adb,"shell","am","force-stop","ru.iwxa.agent.mobile"],timeout=30)
+            status(label,"PASS" if passed else "FAIL")
+            return passed
         def seed_calendar_fixture(adb):
             # Disposable emulator only. A local account with two QA calendars.
             # Product APK never requests WRITE_CALENDAR. Root is used only to
@@ -407,21 +455,10 @@ def main():
                     check(calendar.returncode==0 and len(received)==len(fixed) and set(received)==fixed and
                           re.search(rb"OK \(1 test\)",calendar.stdout) is not None,"M31_CALENDAR_NATIVE")
                     status("M31_CALENDAR_NATIVE","PASS")
-                    project=run([adb,"shell","am","instrument","-w","-r","-e","class",
-                         "ru.iwxa.agent.mobile.OriginalTaskProductInstalledTest#installedTask",
-                         "-e","iwxa_task_phase","project-watch","-e","iwxa_task_case",
-                         "00000000000040008000000000000006",
-                         "ru.iwxa.agent.mobile.test/androidx.test.runner.AndroidJUnitRunner"],timeout=600)
-                    fixed={"NATIVE_WATCH_SAF","NATIVE_WATCH_UNCHANGED","NATIVE_WATCH_STALE_SELECTION",
-                           "NATIVE_WATCH_CHANGED","NATIVE_WATCH_REVIEW","NATIVE_WATCH_REVOKED","NATIVE_WATCH_INSTALLED"}
-                    received=[]
-                    for line in project.stdout.decode("utf-8","replace").splitlines():
-                        if line.startswith("INSTRUMENTATION_STATUS: iwxa_task_check="):
-                            value=line.split("=",1)[1].strip()
-                            if value in fixed:
-                                received.append(value);status("M31_WATCH_CHECK",value)
-                    if project.returncode!=0 or set(received)!=fixed:
-                        for code in ("TASK_WATCH_FIXTURE_CREATED_TEE","TASK_WATCH_FIXTURE_CREATED",
+                    watch_ok=native_source_case(adb,"project-watch","00000000000040008000000000000006","M31_WATCH_NATIVE",
+                        {"NATIVE_WATCH_SAF","NATIVE_WATCH_UNCHANGED","NATIVE_WATCH_STALE_SELECTION",
+                         "NATIVE_WATCH_CHANGED","NATIVE_WATCH_REVIEW","NATIVE_WATCH_REVOKED","NATIVE_WATCH_INSTALLED"},
+                        fail_codes=("TASK_WATCH_FIXTURE_CREATED_TEE","TASK_WATCH_FIXTURE_CREATED",
                                      "TASK_WATCH_FIXTURE_CHANGED_TEE","TASK_WATCH_FIXTURE_CHANGED","TASK_WATCH_PICKER",
                                      "TASK_WATCH_FOLDER_PICKER_LOST","TASK_WATCH_FOLDER_ROOTS_UNAVAILABLE","TASK_WATCH_FOLDER_ROOT_UNAVAILABLE",
                                      "TASK_WATCH_FOLDER_LOCATION_UNCONFIRMED","TASK_WATCH_FOLDER_DIRECTORY_UNAVAILABLE",
@@ -434,54 +471,35 @@ def main():
                                      "TASK_WATCH_CHANGED_CURRENT","TASK_WATCH_CHANGED_LINES","TASK_WATCH_CHANGED_MODEL",
                                      "TASK_WATCH_REVIEW_REQUIRED","TASK_WATCH_EXTERNAL","TASK_WATCH_REVIEW",
                                      "TASK_WATCH_READBACK","TASK_WATCH_NO_MUTATION","TASK_WATCH_FORGET",
-                                     "TASK_WATCH_REVOKED","TASK_WATCH_SAVED_AFTER_REVOKE"):
-                            if code.encode() in project.stdout:status("M31_WATCH_FAILURE_CHECK",code)
-                    check(project.returncode==0 and len(received)==len(fixed) and set(received)==fixed and
-                          re.search(rb"OK \(1 test\)",project.stdout) is not None,"M31_WATCH_NATIVE")
-                    status("M31_WATCH_NATIVE","PASS")
-                    comparison=run([adb,"shell","am","instrument","-w","-r","-e","class",
-                         "ru.iwxa.agent.mobile.OriginalTaskProductInstalledTest#installedTask",
-                         "-e","iwxa_task_phase","github-comparison","-e","iwxa_task_case",
-                         "00000000000040008000000000000007",
-                         "ru.iwxa.agent.mobile.test/androidx.test.runner.AndroidJUnitRunner"],timeout=600)
-                    fixed={"NATIVE_GITHUB_CAPTURED_PAIR","NATIVE_GITHUB_RESULT","NATIVE_GITHUB_REVIEW","NATIVE_GITHUB_INSTALLED"}
-                    received=[]
-                    for line in comparison.stdout.decode("utf-8","replace").splitlines():
-                        if line.startswith("INSTRUMENTATION_STATUS: iwxa_task_check="):
-                            value=line.split("=",1)[1].strip()
-                            if value in fixed:
-                                received.append(value);status("M31_GITHUB_CHECK",value)
-                    if comparison.returncode!=0 or set(received)!=fixed:
-                        for code in ("TASK_GITHUB_ARGUMENTS","TASK_GITHUB_JOB","TASK_GITHUB_EXECUTION",
-                                     "TASK_GITHUB_SOURCE","TASK_GITHUB_REVIEW","TASK_GITHUB_EXTERNAL",
-                                     "TASK_GITHUB_READBACK","TASK_GITHUB_CLEANUP"):
-                            if code.encode() in comparison.stdout:status("M31_GITHUB_FAILURE_CHECK",code)
-                    check(comparison.returncode==0 and len(received)==len(fixed) and set(received)==fixed and
-                          re.search(rb"OK \(1 test\)",comparison.stdout) is not None,"M31_GITHUB_NATIVE")
-                    status("M31_GITHUB_NATIVE","PASS")
+                                     "TASK_WATCH_REVOKED","TASK_WATCH_SAVED_AFTER_REVOKE")+("TASK_WATCH_STORAGE_MANAGER","TASK_WATCH_STORAGE_VOLUME",
+                            "TASK_PRODUCT_WATCH_READY","TASK_PRODUCT_WATCH_GRANT","TASK_PRODUCT_WATCH_FORGET_READY",
+                            "TASK_PRODUCT_WATCH_FORGET","TASK_PRODUCT_WEBVIEW_TIMEOUT","MOBILE_WATCH_INVALID",
+                            "MOBILE_WATCH_UNAVAILABLE","MOBILE_WATCH_SOURCE_CHANGED","TASK_PRODUCT_OFFLINE"),
+                        stages={"OFFLINE","FIXTURE_DIRECTORY","FIXTURE_WRITE","STORAGE_VOLUME","ACTIVITY_LAUNCH",
+                                "BRIDGE_READY","PICKER_REQUEST","PICKER_NAVIGATION","PICKER_SELECTION","GRANT_DIALOG",
+                                "GRANT_READBACK","SOURCE_READ","MODEL_STAGE","SCHEDULE_UNCHANGED","RUN_UNCHANGED",
+                                "SCHEDULE_CHANGED","FIXTURE_UPDATE","RUN_CHANGED","REVIEW","REVOKE"})
+                    comparison_ok=native_source_case(adb,"github-comparison","00000000000040008000000000000007","M31_GITHUB_NATIVE",
+                        {"NATIVE_GITHUB_CAPTURED_PAIR","NATIVE_GITHUB_RESULT","NATIVE_GITHUB_REVIEW","NATIVE_GITHUB_INSTALLED"},
+                        fail_codes=("TASK_GITHUB_ARGUMENTS","TASK_GITHUB_JOB","TASK_GITHUB_EXECUTION",
+                                    "TASK_GITHUB_SOURCE","TASK_GITHUB_REVIEW","TASK_GITHUB_EXTERNAL",
+                                    "TASK_GITHUB_READBACK","TASK_GITHUB_CLEANUP"))
                 finally:
                     for args in (("cmd","connectivity","airplane-mode","disable"),
                                  ("svc","wifi","enable"),("svc","data","enable")):
                         run([adb,"shell",*args],timeout=30)
-                public_watch=run([adb,"shell","am","instrument","-w","-r","-e","class",
-                     "ru.iwxa.agent.mobile.OriginalTaskProductInstalledTest#installedTask",
-                     "-e","iwxa_task_phase","public-github-watch","-e","iwxa_task_case",
-                     "00000000000040008000000000000008",
-                     "ru.iwxa.agent.mobile.test/androidx.test.runner.AndroidJUnitRunner"],timeout=600)
-                fixed={"NATIVE_PUBLIC_WATCH_LIVE_READ","NATIVE_PUBLIC_WATCH_CANCELLED_READ","NATIVE_PUBLIC_WATCH_SCHEDULED",
-                       "NATIVE_PUBLIC_WATCH_UNCHANGED","NATIVE_PUBLIC_WATCH_READBACK","NATIVE_PUBLIC_WATCH_INSTALLED"}
-                received=[]
-                for line in public_watch.stdout.decode("utf-8","replace").splitlines():
-                    if line.startswith("INSTRUMENTATION_STATUS: iwxa_task_check="):
-                        value=line.split("=",1)[1].strip()
-                        if value in fixed:
-                            received.append(value);status("M31_PUBLIC_WATCH_CHECK",value)
-                if public_watch.returncode!=0 or set(received)!=fixed:
-                    for value in sorted(set(re.findall(rb"TASK_PUBLIC_WATCH_[A-Z_]{1,100}",public_watch.stdout))):
-                        status("M31_PUBLIC_WATCH_FAILURE_CHECK",value.decode("ascii"))
-                check(public_watch.returncode==0 and len(received)==len(fixed) and set(received)==fixed and
-                      re.search(rb"OK \(1 test\)",public_watch.stdout) is not None,"M31_PUBLIC_WATCH_NATIVE")
-                status("M31_PUBLIC_WATCH_NATIVE","PASS")
+                public_watch_ok=native_source_case(adb,"public-github-watch","00000000000040008000000000000008","M31_PUBLIC_WATCH_NATIVE",
+                    {"NATIVE_PUBLIC_WATCH_LIVE_READ","NATIVE_PUBLIC_WATCH_CANCELLED_READ","NATIVE_PUBLIC_WATCH_SCHEDULED",
+                     "NATIVE_PUBLIC_WATCH_UNCHANGED","NATIVE_PUBLIC_WATCH_READBACK","NATIVE_PUBLIC_WATCH_INSTALLED"},
+                    fail_codes=("TASK_PUBLIC_WATCH_ARGUMENTS","TASK_PUBLIC_WATCH_NETWORK","TASK_PUBLIC_WATCH_READ_MOBILE_WATCH_INVALID",
+                                "TASK_PUBLIC_WATCH_READ_MOBILE_WATCH_UNAVAILABLE","TASK_PUBLIC_WATCH_READ_MOBILE_WATCH_NETWORK_UNAVAILABLE",
+                                "TASK_PUBLIC_WATCH_COMMIT","TASK_PUBLIC_WATCH_BLOB","TASK_PUBLIC_WATCH_BYTES","TASK_PUBLIC_WATCH_DIGEST",
+                                "TASK_PUBLIC_WATCH_CANCELLED_READ","TASK_PUBLIC_WATCH_SCHEDULE_MOBILE_WATCH_SOURCE_CHANGED",
+                                "TASK_PUBLIC_WATCH_SCHEDULE_MOBILE_WATCH_NETWORK_UNAVAILABLE","TASK_PUBLIC_WATCH_JOB",
+                                "TASK_PUBLIC_WATCH_EXECUTION_MOBILE_WATCH_NETWORK_UNAVAILABLE","TASK_PUBLIC_WATCH_UNCHANGED",
+                                "TASK_PUBLIC_WATCH_NO_COPY","TASK_PUBLIC_WATCH_NO_MODEL","TASK_PUBLIC_WATCH_CANCEL",
+                                "TASK_PUBLIC_WATCH_READBACK","TASK_PUBLIC_WATCH_CLEANUP"))
+                check(watch_ok and comparison_ok and public_watch_ok,"M31_NATIVE_SOURCE_ROUTES")
             status("PHYSICAL_ARM64","NOT_RUN")
             return 0
         except StageFailure as e:
