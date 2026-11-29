@@ -1496,6 +1496,8 @@ fn management_holder_view(result:&Value,organization_id:&str)->Result<Value,Stri
             h["groupStates"]["review"]!="SIGNED_ACTIVE"||s["managementResultAvailable"]!=true))||
        (!s["managementResultAvailable"].is_null()&&!s["managementResultAvailable"].is_boolean())||
        (s["managementResultAvailable"]==true&&h["groupStates"]["review"]!="SIGNED_ACTIVE")||
+       (!s["managementTaskInventoryAvailable"].is_null()&&!s["managementTaskInventoryAvailable"].is_boolean())||
+       (s["managementTaskInventoryAvailable"]==true&&s["managementTaskAvailable"]!=true)||
        (!s["managementTaskAvailable"].is_null()&&!s["managementTaskAvailable"].is_boolean())||
        (s["managementTaskAvailable"]==true&&h["groupStates"]["issue"]!="SIGNED_ACTIVE")||
        (!s["managementQueueAvailable"].is_null()&&!s["managementQueueAvailable"].is_boolean())||
@@ -1575,6 +1577,7 @@ fn public_management_holder_state(view:Value,visible:bool)->Value{
         "queueSupported":projected["snapshot"]["managementQueueAvailable"].is_boolean(),
         "queueAvailable":projected["snapshot"]["managementQueueAvailable"]==true,
         "taskAvailable":projected["snapshot"]["managementTaskAvailable"]==true,
+        "taskInventoryAvailable":projected["snapshot"]["managementTaskInventoryAvailable"]==true,
         "resultAvailable":projected["snapshot"]["managementResultAvailable"]==true,
         "applicationAvailable":projected["snapshot"]["managementApplicationAvailable"]==true})
 }
@@ -1931,7 +1934,8 @@ pub async fn center_management_holder_task(app:AppHandle,binding:Value,operation
             let s=&view["snapshot"];
             binding==json!({"organizationId":s["organizationId"],"workspaceId":s["workspaceId"],
                 "actorId":s["actorId"],"contextId":s["contextId"],"contextEpoch":s["contextEpoch"]})&&
-              s["managementTaskAvailable"]==true
+              s["managementTaskAvailable"]==true&&
+              (operation!="d3ManagementTaskInventory"||s["managementTaskInventoryAvailable"]==true)
         };
         {
             let mut guard=state.lock().map_err(|_|"CEN_D3_ORIGINAL_HOST_SESSION_UNAVAILABLE")?;

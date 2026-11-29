@@ -7,7 +7,7 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
  const [task,setTask]=useState(''),[taskId,setTaskId]=useState(recoveryTaskId);
  const [receipt,setReceipt]=useState<any>(null),[notice,setNotice]=useState('');
  const [attempted,setAttempted]=useState(!!recoveryTaskId);
- const [mode,setMode]=useState<'LIST'|'NEW'|'READ'>(recoveryTaskId?'READ':'LIST');
+ const [mode,setMode]=useState<'LIST'|'NEW'|'READ'>(recoveryTaskId?'READ':view.taskInventoryAvailable?'LIST':'NEW');
  const [inventory,setInventory]=useState<any>(null);
  const active=useRef(true),started=useRef(false);
  const h=view.holder;
@@ -39,8 +39,8 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
    setNotice('');await loadInventory(offset,digest);
  });
  useEffect(()=>{
-   if(view.taskAvailable===true&&!busy&&!started.current){started.current=true;refreshInventory();}
- },[view.taskAvailable,busy]);
+   if(view.taskInventoryAvailable===true&&!busy&&!started.current){started.current=true;refreshInventory();}
+ },[view.taskInventoryAvailable,busy]);
  const loadTargets=()=>void run(async()=>{
    setTargets(null);setRecipient('');setNotice('');
    const result=await command('d3ManagementTaskTargets',{});
@@ -67,7 +67,7 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
    if(result.found!==true||result.taskId!==taskId||result.recipientId!==recipient||
       result.grantId!==selected.grantId||result.originalReadback!==true)throw Error('CEN_MANAGEMENT_TASK_READBACK_REQUIRED');
    setReceipt(result);setNotice('Поручение подписано и сохранено в исходном каталоге. Передача получателю ещё не подтверждена.');
-   await loadInventory();
+   if(view.taskInventoryAvailable)await loadInventory();
  });
  const read=(selectedId=taskId)=>void run(async()=>{
    setTaskId(selectedId);setMode('READ');setReceipt(null);setNotice('');onRememberTaskId(selectedId);
@@ -98,7 +98,7 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
    {!view.taskAvailable?<div className="card padded">Не подтверждено действующее право назначения поручений.</div>:<>
      <section className="card padded">
        <div className="actions"><button className="primary" disabled={busy} onClick={newTask}>Новое поручение</button>
-         <button className="secondary" disabled={busy} onClick={()=>{setMode('LIST');setReceipt(null);setNotice('');onRememberTaskId('');refreshInventory();}}>Выданные поручения</button>
+         {view.taskInventoryAvailable&&<button className="secondary" disabled={busy} onClick={()=>{setMode('LIST');setReceipt(null);setNotice('');onRememberTaskId('');refreshInventory();}}>Выданные поручения</button>}
          <button className="secondary" disabled={busy} onClick={()=>{setMode('READ');setReceipt(null);setNotice('');}}>Поиск по идентификатору</button></div>
        {mode==='LIST'&&<div data-testid="management-outgoing-task-inventory">
          <div className="section-head"><h2>Выданные поручения {inventory?('· '+inventory.total):''}</h2>
