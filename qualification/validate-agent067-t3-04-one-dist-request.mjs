@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+const workflow='agent067-t3-04-one-dist-setup',path='.github/ci-requests/'+workflow+'.json';
+const git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim();
+const event=JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,'utf8')),before=event.before,head=process.env.GITHUB_SHA;
+assert.equal(process.env.GITHUB_EVENT_NAME,'push');
+assert.equal(event.created,false);assert.equal(event.deleted,false);assert.equal(event.forced,false);
+assert.match(before,/^[a-f0-9]{40}$/);assert.match(head,/^[a-f0-9]{40}$/);
+assert.equal(event.after,head);assert.equal(process.env.GITHUB_REF,'refs/heads/ci/once/'+workflow+'/'+before);
+assert.equal(event.ref,process.env.GITHUB_REF);assert.equal(git('rev-parse','HEAD'),head);
+assert.equal(git('rev-list','--parents','-n','1',head),head+' '+before);
+assert.equal(git('diff','--name-status',before,head),'A\t'+path);
+assert.deepEqual(JSON.parse(readFileSync(path,'utf8')),{workflow,prepared:before,profile:"t3-04-original-one-dist-workflow-packaging",pins:{"professionalAgent":"2998a6e30ecc137bf2af1874d05eac3930c513c5","workspaceKnowledge":"b214ed6b7d3fc21479b6513d0598bb1e72e9f8ab","stableT3":"55bce290ae6ae46504ce3952112d9ec80792b2a3"},reason:"Qualify exact published T3 0.4.0 Kernel extraction, assembled original Agent One Dist and actual installed native Workflow source closure without building a new EXE"});
+console.log('EXACT_T3_04_ONE_DIST_REQUEST_PASS');

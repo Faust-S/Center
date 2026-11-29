@@ -1,0 +1,92 @@
+name: Agent 0.6.7 original T3 0.4.0 One Dist Setup
+on:
+  push:
+    branches: ['ci/once/agent067-t3-04-one-dist-setup/**']
+    paths: ['.github/ci-requests/agent067-t3-04-one-dist-setup.json']
+permissions:
+  contents: read
+concurrency:
+  group: agent067-workspace-t3-04-integration
+  cancel-in-progress: false
+jobs:
+  exact-one-dist:
+    runs-on: windows-latest
+    timeout-minutes: 18
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node qualification/validate-agent067-t3-04-one-dist-request.mjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/knowledge
+          ref: b214ed6b7d3fc21479b6513d0598bb1e72e9f8ab
+          path: workspace-source
+          persist-credentials: false
+      - name: Require authorized private read-only checkout
+        env:
+          PRIVATE_SOURCE_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: test -n "$PRIVATE_SOURCE_TOKEN" || { echo AGENT_SOURCE_ACCESS_REQUIRED; exit 1; }
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: 2998a6e30ecc137bf2af1874d05eac3930c513c5
+          path: professional-agent
+          persist-credentials: false
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+      - name: Verify source pins and obtain exact public stable archive
+        run: |
+          test "$(git -C professional-agent rev-parse HEAD)" = "2998a6e30ecc137bf2af1874d05eac3930c513c5"
+          test "$(git -C workspace-source rev-parse HEAD)" = "b214ed6b7d3fc21479b6513d0598bb1e72e9f8ab"
+          curl --fail --silent --show-error --location --retry 2 -o "$RUNNER_TEMP/platform-inputs.zip" https://github.com/Faust-S/knowledge/releases/download/t3-platform-v0.4.0/platform-inputs.zip
+          cd "$RUNNER_TEMP"
+          echo '808935fcf00005387c3573c9be1f07aed1a79c39fc08e98b6b05d95b11719964  platform-inputs.zip' | sha256sum --check --strict
+      - name: Original Windows PowerShell Setup extraction and rejection
+        shell: powershell
+        run: |
+          $log=Join-Path $env:RUNNER_TEMP 'setup-extract-private.log'
+          $rc=0
+          & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File qualification/agent067-t3-04-setup-source.ps1 -AgentRoot (Join-Path $env:GITHUB_WORKSPACE 'professional-agent') -Archive (Join-Path $env:RUNNER_TEMP 'platform-inputs.zip') -Scratch (Join-Path $env:RUNNER_TEMP 't3-release-input') *> $log
+          $rc=$LASTEXITCODE
+          Get-Content -LiteralPath $log | Where-Object {$_ -match '^[A-Z_]+_PASS$'}
+          if($rc -ne 0){throw 'EXACT_WINDOWS_SETUP_EXTRACTION_FAIL'}
+      - name: Targeted original packaging admission regressions
+        working-directory: professional-agent
+        run: |
+          rc=0
+          python -m unittest discover -s tests -p test_agent06_t3_setup_payload.py > "$RUNNER_TEMP/setup-source-tests-private.log" 2>&1 || rc=$?
+          grep -E '^Ran [0-9]+ tests? in|^OK$|^FAILED' "$RUNNER_TEMP/setup-source-tests-private.log" || true
+          test "$rc" = 0
+      - name: Compile original merged Workspace Host
+        working-directory: workspace-source/packages/t3-core
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund > "$RUNNER_TEMP/setup-host-deps-private.log" 2>&1 || { echo T3_HOST_DEPENDENCIES_FAIL; exit 1; }
+          npm run build > "$RUNNER_TEMP/setup-host-build-private.log" 2>&1 || { echo T3_HOST_BUILD_FAIL; exit 1; }
+          echo T3_MERGED_HOST_BUILD_PASS
+      - name: Assemble genuine Agent One Dist and admit its existing Setup payload
+        run: |
+          core="$GITHUB_WORKSPACE/workspace-source/packages/t3-core"
+          agent="$GITHUB_WORKSPACE/professional-agent"
+          node "$core/scripts/build-original-agent-one-dist.mjs" --qualified-kernel-dist "$RUNNER_TEMP/t3-release-input/qualified-kernel" --agent-profile "$agent/config/original-t2-agent-product.json" --t3-build "$core/dist" --output "$RUNNER_TEMP/agent-one-dist" --receipt "$RUNNER_TEMP/agent-one-dist-receipt.json" --desktop-agent-control > "$RUNNER_TEMP/setup-one-dist-private.log" 2>&1 || { echo ORIGINAL_AGENT_ONE_DIST_BUILD_FAIL; exit 1; }
+          rc=0
+          python qualification/agent067-t3-04-setup-source.py "$agent" "$core" "$RUNNER_TEMP/agent-one-dist" "$RUNNER_TEMP/agent-one-dist-receipt.json" "$RUNNER_TEMP/agent-staged-members" > "$RUNNER_TEMP/setup-payload-private.log" 2>&1 || rc=$?
+          grep -E '^[A-Z_]+_PASS( |$)|^AssertionError: [A-Z_]+$|^tools.t3_one_core_payload.InstalledT3PayloadError: agent06_original_t3_[a-z_]+$' "$RUNNER_TEMP/setup-payload-private.log" || true
+          test "$rc" = 0
+      - name: Remove private source, staged payload and logs
+        if: always()
+        run: |
+          rm -rf professional-agent "$RUNNER_TEMP/agent-staged-members" "$RUNNER_TEMP/agent-one-dist" "$RUNNER_TEMP/t3-release-input"
+          rm -f "$RUNNER_TEMP/agent-one-dist-receipt.json" "$RUNNER_TEMP"/setup-*-private.log
