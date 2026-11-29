@@ -190,7 +190,22 @@ fn check_bound_request(input:&Value,operation:&str)->Result<(),String>{
               return Err("CEN_D3_EMPLOYEE_SIGNED_PROOF_REQUIRED".into());
           }
       },
-      "d3EmployeeManagementGrantReadback"=>{
+      "d3EmployeeManagementRightsIssue"=>{
+          if !input.as_object().is_some_and(|m|m.len()==6)||
+             !input["employeePersonId"].as_str().is_some_and(t3::valid_identifier)||
+             !input["enrollmentId"].as_str().is_some_and(t3::valid_identifier)||
+             input["confirmed"]!=true||
+             !validate_hex(input["expectedRegistryDigest"].as_str())||
+             !input["ttlSeconds"].as_u64().is_some_and(|n|n>0&&n<=9_007_199_254_740_991)||
+             !input["groups"].as_array().is_some_and(|items|{
+                 let mut seen=std::collections::HashSet::new();
+                 !items.is_empty()&&items.len()<=4&&items.iter().all(|row|
+                     row.as_str().is_some_and(|g|matches!(g,"observe"|"issue"|"review"|"apply")&&seen.insert(g)))
+             }){
+              return Err("CEN_D3_MANAGEMENT_GRANT_SET_INTENT_INVALID".into());
+          }
+      },
+      "d3EmployeeManagementGrantReadback"|"d3EmployeeManagementRightsReadback"=>{
           if !input.as_object().is_some_and(|m|m.len()==2)||
              !input["employeePersonId"].as_str().is_some_and(t3::valid_identifier)||
              !input["enrollmentId"].as_str().is_some_and(t3::valid_identifier){
@@ -201,6 +216,13 @@ fn check_bound_request(input:&Value,operation:&str)->Result<(),String>{
           if !input["employeePersonId"].as_str().is_some_and(t3::valid_identifier)||
              !input["enrollmentId"].as_str().is_some_and(t3::valid_identifier) {
               return Err("CEN_D3_EMPLOYEE_ENROLLMENT_IDENTIFIERS_REQUIRED".into());
+          }
+          if operation=="d3EmployeeExportInvite"{
+              let extended=input["includeManagementRights"]==true;
+              if !input.as_object().is_some_and(|m|m.len()==if extended{4}else{2})||
+                 (extended&&!validate_hex(input["expectedManagementRegistryDigest"].as_str())){
+                  return Err("CEN_D3_MANAGEMENT_INVITATION_INTENT_INVALID".into());
+              }
           }
       },
       "d3EmployeeWorkspaceGrantIssue"|"d3EmployeeWorkspaceGrantReadback"=>{
@@ -413,6 +435,8 @@ fn supported_state(result:&Value,organization_id:&str,
         !view["snapshot"]["d3EmployeeCorporateSeatsAvailable"].is_boolean())||
        (view["snapshot"]["d3EmployeeManagementGrantReadbackAvailable"]!=Value::Null&&
         !view["snapshot"]["d3EmployeeManagementGrantReadbackAvailable"].is_boolean())||
+       (view["snapshot"]["d3EmployeeManagementRightsAvailable"]!=Value::Null&&
+        !view["snapshot"]["d3EmployeeManagementRightsAvailable"].is_boolean())||
        !view["snapshot"]["tasks"].is_array()||
        !view["snapshot"]["totalTasks"].as_u64().is_some_and(|n|n<=256){
 
@@ -432,7 +456,8 @@ fn supported_state(result:&Value,organization_id:&str,
                  "d3EmployeeTaskIssueAvailable",
                  "d3EmployeeWorkspaceRightsAvailable",
                  "d3EmployeeCorporateSeatsAvailable",
-                 "d3EmployeeManagementGrantReadbackAvailable"] {
+                 "d3EmployeeManagementGrantReadbackAvailable",
+                 "d3EmployeeManagementRightsAvailable"] {
         if projected["snapshot"][name]==Value::Null {
             projected["snapshot"][name]=Value::Bool(false);
         }
@@ -512,6 +537,40 @@ fn verify_management_grant_readback(result:&Value,input:&Value,observed:&Value)-
     Ok(())
 }
 
+
+fn verify_management_set_readback(result:&Value,input:&Value,observed:&Value,write:bool)->Result<(),String>{
+    let invalid=||"CEN_D3_MANAGEMENT_GRANT_SET_READBACK_INVALID".to_owned();
+    if result["schema"]!="IWXA_T3_ORIGINAL_MANAGEMENT_GRANT_SET_VIEW/1"||
+       result["grantIssued"]!=json!(write)||
+       !result["maxTtlSeconds"].as_u64().is_some_and(|n|n<=9_007_199_254_740_991){
+        return Err(invalid());
+    }
+    let groups=result["groupStates"].as_object().ok_or_else(invalid)?;
+    let group_sizes=[("observe",2usize),("issue",1),("review",1),("apply",1)];
+    if groups.len()!=4||!group_sizes.iter().all(|(name,_)|groups.get(*name)
+        .and_then(Value::as_str).is_some_and(|s|matches!(s,"NOT_ISSUED"|"POLICY_UNAVAILABLE"|"HOLD"|"SIGNED_ACTIVE"))){
+        return Err(invalid());
+    }
+    let expected:usize=group_sizes.iter().filter(|(name,_)|groups[*name]=="SIGNED_ACTIVE").map(|(_,n)|*n).sum();
+    let ids=result["managementGrantIds"].as_array().ok_or_else(invalid)?;
+    let mut seen=std::collections::HashSet::new();
+    if ids.len()!=expected||!ids.iter().all(|row|row.as_str().is_some_and(|id|
+        t3::valid_identifier(id)&&seen.insert(id))){
+        return Err(invalid());
+    }
+    if write&&(result["registryDigest"]==input["expectedRegistryDigest"]||
+        !input["groups"].as_array().is_some_and(|rows|rows.iter().all(|row|row.as_str().is_some_and(|name|
+            groups.get(name).is_some_and(|state|state=="SIGNED_ACTIVE"))))){
+        return Err(invalid());
+    }
+    let mut base=result.clone();
+    let map=base.as_object_mut().ok_or_else(invalid)?;
+    for name in ["groupStates","managementGrantIds","maxTtlSeconds"]{map.remove(name);}
+    map.insert("schema".to_owned(),json!("IWXA_T3_ORIGINAL_MANAGEMENT_GRANT_VIEW/1"));
+    map.insert("grantIssued".to_owned(),json!(false));
+    verify_management_grant_readback(&base,input,observed)
+}
+
 fn exact_kernel_apply_capability(view:&Value,operation:&str)->bool{
     let snapshot=&view["snapshot"];
     match operation{
@@ -530,6 +589,9 @@ fn exact_kernel_apply_capability(view:&Value,operation:&str)->bool{
         "d3EmployeeManagementGrantReadback"=>
             snapshot["d3EmployeeEnrollmentAvailable"]==true&&
             snapshot["d3EmployeeManagementGrantReadbackAvailable"]==true,
+        "d3EmployeeManagementRightsReadback"|"d3EmployeeManagementRightsIssue"=>
+            snapshot["d3EmployeeEnrollmentAvailable"]==true&&
+            snapshot["d3EmployeeManagementRightsAvailable"]==true,
         "d3EmployeeTaskGrantIssue"|"d3EmployeeTaskGrantReadback"=>
             snapshot["d3EmployeeEnrollmentAvailable"]==true,
         "d3EmployeeWorkspaceGrantIssue"|"d3EmployeeWorkspaceGrantReadback"=>
@@ -1493,7 +1555,9 @@ pub async fn center_corporate_action(
         // Unsupported builds fail before any signed write reaches the owner.
         let state=original_owner_call(&app,&organization_id,"state",Value::Null)?;
         let current=supported_state(&state,&organization_id,"D3_STATE")?;
-        if !exact_kernel_apply_capability(&current,&operation){
+        if !exact_kernel_apply_capability(&current,&operation)||
+           (operation=="d3EmployeeExportInvite"&&input["includeManagementRights"]==true&&
+            current["snapshot"]["d3EmployeeManagementRightsAvailable"]!=true){
             return Err("CEN_D3_ORIGINAL_EMPLOYEE_OWNER_NOT_CONNECTED".into());
         }
     }
@@ -1623,6 +1687,33 @@ pub async fn center_corporate_action(
             return Err("CEN_D3_EMPLOYEE_TASK_HUMAN_CANCELLED".into());
         }
     }
+    if operation=="d3EmployeeManagementRightsIssue"{
+        let verified=private_owner_state(&app,&organization_id)?;
+        if app.get_webview(SIGNED_WORKSPACE_WEBVIEW).is_none()||
+           !exact_binding(&verified,&organization_id,&binding)||
+           !exact_kernel_apply_capability(&verified,&operation){
+            return Err("CEN_D3_MANAGEMENT_CONTEXT_CHANGED".into());
+        }
+        let who=input["employeePersonId"].as_str().unwrap_or("");
+        let scope=binding["workspaceId"].as_str().unwrap_or("");
+        let rights=input["groups"].as_array().ok_or("CEN_D3_MANAGEMENT_GRANT_SET_INTENT_INVALID")?
+            .iter().map(|v|match v.as_str().unwrap_or(""){
+                "observe"=>"просмотр рабочей области и деятельности",
+                "issue"=>"назначение поручений (без права их передачи)",
+                "review"=>"приёмка и отклонение результатов",
+                "apply"=>"отдельное применение результата",
+                _=>"неизвестное право"
+            }).collect::<Vec<_>>().join("; ");
+        let ttl=input["ttlSeconds"].as_u64().unwrap_or(0);
+        let answer=rfd::MessageDialog::new()
+            .set_title("IWXA T3: управленческие полномочия")
+            .set_description(&format!("Подписать права сотрудника {} в рабочей области {}? {}. Срок: {} мин {} сек. Права администратора и ключи издателя не передаются. Приглашение сохраняется отдельно.",who,scope,rights,ttl/60,ttl%60))
+            .set_buttons(rfd::MessageButtons::YesNo)
+            .set_level(rfd::MessageLevel::Info).show();
+        if answer!=rfd::MessageDialogResult::Yes{
+            return Ok(json!({"status":"CANCELLED"}));
+        }
+    }
     if operation=="d3EmployeeWorkspaceGrantIssue"{
         let who=input["employeePersonId"].as_str().unwrap_or("");
         let enrollment=input["enrollmentId"].as_str().unwrap_or("");
@@ -1732,6 +1823,7 @@ pub async fn center_corporate_action(
         let title=match operation.as_str(){
             "d3ExportTask"=>"Сохранить подписанную Task T3",
             "d3EmployeeExportTask"=>"Сохранить Task независимому сотруднику T3",
+            "d3EmployeeExportInvite" if input["includeManagementRights"]==true=>"Сохранить приглашение с управленческими правами",
             "d3EmployeeExportInvite"=>"Сохранить приглашение сотрудника T3",
             "d3AtlasResultExport"|"d3AtlasWorkspaceResultExport"=>"Сохранить корпоративный Result для Atlas",
             _=>"Сохранить подписанное приглашение T3"
@@ -1739,6 +1831,7 @@ pub async fn center_corporate_action(
         let name=match operation.as_str(){
             "d3ExportTask"=>"iwxa-signed-task.iwxa",
             "d3EmployeeExportTask"=>"iwxa-employee-task.iwxa",
+            "d3EmployeeExportInvite" if input["includeManagementRights"]==true=>"iwxa-management-invitation.iwxa",
             "d3EmployeeExportInvite"=>"iwxa-employee-invitation.iwxa",
             "d3AtlasResultExport"|"d3AtlasWorkspaceResultExport"=>"iwxa-atlas-result.iwxa",
             _=>"iwxa-signed-invitation.iwxa"
@@ -1762,7 +1855,9 @@ pub async fn center_corporate_action(
         if !exact_binding(&observed,&organization_id,&binding){
             return Err("CEN_D3_CONTEXT_CHANGED".into());
         }
-        if !exact_kernel_apply_capability(&observed,&operation){
+        if !exact_kernel_apply_capability(&observed,&operation)||
+           (operation=="d3EmployeeExportInvite"&&input["includeManagementRights"]==true&&
+            observed["snapshot"]["d3EmployeeManagementRightsAvailable"]!=true){
             return Err("CEN_D3_ORIGINAL_KERNEL_APPLY_NOT_CONNECTED".into());
         }
         if operation=="d2ActivityReadback" &&
@@ -1966,6 +2061,31 @@ pub async fn center_corporate_action(
         }
         if operation=="d3EmployeeManagementGrantReadback"{
             verify_management_grant_readback(&result,&input,&observed)?;
+        }
+        if matches!(operation.as_str(),"d3EmployeeManagementRightsReadback"|"d3EmployeeManagementRightsIssue"){
+            if let Err(error)=verify_management_set_readback(&result,&input,&observed,operation=="d3EmployeeManagementRightsIssue"){
+                if operation=="d3EmployeeManagementRightsIssue"{let _=close_original_owner(&app);}
+                return Err(error);
+            }
+        }
+        if operation=="d3EmployeeExportInvite"&&input["includeManagementRights"]==true{
+            let mut seen=std::collections::HashSet::new();
+            if result["schema"]!="IWXA_T3_ORIGINAL_EMPLOYEE_INVITATION_EXPORT/1"||
+               result["state"]!="SIGNED_INVITATION_EXPORTED_NOT_DELIVERED"||
+               result["employeePersonId"]!=input["employeePersonId"]||result["recipientId"]!=input["employeePersonId"]||
+               result["enrollmentId"]!=input["enrollmentId"]||
+               result["workspaceId"]!=observed["snapshot"]["workspaceId"]||
+               result["managementRegistryDigest"]!=input["expectedManagementRegistryDigest"]||
+               result["managementRightsIncluded"]!=true||result["independentManagementSession"]!=false||
+               result["originalSigned"]!=true||result["originalKernelReadback"]!=true||
+               result["invitationDelivered"]!=false||result["automaticTransfer"]!=false||
+               !validate_hex(result["packageSha256"].as_str())||
+               !result["bytes"].as_u64().is_some_and(|n|n>0&&n<=MAX_IWXA)||
+               !result["statusSequence"].as_u64().is_some_and(|n|n>0)||
+               !result["managementGrantIds"].as_array().is_some_and(|ids|ids.len()<=5&&ids.iter().all(|v|
+                   v.as_str().is_some_and(|id|t3::valid_identifier(id)&&seen.insert(id)))){
+                return Err("CEN_D3_MANAGEMENT_INVITATION_READBACK_INVALID".into());
+            }
         }
         if operation=="d2ActivityReadback"{
             // The source stays the ORIGINAL trusted T2 Kernel and private
