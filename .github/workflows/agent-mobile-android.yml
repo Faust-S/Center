@@ -1,4 +1,4 @@
-name: IWXA mobile M32.1.11 typed reply artifact regression
+name: IWXA mobile M32.1.12 full Android and Qwen reply qualification
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -13,10 +13,10 @@ jobs:
   qualify:
     if: ${{ github.event.created == false && github.event.deleted == false && github.event.forced == false }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 110
+    timeout-minutes: 130
     env:
-      PRIVATE_PIN: '5aa9bf7749927122ba864ab407384d2076c2f35e'
-      PRIVATE_TREE: '640b294382fd9d67b2cfd40104c2ce0bf02621c5'
+      PRIVATE_PIN: 'e54ec148dc5cb4adc6e3a7577bf5609b0dda2ddf'
+      PRIVATE_TREE: '357a95d249fe2b844faf759ac5c77436d37d2545'
       T3_PIN: 'ff27d248d224d04d8d06142842bad9087d9ab277'
       T3_TREE: '02ce7263c3122d5f9fa1580ff9948996a4e4c9eb'
     steps:
@@ -60,7 +60,9 @@ jobs:
           echo PUBLIC_WHEELHOUSE=PASS
       - name: Verify bounded public Gradle rate-limit retry policy
         run: python3 .ci/agent-mobile-android/test_gradle_retry.py
-      - name: Qualify original work, Obsidian and captured GitHub comparison
+      - name: Verify public pinned model input and transport commands
+        run: python3 .ci/agent-mobile-android/test_qwen_reply_input.py
+      - name: Qualify original work and product Qwen message replies
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
         run: python3 .ci/agent-mobile-android/qualify-original-python.py

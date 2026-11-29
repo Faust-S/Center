@@ -1,9 +1,9 @@
 {
-  "candidate": "5aa9bf7749927122ba864ab407384d2076c2f35e",
-  "tree": "640b294382fd9d67b2cfd40104c2ce0bf02621c5",
+  "candidate": "e54ec148dc5cb4adc6e3a7577bf5609b0dda2ddf",
+  "tree": "357a95d249fe2b844faf759ac5c77436d37d2545",
   "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
   "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
-  "scope": "M32_1_11_TYPED_REPLY_ARTIFACT",
-  "reason": "QUALIFY_TYPED_REPLY_ARTIFACT_AND_FULL_NATIVE_REGRESSION",
+  "scope": "M32_1_12_QWEN_PRODUCT_REPLY",
+  "reason": "QUALIFY_FULL_REGRESSION_AND_TWO_PINNED_QWEN_REPLY_CASES",
   "physical": "NOT_RUN"
 }

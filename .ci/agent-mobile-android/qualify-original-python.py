@@ -15,6 +15,7 @@ import time
 import xml.etree.ElementTree as ET
 import zipfile
 from gradle_retry import retry_delay
+import qwen_reply_input as qwen
 
 def status(name,value):
     print(name+"="+str(value),flush=True)
@@ -132,7 +133,7 @@ def main():
                     value=line.split("=",1)[1].strip()
                     if value in expected or value in alternatives:
                         received.append(value);status(label+"_CHECK",value)
-                elif line.startswith("INSTRUMENTATION_STATUS: "+("iwxa_reply_stage" if phase=="message-reply" else "iwxa_watch_stage")+"="):
+                elif line.startswith("INSTRUMENTATION_STATUS: "+("iwxa_reply_stage" if phase.startswith("message-reply") else "iwxa_watch_stage")+"="):
                     value=line.split("=",1)[1].strip()
                     if value in stages:
                         last_stage=value
@@ -560,6 +561,75 @@ def main():
                                 "TASK_PUBLIC_WATCH_NO_COPY","TASK_PUBLIC_WATCH_NO_MODEL","TASK_PUBLIC_WATCH_CANCEL",
                                 "TASK_PUBLIC_WATCH_READBACK","TASK_PUBLIC_WATCH_CLEANUP"))
                 check(watch_ok and comparison_ok and public_watch_ok and reply_ok,"M32_NATIVE_SCENARIOS")
+
+                # Product-model witnesses are additional; never substitute them
+                # for TinyStories or the existing installed regression.
+                status("QWEN_NATIVE_REGRESSION_PREREQUISITE","PASS")
+                check(run([adb,"shell","getprop","ro.kernel.qemu"],timeout=30).stdout.strip()==b"1" and
+                      run([adb,"emu","avd","name"],timeout=30).stdout.splitlines()[0].strip()==b"iwxa_mobile_ci",
+                      "QWEN_DISPOSABLE_EMULATOR")
+                try:
+                    model_id=qwen.profile(json.loads((mobile/"native/recommended-models.json").read_text(encoding="utf-8")))
+                except (ValueError,KeyError,TypeError):
+                    raise StageFailure("QWEN_CATALOG_PIN")
+                status("QWEN_CATALOG_PIN","PASS")
+                weight=root/"qwen-public.gguf"
+                stage("QWEN_PUBLIC_DOWNLOAD",qwen.download_args(weight),timeout=630)
+                check(qwen.verify_file(weight,qwen.PUBLIC["bytes"],qwen.PUBLIC["sha256"]),"QWEN_HOST_BYTES")
+                status("QWEN_HOST_BYTES","PASS")
+                commands=qwen.remote_commands(model_id)
+                def reset_reply():
+                    cleared=stage("QWEN_DISPOSABLE_RESET",[adb,"shell","pm","clear",qwen.PACKAGE],timeout=60)
+                    check(cleared.strip()==b"Success","QWEN_DISPOSABLE_RESET")
+                def provision_reply():
+                    status("STAGE_STARTED","QWEN_DEVICE_TRANSFER")
+                    # Stream through the debug app UID, never via world-readable
+                    # files, product APK assets, or an uploaded artifact.
+                    with weight.open("rb") as inp:
+                        copied=subprocess.run([adb,"shell","-T",commands["receive"]],cwd=source,env=env,
+                            stdin=inp,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=300)
+                    check(copied.returncode==0,"QWEN_DEVICE_TRANSFER")
+                    h=stage("QWEN_DEVICE_HASH",[adb,"shell","-T",commands["hash"]],timeout=120).split()
+                    n=stage("QWEN_DEVICE_SIZE",[adb,"shell","-T",commands["size"]],timeout=60).split()
+                    check(bool(h) and h[0]==qwen.PUBLIC["sha256"].encode("ascii") and
+                          bool(n) and n[0]==str(qwen.PUBLIC["bytes"]).encode("ascii"),"QWEN_DEVICE_BYTES")
+                    stage("QWEN_DEVICE_PUBLISH",[adb,"shell","-T",commands["publish"]],timeout=30)
+                    status("QWEN_DEVICE_BYTES","PASS")
+                for args in (("cmd","connectivity","airplane-mode","enable"),
+                             ("svc","wifi","disable"),("svc","data","disable")):
+                    stage("QWEN_OFFLINE",[adb,"shell",*args],timeout=30)
+                qwen_expected={"NATIVE_REPLY_COLD_SHARE","NATIVE_REPLY_SELECTED_SOURCE","NATIVE_REPLY_ORIGINAL_JOB",
+                               "NATIVE_REPLY_MODEL_RESULT","NATIVE_REPLY_REVIEW","NATIVE_REPLY_COPY","NATIVE_REPLY_RETAINED_EDIT",
+                               "NATIVE_REPLY_ANDROID_CHOOSER","NATIVE_REPLY_INSTALLED","NATIVE_REPLY_EDITOR_MODEL_DRAFT",
+                               "NATIVE_REPLY_QWEN_PIN","NATIVE_REPLY_QWEN_FORMAT","NATIVE_REPLY_QWEN_FACTS"}
+                qwen_fail=("TASK_REPLY_QWEN_PROFILE","TASK_REPLY_QWEN_FILE","TASK_REPLY_QWEN_PIN",
+                           "TASK_REPLY_QWEN_BINDING","TASK_REPLY_QWEN_RESULT_MODEL","TASK_REPLY_QWEN_DRAFT_REQUIRED",
+                           "TASK_REPLY_QWEN_DRAFT_FORMAT","TASK_REPLY_QWEN_DRAFT_FACTS","TASK_REPLY_QWEN_TRUNCATED",
+                           "TASK_PRODUCT_REPLY_RESULT","TASK_REPLY_SCHEDULE_SOURCE","TASK_REPLY_SCHEDULE_DIALOG",
+                           "TASK_REPLY_REVIEW_DIALOG","TASK_REPLY_CHOOSER_RETURN","TASK_PRODUCT_REPLY_RETURN_SCREEN",
+                           "TASK_REPLY_IMMUTABLE","TASK_REPLY_CLEANUP","TASK_PRODUCT_OFFLINE",
+                           "LOCAL_TASK_TIMEOUT","LOCAL_TASK_INFERENCE_FAILED","LOCAL_CONTEXT_LIMIT")
+                qwen_stages=("OFFLINE","MANIFEST","MODEL_FIXTURE","ACTIVITY_LAUNCH","ACTIVITY_RESUMED","BRIDGE_READY",
+                             "INBOX","WORK_NAVIGATION","MODEL_SELECTION","SCHEDULE","RUN","REVIEW","EDITOR","COPY",
+                             "EDITOR_REOPEN","CHOOSER","CHOOSER_CANCEL_REQUEST","CHOOSER_BACK_REPORTED_TRUE",
+                             "CHOOSER_BACK_REPORTED_FALSE","CHOOSER_RETURNED","READBACK","DIALOG_TITLE_FOUND",
+                             "DIALOG_BUTTON_FOUND","DIALOG_LABEL_DIFFERENT","DIALOG_LABEL_CASE_TRANSFORMED",
+                             "UI_NATIVE_UNAVAILABLE","UI_NATIVE_BUSY","UI_PAGE_CHANGED","UI_REPLY_INVALID",
+                             "UI_REPLY_CHANGED","UI_MODEL_REQUIRED","UI_DOCUMENT_INVALID","UI_BACKGROUND_RUNNING",
+                             "UI_UNCONFIRMED","UI_RESPONSE_INVALID","UI_BUSY","UI_OTHER_STATUS","UI_NO_STATUS","UI_UI_UNAVAILABLE")
+                qwen_results=[]
+                try:
+                    for mode,case_id,label in (
+                        ("known","0000000000004000800000000000000a","M32_QWEN_KNOWN"),
+                        ("unknown","0000000000004000800000000000000b","M32_QWEN_UNKNOWN")):
+                        reset_reply()
+                        provision_reply()
+                        qwen_results.append(native_source_case(adb,"message-reply-qwen-"+mode,case_id,label,
+                            qwen_expected,fail_codes=qwen_fail,stages=qwen_stages))
+                finally:
+                    reset_reply()
+                check(len(qwen_results)==2 and all(qwen_results),"M32_QWEN_NATIVE")
+                status("M32_QWEN_NATIVE","PASS")
             status("PHYSICAL_ARM64","NOT_RUN")
             return 0
         except StageFailure as e:
