@@ -27,6 +27,8 @@ def original_source_checks(q,py):
         'tests/test_meta_harness_task_bridge.py',
         'tests/test_browser_native_bridge.py',
         'tests/test_browser_native_observation.py',
+        'tests/test_browser_structured_output.py',
+        'tests/test_browser_model_proposals.py',
         'tests/test_local_document_text_v3.py',
         'tests/test_agent06_office_read.py']
     if not all(name in q.files for name in files):
@@ -171,7 +173,7 @@ def build(q,python):
     status('UNIFIED_ONE_DIST','PASS')
     delivery=Path(os.environ['RUNNER_TEMP'])/'iwxa-agent067-unified-delivery'
     delivery.mkdir(exist_ok=False)
-    envelope=delivery/'IWXA-Personal-Agent-0.6.7-unified-d8304d5a.iwxae'
+    envelope=delivery/'IWXA-Personal-Agent-0.6.7-unified-63818ae2.iwxae'
     sha,sealed=encrypt_file(setup,envelope,Path(__file__).with_name('delivery-recipient.pem').read_bytes())
     meta={'version':VERSION,'source_commit':PIN,'source_tree':TREE,'setup_core_commit':SETUP_PIN,
           'workspace_knowledge':KNOWLEDGE,'platform_version':'0.4.0',

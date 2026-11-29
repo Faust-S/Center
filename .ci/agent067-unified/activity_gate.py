@@ -59,6 +59,7 @@ def genuine_local_model(q,py):
         'TASK_REQUEST_READY','REAL_ORIGINAL_RESULT_SAVED','STRUCTURED_MODEL_RESULT',
         'PUBLIC_VALIDATION_COMPLETE','ORIGINAL_COLD_READBACK_PASS','STRUCTURAL_PRODUCT_PASS'}
     observed=[]
+    schemas=[]
     numbers={'ELAPSED_MS','FIELD_COUNT','DIRECT_FIELD_COUNT','MODEL_FIELD_COUNT','NONMISSING_COUNT',
         'SOURCE_SUPPORTED_COUNT','DIRECTLY_DECLARED_COUNT','DIRECTLY_DECLARED_NONMISSING_COUNT',
         'DIRECT_REFERENCE_COUNT','PROPOSED_COUNT','MISSING_COUNT','RECORDED_REPORT_COUNT','RECORDED_LESSON_REF_COUNT'}
@@ -67,6 +68,8 @@ def genuine_local_model(q,py):
         m=re.fullmatch(r'ACTIVITY_LOCAL_MODEL_STAGE=([A-Z_]+)',line)
         if m and m[1] in stages:
             observed.append(m[1]);status('ACTIVITY_LOCAL_MODEL_STAGE',m[1])
+        if line=='ACTIVITY_LOCAL_MODEL_SCHEMA=PASS':
+            schemas.append(True);status('ACTIVITY_LOCAL_MODEL_SCHEMA','PASS')
         m=re.fullmatch(r'ACTIVITY_LOCAL_MODEL_([A-Z_]+)=([0-9]{1,10})',line)
         if m and m[1] in numbers:status('ACTIVITY_LOCAL_MODEL_'+m[1],int(m[2]))
         m=re.fullmatch(r'ACTIVITY_LOCAL_MODEL_(PRODUCT_CONSTRUCTED|TECHNICAL_CONTROLS_PRESERVED)=(YES|NO)',line)
@@ -74,7 +77,8 @@ def genuine_local_model(q,py):
     try:
         cases=list(ET.parse(report).iter('testcase'))
         good=(code==0 and len(cases)==1 and not any(c.find(tag) is not None for c in cases
-            for tag in ('failure','error','skipped')) and set(observed)==stages and len(observed)==len(stages))
+            for tag in ('failure','error','skipped')) and set(observed)==stages and len(observed)==len(stages)
+            and schemas==[True])
     except (OSError,ValueError,ET.ParseError):
         good=False
     q.results['ACTIVITY_REAL_LOCAL_MODEL']=good
@@ -86,6 +90,12 @@ def genuine_local_model(q,py):
             'activity_d05_real_public_evaluation_failed','activity_d05_real_product_incomplete',
             'activity_d05_real_known_facts_missing','activity_d05_real_direct_grounding_incomplete',
             'activity_d05_real_recorded_lesson_missing','activity_d05_compact_field_coverage',
-            'activity_d05_compact_reference_invalid','activity_d05_compact_field_invalid'):
+            'activity_d05_compact_reference_invalid','activity_d05_compact_field_invalid',
+            'activity_d05_compact_field_invalid:ARRAY','activity_d05_compact_field_invalid:VARIANT',
+            'activity_d05_compact_field_invalid:MISSING_REASON','activity_d05_compact_field_invalid:VALUE',
+            'activity_d05_compact_field_invalid:PROPOSED_REASON','activity_d05_compact_generation_binding',
+            'activity_d05_compact_schema_limit','activity_d05_real_native_schema_missing',
+            'activity_d05_real_native_schema_invalid','warm_engine_start_failed','warm_engine_response_invalid',
+            'basic_runtime_response_schema_invalid'):
             if marker in data:status('ACTIVITY_REAL_LOCAL_MODEL_CODE',marker)
     return good

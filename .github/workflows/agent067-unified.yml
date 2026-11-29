@@ -46,7 +46,7 @@ jobs:
       - name: Deliver unqualified unified owner preview ciphertext only
         uses: actions/upload-artifact@v4
         with:
-          name: IWXA-Agent-0.6.7-unified-d8304d5a-encrypted
+          name: IWXA-Agent-0.6.7-unified-63818ae2-encrypted
           path: ${{ runner.temp }}/iwxa-agent067-unified-delivery/
           retention-days: 7
           if-no-files-found: error
