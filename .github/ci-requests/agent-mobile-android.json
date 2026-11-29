@@ -1,0 +1,11 @@
+{
+  "candidate": "5a49157e8753408f1c7e910b52d4a281836069e0",
+  "tree": "4ba3982852d0ee786237c20b3fde660269f97151",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M30_4_HOST_ANDROID_AND_SEQUENCE",
+  "reason": "QUALIFY_CURRENT_ORIGINAL_CORE_BEFORE_ANDROID_BUILD_AND_REAL_SEQUENCE",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "6d9ce88c504a03a26ef3b4089975a03f9ad7be36"
+}
