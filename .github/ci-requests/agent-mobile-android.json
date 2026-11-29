@@ -1,0 +1,11 @@
+{
+  "candidate": "3af383a083595133375c8a92e3121795bff2038b",
+  "tree": "03759972ea906d2cea44c5c69d872b7f41168700",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M32_1_7_INDEPENDENT_REPLY_AND_BACKGROUND",
+  "reason": "QUALIFY_REPLY_ON_CLEAN_EMULATOR_AND_ATOMIC_BACKGROUND_NAVIGATION",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "967201d9124992320bebe355dfc0d34fee63cd91"
+}
