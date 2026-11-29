@@ -7,6 +7,7 @@ import NativeAtlasPanel from './NativeAtlasPanel';
 import CorporatePanel from './CorporatePanel';
 import ManagerContextPanel from './ManagerContextPanel';
 import ManagementStructurePanel,{type ManagementPlan} from './ManagementStructurePanel';
+import CorporateTeamReadback from './CorporateTeamReadback';
 import AdminDashboard, {AdminCompanyStructure} from './AdminDashboard';
 import AdminResultRoute from './AdminResultRoute';
 import {retainSignedWorkspaceForPage,mayOpenSignedWorkspaceOnPage} from './signed-workspace-navigation.mjs';
@@ -110,7 +111,9 @@ export default function App() {
   },[page,state.activeOrganizationId]);
   const [managerOriginal,setManagerOriginal]=useState<ManagerOriginalSelection|null>(null);
   const [focusedEmployeeContact,setFocusedEmployeeContact]=useState<string|null>(null);
-  const [managementUnitFocus,setManagementUnitFocus]=useState<{organizationId:string;unitId:string}|null>(null);
+  const [managementUnitFocus,setManagementUnitFocus]=useState<{organizationId:string;unitId:string;request:number}|null>(null);
+  const managementUnitRequest=useRef(0);
+  useEffect(()=>setManagementUnitFocus(null),[state.activeOrganizationId]);
   const [seatRouteOrganization,setSeatRouteOrganization]=useState<string|null>(null);
   useEffect(()=>setSeatRouteOrganization(null),[state.activeOrganizationId]);
   // UI-only presence of the original signed child WebView; signing state,
@@ -364,6 +367,7 @@ export default function App() {
     setSignedWorkspaceGeneration(value=>value+1);
   };
   const go = (next: Page) => {
+    if(next!=='people')setManagementUnitFocus(null);
     if(next!=='resources')setAtlasResultFocus(null);
     if(next!=='results')setAtlasResultReturn(null);
     if(next!=='results'){setManagerOriginal(null);setFocusedEmployeeContact(null);setSeatRouteOrganization(null);}
@@ -377,7 +381,7 @@ export default function App() {
   };
   const openManagementUnit=(unitId:string)=>{
     if(!org?.managementPlan?.units.some(u=>u.id===unitId))return;
-    setManagementUnitFocus({organizationId:org.id,unitId});go('people');
+    setManagementUnitFocus({organizationId:org.id,unitId,request:++managementUnitRequest.current});go('people');
   };
   const openEmployeeConnection=(contactId:string)=>{
     // Draft roster selection is only navigation; T3 grants, PROOF and native
@@ -913,7 +917,7 @@ export default function App() {
       </section>}
 
       {org && page==='people' && <>
-        <ManagementStructurePanel key={org.id+'|'+(managementUnitFocus?.organizationId===org.id?managementUnitFocus.unitId:'')} organization={org} command={command}
+        <ManagementStructurePanel key={org.id+'|'+(managementUnitFocus?.organizationId===org.id?managementUnitFocus.unitId+'|'+managementUnitFocus.request:'')} organization={org} command={command}
           focusUnitId={managementUnitFocus?.organizationId===org.id?managementUnitFocus.unitId:null}
           onOpenPerson={id=>{const person=org.participants.find(p=>p.id===id);if(person)openInspectorPreview('person',person.id,person.name);}}/>
         <section className="card v8-people-structure">
@@ -923,6 +927,8 @@ export default function App() {
              onEnrollEmployee={openEmployeeConnection} onOpenDepartment={openManagementUnit}
              onOpenAssignment={id=>{const task=org.assignments.find(item=>item.id===id);if(task)startAssignment(task);}}/>
         </section>
+        <CorporateTeamReadback key={org.id} organizationId={org.id} invoke={nativeHost?nativeInvoke:null}
+          sourceGeneration={signedWorkspaceGeneration} onOpenSeats={openCorporateSeats}/>
         <section className="card v8-people-structure"><h2>Матрица сотрудников и подключений</h2>
           <div className="v8-role-grid">
             <div className="v8-role-head">Сотрудник / функция</div>

@@ -256,3 +256,18 @@ export async function observeOriginalEmployeeRegistry({scope,readOwner,readRegis
  return 'TIMEOUT';
 }
 
+
+/** Prepare only the already supported original read, with no new authority.
+ * @param {any} owner @param {string} organizationId @param {number} employeeOffset */
+export function prepareOriginalTeamRead(owner,organizationId,employeeOffset=0){
+ const snapshot=owner?.snapshot;
+ check(id(organizationId)&&snapshot?.organizationId===organizationId&&
+   originalSeatRegistryScopeMatches(owner,snapshot)&&
+   snapshot.d3EmployeeEnrollmentAvailable===true&&
+   snapshot.d3EmployeeCorporateSeatsAvailable===true,
+   'CEN_D3_CORPORATE_TEAM_SOURCE_UNAVAILABLE');
+ check(count(employeeOffset)&&employeeOffset%64===0,'CEN_D3_CORPORATE_TEAM_OFFSET_INVALID');
+ const binding={organizationId,workspaceId:snapshot.workspaceId,
+   actorId:snapshot.actorId,contextId:snapshot.contextId,contextEpoch:snapshot.contextEpoch};
+ return {organizationId,operation:'d3EmployeeSeatView',input:{offset:0,employeeOffset},binding};
+}

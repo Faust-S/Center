@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readOriginalSeatView,defaultOriginalEmployeeRosterChoice,prepareOriginalSeatCommand,readOriginalSeatChange,readOriginalSeatPolicy,readOriginalSeatCommandRecovery,seatIntentKey,readSeatIntent,saveSeatIntent,clearSeatIntent,prepareOriginalSeatDelivery,readOriginalSeatDelivery,corporateSeatRouteStage,readOriginalEmployeeRegistryReceipt,observeOriginalEmployeeRegistry,originalSeatRegistryScopeMatches}
+import {readOriginalSeatView,defaultOriginalEmployeeRosterChoice,prepareOriginalSeatCommand,readOriginalSeatChange,readOriginalSeatPolicy,readOriginalSeatCommandRecovery,seatIntentKey,readSeatIntent,saveSeatIntent,clearSeatIntent,prepareOriginalSeatDelivery,readOriginalSeatDelivery,corporateSeatRouteStage,readOriginalEmployeeRegistryReceipt,observeOriginalEmployeeRegistry,originalSeatRegistryScopeMatches,prepareOriginalTeamRead}
  from '../runtime/cen03-corporate-seats.mjs';
 const H='a'.repeat(64),org='org:one',ws='workspace:one';
 const member={personId:'person:one',enrollmentId:'enrollment:one'};
@@ -204,4 +204,16 @@ test('original registry placement is explicit and contradictory readbacks are re
    {registryStorageMode:'LEGACY',registrySeparated:true},{registryStorageMode:'NOT_CREATED',registrySeparated:false},
    {registrySeparated:true},{registryStorageMode:'OTHER',registrySeparated:false}])
   assert.throws(()=>read({...value,...fields}),/READBACK_INVALID/);
+});
+
+test('team dashboard reuses exact read-only original seat operation and scope',()=>{
+ const snapshot={product:'admin',organizationId:org,workspaceId:ws,actorId:'person:manager',contextId:'context:current',contextEpoch:7,
+  d3RecipientAvailable:true,productionActivation:false,T3_READY:false,d3EmployeeEnrollmentAvailable:true,d3EmployeeCorporateSeatsAvailable:true};
+ const owner={status:'D3_OWNER_READY',snapshot};
+ assert.deepEqual(prepareOriginalTeamRead(owner,org,64),{organizationId:org,operation:'d3EmployeeSeatView',
+  input:{offset:0,employeeOffset:64},binding:{organizationId:org,workspaceId:ws,actorId:snapshot.actorId,contextId:snapshot.contextId,contextEpoch:7}});
+ assert.throws(()=>prepareOriginalTeamRead(owner,'org:other'),/SOURCE_UNAVAILABLE/);
+ assert.throws(()=>prepareOriginalTeamRead(owner,org,1),/OFFSET_INVALID/);
+ assert.throws(()=>prepareOriginalTeamRead({...owner,snapshot:{...snapshot,d3EmployeeCorporateSeatsAvailable:false}},org),/SOURCE_UNAVAILABLE/);
+ assert.throws(()=>prepareOriginalTeamRead({...owner,snapshot:{...snapshot,contextEpoch:0}},org),/SOURCE_UNAVAILABLE/);
 });
