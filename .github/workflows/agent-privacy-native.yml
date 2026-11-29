@@ -1,0 +1,45 @@
+name: Agent privacy P03 isolated Windows fixture
+on:
+  push:
+    branches:
+      - 'ci/once/agent-privacy-native/*'
+    paths:
+      - '.github/ci-requests/agent-privacy-native.json'
+permissions:
+  contents: read
+concurrency:
+  group: iwxa-agent-privacy-native-qualification
+  cancel-in-progress: false
+jobs:
+  qualify:
+    if: ${{ github.event_name == 'push' && github.event.created == false && github.event.deleted == false && github.event.forced == false }}
+    runs-on: windows-2022
+    timeout-minutes: 85
+    env:
+      PRIVATE_PIN: 'ee726801a4c1c27751b0742611a3c992d0708a1a'
+      PRIVATE_TREE: '2d7c14d03453a1bfea47261c7ae41ef65aaf8f49'
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Admit exact one-time request
+        shell: bash
+        run: python .ci/agent-privacy-native/admit.py
+      - name: Install fixture-only dependency
+        shell: bash
+        run: python -m pip install --disable-pip-version-check --no-cache-dir cryptography==46.0.4
+      - name: Verify public qualification harness
+        shell: bash
+        run: python .ci/agent-privacy-native/test_harness.py
+      - name: Isolated qualification, fixed result labels only
+        shell: bash
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python .ci/agent-privacy-native/run.py
