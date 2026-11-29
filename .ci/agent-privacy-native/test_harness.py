@@ -66,4 +66,47 @@ class ReceiptTests(unittest.TestCase):
             self.assertTrue(key.is_file() and der.is_file())
 
 
+class PythonGateTests(unittest.TestCase):
+    def row(self):
+        return {'groups':[{'count':n,'issues':[]} for n in run.EXPECTED_COUNTS]}
+
+    def test_exact_count_and_redacted_error(self):
+        row=self.row()
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertTrue(run.python_summary(json.dumps(row),0))
+            row['groups'][6]['issues']=[[3,'RESET']]
+            self.assertFalse(run.python_summary(json.dumps(row),1))
+        self.assertIn('PYTHON_GROUP_07_CASE_003=RESET',out.getvalue())
+        self.assertIn('PYTHON_TESTS=93',out.getvalue())
+
+    def test_invalid_private_text_not_printed(self):
+        row=self.row();row['groups'][0]['issues']=[[1,'secret']]
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out),self.assertRaises(ValueError):
+            run.python_summary(json.dumps(row),1)
+        self.assertEqual(out.getvalue(),'')
+
+    def test_count_redistribution_and_return_code_not_passed(self):
+        row=self.row();row['groups'][0]['count']-=1;row['groups'][1]['count']+=1
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertFalse(run.python_summary(json.dumps(row),0))
+            self.assertFalse(run.python_summary(json.dumps(self.row()),1))
+
+    def test_runner_reports_test_ordinals_without_messages(self):
+        import python_gate
+        class Sample(unittest.TestCase):
+            def test_a(self):
+                self.fail('private text')
+            def test_b(self):
+                raise ConnectionResetError('private text')
+            def test_c(self):
+                self.skipTest('private text')
+        suite=unittest.defaultTestLoader.loadTestsFromTestCase(Sample)
+        with patch.object(unittest.TestLoader,'loadTestsFromName',return_value=suite):
+            rows=python_gate.execute(('sample',))
+        self.assertEqual(rows,[{'count':3,'issues':[[1,'ASSERTION'],[2,'RESET'],[3,'SKIP']]}])
+        self.assertNotIn('private text',repr(rows))
+
+
 if __name__=='__main__':unittest.main()

@@ -11,10 +11,8 @@ import tempfile
 
 from admit import PIN, TREE
 
-TESTS = ('test_privacy_proxy_transport', 'test_privacy_proxy_connection', 'test_privacy_desktop_commands',
-         'test_privacy_proxy_forget', 'test_privacy_proxy_probe', 'test_privacy_probe_commands',
-         'test_browser_proxy_gateway', 'test_browser_proxy_lease', 'test_browser_proxy_host_lifecycle',
-         'test_native_proxy_qualification_fixture')
+from python_gate import GROUPS, EXPECTED_COUNT, EXPECTED_COUNTS, KINDS
+
 CASES = (('http', 'page'), ('socks5', 'page'), ('http', 'site_auth'), ('http', 'wrong_token'))
 
 
@@ -98,6 +96,30 @@ def receipt_summary(raw):
     return all(r['status'] == 'PASS' for r in cases)
 
 
+def python_summary(raw, returncode):
+    row = json.loads(raw)
+    require(type(row) is dict and set(row) == {'groups'})
+    rows = row['groups']
+    require(type(rows) is list and len(rows) == len(GROUPS))
+    for group in rows:
+        require(type(group) is dict and set(group) == {'count', 'issues'})
+        require(type(group['count']) is int and 0 <= group['count'] <= 1000)
+        require(type(group['issues']) is list and len(group['issues']) <= 1000)
+        for issue in group['issues']:
+            require(type(issue) is list and len(issue) == 2 and type(issue[0]) is int
+                    and 0 <= issue[0] <= 1000 and issue[1] in KINDS)
+    count = sum(group['count'] for group in rows)
+    issues = sum(len(group['issues']) for group in rows)
+    print(f'PYTHON_TESTS={count}', flush=True)
+    print(f'PYTHON_ISSUES={issues}', flush=True)
+    for n, group in enumerate(rows, 1):
+        print(f'PYTHON_GROUP_{n:02d}_COUNT={group["count"]}', flush=True)
+        status(f'PYTHON_GROUP_{n:02d}', group['count'] == EXPECTED_COUNTS[n-1] and not group['issues'])
+        for ordinal, kind in group['issues']:
+            print(f'PYTHON_GROUP_{n:02d}_CASE_{ordinal:03d}={kind}', flush=True)
+    return returncode == 0 and tuple(group['count'] for group in rows) == EXPECTED_COUNTS and count == EXPECTED_COUNT and issues == 0
+
+
 def main():
     token = os.environ.pop('IWXA_TEMP_READ_TOKEN', '')
     if os.name != 'nt' or not token or not os.environ.get('RUNNER_TEMP'):
@@ -111,10 +133,8 @@ def main():
             checkout(src, token); token = ''
             stage = 'PYTHON_REGRESSION'
             env = dict(os.environ, PYTHONPATH=os.pathsep.join((str(src/'tests'), str(src))), PYTHONUTF8='1', PYTHONDONTWRITEBYTECODE='1')
-            result = command([sys.executable, '-m', 'unittest', '-q', *TESTS], src, env=env, timeout=240)
-            match = re.search(rb'Ran (\d+) tests?', result.stderr + result.stdout)
-            require(status(stage, result.returncode == 0 and match is not None and int(match[1]) == 93))
-            print('PYTHON_TESTS=93', flush=True)
+            result = command([sys.executable, str(Path(__file__).resolve().with_name('python_gate.py'))], src, env=env, timeout=240)
+            python_passed = status(stage, python_summary(result.stdout, result.returncode))
             # This example never loads the product frontend. Supply a temporary
             # blank asset only in the disposable checkout to satisfy context generation.
             stage = 'FIXTURE_ASSETS'
@@ -133,6 +153,12 @@ def main():
             require(rust_result(command(['cargo', 'build', *common], native, env=env, timeout=1800), stage))
             exe = root/'target'/'debug'/'examples'/'privacy_webview_qualification.exe'
             require(exe.is_file())
+            # Rust compilation is independent diagnostic evidence. A failed
+            # Python gate still blocks actual native execution and acceptance.
+            if not python_passed:
+                print('WINDOWS_FIXTURE=BLOCKED_BY_PYTHON', flush=True)
+                stage = 'PYTHON_REGRESSION'
+                require(False)
             stage = 'WINDOWS_FIXTURE'
             pem, key, der, thumb = make_cert(root)
             result_path = root/'fixture-result.json'
