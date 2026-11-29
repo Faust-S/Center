@@ -1,0 +1,11 @@
+{
+  "candidate": "64ad64a4760b861690160bd3941fcabeed4c150f",
+  "tree": "3dd24a0b47a1eff9aca0eb1e77b308c9d2923bcc",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M31_2_1_REAL_DOCUMENTS_FOLDER_WITNESS",
+  "reason": "FIX_FOLDER_PICKER_WITNESS_WITHOUT_CHANGING_PRODUCTION",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "fc7a97945c5901db687707d212a4bb2c8a088e52"
+}
