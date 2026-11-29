@@ -1,0 +1,11 @@
+{
+  "candidate": "00b6129c536bed2dc16f6707a8cf7ca588519689",
+  "tree": "2fc3f50c7df395445c6a3f3c021990745ea1a4ed",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M31_2_2_EXACT_BYTE_EMULATOR_FIXTURE_AND_SAF",
+  "reason": "REPRODUCED_RUNTIME_EXEC_FIXTURE_FAILURE_AND_CORRECTED_TEST_ONLY_BYTE_IO",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "bb20f3d262a1977b33a756f78b2c5bad031a750a"
+}
