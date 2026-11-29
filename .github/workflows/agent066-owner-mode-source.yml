@@ -1,0 +1,39 @@
+name: Agent 0.6.6 owner approval modes - focused source checks
+on:
+  push:
+    branches:
+      - 'ci/once/agent066-owner-mode-source/*'
+    paths:
+      - '.github/ci-requests/agent066-owner-mode-source.json'
+permissions:
+  contents: read
+concurrency:
+  group: iwxa-agent066-owner-mode-source
+  cancel-in-progress: false
+jobs:
+  source:
+    if: ${{ github.event_name == 'push' && github.event.created == false && github.event.deleted == false && github.event.forced == false }}
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Admit exact request
+        run: python .ci/agent066-owner-mode-source/admit.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Test the actual complete private source, no native build
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python .ci/agent066-owner-mode-source/run.py
