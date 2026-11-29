@@ -1,5 +1,7 @@
 """One admitted private checkout; only fixed observations leave the runner."""
 import base64
+from datetime import date, datetime, time as wall_time, timedelta, timezone
+import shlex
 import hashlib
 import json
 import os
@@ -60,7 +62,7 @@ def main():
                             "PYTHON_SOURCE_REVISION_MISMATCH","PYTHON_DEPENDENCIES_CHANGED","PYTHON_SCHEMA_INVALID"}:
                     status(label+"_CODE",code)
             for line in text.splitlines():
-                m=re.search(r"(OriginalMemoryProductInstalledTest\.java|OriginalTaskProductInstalledTest\.java|OriginalMemoryPlugin\.java|OriginalPythonCoreRuntime\.java|OriginalTaskModel\.kt|OriginalWorkPlugin\.java|OriginalWorkWake\.java|OriginalWorkJobService\.java|OriginalWorkBackgroundInstalledTest\.java|NativeModelAdmission\.kt|ModelFileIntegrity\.kt|LocalModelPlugin\.kt)(?::|\s*:)\(?(\d{1,4})(?:[:,]\s*(\d{1,3}))?",line)
+                m=re.search(r"(OriginalMemoryProductInstalledTest\.java|OriginalTaskProductInstalledTest\.java|OriginalMemoryPlugin\.java|OriginalPythonCoreRuntime\.java|OriginalTaskModel\.kt|OriginalCalendarReader\.java|OriginalWorkPlugin\.java|OriginalWorkWake\.java|OriginalWorkJobService\.java|OriginalWorkBackgroundInstalledTest\.java|NativeModelAdmission\.kt|ModelFileIntegrity\.kt|LocalModelPlugin\.kt)(?::|\s*:)\(?(\d{1,4})(?:[:,]\s*(\d{1,3}))?",line)
                 if m and ("error:" in line or line.startswith("e:")):
                     status(label+"_LOCATION",m[1]+":"+m[2]+":"+(m[3] or "0"))
                     if "keySet" in line:status(label+"_CODE","ANDROID_JSON_KEYSET")
@@ -77,6 +79,54 @@ def main():
         def check(condition,label):
             if not condition:
                 status(label,"FAIL");raise StageFailure(label)
+        def seed_calendar_fixture(adb):
+            # Disposable emulator only. A local account with two QA calendars.
+            # Product APK never requests WRITE_CALENDAR. Root is used only to
+            # populate the emulator provider and is removed before the witness.
+            stage("CALENDAR_FIXTURE_ROOT",[adb,"root"],timeout=30)
+            stage("CALENDAR_FIXTURE_DEVICE",[adb,"wait-for-device"],timeout=60)
+            check(run([adb,"shell","id","-u"],timeout=20).stdout.strip()==b"0","CALENDAR_FIXTURE_ROOT")
+            def shell(label,*args):
+                return stage(label,[adb,"shell",shlex.join(args)],timeout=30)
+            try:
+                account="iwxa.qa"
+                uri="content://com.android.calendar/calendars?caller_is_syncadapter=true&account_name=iwxa.qa&account_type=LOCAL"
+                for name in ("IWXA-QA-SELECTED","IWXA-QA-OTHER"):
+                    shell("CALENDAR_FIXTURE_CREATE","content","insert","--uri",uri,
+                          "--bind","account_name:s:"+account,"--bind","account_type:s:LOCAL",
+                          "--bind","name:s:"+name,"--bind","calendar_displayName:s:"+name,
+                          "--bind","calendar_access_level:i:700","--bind","ownerAccount:s:"+account,
+                          "--bind","visible:i:1","--bind","sync_events:i:1","--bind","calendar_timezone:s:UTC")
+                raw=shell("CALENDAR_FIXTURE_QUERY","content","query","--uri","content://com.android.calendar/calendars",
+                          "--projection","_id:calendar_displayName","--where","account_name='iwxa.qa' AND account_type='LOCAL'")
+                matches=re.findall(r"_id=(\d+),\s*calendar_displayName=(IWXA-QA-(?:SELECTED|OTHER))",raw.decode("utf-8","replace"))
+                ids={name:cid for cid,name in matches}
+                check(len(matches)==2 and set(ids)=={"IWXA-QA-SELECTED","IWXA-QA-OTHER"},"CALENDAR_FIXTURE_IDENTITIES")
+                day=date.fromisoformat(shell("CALENDAR_FIXTURE_DAY","date","+%Y-%m-%d").decode().strip())
+                offset=shell("CALENDAR_FIXTURE_OFFSET","date","+%z").decode().strip()
+                check(re.fullmatch(r"[+-][0-9]{4}",offset) is not None,"CALENDAR_FIXTURE_OFFSET")
+                minutes=(int(offset[1:3])*60+int(offset[3:]))*(1 if offset[0]=="+" else -1)
+                tz=timezone(timedelta(minutes=minutes))
+                noon=datetime.combine(day,wall_time(12),tzinfo=tz)
+                midnight=datetime.combine(day,wall_time(0),tzinfo=timezone.utc)
+                def add_event(calendar,title,start,end,all_day):
+                    event_uri="content://com.android.calendar/events?caller_is_syncadapter=true&account_name=iwxa.qa&account_type=LOCAL"
+                    shell("CALENDAR_FIXTURE_EVENT","content","insert","--uri",event_uri,
+                          "--bind","calendar_id:l:"+ids[calendar],"--bind","title:s:"+title,
+                          "--bind","dtstart:l:"+str(int(start.timestamp()*1000)),
+                          "--bind","dtend:l:"+str(int(end.timestamp()*1000)),
+                          "--bind","eventTimezone:s:UTC","--bind","allDay:i:"+str(int(all_day)),
+                          "--bind","eventStatus:i:1")
+                add_event("IWXA-QA-SELECTED","IWXA-QA-TIMED",noon,noon+timedelta(hours=1),False)
+                add_event("IWXA-QA-SELECTED","IWXA-QA-ALLDAY",midnight,midnight+timedelta(days=1),True)
+                add_event("IWXA-QA-OTHER","IWXA-QA-OTHER-MEETING",noon,noon+timedelta(hours=1),False)
+                check(shell("CALENDAR_FIXTURE_EVENT_QUERY","content","query","--uri","content://com.android.calendar/events",
+                            "--projection","title","--where","title LIKE 'IWXA-QA-%'").count(b"Row:")==3,"CALENDAR_FIXTURE_EVENTS")
+            finally:
+                stage("CALENDAR_FIXTURE_UNROOT",[adb,"unroot"],timeout=30)
+                stage("CALENDAR_FIXTURE_DEVICE",[adb,"wait-for-device"],timeout=60)
+            check(run([adb,"shell","id","-u"],timeout=20).stdout.strip()!=b"0","CALENDAR_FIXTURE_UNROOT")
+            status("CALENDAR_FIXTURE","PASS")
         def tool(name):
             found=shutil.which(name,path=env["PATH"])
             if found:return found
@@ -124,22 +174,22 @@ def main():
             for index in sorted(set(indices)):
                 status("M30_HOST_FAILED_CASE_INDEX",index)
             status("M30_HOST_FAILURE_INDEX_COUNT",len(set(indices)))
-            check(len(catalog)==142,"M30_HOST_CATALOG_SIZE")
+            check(len(catalog)==155,"M30_HOST_CATALOG_SIZE")
             check(host.returncode==0 and observations.get("INTEGRATION")=="PASS" and
-                  observations.get("TESTS")==142 and observations.get("FAILURES")==0 and
+                  observations.get("TESTS")==155 and observations.get("FAILURES")==0 and
                   observations.get("SKIPS")==0,"M30_HOST_INTEGRATION")
             status("M30_HOST_INTEGRATION","PASS")
             # New UI and readback tests use the original selected-source route.
             js=run(["node","--test","--test-reporter=tap","mobile/qualification/local-document-source.test.mjs",
                     "mobile/qualification/meeting-source.test.mjs",
-                    "mobile/qualification/daily-work-review.test.mjs"],timeout=120)
+                    "mobile/qualification/daily-work-review.test.mjs","mobile/qualification/morning-plan.test.mjs"],timeout=120)
             counts={}
             for line in js.stdout.decode("utf-8","replace").splitlines():
                 match=re.fullmatch(r"# (tests|pass|fail|skipped) ([0-9]{1,5})",line.strip())
                 if match:counts[match[1]]=int(match[2])
             for key,value in sorted(counts.items()):
                 status("M30_DOCUMENT_JS_"+key.upper(),value)
-            check(js.returncode==0 and counts.get("tests")==33 and counts.get("pass")==33 and
+            check(js.returncode==0 and counts.get("tests")==39 and counts.get("pass")==39 and
                   counts.get("fail")==0 and counts.get("skipped")==0,"M30_DOCUMENT_JS")
             status("M30_DOCUMENT_JS","PASS")
             stage("BACKGROUND_WITNESS_SYNTAX",[sys.executable,"-m","py_compile",
@@ -306,6 +356,31 @@ def main():
                     check(docs.returncode==0 and len(received)==len(fixed) and set(received)==fixed and
                           re.search(rb"OK \(1 test\)",docs.stdout) is not None,"M30_DOCUMENT_NATIVE")
                     status("M30_DOCUMENT_NATIVE","PASS")
+                    seed_calendar_fixture(adb)
+                    calendar=run([adb,"shell","am","instrument","-w","-r","-e","class",
+                         "ru.iwxa.agent.mobile.OriginalTaskProductInstalledTest#installedTask",
+                         "-e","iwxa_task_phase","calendar","-e","iwxa_task_case",
+                         "00000000000040008000000000000005",
+                         "ru.iwxa.agent.mobile.test/androidx.test.runner.AndroidJUnitRunner"],timeout=600)
+                    fixed={"NATIVE_CALENDAR_DENIED","NATIVE_CALENDAR_CATALOG","NATIVE_CALENDAR_SELECTED_EVENTS",
+                           "NATIVE_CALENDAR_ORIGINAL_RESULT","NATIVE_CALENDAR_REVIEW","NATIVE_CALENDAR_READ_ONLY","NATIVE_CALENDAR_INSTALLED"}
+                    received=[]
+                    for line in calendar.stdout.decode("utf-8","replace").splitlines():
+                        if line.startswith("INSTRUMENTATION_STATUS: iwxa_task_check="):
+                            value=line.split("=",1)[1].strip()
+                            if value in fixed:
+                                received.append(value);status("M31_NATIVE_CHECK",value)
+                    if calendar.returncode!=0 or set(received)!=fixed:
+                        for code in ("TASK_CALENDAR_READ_NOT_GRANTED","TASK_CALENDAR_PERMISSION_DENIED","TASK_CALENDAR_READ_GRANTED",
+                                     "TASK_CALENDAR_READ_ONLY","TASK_CALENDAR_BRIDGE","TASK_CALENDAR_SELECTED","TASK_CALENDAR_OTHER",
+                                     "TASK_CALENDAR_EVENT_COUNT","TASK_CALENDAR_SELECTED_ONLY","TASK_CALENDAR_ALLDAY",
+                                     "TASK_CALENDAR_SELECTION_CHANGED","TASK_CALENDAR_EXECUTION","TASK_CALENDAR_REPORT_COUNT",
+                                     "TASK_CALENDAR_REPORT_ALLDAY","TASK_CALENDAR_REPORT_BINDING","TASK_CALENDAR_RESULT",
+                                     "TASK_CALENDAR_REVIEW","TASK_CALENDAR_READBACK","TASK_CALENDAR_NO_MUTATION"):
+                            if code.encode() in calendar.stdout:status("M31_NATIVE_FAILURE_CHECK",code)
+                    check(calendar.returncode==0 and len(received)==len(fixed) and set(received)==fixed and
+                          re.search(rb"OK \(1 test\)",calendar.stdout) is not None,"M31_CALENDAR_NATIVE")
+                    status("M31_CALENDAR_NATIVE","PASS")
                 finally:
                     for args in (("cmd","connectivity","airplane-mode","disable"),
                                  ("svc","wifi","enable"),("svc","data","enable")):
