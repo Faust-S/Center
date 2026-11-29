@@ -103,7 +103,7 @@ def main():
         def check(condition,label):
             if not condition:
                 status(label,"FAIL");raise StageFailure(label)
-        def native_source_case(adb,phase,case_id,label,expected,fail_codes=(),stages=()):
+        def native_source_case(adb,phase,case_id,label,expected,fail_codes=(),stages=(),alternatives=()):
             # Independent native scenarios must all run, but none is credited
             # unless the exact receipt set and JUnit result both pass.
             status("STAGE_STARTED",label)
@@ -120,15 +120,19 @@ def main():
             for line in p.stdout.decode("utf-8","replace").splitlines():
                 if line.startswith("INSTRUMENTATION_STATUS: iwxa_task_check="):
                     value=line.split("=",1)[1].strip()
-                    if value in expected:
+                    if value in expected or value in alternatives:
                         received.append(value);status(label+"_CHECK",value)
                 elif line.startswith("INSTRUMENTATION_STATUS: iwxa_watch_stage="):
                     value=line.split("=",1)[1].strip()
                     if value in stages:
                         last_stage=value
                         status(label+"_STAGE",value)
-            passed=(p.returncode==0 and len(received)==len(expected) and set(received)==expected and
+            observed=set(received)
+            variant=observed.intersection(alternatives)
+            passed=(p.returncode==0 and len(received)==len(expected)+(1 if alternatives else 0) and
+                    observed.difference(alternatives)==expected and len(variant)==(1 if alternatives else 0) and
                     re.search(rb"OK \(1 test\)",p.stdout) is not None)
+            if variant:status(label+"_EDITOR_VARIANT",next(iter(variant)) if len(variant)==1 else "AMBIGUOUS")
             if not passed:
                 if last_stage:status(label+"_LAST_STAGE",last_stage)
                 diagnose(label,p.stdout)
@@ -246,9 +250,9 @@ def main():
             for index in sorted(set(indices)):
                 status("M30_HOST_FAILED_CASE_INDEX",index)
             status("M30_HOST_FAILURE_INDEX_COUNT",len(set(indices)))
-            check(len(catalog)==182,"M30_HOST_CATALOG_SIZE")
+            check(len(catalog)==183,"M30_HOST_CATALOG_SIZE")
             check(host.returncode==0 and observations.get("INTEGRATION")=="PASS" and
-                  observations.get("TESTS")==182 and observations.get("FAILURES")==0 and
+                  observations.get("TESTS")==183 and observations.get("FAILURES")==0 and
                   observations.get("SKIPS")==0,"M30_HOST_INTEGRATION")
             status("M30_HOST_INTEGRATION","PASS")
             # New UI and readback tests use the original selected-source route.
@@ -263,7 +267,7 @@ def main():
                 if match:counts[match[1]]=int(match[2])
             for key,value in sorted(counts.items()):
                 status("M30_DOCUMENT_JS_"+key.upper(),value)
-            check(js.returncode==0 and counts.get("tests")==87 and counts.get("pass")==87 and
+            check(js.returncode==0 and counts.get("tests")==89 and counts.get("pass")==89 and
                   counts.get("fail")==0 and counts.get("skipped")==0,"M30_DOCUMENT_JS")
             status("M30_DOCUMENT_JS","PASS")
             stage("BACKGROUND_WITNESS_SYNTAX",[sys.executable,"-m","py_compile",
@@ -484,6 +488,23 @@ def main():
                         fail_codes=("TASK_GITHUB_ARGUMENTS","TASK_GITHUB_JOB","TASK_GITHUB_EXECUTION",
                                     "TASK_GITHUB_SOURCE","TASK_GITHUB_REVIEW","TASK_GITHUB_EXTERNAL",
                                     "TASK_GITHUB_READBACK","TASK_GITHUB_CLEANUP"))
+                    reply_ok=native_source_case(adb,"message-reply","00000000000040008000000000000009","M32_REPLY_NATIVE",
+                        {"NATIVE_REPLY_COLD_SHARE","NATIVE_REPLY_SELECTED_SOURCE","NATIVE_REPLY_ORIGINAL_JOB",
+                         "NATIVE_REPLY_MODEL_RESULT","NATIVE_REPLY_REVIEW","NATIVE_REPLY_COPY","NATIVE_REPLY_RETAINED_EDIT",
+                         "NATIVE_REPLY_ANDROID_CHOOSER","NATIVE_REPLY_INSTALLED"},
+                        fail_codes=("TASK_REPLY_ARGUMENTS","TASK_REPLY_MANIFEST","TASK_REPLY_SOURCE","TASK_REPLY_DRAFT",
+                                    "TASK_REPLY_MODEL","TASK_REPLY_SCHEDULE_DIALOG","TASK_REPLY_SCHEDULE_SOURCE","TASK_REPLY_JOB",
+                                    "TASK_REPLY_RESULT_SOURCE","TASK_REPLY_REVIEW_REQUIRED","TASK_REPLY_EXTERNAL",
+                                    "TASK_REPLY_NO_PREAPPROVAL_SHARE","TASK_REPLY_REVIEW_DIALOG","TASK_REPLY_ACCEPTED",
+                                    "TASK_REPLY_IMMUTABLE","TASK_REPLY_SHARE_CONTROL","TASK_REPLY_EDITOR","TASK_REPLY_EDITOR_PREFILL",
+                                    "TASK_REPLY_EDITOR_MANUAL","TASK_REPLY_EDITED","TASK_REPLY_COPY_DIALOG","TASK_REPLY_CLIPBOARD",
+                                    "TASK_REPLY_CLIPBOARD_SENSITIVE","TASK_REPLY_EDITOR_REOPEN",
+                                    "TASK_REPLY_SHARE_DIALOG","TASK_REPLY_CHOOSER_TEXT","TASK_REPLY_CHOOSER_PACKAGE",
+                                    "TASK_REPLY_CHOOSER_CANCEL","TASK_REPLY_CHOOSER_RETURN","TASK_REPLY_CLEANUP",
+                                    "TASK_PRODUCT_REPLY_READY","TASK_PRODUCT_REPLY_INBOX","TASK_PRODUCT_REPLY_SOURCE",
+                                    "TASK_PRODUCT_REPLY_DRAFT","TASK_PRODUCT_REPLY_JOB","TASK_PRODUCT_REPLY_RESULT",
+                                    "TASK_PRODUCT_REPLY_ACCEPTED","TASK_PRODUCT_REPLY_COPIED"),
+                        alternatives={"NATIVE_REPLY_EDITOR_MODEL_DRAFT","NATIVE_REPLY_EDITOR_MANUAL_DRAFT"})
                 finally:
                     for args in (("cmd","connectivity","airplane-mode","disable"),
                                  ("svc","wifi","enable"),("svc","data","enable")):
@@ -499,7 +520,7 @@ def main():
                                 "TASK_PUBLIC_WATCH_EXECUTION_MOBILE_WATCH_NETWORK_UNAVAILABLE","TASK_PUBLIC_WATCH_UNCHANGED",
                                 "TASK_PUBLIC_WATCH_NO_COPY","TASK_PUBLIC_WATCH_NO_MODEL","TASK_PUBLIC_WATCH_CANCEL",
                                 "TASK_PUBLIC_WATCH_READBACK","TASK_PUBLIC_WATCH_CLEANUP"))
-                check(watch_ok and comparison_ok and public_watch_ok,"M31_NATIVE_SOURCE_ROUTES")
+                check(watch_ok and comparison_ok and public_watch_ok and reply_ok,"M32_NATIVE_SCENARIOS")
             status("PHYSICAL_ARM64","NOT_RUN")
             return 0
         except StageFailure as e:

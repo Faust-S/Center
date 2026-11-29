@@ -1,4 +1,4 @@
-name: IWXA mobile M31.5.1 independent native source qualification
+name: IWXA mobile M32.1.6 installed message reply
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     env:
-      PRIVATE_PIN: 'baf1fdddce93b5c447857d8172cf49b921b0db89'
-      PRIVATE_TREE: '85f7af82751f8787a28b1dc189e741adf95bdc49'
+      PRIVATE_PIN: '8e4e31c458b97dbc097b3526ca53366c98919e0d'
+      PRIVATE_TREE: '9d93cbc5d110bcb47de41aee9c3c7b21774e6105'
       T3_PIN: 'ff27d248d224d04d8d06142842bad9087d9ab277'
       T3_TREE: '02ce7263c3122d5f9fa1580ff9948996a4e4c9eb'
     steps:
