@@ -1,13 +1,13 @@
 import React,{useEffect,useRef,useState} from 'react';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
 type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean;
- recoveryTaskId:string;onRememberTaskId:(id:string)=>void};
-export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId,onRememberTaskId}:Props){
+ recoveryTaskId:string;initialNewTask?:boolean;onRememberTaskId:(id:string)=>void};
+export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId,initialNewTask=false,onRememberTaskId}:Props){
  const [targets,setTargets]=useState<any>(null),[recipient,setRecipient]=useState('');
- const [task,setTask]=useState(''),[taskId,setTaskId]=useState(recoveryTaskId);
+ const [task,setTask]=useState(''),[taskId,setTaskId]=useState(()=>recoveryTaskId||(initialNewTask?'task:'+crypto.randomUUID():''));
  const [receipt,setReceipt]=useState<any>(null),[notice,setNotice]=useState('');
  const [attempted,setAttempted]=useState(!!recoveryTaskId);
- const [mode,setMode]=useState<'LIST'|'NEW'|'READ'>(recoveryTaskId?'READ':view.taskInventoryAvailable?'LIST':'NEW');
+ const [mode,setMode]=useState<'LIST'|'NEW'|'READ'>(recoveryTaskId?'READ':initialNewTask?'NEW':view.taskInventoryAvailable?'LIST':'READ');
  const [inventory,setInventory]=useState<any>(null);
  const active=useRef(true),started=useRef(false);
  const h=view.holder;

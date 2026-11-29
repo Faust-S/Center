@@ -1,8 +1,8 @@
 import React,{useEffect,useRef,useState} from 'react';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
-type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean;onConnectApplication:()=>void};
+type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean;onConnectApplication:()=>void;initialResultHash?:string};
 const labels:Record<string,string>={PENDING:'Ожидает решения',ACCEPTED:'Принят',REJECTED:'Отклонён',HOLD:'Требует уточнения'};
-export default function ManagementResultPanel({view,invoke,run,busy,onConnectApplication}:Props){
+export default function ManagementResultPanel({view,invoke,run,busy,onConnectApplication,initialResultHash=''}:Props){
  const [inbox,setInbox]=useState<any>(null),[selected,setSelected]=useState<any>(null);
  const [notice,setNotice]=useState(''),[reason,setReason]=useState(''),[rejecting,setRejecting]=useState(false);
  const [attempted,setAttempted]=useState(false);
@@ -70,7 +70,10 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
  });
  const refresh=(offset=0)=>void run(async()=>{setInbox(null);await loadInbox(offset);});
  useEffect(()=>{
-   if(view.resultAvailable===true&&!busy&&!started.current){started.current=true;refresh();}
+   if(view.resultAvailable===true&&!busy&&!started.current){
+     started.current=true;
+     if(/^[a-f0-9]{64}$/.test(initialResultHash))read(initialResultHash);else refresh();
+   }
  },[view.resultAvailable,busy]);
  const decide=(decision:'ACCEPT'|'REJECT')=>void run(async()=>{
    const reviewed=selected;
@@ -147,7 +150,7 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
    const result=await command('d3ManagementResultRecover',selection);
    if(active.current&&result.status!=='CANCELLED'){setApplyAttempted(true);showApplication(result);}
  });
- const back=()=>{setSelected(null);setAttempted(false);setApplication(null);setApplyAttempted(false);setNotice('');setReason('');setRejecting(false);};
+ const back=()=>{setSelected(null);setAttempted(false);setApplication(null);setApplyAttempted(false);setNotice('');setReason('');setRejecting(false);if(!inbox)refresh();};
  return <section className="v8-dashboard" data-testid="management-result-panel">
    <div className="v8-dashboard-heading"><div><div className="v8-eyebrow">УПРАВЛЕНЧЕСКИЕ РЕШЕНИЯ</div>
      <h1>Результаты</h1><p>{h.organizationName} · {h.personName}</p></div>

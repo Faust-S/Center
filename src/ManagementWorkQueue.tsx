@@ -1,7 +1,9 @@
 import React,{useEffect,useRef,useState} from 'react';
+import {readManagementOverview} from './management-overview.mjs';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
 type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean;
- onOpenWorkspace:()=>void;onRefreshAccess:()=>void};
+ onOpenWorkspace:()=>void;onRefreshAccess:()=>void;onOpenTasks:()=>void;
+ onOpenResults:()=>void;onOpenResult:(packageSha256:string)=>void};
 type Filter='ALL'|'REVISION_REVIEW'|'TASK_MISSING'|'RESULT_PRESENT'|'TASK_PRESENT';
 type Query={filter:Filter;executorId:string|null;offset:number;executorOffset:number;
  taskId:string|null;recordOffset:number;expectedSourceDigest:string|null};
@@ -18,19 +20,30 @@ const issues:Record<string,string>={
 };
 const kindLabels:Record<string,string>={TASK:'Поручение',RESULT:'Результат',DRAFT:'Черновик',DOCUMENT:'Документ',HISTORY:'История'};
 const cleanQuery=(q:Query)=>Object.fromEntries(Object.entries(q).filter(([,v])=>v!==null));
-export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspace,onRefreshAccess}:Props){
+export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspace,onRefreshAccess,
+ onOpenTasks,onOpenResults,onOpenResult}:Props){
  const [data,setData]=useState<any>(null);
  const [query,setQuery]=useState<Query>(fresh);
  const [reading,setReading]=useState(false);
- const active=useRef(true),started=useRef(false);
+ const [overview,setOverview]=useState<any>(null);
+ const active=useRef(true),started=useRef({overview:false,queue:false});
+ const overviewAvailable=(view.taskAvailable===true&&view.taskInventoryAvailable===true)||view.resultAvailable===true;
  const h=view.holder;
  useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
- const load=(next:Query)=>{
+ const load=(next:Query,refreshOverview=false,readQueue=true)=>{
    if(busy||reading)return;
    void run(async()=>{
      if(!active.current)return;
-     setReading(true);setData(null);setQuery(next);
+     setReading(true);
+     if(readQueue){setData(null);setQuery(next);}
      try{
+       if(refreshOverview){
+         setOverview(null);
+         const observed=await readManagementOverview({view,invoke,isCurrent:()=>active.current});
+         if(!active.current||observed===null)return;
+         setOverview(observed);
+       }
+       if(!readQueue||!active.current)return;
        const result=await invoke('center_management_holder_queue',{
          binding:{organizationId:h.organizationId,workspaceId:h.workspaceId,actorId:h.personId,
            contextId:h.contextId,contextEpoch:h.contextEpoch},query:cleanQuery(next)});
@@ -48,15 +61,23 @@ export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspac
      }finally{if(active.current)setReading(false);}
    });
  };
- // Load once after the existing child Workspace has attached. No polling or
- // automatic replay of a failed read. The next filter/page uses the reviewed
- // source digest; a changed source returns SOURCE_CHANGED with no old rows.
+
+ // The two signed catalogues do not need the child Workspace. Use the same
+ // serialized native run as the queue; no polling or repeat of a failed read.
  useEffect(()=>{
-   if(view.queueAvailable===true&&!busy&&!reading&&!started.current){
-     started.current=true;load(fresh);
+   if(busy||reading)return;
+   const readOverview=overviewAvailable&&!started.current.overview;
+   const readQueue=view.queueAvailable===true&&!started.current.queue;
+   if(readOverview||readQueue){
+     if(readOverview)started.current.overview=true;
+     if(readQueue)started.current.queue=true;
+     load(fresh,readOverview,readQueue);
    }
- },[view.queueAvailable,busy,reading]);
- const ready=data?.status==='CURRENT_LOCAL_READBACK';
+ },[overviewAvailable,view.queueAvailable,busy,reading]);
+ const ready=view.queueAvailable===true&&data?.status==='CURRENT_LOCAL_READBACK';
+ const tasks=view.taskAvailable===true&&view.taskInventoryAvailable===true?overview?.tasks:null;
+ const results=view.resultAvailable===true?overview?.results:null;
+ const pageLabel=(p:any)=>p.complete?'Все записи':'Проверены первые '+p.examined+' из '+p.total;
  const next=(patch:Partial<Query>)=>load({...query,expectedSourceDigest:data?.sourceDigest??null,...patch});
  const chooseFilter=(filter:Filter)=>next({filter,offset:0,taskId:null,recordOffset:0});
  const chooseExecutor=(executorId:string|null)=>next({executorId,offset:0,taskId:null,recordOffset:0});
@@ -66,15 +87,36 @@ export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspac
      <div className="v8-eyebrow">УПРАВЛЕНИЕ ДЕЯТЕЛЬНОСТЬЮ</div><h1>Рабочий стол</h1>
      <p>{h.organizationName} · {h.personName}</p>
    </div><div className="v8-dashboard-actions">
-     {view.queueAvailable===true?<button className="primary" type="button" disabled={disabled}
-       onClick={()=>load(fresh)}>Обновить очередь</button>:
-       <button className="primary" type="button" disabled={busy||!view.workspaceAvailable}
-         onClick={onOpenWorkspace}>Подключить рабочую область</button>}
+     {(overviewAvailable||view.queueAvailable===true)&&<button className="primary" type="button" disabled={busy||reading}
+       onClick={()=>load(fresh,overviewAvailable,view.queueAvailable===true)}>Обновить сведения</button>}
+     {view.queueAvailable!==true&&view.workspaceAvailable===true&&<button className="secondary" type="button" disabled={busy||reading}
+       onClick={onOpenWorkspace}>Подключить рабочую область</button>}
    </div></div>
    <div className="v8-dashboard-subline">
      <span>Рабочая область: {h.workspaceId}</span>
      <span>{ready?'Исходные записи прочитаны':reading?'Чтение данных':'Источник не подтверждён'}</span>
    </div>
+   {overviewAvailable&&<section className="card padded" data-testid="management-original-overview">
+     <div className="section-head"><h2>Поручения и решения</h2></div>
+     {view.taskAvailable===true&&view.taskInventoryAvailable===true&&<div className="simple-row">
+       <div><strong>Каталог моих поручений: {tasks?.state==='READ'?tasks.total:'—'}</strong>
+         <small>{tasks?.state==='READ'?pageLabel(tasks)+': подписано '+tasks.verified+', уточнить '+tasks.hold:
+           tasks?.state==='SOURCE_CHANGED'?'Каталог изменился. Обновите сведения.':'Каталог ещё не прочитан.'}</small></div>
+       <button type="button" className="secondary" disabled={busy||reading} onClick={onOpenTasks}>Поручения</button>
+     </div>}
+     {view.resultAvailable===true&&<div className="simple-row">
+       <div><strong>Полученные пакеты результатов: {results?.state==='READ'?results.total:'—'}</strong>
+         <small>{results?.state==='READ'?pageLabel(results)+': ожидают решения '+results.counts.PENDING+
+           ', принято '+results.counts.ACCEPTED+', отклонено '+results.counts.REJECTED+
+           ', уточнить '+results.counts.HOLD:'Журнал ещё не прочитан.'}</small></div>
+       <button type="button" className="secondary" disabled={busy||reading} onClick={onOpenResults}>Результаты</button>
+     </div>}
+     {results?.state==='READ'&&results.firstPending&&<div className="actions">
+       <button type="button" className="primary" disabled={busy||reading}
+         onClick={()=>onOpenResult(results.firstPending)}>Открыть результат на проверку</button>
+     </div>}
+     <p className="muted">Каталоги читаются отдельно от Workspace. Передача поручения, получение решения исполнителем и применение результата здесь не подтверждаются.</p>
+   </section>}
    {view.queueSupported!==true&&<section className="card padded"><p>Установленный оригинальный T3 пока не предоставляет рабочую очередь. Доступ к прежней Workspace сохранён.</p></section>}
    {view.queueSupported===true&&!view.queueAvailable&&!ready&&!reading&&<section className="card padded">
      <h2>Подключите данные организации</h2>
@@ -82,7 +124,7 @@ export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspac
      <button type="button" className="secondary" disabled={busy} onClick={onRefreshAccess}>Проверить подключение</button>
    </section>}
    {reading&&<p className="notice" role="status">Читаем исходные поручения, результаты и их события. Повторный запрос не нужен.</p>}
-   {data&&!ready&&<section className="card padded" role="status">
+   {view.queueAvailable===true&&data&&!ready&&<section className="card padded" role="status">
      <h2>Требуется обновление</h2><p>{issues[data.status]}</p>
      <button type="button" className="secondary" disabled={disabled} onClick={()=>load(fresh)}>Прочитать заново</button>
    </section>}

@@ -17,7 +17,9 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
    initial?.status==='HOLDER_RECONNECT_REQUIRED'?'Сеанс завершён. Откройте своё корпоративное подключение снова.':'');
  const [shown,setShown]=useState(initial?.workspaceVisible===true);
  const [section,setSection]=useState<'work'|'access'|'tasks'|'results'>('work');
- const [recoveryTaskId,setRecoveryTaskId]=useState('');
+ const [recoveryByScope,setRecoveryByScope]=useState<Record<string,string>>({});
+ const [initialNewTask,setInitialNewTask]=useState(false);
+ const [initialResultHash,setInitialResultHash]=useState('');
  const [connectionGeneration,setConnectionGeneration]=useState(0);
  const locked=useRef(false),live=useRef(true);
  useEffect(()=>{
@@ -52,7 +54,7 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
  const connect=async(receiveInvitation:boolean)=>{
    const value=await invoke('center_management_holder_open',{receiveInvitation});
    if(value?.status==='CANCELLED')return;
-   accept(value);setConnectionGeneration(n=>n+1);setSection('work');
+   accept(value);setConnectionGeneration(n=>n+1);setInitialNewTask(false);setInitialResultHash('');setSection('work');
  };
  const read=async()=>{
    const value=await invoke('center_management_holder_state');
@@ -70,6 +72,12 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
    }
  });
  const h=view?.holder;
+ const scope=h?JSON.stringify([h.organizationId,h.workspaceId,h.personId]):'';
+ const recoveryTaskId=recoveryByScope[scope]??'';
+ const rememberTaskId=(id:string)=>setRecoveryByScope(previous=>({...previous,[scope]:id}));
+ const sectionKey=h?JSON.stringify([scope,h.contextId,h.contextEpoch,connectionGeneration]):'';
+ const openTasks=(newTask=false)=>{setInitialNewTask(newTask);setSection('tasks');};
+ const openResults=(hash='')=>{setInitialResultHash(hash);setSection('results');};
  return <div className="app v8-app">
    <header className="v8-titlebar" aria-label="IWXA Admin Center">
      <img className="v8-logo" src={brandMark} alt="IWXA Admin Center"/>
@@ -89,12 +97,12 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
        {view?.taskAvailable===true&&<button type="button" className={!shown&&section==='tasks'?'active':''} aria-label="Поручения"
          disabled={busy} onClick={()=>void run(async()=>{
            if(shown){await invoke('center_corporate_hide_signed_workspace');setShown(false);}
-           setSection('tasks');await read();
+           openTasks();await read();
          })}><span aria-hidden="true">☷</span><span className="v8-rail-label">Поручения</span></button>}
        {view?.resultAvailable===true&&<button type="button" className={!shown&&section==='results'?'active':''} aria-label="Результаты"
          disabled={busy} onClick={()=>void run(async()=>{
            if(shown){await invoke('center_corporate_hide_signed_workspace');setShown(false);}
-           setSection('results');await read();
+           openResults();await read();
          })}><span aria-hidden="true">✓</span><span className="v8-rail-label">Результаты</span></button>}
        <button type="button" className={!shown&&section==='access'?'active':''} aria-label="Мой доступ"
          disabled={busy} onClick={()=>void run(async()=>{
@@ -137,18 +145,20 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
        </div>
      </section>:<>
        {!shown&&section==='work'&&(view.taskAvailable===true||view.resultAvailable===true)&&<div className="actions">
-         {view.taskAvailable===true&&<button className="primary" type="button" disabled={busy} onClick={()=>setSection('tasks')}>Новое поручение</button>}
-         {view.resultAvailable===true&&<button className="secondary" type="button" disabled={busy} onClick={()=>setSection('results')}>Результаты на приёмку</button>}
+         {view.taskAvailable===true&&<button className="primary" type="button" disabled={busy} onClick={()=>openTasks(true)}>{recoveryTaskId?'Открыть поручение':'Новое поручение'}</button>}
+         {view.resultAvailable===true&&<button className="secondary" type="button" disabled={busy} onClick={()=>openResults()}>Результаты на приёмку</button>}
        </div>}
-       {!shown&&section==='results'&&<ManagementResultPanel key={h.organizationId+'|'+h.workspaceId+'|'+h.personId+'|'+connectionGeneration}
-         view={view} invoke={invoke} run={run} busy={busy} onConnectApplication={connectApplication}/>}
-       {!shown&&section==='tasks'&&<ManagementTaskPanel key={h.organizationId+'|'+h.workspaceId+'|'+h.personId+'|'+connectionGeneration}
+       {!shown&&section==='results'&&<ManagementResultPanel key={sectionKey}
+         view={view} invoke={invoke} run={run} busy={busy} initialResultHash={initialResultHash}
+         onConnectApplication={connectApplication}/>}
+       {!shown&&section==='tasks'&&<ManagementTaskPanel key={sectionKey}
          view={view} invoke={invoke} run={run} busy={busy} recoveryTaskId={recoveryTaskId}
-         onRememberTaskId={setRecoveryTaskId}/>}
-       {!shown&&section==='work'&&<ManagementWorkQueue key={h.organizationId+'|'+h.workspaceId+'|'+h.personId+'|'+connectionGeneration}
+         initialNewTask={initialNewTask} onRememberTaskId={rememberTaskId}/>}
+       {!shown&&section==='work'&&<ManagementWorkQueue key={sectionKey}
          view={view} invoke={invoke} run={run} busy={busy}
          onOpenWorkspace={()=>void run(async()=>{await invoke('center_management_holder_workspace');setShown(true);})}
-         onRefreshAccess={()=>void run(read)}/>}
+         onRefreshAccess={()=>void run(read)} onOpenTasks={()=>openTasks()} onOpenResults={()=>openResults()}
+         onOpenResult={openResults}/>}
        {!shown&&section==='access'&&<>
        <section className="card padded" data-testid="management-holder-profile">
          <div className="section-head"><h2>{h.personName}</h2><span className="status neutral">Собственное подключение</span></div>
