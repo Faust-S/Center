@@ -1,4 +1,4 @@
-name: IWXA mobile M28.2 shared knowledge and original harness host qualification
+name: IWXA mobile M29.1 factual daily work review host qualification
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
-      PRIVATE_PIN: 'f536a9c8edf666d4b9e7c1f24d884eee4ca8aa3d'
-      PRIVATE_TREE: 'ef9315fa34cb6fc65fd3a885d06f6012be8e15c0'
+      PRIVATE_PIN: '1b24c1bba1beea7fcd6999cbbc7c2a921c9f65f3'
+      PRIVATE_TREE: '153f0ba6e264595247e5d008ba6c0663909b4daa'
       T3_PIN: 'ff27d248d224d04d8d06142842bad9087d9ab277'
       T3_TREE: '02ce7263c3122d5f9fa1580ff9948996a4e4c9eb'
     steps:

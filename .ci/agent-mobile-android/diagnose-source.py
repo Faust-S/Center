@@ -37,7 +37,7 @@ def main():
             status("SOURCE_IDENTITY","FAIL");return 1
         status("SOURCE_IDENTITY","PASS")
         p=run(["node","--check","mobile/product/main.mjs"],timeout=60)
-        status("M28_HOST_PRODUCT_SYNTAX","PASS" if p.returncode==0 else "FAIL")
+        status("M29_HOST_PRODUCT_SYNTAX","PASS" if p.returncode==0 else "FAIL")
         if p.returncode:return 1
         suites=(
             ("conversation-context",7),("active-conversation-checkpoint",9),
@@ -46,6 +46,8 @@ def main():
             ("model-independent-conversation",10),("shared-context-selection",8),
             ("shared-conversation-ma09",3),
             ("remote-meta-harness",24),("work-selected-sources",9),
+            ("original-work-history",11),("original-plan",18),("original-plan-proposals",15),
+            ("daily-work-review",10),
         )
         totals=dict(tests=0,pass_=0,fail=0,skipped=0,cancelled=0,todo=0)
         failures=0
@@ -57,7 +59,7 @@ def main():
                 values=re.findall(r"(?m)^# "+key+r" ([0-9]+)\s*$",out)
                 if len(values)==1:counts[key]=int(values[0])
             ok=(p.returncode==0 and counts==dict(tests=expected,**{"pass":expected,"fail":0,"skipped":0,"cancelled":0,"todo":0}))
-            label="M28_HOST_"+suite.upper().replace("-","_")
+            label="M29_HOST_"+suite.upper().replace("-","_")
             status(label,"PASS" if ok else "FAIL")
             if "tests" in counts:status(label+"_TESTS",counts["tests"])
             if not ok:
@@ -67,11 +69,24 @@ def main():
                     status(label+"_FAIL_INDEX",int(n))
             for key,value in counts.items():
                 totals["pass_" if key=="pass" else key]+=value
-        for key,value in totals.items():status("M28_HOST_TOTAL_"+key.rstrip("_").upper(),value)
-        ok=failures==0 and totals==dict(tests=151,pass_=151,fail=0,skipped=0,cancelled=0,todo=0)
-        status("M28_HOST","PASS" if ok else "FAIL")
-        status("M28_NATIVE_ANDROID","NOT_RUN")
-        status("M28_LIVE_CLOUD_GENERATION","NOT_RUN")
+        for key,value in totals.items():status("M29_HOST_TOTAL_"+key.rstrip("_").upper(),value)
+        ok=failures==0 and totals==dict(tests=205,pass_=205,fail=0,skipped=0,cancelled=0,todo=0)
+        # Re-run the identical date-boundary suite in two actual IANA zones.
+        for label,zone in (("EUROPE_LONDON","Europe/London"),("ASIA_KOLKATA","Asia/Kolkata")):
+            tz_env={**env,"TZ":zone}
+            p=run(["node","--test","--test-reporter=tap","mobile/qualification/daily-work-review.test.mjs"],custom=tz_env,timeout=180)
+            out=p.stdout.decode("utf-8","replace")
+            counts={}
+            for key in ("tests","pass","fail","skipped","cancelled","todo"):
+                values=re.findall(r"(?m)^# "+key+r" ([0-9]+)\s*$",out)
+                if len(values)==1:counts[key]=int(values[0])
+            zone_ok=p.returncode==0 and counts==dict(tests=10,**{"pass":10,"fail":0,"skipped":0,"cancelled":0,"todo":0})
+            status("M29_DAY_TZ_"+label,"PASS" if zone_ok else "FAIL")
+            if "tests" in counts:status("M29_DAY_TZ_"+label+"_TESTS",counts["tests"])
+            ok=ok and zone_ok
+        status("M29_HOST","PASS" if ok else "FAIL")
+        status("M29_NATIVE_ANDROID","NOT_RUN")
+        status("M29_LIVE_CLOUD_GENERATION","NOT_RUN")
         return 0 if ok else 1
 if __name__=="__main__":
     try:code=main()

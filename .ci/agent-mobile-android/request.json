@@ -1,9 +1,9 @@
 {
-  "candidate": "f536a9c8edf666d4b9e7c1f24d884eee4ca8aa3d",
-  "tree": "ef9315fa34cb6fc65fd3a885d06f6012be8e15c0",
+  "candidate": "1b24c1bba1beea7fcd6999cbbc7c2a921c9f65f3",
+  "tree": "153f0ba6e264595247e5d008ba6c0663909b4daa",
   "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
   "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
-  "scope": "M28_2_ORIGINAL_HARNESS_AND_SELECTED_WORK_SOURCES_HOST",
-  "reason": "VERIFY_151_EXISTING_ADAPTER_AND_SOURCE_DRAFT_CASES_WITHOUT_ANDROID_BUILD",
+  "scope": "M29_1_FACTUAL_DAY_REVIEW_HOST",
+  "reason": "QUALIFY_205_ORIGINAL_ADAPTER_CASES_AND_DAY_BOUNDARIES_IN_TWO_TIMEZONES",
   "physical": "NOT_RUN"
 }
