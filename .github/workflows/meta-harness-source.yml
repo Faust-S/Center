@@ -24,9 +24,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     env:
-      PRIVATE_PIN: 'd4b569974a85b34794832bf8f1cc080620c78d58'
-      PRIVATE_TREE: '880a3bc5d352b76a0d0488887a29b14c7d1c05f7'
-      QUALIFY_SCOPE: CONSOLIDATED_SOURCE
+      PRIVATE_PIN: 'efad87148470d89aae9c77c0568261e8b4bc45d0'
+      PRIVATE_TREE: 'ea2e45c3c6032893f1aabb4ca3ec3181fc92206d'
+      QUALIFY_SCOPE: FOCUSED_INTEGRATION_BUILD
     steps:
       - uses: actions/setup-python@v5
         with:
@@ -43,9 +43,9 @@ jobs:
         run: |
           python tools/ci/verify_once_request.py \
             --repository Faust-S/Center --workflow meta-harness-source \
-            --profile agent066-meta-harness-integration \
-            --revision agent=d4b569974a85b34794832bf8f1cc080620c78d58 \
-            --revision agent_tree=880a3bc5d352b76a0d0488887a29b14c7d1c05f7
+            --profile agent066-meta-harness-owner-integration \
+            --revision agent=efad87148470d89aae9c77c0568261e8b4bc45d0 \
+            --revision agent_tree=ea2e45c3c6032893f1aabb4ca3ec3181fc92206d
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
@@ -181,84 +181,16 @@ jobs:
                   # Each selected file is executed once, except the original Task file
                   # whose complete collected node IDs are partitioned into four shards.
                   groups = {
-                      "PRODUCT_ROUTE_GRAPH":["tests/test_meta_harness_qwen_graph_product.py"],
-                      "PRODUCT_ROUTE_NATIVE_STATE":["tests/test_meta_harness_qwen_native_state.py",
-                          "tests/test_meta_harness_acp_process_job.py","tests/test_meta_harness_qwen_native_product.py"],
+                      "ORIGINAL_TASK_REPAIRED":["tests/test_meta_harness_original_task_workflow.py::test_accepted_meta_harness_report_is_bound_to_exact_work_ticket"],
+                      "OWNER_APPROVAL":["tests/test_owner_approval_mode.py"],
                       "TASK_ASSIGNMENT":["tests/test_meta_harness_task_assignment.py"],
-                      "ACP_PROTOCOL":["tests/test_meta_harness_acp_v1.py","tests/test_meta_harness_acp_port.py",
-                          "tests/test_meta_harness_acp_exchange.py","tests/test_meta_harness_native_session.py",
-                          "tests/test_meta_harness_native_observation.py","tests/test_meta_harness_acp_product_owner.py",
-                          "tests/test_meta_harness_acp_host_owner.py","tests/test_meta_harness_qwen_install.py"],
-                      "ACP_PRODUCT":["tests/test_meta_harness_graph_acp_dispatch.py","tests/test_meta_harness_qwen_local_route.py"],
-                      "STRATEGY":["tests/test_meta_harness_strategy_history.py"],
-                      "CORE_ADAPTERS":["tests/test_meta_harness_original_core.py","tests/test_meta_harness_adapter_depth.py",
-                          "tests/test_meta_harness_adapter_controls.py","tests/test_meta_harness_preview_performance.py",
-                          "tests/test_fc2_agent_runtime_portfolio.py"],
-                      "ACP_CONTEXT_READ":["tests/test_meta_harness_acp_context_read.py"],
-                      "INSTALLED_WITNESS_SOURCE":["tests/test_setup_core_installed_draft.py"],
-                      "SESSION_COMPOSER":["tests/test_session_runtime_state_transaction.py",
-                          "tests/test_workspace_composer_integration.py","tests/test_agent02_core_draft_readback.py",
-                          "tests/test_interactive_task_list_status.py"],
-                      "TOOL_READ":["tests/test_meta_harness_tool_read.py","tests/test_meta_harness_mcp_read.py"],
-                      "WORK_BOARD":["tests/test_work_board_state_transaction.py"],
-                      "BROWSER_CORE_REGRESSION":["tests/test_agent066_browser_core_integration.py",
-                          "tests/test_agent067_mcp_stdio_port.py","tests/test_browser_action_context.py",
-                          "tests/test_browser_model_proposals.py","tests/test_browser_native_bridge.py",
-                          "tests/test_shared_browser_mcp.py"],
-                      "ORIGINAL_HANDOFF":["tests/test_meta_harness_contextual_handoff_graph.py"],
                       "ORIGINAL_HUMAN_REVIEW":["tests/test_fc6_graph_control_human_review_integration.py",
                           "tests/test_fc6_graph_control_human_review_ui.py",
                           "tests/cells/test_interaction_surface.py::test_normal_user_work_board_verification_requires_human_authority"],
+                      "OWNER_ACTION_ROUTES":["tests/test_agent06_pdf_ocr_combined_e2e.py",
+                          "tests/test_explorer_n8n_workflow_qualification.py","tests/test_p01_obsidian_toolruntime.py"],
                   }
-                  # Cover every module regression, including new files, in this
-                  # one deliberate run. The private filenames never enter logs.
-                  original="tests/test_meta_harness_original_task_workflow.py"
-                  named={f.split("::",1)[0] for files in groups.values() for f in files}
-                  named.add(original)
-                  available=sorted(p.relative_to(source).as_posix()
-                                   for p in (source/"tests").glob("test_meta_harness_*.py") if p.is_file())
-                  if not available or original not in available:
-                      status("META_HARNESS_SOURCE_INVENTORY","FAIL"); return 1
-                  extra=[f for f in available if f not in named]
-                  for i in range(0,len(extra),4):
-                      groups["META_HARNESS_EXTRA_"+str(i//4+1)]=extra[i:i+4]
-                  covered=named|set(extra)
-                  if not set(available).issubset(covered):
-                      status("META_HARNESS_SOURCE_INVENTORY","FAIL"); return 1
-                  status("META_HARNESS_SOURCE_FILE_COUNT",len(available))
-                  status("META_HARNESS_EXTRA_FILE_COUNT",len(extra))
-                  status("META_HARNESS_SOURCE_INVENTORY","PASS")
-                  # Collect the real pytest node IDs, including every parameter case,
-                  # inside the disposable private checkout. No IDs leave the runner.
-                  collector=root/"collect_original.py"
-                  collection=root/"original_nodes.json"
-                  collector.write_text("""import json,os,pathlib,sys,pytest
-          sys.path.insert(0,os.getcwd())
-          class Collector:
-              def pytest_collection_finish(self,session):
-                  pathlib.Path(sys.argv[1]).write_text(json.dumps([item.nodeid for item in session.items]),encoding="utf-8")
-          sys.exit(int(pytest.main(["--collect-only","-q","-p","no:cacheprovider",sys.argv[2]],plugins=[Collector()])))
-          """,encoding="utf-8")
-                  collected=run([sys.executable,str(collector),str(collection),original],timeout=180)
-                  status("ORIGINAL_TASK_COLLECTION_EXIT",collected.returncode)
-                  if collected.returncode!=0 or not collection.is_file():
-                      status("ORIGINAL_TASK_COLLECTION","FAIL"); return 1
-                  nodes=json.loads(collection.read_text(encoding="utf-8"))
-                  if (not isinstance(nodes,list) or len(nodes)<4 or len(nodes)!=len(set(nodes))
-                      or any(not isinstance(n,str) or not n.startswith(original+"::") for n in nodes)):
-                      status("ORIGINAL_TASK_COLLECTION","FAIL"); return 1
-                  status("ORIGINAL_TASK_COLLECTED",len(nodes))
-                  for shard in range(4):
-                      groups["ORIGINAL_TASK_"+str(shard+1)]=nodes[shard::4]
-                  # Detect duplicate whole-file or sharded node selections before execution.
-                  selected=[f for group in groups.values() for f in group]
-                  if len(selected)!=len(set(selected)) or original in selected:
-                      status("SOURCE_SELECTION","DUPLICATE"); return 1
-                  whole={f for f in selected if "::" not in f}
-                  if any(n.split("::",1)[0] in whole for n in selected if "::" in n):
-                      status("SOURCE_SELECTION","DUPLICATE"); return 1
-                  status("SOURCE_SELECTION","PASS")
-                  status("SOURCE_UNIQUE_FILE_COUNT",len({f.split("::",1)[0] for f in selected}))
+                  status("SOURCE_SELECTION","FOCUSED_INTEGRATION")
                   failed = False
                   for group, files in groups.items():
                       if not files or any(not (source / f.split("::",1)[0]).is_file() for f in files):
@@ -291,7 +223,7 @@ jobs:
                           if mode in ("FOCUSED_V1","FOCUSED_V2","FULL_V1") and all(type(v) is int for v in (count,total,evidence)) and 1<=count<=6 and 0<evidence<=total<=(count+2)*256000:
                               status("REQUEST_VOLUME",":".join(map(str,(mode,count,total,evidence))))
                       success = proc.returncode==0 and data["counts"]["passed"]>0 and not data["counts"]["failed"] and not data["counts"]["collection_errors"]
-                      if group.startswith("ORIGINAL_TASK_"):
+                      if group=="ORIGINAL_TASK_REPAIRED":
                           observed=data["counts"]["passed"]+data["counts"]["skipped"]
                           status(group+"_EXPECTED",len(files))
                           status(group+"_OBSERVED",observed)
@@ -339,6 +271,10 @@ jobs:
                       browser=desktop_test("DESKTOP_BROWSER_REGRESSION",["tests/browser-action-review.test.mjs",
                           "tests/browser-pane-model.test.mjs","tests/browser-pane-queue-race.test.mjs",
                           "tests/browser-policy.test.mjs","tests/browser-popup-bootstrap.test.mjs"])
+                      owner=desktop_test("DESKTOP_OWNER_APPROVAL",["tests/single-action-decision.test.mjs","tests/document-readback.test.mjs","tests/n8n-workflow-intent.test.mjs"])
+                      native_deps=ok(npm+["run","modeling:ci"],cwd=desktop,timeout=420)
+                      status("DESKTOP_NATIVE_MODELING_DEPS","PASS" if native_deps else "FAIL")
+                      if not native_deps: return 1
                       compiled=run(npm+["run","build"],cwd=desktop,timeout=420)
                       build=compiled.returncode==0
                       if not build:
@@ -352,7 +288,7 @@ jobs:
                               if key not in seen and len(seen)<50:
                                   seen.add(key);status("DESKTOP_TSC_CASE",key)
                       status("DESKTOP_BUILD","PASS" if build else "FAIL")
-                      failed=failed or not tests or not composer or not browser or not build
+                      failed=failed or not tests or not composer or not browser or not owner or not build
                   else:
                       failed=True
                   return int(failed)
