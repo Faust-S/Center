@@ -1,4 +1,4 @@
-name: IWXA mobile M30.4 original host and installed Android qualification
+name: IWXA mobile M30.4 exact host failure localization
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -13,7 +13,7 @@ jobs:
   qualify:
     if: ${{ github.event.created == false && github.event.deleted == false && github.event.forced == false }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 110
+    timeout-minutes: 20
     env:
       PRIVATE_PIN: '5a49157e8753408f1c7e910b52d4a281836069e0'
       PRIVATE_TREE: '4ba3982852d0ee786237c20b3fde660269f97151'
@@ -27,38 +27,10 @@ jobs:
           persist-credentials: false
       - name: Admit exact one-shot private source candidate
         run: python3 .ci/agent-mobile-android/admit-once.py
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22.16.0'
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-      - uses: actions/download-artifact@v4
-        with:
-          name: rpds-py-2026.5.1-android-arm64_v8a
-          github-token: ${{ github.token }}
-          run-id: 46125511834
-          path: ${{ runner.temp }}/iwxa-python-wheels/arm64
-      - uses: actions/download-artifact@v4
-        with:
-          name: rpds-py-2026.5.1-android-x86_64
-          github-token: ${{ github.token }}
-          run-id: 46125511834
-          path: ${{ runner.temp }}/iwxa-python-wheels/x86_64
-      - name: Verify public native wheels and obtain exact pure Python wheels
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP/iwxa-python-wheels"
-          printf '%s\n' 'd54f05ee20ca1af882d8324c57ad3175b94df13ca9108c028b0ee3706b70cbb0  arm64/rpds_py-2026.5.1-cp313-cp313-android_24_arm64_v8a.whl' '0a4a4b2d306773a2343acb0c3954b22291f7f88fb25ab08385c9ac5b6b6760ac  x86_64/rpds_py-2026.5.1-cp313-cp313-android_24_x86_64.whl' | sha256sum -c -
-          python -m pip download --no-deps --only-binary=:all: --dest pure 'attrs==26.1.0' 'jsonschema==4.26.0' 'jsonschema-specifications==2025.9.1' 'pypdf==6.21.4' 'referencing==0.37.0'
-          command -v kotlinc
-          command -v cmake
-          echo PUBLIC_WHEELHOUSE=PASS
-      - name: Qualify exact original Core then installed Android and native sequence
+      - name: Diagnose original host failures by catalog ordinal
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
         run: python3 .ci/agent-mobile-android/qualify-original-python.py

@@ -103,7 +103,14 @@ def main():
                   "-r","requirements.txt","pytest==9.0.2"],timeout=300)
             host=run([sys.executable,"mobile/qualification/qualify-original-work-graph.py",
                       "--source",str(source),"--revision",pin,"--tree",tree],timeout=900)
+            # Resolve failure names against the committed catalog inside the
+            # temporary checkout. Only numeric ordinals and counts leave it.
+            import runpy
+            gate=runpy.run_path(str(mobile/"qualification/qualify-original-work-graph.py"))
+            catalog=list(gate["expected_cases"]([mobile/"qualification/python-core-product"/name
+                                                  for name in gate["SUITES"]]))
             observations={}
+            indices=[]
             for line in host.stdout.decode("utf-8","replace").splitlines():
                 match=re.fullmatch(r"M26_HOST_(TESTS|FAILURES|SKIPS)=([0-9]{1,5})",line)
                 if match:
@@ -111,165 +118,19 @@ def main():
                 match=re.fullmatch(r"M26_HOST_(SOURCE_IDENTITY|DEPENDENCIES|ARCHIVE|IMPORTS|CATALOG|INTEGRATION)=(PASS|FAIL)",line)
                 if match:
                     observations[match[1]]=match[2]
+                if line.startswith("M26_HOST_FAIL_TEST="):
+                    name=line.split("=",1)[1]
+                    if name in catalog:indices.append(catalog.index(name)+1)
             for key,value in sorted(observations.items()):
                 status("M30_HOST_"+key,value)
+            status("M30_HOST_CATALOG_SIZE",len(catalog))
+            for index in sorted(set(indices)):
+                status("M30_HOST_FAILED_CASE_INDEX",index)
+            status("M30_HOST_FAILURE_INDEX_COUNT",len(set(indices)))
+            status("ANDROID_BUILD","NOT_RUN")
             check(host.returncode==0 and observations.get("INTEGRATION")=="PASS" and
-                  observations.get("TESTS")==132 and observations.get("FAILURES")==0 and
+                  observations.get("TESTS")==len(catalog) and observations.get("FAILURES")==0 and
                   observations.get("SKIPS")==0,"M30_HOST_INTEGRATION")
-            status("M30_HOST_INTEGRATION","PASS")
-            stage("BACKGROUND_WITNESS_SYNTAX",[sys.executable,"-m","py_compile",
-                  "mobile/qualification/installed-background-work-route.py","mobile/scripts/prepare-original-python-qa.py"],timeout=120)
-            stage("BACKGROUND_DIAGNOSTIC_REGRESSION",[sys.executable,"mobile/qualification/test_background_witness_diagnostics.py"],timeout=60)
-            source_archive=root/"source.zip"
-            raw=stage("ORIGINAL_PYTHON_STAGE",[sys.executable,"mobile/scripts/stage-original-python-core.py",
-                      "--source",str(source),"--revision",pin,"--tree",tree,"--output",str(source_archive)],timeout=180)
-            receipt=json.loads(raw)
-            check(receipt.get("revision")==pin and receipt.get("tree")==tree and
-                  receipt.get("archive_sha256")==hashlib.sha256(source_archive.read_bytes()).hexdigest(),
-                  "ORIGINAL_SOURCE_RECEIPT")
-            status("ORIGINAL_PYTHON_FILES",receipt["files"])
-            py=sys.executable
-            source_receipt=root/"staged-source-receipt.json"
-            source_receipt.write_text(json.dumps(receipt,sort_keys=True),encoding="utf-8")
-            witness=Path(__file__).resolve().with_name("installed-task-route.py")
-            stage("TASK_RECEIPT_REGRESSION",[py,str(witness.with_name("test-task-build-receipt.py"))],timeout=60)
-            stage("NPM_CI",["npm","ci","--no-audit","--no-fund"],mobile)
-            t3pin,t3tree=env["T3_PIN"],env["T3_TREE"]
-            spec=json.loads((mobile/"product/t3-source.json").read_text())
-            check(spec.get("repository")=="Faust-S/knowledge" and spec.get("revision")==t3pin and spec.get("tree")==t3tree,"T3_PIN")
-            shared=root/"t3";shared.mkdir()
-            stage("T3_INIT",["git","init","-q"],shared)
-            stage("T3_FETCH",["git","fetch","--no-tags","--depth","1","https://github.com/Faust-S/knowledge.git",t3pin],shared,240)
-            stage("T3_CHECKOUT",["git","checkout","--detach","-q",t3pin],shared)
-            check(run(["git","rev-parse","HEAD^{tree}"],shared).stdout.decode().strip()==t3tree,"T3_TREE")
-            t3build=root/"t3-build"
-            stage("ORIGINAL_T3_BUILD",[py,"mobile/scripts/prepare-original-t3.py",str(shared),str(t3build)],timeout=1800)
-            env["IWXA_MOBILE_T3_BUILD_ROOT"]=str(t3build);env["IWXA_MOBILE_T3_REQUIRED"]="1"
-            native=json.loads((mobile/"native/llama-source.json").read_text())
-            sdk=tool("sdkmanager");avd=tool("avdmanager")
-            stage("SDK_BUILD_INPUTS",[sdk,"--install","--channel=3","platforms;android-36","build-tools;36.0.0",
-                   "ndk;"+native["ndk"],"cmake;"+native["cmake"]],timeout=1200,stdin=b"y\n"*100)
-            stage("ANDROID_CONFIGURATION",["node","scripts/prepare-android.mjs","--configuration-only"],mobile,180)
-            stage("PYTHON_QA_PREPARE",[sys.executable,"mobile/scripts/prepare-original-python-qa.py",
-                  "--product","--source",str(source),"--revision",pin,"--tree",tree,"--wheelhouse",
-                  str(Path(env["RUNNER_TEMP"])/"iwxa-python-wheels")],timeout=180)
-            app=mobile/"android/app"
-            build_receipt=app/"iwxa-original-python-product-receipt.json"
-            build=json.loads(build_receipt.read_text())
-            check(build.get("archive_sha256")==receipt["archive_sha256"] and build.get("wheel_count")==7 and
-                  build.get("release_variant") is True and build.get("scope")=="MEMORY_AUTOMATION_PRODUCT_PORT","PYTHON_PRODUCT_BUILD_RECEIPT")
-            stage("TASK_RECEIPT_PREFLIGHT",[py,str(witness),"--adb",str(sdkroot/"platform-tools/adb"),
-                   "--receipt",str(build_receipt),"--source-receipt",str(source_receipt),"--receipt-only"],timeout=60)
-            stage("PYTHON_GRADLE_CONFIGURATION",["bash","./gradlew","help","--no-daemon","--console=plain"],mobile/"android",600)
-            stage("LLAMA_NATIVE_INPUTS",["node","scripts/prepare-llama.mjs","--fetch"],mobile,2400)
-            stage("SPEECH_NATIVE_INPUTS",["node","scripts/prepare-speech.mjs","--fetch"],mobile,600)
-            stage("PUBLIC_QA_MODEL_INPUT",["node","scripts/prepare-qa-model.mjs","--fetch"],mobile,300)
-            stage("ANDROID_NATIVE_INPUTS",["node","scripts/prepare-android.mjs","--native-inputs-only","--device"],mobile,600)
-            # Only the diagnostic module changed. Do not rebuild the already qualified release variant.
-            stage("PYTHON_PRODUCT_DEBUG_APK",[ "bash","./gradlew",":app:assembleDebug",":app:assembleDebugAndroidTest","--no-daemon","--console=plain"],mobile/"android",3000)
-            status("RELEASE_ASSEMBLY","NOT_RUN")
-            apk=app/"build/outputs/apk/debug/app-debug.apk"
-            testapk=app/"build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
-            check(apk.is_file() and testapk.is_file(),"PYTHON_QA_APK_OUTPUT")
-            with zipfile.ZipFile(testapk) as test_archive:
-                qa_model=test_archive.read("assets/qa-model.gguf")
-                check(hashlib.sha256(qa_model).hexdigest()==native["fixture"]["sha256"],"QA_MODEL_APK_IDENTITY")
-                del qa_model
-            status("QA_MODEL_APK_IDENTITY","PASS")
-            for kind,package in (("DEBUG",apk),):
-                with zipfile.ZipFile(package) as archive:
-                    names=set(archive.namelist())
-                    expected={"assets/iwxa-original-python-core.zip","assets/iwxa-original-python-core-receipt.json",
-                              "assets/public/app.js","lib/arm64-v8a/libpython3.13.so","lib/x86_64/libpython3.13.so"}
-                    check(expected<=names and "assets/qa-model.gguf" not in names,"PYTHON_PRODUCT_"+kind+"_CONTENTS")
-                    check(hashlib.sha256(archive.read("assets/iwxa-original-python-core.zip")).hexdigest()==receipt["archive_sha256"] and
-                          json.loads(archive.read("assets/iwxa-original-python-core-receipt.json"))==build,
-                          "PYTHON_PRODUCT_"+kind+"_IDENTITY")
-                status("PYTHON_PRODUCT_"+kind+"_APK_BYTES",package.stat().st_size)
-                status("PYTHON_PRODUCT_"+kind+"_ORIGINAL_CORE","PASS")
-            image="system-images;android-35;google_apis;x86_64"
-            stage("SDK_EMULATOR_INPUTS",[sdk,"--install","emulator",image],timeout=900,stdin=b"y\n"*100)
-            if not Path("/dev/kvm").exists():
-                run(["sudo","modprobe","kvm"],timeout=20)
-                run(["sudo","modprobe","kvm_intel"],timeout=20)
-            accelerated=Path("/dev/kvm").exists()
-            if accelerated:stage("KVM",["sudo","chmod","a+rw","/dev/kvm"])
-            Path(env["ANDROID_AVD_HOME"]).mkdir();Path(env["ANDROID_EMULATOR_HOME"]).mkdir()
-            stage("AVD_CREATE",[avd,"create","avd","-n","iwxa_mobile_ci","-k",image,"--force"],stdin=b"no\n")
-            adb=str(sdkroot/"platform-tools/adb")
-            with (root/"emulator.log").open("wb") as elog:
-                emulator=subprocess.Popen([str(sdkroot/"emulator/emulator"),"-avd","iwxa_mobile_ci","-no-window",
-                    "-no-boot-anim","-no-snapshot","-gpu","swiftshader_indirect","-accel","on" if accelerated else "off",
-                    "-memory","4096","-cores","4","-partition-size","8192"],env=env,stdout=elog,stderr=subprocess.STDOUT)
-                end=time.monotonic()+(300 if accelerated else 600)
-                ready=False
-                while time.monotonic()<end and emulator.poll() is None:
-                    try:
-                        if run([adb,"shell","getprop","sys.boot_completed"],timeout=10).stdout.strip()==b"1":
-                            if b"package:" in run([adb,"shell","pm","path","android"],timeout=10).stdout:
-                                ready=True;break
-                    except subprocess.TimeoutExpired:pass
-                    time.sleep(5)
-                check(ready,"ANDROID_EMULATOR")
-                status("ANDROID_EMULATOR","PASS")
-                stage("PYTHON_QA_INSTALL_APP",[adb,"install",str(apk)],timeout=180)
-                stage("PYTHON_QA_INSTALL_TEST",[adb,"install",str(testapk)],timeout=180)
-                # The current candidate has passed its own original host gate.
-                # Run the installed background regression without reusing old receipts.
-                # This installed witness does not reimplement the scheduler
-                # or substitute any answer. A system job is delivered after
-                # the application process has actually exited. The source
-                # remains in the disposable checkout; only allowlisted
-                # observations, never private logs or job ids, are printed.
-                outcome=run([py,"mobile/qualification/installed-background-work-route.py",
-                             "--adb",adb,"--receipt",str(build_receipt)],timeout=2100)
-                expected_background={
-                    "DEFAULT_OFF","UI_ORIGINAL_SCHEDULE","NATIVE_CANCEL_NO_WAKE",
-                    "NATIVE_CONFIRM_PERSISTED_WAKE","PROCESS_STOPPED_WITHOUT_FORCE_STOP",
-                    "SYSTEM_WAKE_SURVIVES_PROCESS_EXIT","SYSTEM_JOB_TRIGGER",
-                    "COLD_SYSTEM_JOB_COMPLETED_WITHOUT_ACTIVITY","COLD_ORIGINAL_LLAMA_RESULT",
-                    "LOCAL_MINIMIZED_NOTIFICATION","NOTIFICATION_OPENS_ORIGINAL_WORK",
-                    "DISABLE_PRESERVES_ORIGINAL_RESULT"}
-                observed=[]
-                for line in outcome.stdout.decode("utf-8","replace").splitlines():
-                    if line.startswith("BACKGROUND_PRODUCT_CHECK="):
-                        value=line.split("=",1)[1]
-                        if value in expected_background:
-                            observed.append(value);status("BACKGROUND_PRODUCT_CHECK",value)
-                    elif re.fullmatch(r"BACKGROUND_PRODUCT_(?:PHASE=(?:prepare|verify)|(?:BATTERY_HOLD|PREPARE|VERIFY|INSTALLED)=PASS|FAILURE(?:_CODE)?=[A-Z0-9_]{1,100})",line):
-                        status(*line.split("=",1))
-                check(outcome.returncode==0 and b"BACKGROUND_PRODUCT_INSTALLED=PASS" in outcome.stdout and
-                      b"BACKGROUND_PRODUCT_BATTERY_HOLD=PASS" in outcome.stdout and
-                      len(observed)==len(expected_background) and set(observed)==expected_background,
-                      "BACKGROUND_PRODUCT_INSTALLED")
-                status("NATIVE_ORIGINAL_BACKGROUND","PASS")
-                # New native-only sequence witness. No production model output
-                # or private logs are emitted; the emulator is disposable.
-                for args in (("cmd","connectivity","airplane-mode","enable"),
-                             ("svc","wifi","disable"),("svc","data","disable")):
-                    stage("SEQUENCE_OFFLINE",[adb,"shell",*args],timeout=30)
-                try:
-                    sequence=run([adb,"shell","am","instrument","-w","-r","-e","class",
-                         "ru.iwxa.agent.mobile.OriginalTaskProductInstalledTest#installedTask",
-                         "-e","iwxa_task_phase","sequence","-e","iwxa_task_case",
-                         "00000000000040008000000000000003",
-                         "ru.iwxa.agent.mobile.test/androidx.test.runner.AndroidJUnitRunner"],timeout=600)
-                    fixed={"NATIVE_SEQUENCE_FIRST","NATIVE_SEQUENCE_SECOND","NATIVE_SEQUENCE_LIMIT",
-                           "NATIVE_SEQUENCE_RELEASE","NATIVE_SEQUENCE_INSTALLED"}
-                    received=[]
-                    for line in sequence.stdout.decode("utf-8","replace").splitlines():
-                        if line.startswith("INSTRUMENTATION_STATUS: iwxa_task_check="):
-                            value=line.split("=",1)[1].strip()
-                            if value in fixed:
-                                received.append(value);status("M30_NATIVE_CHECK",value)
-                    check(sequence.returncode==0 and len(received)==len(fixed) and set(received)==fixed and
-                          re.search(rb"OK \(1 test\)",sequence.stdout) is not None,"M30_NATIVE_SEQUENCE")
-                    status("M30_NATIVE_SEQUENCE","PASS")
-                finally:
-                    for args in (("cmd","connectivity","airplane-mode","disable"),
-                                 ("svc","wifi","enable"),("svc","data","enable")):
-                        run([adb,"shell",*args],timeout=30)
-            status("PHYSICAL_ARM64","NOT_RUN")
             return 0
         except StageFailure as e:
             status("QUALIFICATION_FAILED_STAGE",str(e))
