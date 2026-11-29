@@ -1,0 +1,11 @@
+{
+  "candidate": "bec87e8c04eee05a83ae9b116294e58718dcfb54",
+  "tree": "2f517f8e341347d25d963ed740bdf4126e6a1619",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M31_4_GITHUB_OBSIDIAN_RECONCILIATION",
+  "reason": "QUALIFY_EXACT_DIFF_AND_SELECTED_SOURCE_RECONCILIATION",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "4fd6e8399016a78b3dfb48c610b7a932300f2f14"
+}
