@@ -45,7 +45,7 @@ jobs:
       - name: Deliver unqualified owner preview ciphertext only
         uses: actions/upload-artifact@v4
         with:
-          name: IWXA-Agent-0.6.6-owner-c348825e-encrypted
+          name: IWXA-Agent-0.6.6-owner-af524075-encrypted
           path: ${{ runner.temp }}/iwxa-agent066-owner-delivery/
           retention-days: 7
           if-no-files-found: error

@@ -71,7 +71,7 @@ def build(q):
     if receipt.get('setup_bytes')!=setup.stat().st_size:return False
     delivery=Path(os.environ['RUNNER_TEMP'])/'iwxa-agent066-owner-delivery'
     delivery.mkdir(exist_ok=False)
-    envelope=delivery/'IWXA-Personal-Agent-0.6.6-owner-c348825e.iwxae'
+    envelope=delivery/'IWXA-Personal-Agent-0.6.6-owner-af524075.iwxae'
     sha,sealed=encrypt_file(setup,envelope,Path(__file__).with_name('delivery-recipient.pem').read_bytes())
     meta={'version':'0.6.6','source_commit':PIN,'source_tree':TREE,'setup_core_commit':SETUP_PIN,
           'status':'BUILT_UNQUALIFIED_OWNER_PREVIEW','product_accepted':False,'installer_sha256':sha,

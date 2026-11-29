@@ -1,11 +1,11 @@
 """Admit one exact private source check; no private credentials read here."""
 import json,os,re,subprocess
 from pathlib import Path
-CANDIDATE_PIN='c348825e877ea006d8a4a03097c8aac3d34d781a'
-CANDIDATE_TREE='00ed348e228aac3b4311818aea281dad1bae52ad'
+CANDIDATE_PIN='af524075673591284f0d880a25c5ec6f140bd6c0'
+CANDIDATE_TREE='fadcccc52e2becd85b6c60af85381a58d53202a2'
 WORKFLOW='agent066-owner-integrated'
 REQUEST='.github/ci-requests/'+WORKFLOW+'.json'
-EXPECTED={"candidate":"c348825e877ea006d8a4a03097c8aac3d34d781a","tree":"00ed348e228aac3b4311818aea281dad1bae52ad","scope":"OWNER_INTEGRATED_SOURCE_AND_PREVIEW_BUILD","product_accepted":False}
+EXPECTED={"candidate":"af524075673591284f0d880a25c5ec6f140bd6c0","tree":"fadcccc52e2becd85b6c60af85381a58d53202a2","scope":"OWNER_INTEGRATED_SOURCE_AND_PREVIEW_BUILD","product_accepted":False}
 def require(ok):
     if not ok: raise ValueError('ADMISSION_DENIED')
 def git(*args):
