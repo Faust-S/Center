@@ -1,0 +1,11 @@
+{
+  "candidate": "1ba3cd0f99770c9c566b0724f8aafc24fb5162f6",
+  "tree": "82186b6b257baeefa1aade8f4d7700ada27cc51e",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M31_3_CAPTURED_GITHUB_COMPARISON",
+  "reason": "QUALIFY_EXISTING_GITHUB_TRANSPORT_PROJECTION_AND_OFFLINE_ORIGINAL_TASK",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "cfd2520df23594c983896729cd4e63ceda327932"
+}
