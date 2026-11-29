@@ -1,11 +1,11 @@
 """Admit one exact private source check; no private credentials read here."""
 import json,os,re,subprocess
 from pathlib import Path
-CANDIDATE_PIN='63818ae2c1f2928086d8ed7377ef34fcf899b791'
-CANDIDATE_TREE='a5b7557b883c2819042980da86e40c434694415a'
+CANDIDATE_PIN='06390f342f02ed824ea6fe2f02d983c99eaa875b'
+CANDIDATE_TREE='99ede20d0922f74134ceeed8917a987d6baef9e5'
 WORKFLOW='agent067-unified'
 REQUEST='.github/ci-requests/'+WORKFLOW+'.json'
-EXPECTED={"candidate":"63818ae2c1f2928086d8ed7377ef34fcf899b791","tree":"a5b7557b883c2819042980da86e40c434694415a","scope":"UNIFIED_067_ACTIVITY_SOURCE_REAL_LOCAL_MODEL_AND_ORIGINAL_SETUP","product_accepted":False,"workspace_knowledge":"b1a87b7be4c9a9fa70ae37bb82b61ab339085be8","stable_platform":"55bce290ae6ae46504ce3952112d9ec80792b2a3","activity":"173002a585438615a2695e9beb4ada54fe4c83f2","activity_tree":"856d5723025a98e5592c266021af0b1097f6b71e"}
+EXPECTED={"candidate":"06390f342f02ed824ea6fe2f02d983c99eaa875b","tree":"99ede20d0922f74134ceeed8917a987d6baef9e5","scope":"UNIFIED_067_ACTIVITY_SOURCE_REAL_LOCAL_MODEL_AND_ORIGINAL_SETUP","product_accepted":False,"workspace_knowledge":"b1a87b7be4c9a9fa70ae37bb82b61ab339085be8","stable_platform":"55bce290ae6ae46504ce3952112d9ec80792b2a3","activity":"173002a585438615a2695e9beb4ada54fe4c83f2","activity_tree":"856d5723025a98e5592c266021af0b1097f6b71e"}
 def require(ok):
     if not ok: raise ValueError('ADMISSION_DENIED')
 def git(*args):

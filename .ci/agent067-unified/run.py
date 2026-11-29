@@ -173,7 +173,7 @@ def build(q,python):
     status('UNIFIED_ONE_DIST','PASS')
     delivery=Path(os.environ['RUNNER_TEMP'])/'iwxa-agent067-unified-delivery'
     delivery.mkdir(exist_ok=False)
-    envelope=delivery/'IWXA-Personal-Agent-0.6.7-unified-63818ae2.iwxae'
+    envelope=delivery/'IWXA-Personal-Agent-0.6.7-unified-06390f34.iwxae'
     sha,sealed=encrypt_file(setup,envelope,Path(__file__).with_name('delivery-recipient.pem').read_bytes())
     meta={'version':VERSION,'source_commit':PIN,'source_tree':TREE,'setup_core_commit':SETUP_PIN,
           'workspace_knowledge':KNOWLEDGE,'platform_version':'0.4.0',

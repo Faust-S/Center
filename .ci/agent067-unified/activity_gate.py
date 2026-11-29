@@ -74,6 +74,8 @@ def genuine_local_model(q,py):
         if m and m[1] in numbers:status('ACTIVITY_LOCAL_MODEL_'+m[1],int(m[2]))
         m=re.fullmatch(r'ACTIVITY_LOCAL_MODEL_(PRODUCT_CONSTRUCTED|TECHNICAL_CONTROLS_PRESERVED)=(YES|NO)',line)
         if m:status('ACTIVITY_LOCAL_MODEL_'+m[1],m[2])
+        m=re.fullmatch(r'ACTIVITY_LOCAL_MODEL_FIELD=(title|purpose|inputs|outputs|applicability|adaptation_guidance|local_context_guidance):(SOURCE_SUPPORTED|PROPOSED|MISSING):([0-8])',line)
+        if m:status('ACTIVITY_LOCAL_MODEL_FIELD',':'.join(m.groups()))
     try:
         cases=list(ET.parse(report).iter('testcase'))
         good=(code==0 and len(cases)==1 and not any(c.find(tag) is not None for c in cases
