@@ -54,6 +54,30 @@ def main():
                 ("PYTHON_EXCEPTION",r"PyException|Traceback"),
             ):
                 if re.search(pattern,text,re.IGNORECASE):status(label+"_CLASS",key)
+            if label.startswith("PYTHON_GRADLE_CONFIGURATION"):
+                # Report fixed public classifications only, never URLs, raw
+                # exception messages, private coordinates or checkout paths.
+                for item,pattern in (
+                    ("HTTP_401_403",r"(?:status code|response code|HTTP(?: error)?)\s*[:=]?\s*(?:401|403)\b"),
+                    ("HTTP_404",r"(?:status code|response code|HTTP(?: error)?)\s*[:=]?\s*404\b"),
+                    ("HTTP_429",r"(?:status code|response code|HTTP(?: error)?)\s*[:=]?\s*429\b"),
+                    ("HTTP_5XX",r"(?:status code|response code|HTTP(?: error)?)\s*[:=]?\s*5[0-9]{2}\b"),
+                    ("DNS",r"UnknownHostException|Name or service not known|Temporary failure in name resolution"),
+                    ("TIMEOUT",r"SocketTimeoutException|Read timed out|Connect timed out|Connection timed out"),
+                    ("CONNECTION",r"Connection reset|Connection refused|Network is unreachable|Connection closed prematurely"),
+                    ("TLS",r"SSLHandshakeException|PKIX path building failed|certificate verify failed"),
+                    ("MISSING_ARTIFACT",r"Could not find [a-zA-Z0-9_.-]+:[a-zA-Z0-9_.-]+:"),
+                    ("CHECKSUM",r"Checksum verification failed|Dependency verification failed|checksum mismatch"),
+                ):
+                    if re.search(pattern,text,re.IGNORECASE):status(label+"_RESOLUTION",item)
+                for item,pattern in (
+                    ("GOOGLE_MAVEN",r"https://(?:dl\.google\.com/dl/android/maven2|maven\.google\.com)/"),
+                    ("MAVEN_CENTRAL",r"https://(?:repo\.maven\.apache\.org|repo1\.maven\.org)/"),
+                    ("GRADLE_PLUGIN_PORTAL",r"https://plugins\.gradle\.org/"),
+                    ("GRADLE_DISTRIBUTIONS",r"https://(?:services|downloads)\.gradle\.org/"),
+                    ("CHAQUOPY",r"https://chaquo\.com/"),
+                ):
+                    if re.search(pattern,text,re.IGNORECASE):status(label+"_REPOSITORY",item)
             for code in sorted(set(re.findall(r"\bPYTHON_(?:QA|SOURCE|DEPENDENCIES|SCHEMA)_[A-Z0-9_]{2,80}\b",text))):
                 # Fixed public QA codes, not arbitrary private exception contents.
                 if code in {"PYTHON_QA_WHEELHOUSE_INCOMPLETE","PYTHON_QA_WHEEL_RECEIPT","PYTHON_QA_GRADLE_TEMPLATE",

@@ -1,4 +1,4 @@
-name: IWXA mobile M31.2 original Obsidian observation qualification
+name: IWXA mobile M31.2 exact retry with Gradle resolution diagnostics
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
