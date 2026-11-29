@@ -21,8 +21,8 @@ from local_source import LocalSourceError, git, materialize_local_source
 T2 = ('c28e01876f3230307b7f20449f7ef54374367c93',
       '3d774222c9aaa1521ded9eb23d2f5fcdb55b8cbd',
       't2/current/final-successor')
-T3 = ('7e9b757b8b3233cf58f7b44766e0bc56704cc27f',
-      'b6bb6f4ce129504665f825fbdcbfa1f63281b968',
+T3 = ('60cdb441846ee79d0618f3e36c59a92788eb3d03',
+      '488f65a6b1cbdd891f2889d788ddaa790048e8e5',
       ('access-control', 'interop', 'reconciliation', 'tests', 'package.json'))
 CORE = ('0f7eb79f1dd8e155c314d529640aa302fecb7683',
         'e640c35404374f7f9f0d36beb0c3a50cea7923f9', 'packages')
