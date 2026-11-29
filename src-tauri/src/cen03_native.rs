@@ -1460,6 +1460,9 @@ fn management_holder_view(result:&Value,organization_id:&str)->Result<Value,Stri
        h["authorizationEstablished"]!=false||h["productionActivation"]!=false||
        !s["originalKernelAttached"].is_boolean()||
        !s["managementInvitationReceived"].is_boolean()||
+       (!s["managementQueueAvailable"].is_null()&&!s["managementQueueAvailable"].is_boolean())||
+       (s["managementQueueAvailable"]==true&&
+          (s["originalKernelAttached"]!=true||s["managementWorkspaceAvailable"]!=true))||
        !h["contextEpoch"].as_u64().is_some_and(|n|n>0&&n<=9_007_199_254_740_991)||
        !["organizationId","workspaceId","personId","contextId","credentialKeyId"].iter()
            .all(|key|h[*key].as_str().is_some_and(t3::valid_identifier))||
@@ -1527,7 +1530,9 @@ fn public_management_holder_state(view:Value,visible:bool)->Value{
     json!({"status":"D3_HOLDER_READY","holder":projected["snapshot"]["managementHolder"],
         "workspaceAvailable":projected["snapshot"]["originalSignedWorkspaceAvailable"],
         "workspaceVisible":visible,"kernelAttached":projected["snapshot"]["originalKernelAttached"],
-        "invitationReceived":projected["snapshot"]["managementInvitationReceived"]})
+        "invitationReceived":projected["snapshot"]["managementInvitationReceived"],
+        "queueSupported":projected["snapshot"]["managementQueueAvailable"].is_boolean(),
+        "queueAvailable":projected["snapshot"]["managementQueueAvailable"]==true})
 }
 
 #[tauri::command]
@@ -1601,6 +1606,161 @@ pub async fn center_management_holder_workspace(app:AppHandle)->Result<(),String
         mount_existing_signed_workspace(&app,&view)
     }).await.map_err(|_|"CEN_D3_MANAGEMENT_HOLDER_WORKER_FAILED".to_owned())?
 }
+
+fn management_queue_query_valid(query:&Value)->bool{
+    let keys=["offset","filter","executorId","executorOffset","taskId","recordOffset","expectedSourceDigest"];
+    query.as_object().is_some_and(|m|m.keys().all(|k|keys.contains(&k.as_str())))&&
+    ["offset","executorOffset","recordOffset"].iter().all(|k|
+        query[*k].is_null()||query[*k].as_u64().is_some_and(|v|v<=9_007_199_254_740_991))&&
+    (query["filter"].is_null()||matches!(query["filter"].as_str(),
+        Some("ALL"|"REVISION_REVIEW"|"TASK_MISSING"|"RESULT_PRESENT"|"TASK_PRESENT")))&&
+    ["executorId","taskId"].iter().all(|k|query[*k].is_null()||query[*k].as_str().is_some_and(t3::valid_identifier))&&
+    (query["expectedSourceDigest"].is_null()||validate_hex(query["expectedSourceDigest"].as_str()))&&
+    (!query["taskId"].is_null()||query["recordOffset"].as_u64().unwrap_or(0)==0)
+}
+fn management_queue_count(v:&Value)->Option<u64>{
+    v.as_u64().filter(|n|*n<=9_007_199_254_740_991)
+}
+fn management_queue_result(reply:&Value,binding:&Value,query:&Value)->Result<Value,String>{
+    let invalid=||"CEN_D3_MANAGEMENT_QUEUE_READBACK_INVALID".to_owned();
+    let r=&reply["result"];
+    if reply["schema"]!=SCHEMA||reply["operation"]!="D3_ACTION"||
+       reply["ownerMode"]!="ORIGINAL_SIGNED_CORPORATE_D3"||
+       reply["organizationId"]!=binding["organizationId"]||reply["productionActivation"]!=false||
+       reply["T3_READY"]!=false||reply["activeSeats"]!=0||
+       r["schema"]!="IWXA_T3_COMPANY_MANAGEMENT_QUEUE/1"||
+       !["organizationId","workspaceId","actorId","contextId","contextEpoch"].iter().all(|k|r[*k]==binding[*k])||
+       r["signedReceiptVerified"]!=false||r["completeOrganizationInventory"]!=false||
+       r["executionStateVerified"]!=false||
+       !r["observedAt"].as_str().is_some_and(|v|v.len()==24&&v.ends_with('Z')){
+        return Err(invalid());
+    }
+    let status=r["status"].as_str().ok_or_else(invalid)?;
+    if matches!(status,"ACCESS_REQUIRED"|"WORKSPACE_NOT_CONNECTED"|"WORKSPACE_NOT_PRESENT"|"SOURCE_READ_HOLD"){
+        if r["originalKernelReadback"]!=false||
+           ["counts","rows","executors","selected","sourceDigest"].iter().any(|k|r.get(*k).is_some()){
+            return Err(invalid());
+        }
+        return Ok(r.clone());
+    }
+    if r["originalKernelReadback"]!=true||!validate_hex(r["sourceDigest"].as_str()){
+        return Err(invalid());
+    }
+    if status=="SOURCE_CHANGED"{
+        if query["expectedSourceDigest"].is_null()||query["expectedSourceDigest"]==r["sourceDigest"]||
+           ["counts","rows","executors","selected"].iter().any(|k|r.get(*k).is_some()){
+            return Err(invalid());
+        }
+        return Ok(r.clone());
+    }
+    if status!="CURRENT_LOCAL_READBACK"||
+       (!query["expectedSourceDigest"].is_null()&&query["expectedSourceDigest"]!=r["sourceDigest"])||
+       r["filter"]!=query["filter"].as_str().unwrap_or("ALL")||r["executorId"]!=query["executorId"]||
+       r["offset"]!=query["offset"].as_u64().unwrap_or(0)||
+       r["executorOffset"]!=query["executorOffset"].as_u64().unwrap_or(0)||r["pageSize"]!=16{
+        return Err(invalid());
+    }
+    let count=|name:&str|management_queue_count(&r["counts"][name]).ok_or_else(invalid);
+    let total=count("tasks")?;
+    let records=count("records")?;
+    let executors=count("executors")?;
+    let ambiguous=count("ambiguousExecutorTasks")?;
+    let keys=["REVISION_REVIEW","TASK_MISSING","RESULT_PRESENT","TASK_PRESENT"];
+    let mut sum=0u64;
+    for k in keys{sum=sum.checked_add(count(k)?).ok_or_else(invalid)?;}
+    let matching=management_queue_count(&r["matchingTasks"]).ok_or_else(invalid)?;
+    let offset=r["offset"].as_u64().ok_or_else(invalid)?;
+    let executor_offset=r["executorOffset"].as_u64().ok_or_else(invalid)?;
+    let rows=r["rows"].as_array().ok_or_else(invalid)?;
+    let people=r["executors"].as_array().ok_or_else(invalid)?;
+    if sum!=total||records<total||ambiguous>total||executors>total-ambiguous||matching>total||
+       r["executorTotal"]!=executors||
+       (offset!=0&&offset>=matching)||(executor_offset!=0&&executor_offset>=executors)||
+       rows.len() as u64!=matching.saturating_sub(offset).min(16)||
+       people.len() as u64!=executors.saturating_sub(executor_offset).min(16){
+        return Err(invalid());
+    }
+    let mut seen=std::collections::HashSet::new();
+    for row in rows{
+        let key=row["status"].as_str().ok_or_else(invalid)?;
+        let n=management_queue_count(&row["recordCount"]).ok_or_else(invalid)?;
+        let tasks=management_queue_count(&row["taskCount"]).ok_or_else(invalid)?;
+        let results=management_queue_count(&row["resultCount"]).ok_or_else(invalid)?;
+        let variants=management_queue_count(&row["variantCount"]).ok_or_else(invalid)?;
+        if !keys.contains(&key)||n==0||n>records||variants==0||variants>n||
+           tasks.checked_add(results).is_none_or(|v|v>n)||
+           !row["taskId"].as_str().is_some_and(|v|t3::valid_identifier(v)&&seen.insert(v))||
+           (!row["executorId"].is_null()&&!row["executorId"].as_str().is_some_and(t3::valid_identifier))||
+           (!query["executorId"].is_null()&&query["executorId"]!=row["executorId"])||
+           (r["filter"]!="ALL"&&r["filter"]!=row["status"])||
+           !row["title"].as_str().is_some_and(|v|original_text_len(v)<=160)||
+           (variants==1&&(!validate_hex(row["taskRevisionId"].as_str())||!validate_hex(row["taskPackageSha256"].as_str())))||
+           (variants>1&&(!row["taskRevisionId"].is_null()||!row["taskPackageSha256"].is_null()))||
+           key!=(if variants>1||tasks>1{"REVISION_REVIEW"}else if tasks==0{"TASK_MISSING"}
+             else if results>0{"RESULT_PRESENT"}else{"TASK_PRESENT"}){
+            return Err(invalid());
+        }
+    }
+    let mut person_ids=std::collections::HashSet::new();
+    for row in people{
+        let n=management_queue_count(&row["observedTasks"]).ok_or_else(invalid)?;
+        let results=management_queue_count(&row["resultPresent"]).ok_or_else(invalid)?;
+        let review=management_queue_count(&row["needsEvidenceReview"]).ok_or_else(invalid)?;
+        if n==0||n>total||results.checked_add(review).is_none_or(|v|v>n)||
+           !row["executorId"].as_str().is_some_and(|v|t3::valid_identifier(v)&&person_ids.insert(v)){
+            return Err(invalid());
+        }
+    }
+    if query["taskId"].is_null(){
+        if !r["selected"].is_null(){return Err(invalid());}
+    }else{
+        let s=&r["selected"];
+        let n=management_queue_count(&s["totalRecords"]).ok_or_else(invalid)?;
+        let offset=query["recordOffset"].as_u64().unwrap_or(0);
+        let details=s["records"].as_array().ok_or_else(invalid)?;
+        if s["taskId"]!=query["taskId"]||s["recordOffset"]!=offset||n==0||n>records||
+           offset>=n||details.len() as u64!=n.saturating_sub(offset).min(12){return Err(invalid());}
+        let mut ids=std::collections::HashSet::new();
+        for d in details{
+            if !["objectId","eventId","executorId","artifactId"].iter().all(|k|d[*k].as_str().is_some_and(t3::valid_identifier))||
+               !d["objectId"].as_str().is_some_and(|v|ids.insert(v))||
+               !["taskRevisionId","taskPackageSha256","sha256"].iter().all(|k|validate_hex(d[*k].as_str()))||
+               !matches!(d["kind"].as_str(),Some("TASK"|"DRAFT"|"DOCUMENT"|"RESULT"|"HISTORY"))||
+               !d["excerpt"].as_str().is_some_and(|v|original_text_len(v)<=600)||
+               !d["textTruncated"].is_boolean(){return Err(invalid());}
+        }
+    }
+    Ok(r.clone())
+}
+#[tauri::command]
+pub async fn center_management_holder_queue(app:AppHandle,binding:Value,query:Value)->Result<Value,String>{
+    if !management_queue_query_valid(&query){return Err("CEN_D3_MANAGEMENT_QUEUE_INPUT_INVALID".into());}
+    // Default omitted fields in the original Core projection. Keep all
+    // non-null exact filters and the observed digest supplied by the UI.
+    let mut query=query;
+    if let Some(m)=query.as_object_mut(){m.retain(|_,v|!v.is_null());}
+    tauri::async_runtime::spawn_blocking(move||{
+        let state=app.state::<Mutex<Session>>();
+        let mut guard=state.lock().map_err(|_|"CEN_D3_ORIGINAL_HOST_SESSION_UNAVAILABLE")?;
+        let view=read_management_holder_locked(&app,&mut guard)?;
+        let s=&view["snapshot"];
+        let expected=json!({"organizationId":s["organizationId"],"workspaceId":s["workspaceId"],
+            "actorId":s["actorId"],"contextId":s["contextId"],"contextEpoch":s["contextEpoch"]});
+        if binding!=expected||!s["managementQueueAvailable"].is_boolean(){
+            return Err("CEN_D3_MANAGEMENT_QUEUE_CONTEXT_CHANGED".into());
+        }
+        let owner=guard.owner.as_mut().filter(|o|o.holder_mode).ok_or("CEN_D3_MANAGEMENT_HOLDER_NOT_SELECTED")?;
+        let reply=owner.call("action",&json!({"operation":"d3ManagementQueueReadback",
+            "organizationId":s["organizationId"],"binding":expected,"input":query}));
+        let result=reply.and_then(|r|management_queue_result(&r,&binding,&query));
+        if result.is_err(){
+            let _=close_original_signed_workspace(&app);
+            release_original_owner_in_session(&mut guard);
+        }
+        result
+    }).await.map_err(|_|"CEN_D3_MANAGEMENT_HOLDER_WORKER_FAILED".to_owned())?
+}
+
 #[tauri::command]
 pub async fn center_management_holder_close(app:AppHandle)->Result<(),String>{
     tauri::async_runtime::spawn_blocking(move||{
