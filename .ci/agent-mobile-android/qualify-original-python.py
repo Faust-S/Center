@@ -62,7 +62,7 @@ def main():
                             "PYTHON_SOURCE_REVISION_MISMATCH","PYTHON_DEPENDENCIES_CHANGED","PYTHON_SCHEMA_INVALID"}:
                     status(label+"_CODE",code)
             for line in text.splitlines():
-                m=re.search(r"(OriginalMemoryProductInstalledTest\.java|OriginalTaskProductInstalledTest\.java|OriginalMemoryPlugin\.java|OriginalPythonCoreRuntime\.java|OriginalTaskModel\.kt|OriginalCalendarReader\.java|OriginalWorkPlugin\.java|OriginalWorkWake\.java|OriginalWorkJobService\.java|OriginalWorkBackgroundInstalledTest\.java|NativeModelAdmission\.kt|ModelFileIntegrity\.kt|LocalModelPlugin\.kt)(?::|\s*:)\(?(\d{1,4})(?:[:,]\s*(\d{1,3}))?",line)
+                m=re.search(r"(OriginalMemoryProductInstalledTest\.java|OriginalTaskProductInstalledTest\.java|OriginalMemoryPlugin\.java|OriginalPythonCoreRuntime\.java|OriginalTaskModel\.kt|OriginalCalendarReader\.java|KnowledgeVaultPlugin\.java|OriginalWorkPlugin\.java|OriginalWorkWake\.java|OriginalWorkJobService\.java|OriginalWorkBackgroundInstalledTest\.java|NativeModelAdmission\.kt|ModelFileIntegrity\.kt|LocalModelPlugin\.kt)(?::|\s*:)\(?(\d{1,4})(?:[:,]\s*(\d{1,3}))?",line)
                 if m and ("error:" in line or line.startswith("e:")):
                     status(label+"_LOCATION",m[1]+":"+m[2]+":"+(m[3] or "0"))
                     if "keySet" in line:status(label+"_CODE","ANDROID_JSON_KEYSET")
@@ -174,22 +174,23 @@ def main():
             for index in sorted(set(indices)):
                 status("M30_HOST_FAILED_CASE_INDEX",index)
             status("M30_HOST_FAILURE_INDEX_COUNT",len(set(indices)))
-            check(len(catalog)==155,"M30_HOST_CATALOG_SIZE")
+            check(len(catalog)==170,"M30_HOST_CATALOG_SIZE")
             check(host.returncode==0 and observations.get("INTEGRATION")=="PASS" and
-                  observations.get("TESTS")==155 and observations.get("FAILURES")==0 and
+                  observations.get("TESTS")==170 and observations.get("FAILURES")==0 and
                   observations.get("SKIPS")==0,"M30_HOST_INTEGRATION")
             status("M30_HOST_INTEGRATION","PASS")
             # New UI and readback tests use the original selected-source route.
             js=run(["node","--test","--test-reporter=tap","mobile/qualification/local-document-source.test.mjs",
                     "mobile/qualification/meeting-source.test.mjs",
-                    "mobile/qualification/daily-work-review.test.mjs","mobile/qualification/morning-plan.test.mjs"],timeout=120)
+                    "mobile/qualification/daily-work-review.test.mjs","mobile/qualification/morning-plan.test.mjs",
+                    "mobile/qualification/project-watch.test.mjs","mobile/qualification/knowledge-sources.test.mjs"],timeout=120)
             counts={}
             for line in js.stdout.decode("utf-8","replace").splitlines():
                 match=re.fullmatch(r"# (tests|pass|fail|skipped) ([0-9]{1,5})",line.strip())
                 if match:counts[match[1]]=int(match[2])
             for key,value in sorted(counts.items()):
                 status("M30_DOCUMENT_JS_"+key.upper(),value)
-            check(js.returncode==0 and counts.get("tests")==39 and counts.get("pass")==39 and
+            check(js.returncode==0 and counts.get("tests")==71 and counts.get("pass")==71 and
                   counts.get("fail")==0 and counts.get("skipped")==0,"M30_DOCUMENT_JS")
             status("M30_DOCUMENT_JS","PASS")
             stage("BACKGROUND_WITNESS_SYNTAX",[sys.executable,"-m","py_compile",
@@ -381,6 +382,33 @@ def main():
                     check(calendar.returncode==0 and len(received)==len(fixed) and set(received)==fixed and
                           re.search(rb"OK \(1 test\)",calendar.stdout) is not None,"M31_CALENDAR_NATIVE")
                     status("M31_CALENDAR_NATIVE","PASS")
+                    project=run([adb,"shell","am","instrument","-w","-r","-e","class",
+                         "ru.iwxa.agent.mobile.OriginalTaskProductInstalledTest#installedTask",
+                         "-e","iwxa_task_phase","project-watch","-e","iwxa_task_case",
+                         "00000000000040008000000000000006",
+                         "ru.iwxa.agent.mobile.test/androidx.test.runner.AndroidJUnitRunner"],timeout=600)
+                    fixed={"NATIVE_WATCH_SAF","NATIVE_WATCH_UNCHANGED","NATIVE_WATCH_STALE_SELECTION",
+                           "NATIVE_WATCH_CHANGED","NATIVE_WATCH_REVIEW","NATIVE_WATCH_REVOKED","NATIVE_WATCH_INSTALLED"}
+                    received=[]
+                    for line in project.stdout.decode("utf-8","replace").splitlines():
+                        if line.startswith("INSTRUMENTATION_STATUS: iwxa_task_check="):
+                            value=line.split("=",1)[1].strip()
+                            if value in fixed:
+                                received.append(value);status("M31_WATCH_CHECK",value)
+                    if project.returncode!=0 or set(received)!=fixed:
+                        for code in ("TASK_WATCH_PICKER","TASK_WATCH_FOLDER","TASK_WATCH_SELECT_FOLDER",
+                                     "TASK_WATCH_GRANT_DIALOG","TASK_WATCH_GRANT","TASK_WATCH_INITIAL_BYTES",
+                                     "TASK_WATCH_UNCHANGED_RUN","TASK_WATCH_UNCHANGED","TASK_WATCH_UNCHANGED_COPY",
+                                     "TASK_WATCH_UNCHANGED_MODEL","TASK_WATCH_CHANGED_BYTES","TASK_WATCH_STALE_SELECTION",
+                                     "TASK_WATCH_CHANGED_RUN","TASK_WATCH_CHANGED","TASK_WATCH_CHANGED_BEFORE",
+                                     "TASK_WATCH_CHANGED_CURRENT","TASK_WATCH_CHANGED_LINES","TASK_WATCH_CHANGED_MODEL",
+                                     "TASK_WATCH_REVIEW_REQUIRED","TASK_WATCH_EXTERNAL","TASK_WATCH_REVIEW",
+                                     "TASK_WATCH_READBACK","TASK_WATCH_NO_MUTATION","TASK_WATCH_FORGET",
+                                     "TASK_WATCH_REVOKED","TASK_WATCH_SAVED_AFTER_REVOKE"):
+                            if code.encode() in project.stdout:status("M31_WATCH_FAILURE_CHECK",code)
+                    check(project.returncode==0 and len(received)==len(fixed) and set(received)==fixed and
+                          re.search(rb"OK \(1 test\)",project.stdout) is not None,"M31_WATCH_NATIVE")
+                    status("M31_WATCH_NATIVE","PASS")
                 finally:
                     for args in (("cmd","connectivity","airplane-mode","disable"),
                                  ("svc","wifi","enable"),("svc","data","enable")):

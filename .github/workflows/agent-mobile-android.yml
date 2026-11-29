@@ -1,4 +1,4 @@
-name: IWXA mobile M31.1 selected calendar and morning plan qualification
+name: IWXA mobile M31.2 original Obsidian observation qualification
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     env:
-      PRIVATE_PIN: 'aa3e5e94aa1dd0ec8e1510f3b55f9f428fca0cc9'
-      PRIVATE_TREE: 'dd6348ba61de3248f5b3257c81200a3c6ae048fa'
+      PRIVATE_PIN: 'b6636675f0cb11888f6a0e61dc5a91c7229d8f74'
+      PRIVATE_TREE: '8eea4c32846511d310034a4ea07a802510b4e8ea'
       T3_PIN: 'ff27d248d224d04d8d06142842bad9087d9ab277'
       T3_TREE: '02ce7263c3122d5f9fa1580ff9948996a4e4c9eb'
     steps:
@@ -58,7 +58,7 @@ jobs:
           command -v kotlinc
           command -v cmake
           echo PUBLIC_WHEELHOUSE=PASS
-      - name: Qualify original Core and installed read-only Android calendar
+      - name: Qualify original work and installed selected Obsidian observation
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
         run: python3 .ci/agent-mobile-android/qualify-original-python.py
