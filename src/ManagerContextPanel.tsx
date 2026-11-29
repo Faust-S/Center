@@ -2,6 +2,7 @@ import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {readManagerSignedContext,managerSignedInboxArgs,prepareManagerOriginalSelection} from './manager-owner-context.mjs';
 import {managerActivityArgs,readManagerActivity,managerActivityMatchesSignedOwner,managerActivityFailureCode} from './manager-activity.mjs';
 import type {ManagerOriginalSelection} from './manager-original-selection';
+import type {ManagementPlan} from './ManagementStructurePanel';
 import {buildManagerContext, searchManagerContext, managerAttention} from './manager-context.mjs';
 import {answerManagerQuestion,MANAGER_QUESTIONS} from './manager-answers.mjs';
 
@@ -10,7 +11,7 @@ type Destination = 'overview'|'context'|'resources'|'work'|'results'|'people'|'p
 type Entry={kind:string;id:string;title:string;summary:string;source:string};
 type Alert={key:string;title:string;detail:string;destination:string;assignmentId:string|null};
 type ContextOrg={
- id:string;name:string;
+ id:string;name:string;managementPlan?:ManagementPlan;
  participants:Array<{id:string;name:string;roleLabel:string;personalAgentPlan?:string}>;
  workspaces:Array<{id:string;name:string;atlasRef?:unknown}>;
  assignments:Array<{id:string;title:string;dueDate:string;assigneeId:string|null;atlasRef:unknown}>;
@@ -28,11 +29,11 @@ type Props={
  sourceGeneration?:number;
 };
 const destinations:Record<string,Destination>={
- organization:'overview',workspace:'resources',person:'people',
+ organization:'overview',workspace:'resources',person:'people',department:'people',
  assignment:'work','atlas-project':'resources','atlas-work':'resources'
 };
 const names:Record<string,string>={
- organization:'Организация',workspace:'Рабочая область',person:'Сотрудник (черновик)',
+ organization:'Организация',workspace:'Рабочая область',person:'Сотрудник (черновик)',department:'Подразделение (план)',
  assignment:'Поручение (черновик)','atlas-project':'Проект Atlas (наблюдение)',
  'atlas-work':'Работа Atlas (наблюдение)',
  'signed-task':'Подписанная Task T3',

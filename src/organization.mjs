@@ -37,7 +37,7 @@ const defaultManagementActions=Object.freeze({
 });
 /** A proposal template, NEVER an effective permission. @param {string} role */
 export function managementRoleTemplate(role){
-  requireValue(Object.hasOwn(MANAGEMENT_ROLES,role),'MANAGEMENT_ROLE_INVALID');
+  requireValue(typeof role==='string'&&Object.hasOwn(MANAGEMENT_ROLES,role),'MANAGEMENT_ROLE_INVALID');
   return [...defaultManagementActions[role]];
 }
 const managementEmpty=()=>({units:[],appointments:[]});
@@ -76,7 +76,7 @@ function validateManagementPlan(org){
       'MANAGEMENT_APPOINTMENT_INVALID');
     text(ap.id,'MANAGEMENT_APPOINTMENT_INVALID',160);
     byId(org.participants,ap.participantId,'PARTICIPANT_NOT_FOUND');
-    requireValue(Object.hasOwn(MANAGEMENT_ROLES,ap.role),'MANAGEMENT_ROLE_INVALID');
+    requireValue(typeof ap.role==='string'&&Object.hasOwn(MANAGEMENT_ROLES,ap.role),'MANAGEMENT_ROLE_INVALID');
     text(ap.title,'MANAGEMENT_APPOINTMENT_INVALID',160);
     requireValue(exactKeys(ap.scope,['kind','ids'])&&
       ['ORGANIZATION','DEPARTMENT','WORKSPACE'].includes(ap.scope.kind)&&validList(ap.scope.ids),
@@ -118,6 +118,28 @@ function updateManagementPlan(org,command,id){
   }else fail('COMMAND_UNKNOWN');
   org.managementPlan=plan;
   validateManagementPlan(org);
+}
+
+/** Direct organizational associations from the existing management plan. No grant inference.
+ * @param {any} org @param {string} unitId */
+export function managementUnitView(org,unitId){
+  const units=org?.managementPlan?.units??[];
+  const unit=units.find(u=>u.id===unitId);
+  if(!unit)return null;
+  const path=[unit.name],seen=new Set([unit.id]);
+  let parentId=unit.parentId;
+  while(parentId!==null){
+    const parent=units.find(u=>u.id===parentId);
+    if(!parent||seen.has(parentId))return null;
+    seen.add(parentId);path.unshift(parent.name);parentId=parent.parentId;
+  }
+  const participantIds=new Set(unit.participantIds),workspaceIds=new Set(unit.workspaceIds);
+  return {unit,path:path.join(' / '),
+    participants:(org.participants??[]).filter(p=>participantIds.has(p.id)),
+    workspaces:(org.workspaces??[]).filter(w=>workspaceIds.has(w.id)),
+    assignments:(org.assignments??[]).filter(a=>workspaceIds.has(a.workspaceId)),
+    appointments:(org.managementPlan?.appointments??[]).filter(a=>
+      a.scope.kind==='DEPARTMENT'&&a.scope.ids.includes(unitId))};
 }
 
 export function emptyDraft(now = new Date().toISOString()) {

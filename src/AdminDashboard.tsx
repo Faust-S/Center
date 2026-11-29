@@ -1,10 +1,12 @@
 import React, {useRef,useState} from 'react';
+import type {ManagementPlan} from './ManagementStructurePanel';
+import {managementUnitView} from './organization.mjs';
 
 type PageId='overview'|'context'|'work'|'results'|'people'|'resources'|'programs'|'data';
 type Participant={id:string;name:string;roleLabel:string;personalAgentPlan?:string;credentialState?:string};
 type Workspace={id:string;name:string;atlasRef?:{projectId:string;revision:string}|null};
 type Assignment={id:string;title:string;workspaceId:string;assigneeId:string|null;reviewerId:string|null;dueDate:string;editNumber?:number;status:string;atlasRef?:{projectId:string;revision:string}|null};
-export type DashboardOrganization={id:string;name:string;workspaces:Workspace[];participants:Participant[];assignments:Assignment[]};
+export type DashboardOrganization={id:string;name:string;workspaces:Workspace[];participants:Participant[];assignments:Assignment[];managementPlan?:ManagementPlan};
 type AtlasView={projects:Array<{id:string;name:string;total:number;done:number;blocked:number}>;revision:string;mode?:string}|null;
 type WidgetSize='third'|'half'|'wide';
 type Widget={id:string;size:WidgetSize};
@@ -67,29 +69,42 @@ type DashboardProps={
  onNewAssignment:()=>void;
  onOpenAssignment:(id:string)=>void;
  onEnrollEmployee:(id:string)=>void;
+ onOpenDepartment?:(id:string)=>void;
 };
 const action=(title:string,onClick:()=>void,kind='secondary')=>
  <button className={kind} type="button" onClick={onClick}>{title}</button>;
 
-export function AdminCompanyStructure({organization,onNavigate,onOpenAssignment,onEnrollEmployee,compact=false}:{organization:DashboardOrganization;onNavigate:(page:PageId)=>void;onOpenAssignment?:(assignmentId:string)=>void;onEnrollEmployee?:(contactId:string)=>void;compact?:boolean}) {
+export function AdminCompanyStructure({organization,onNavigate,onOpenAssignment,onEnrollEmployee,onOpenDepartment,compact=false}:{organization:DashboardOrganization;onNavigate:(page:PageId)=>void;onOpenAssignment?:(assignmentId:string)=>void;onEnrollEmployee?:(contactId:string)=>void;onOpenDepartment?:(unitId:string)=>void;compact?:boolean}) {
  const {workspaces,participants,assignments}=organization;
- const lead=participants.find(p=>/руковод|директор|начальник|owner|chief/i.test(p.roleLabel||''))??null;
+ const departments=organization.managementPlan?.units??[];
+ const appointments=organization.managementPlan?.appointments??[];
+ const directors=participants.filter(p=>appointments.some(a=>a.participantId===p.id&&a.role==='DIRECTOR'&&a.scope.kind==='ORGANIZATION'));
  // An assignment establishes a working association, NEVER a reporting line
  // or signed corporate grant. Every edge below is derived from this draft.
- const [focused,setFocused]=useState<{kind:'workspace'|'person';id:string}|null>(null);
+ const [focused,setFocused]=useState<{kind:'workspace'|'person'|'department';id:string}|null>(null);
  const activeWorkspace=focused?.kind==='workspace'?workspaces.find(w=>w.id===focused.id):null;
  const activePerson=focused?.kind==='person'?participants.find(p=>p.id===focused.id):null;
- const relevant=activeWorkspace?assignments.filter(t=>t.workspaceId===activeWorkspace.id):
+ const department=focused?.kind==='department'?managementUnitView(organization,focused.id):null;
+ const relevant:Assignment[]=department?department.assignments:activeWorkspace?assignments.filter(t=>t.workspaceId===activeWorkspace.id):
   activePerson?assignments.filter(t=>t.assigneeId===activePerson.id||t.reviewerId===activePerson.id):[];
  const memberIds=new Set(relevant.flatMap(t=>[t.assigneeId,t.reviewerId]).filter((id):id is string=>!!id));
- const members=participants.filter(p=>memberIds.has(p.id));
+ const members:Participant[]=department?department.participants:participants.filter(p=>memberIds.has(p.id));
  const unitIds=new Set(relevant.map(t=>t.workspaceId));
- const units=workspaces.filter(w=>unitIds.has(w.id));
+ const units:Workspace[]=department?department.workspaces:workspaces.filter(w=>unitIds.has(w.id));
  return <div className={'v8-company-structure'+(compact?' compact':'')} data-testid="admin-v8-company-structure">
   <div className="v8-company-hub"><span className="v8-hub-label">ОРГАНИЗАЦИЯ</span><strong>{organization.name}</strong>
    <small>{workspaces.length} рабочих областей · {participants.length} сотрудников · {assignments.length} поручений</small>
-   {lead&&<span className="v8-company-leader">Руководитель: {lead.name}</span>}
+   {directors.length>0&&<span className="v8-company-leader">Директора по плану: {directors.map(p=>p.name).join(', ')}</span>}
   </div>
+  {departments.length>0&&<div className="v8-company-column"><div className="v8-column-heading">Подразделения <button type="button" onClick={()=>onNavigate('people')}>Управление</button></div>
+    {departments.slice(0,compact?4:12).map(u=><button key={u.id} type="button"
+      className={'v8-company-item '+(department?.unit.id===u.id?'selected':'')}
+      data-testid={'company-department-'+u.id} aria-pressed={department?.unit.id===u.id}
+      onClick={()=>setFocused(old=>old?.kind==='department'&&old.id===u.id?null:{kind:'department',id:u.id})}>
+      <strong>{managementUnitView(organization,u.id)?.path??u.name}</strong><small>{u.participantIds.length} сотрудников · {u.workspaceIds.length} областей</small>
+    </button>)}
+    {departments.length>(compact?4:12)&&<button type="button" className="secondary" onClick={()=>onNavigate('people')}>Все подразделения</button>}
+  </div>}
   <div className="v8-company-columns">
    <div className="v8-company-column"><div className="v8-column-heading">Рабочие области <button type="button" onClick={()=>onNavigate('resources')}>Открыть</button></div>
     {workspaces.length?workspaces.slice(0,compact?4:12).map(w=><button type="button"
@@ -104,20 +119,29 @@ export function AdminCompanyStructure({organization,onNavigate,onOpenAssignment,
       className={'v8-company-item '+(activePerson?.id===p.id?'selected':'')}
       data-testid={'company-person-'+p.id} aria-pressed={activePerson?.id===p.id}
       key={p.id} onClick={()=>setFocused(old=>old?.kind==='person'&&old.id===p.id?null:{kind:'person',id:p.id})}>
-      <strong>{p.name}</strong><small>{p.roleLabel||'Роль не указана'}{p.personalAgentPlan==='PLANNED'?' · Agent запланирован':''}</small>
+      <strong>{p.name}</strong><small>{p.roleLabel||'Функция не указана'}{p.personalAgentPlan==='PLANNED'?' · Agent запланирован':''}</small>
+      {appointments.some(a=>a.participantId===p.id)&&<small>{appointments.filter(a=>a.participantId===p.id).map(a=>a.title).join(', ')} · план</small>}
      </button>):<p className="v8-empty-line">Добавьте сотрудников и определите роли</p>}
    </div>
   </div>
-  {(activeWorkspace||activePerson)&&<section className="v8-company-selection" data-testid="company-selection-detail" aria-live="polite">
+  {(activeWorkspace||activePerson||department)&&<section className="v8-company-selection" data-testid="company-selection-detail" aria-live="polite">
     <div className="v8-company-selection-head"><div>
-      <small>{activeWorkspace?'РАБОЧАЯ ОБЛАСТЬ':'СОТРУДНИК'}</small>
-      <strong>{activeWorkspace?.name??activePerson?.name}</strong>
+      <small>{department?'ПОДРАЗДЕЛЕНИЕ':activeWorkspace?'РАБОЧАЯ ОБЛАСТЬ':'СОТРУДНИК'}</small>
+      <strong>{department?.path??activeWorkspace?.name??activePerson?.name}</strong>
       {activePerson&&<span>{activePerson.roleLabel||'Функция не указана'} · {activePerson.personalAgentPlan==='PLANNED'?'Agent запланирован':'Agent не запланирован'}</span>}
       {activeWorkspace?.atlasRef&&<span>Черновая связь Atlas: {activeWorkspace.atlasRef.projectId}, редакция {activeWorkspace.atlasRef.revision}</span>}
     </div><button type="button" className="quiet" aria-label="Сбросить выбор" onClick={()=>setFocused(null)}>×</button></div>
+    {department&&<div className="v8-company-selection-grid"><div><strong>Сотрудники по плану</strong>
+      {members.length?members.map(p=><p key={p.id}>{p.name}</p>):<p>Не указаны</p>}</div>
+      <div><strong>Рабочие области по плану</strong>{units.length?units.map(w=><p key={w.id}>{w.name}</p>):<p>Не указаны</p>}</div>
+      <div><strong>Назначения на подразделение</strong>
+        {department.appointments.length?department.appointments.map((a:ManagementPlan['appointments'][number])=><p key={a.id}>{participants.find(p=>p.id===a.participantId)?.name}: {a.title}</p>):<p>Не указаны</p>}</div>
+      <div><strong>Подтверждённые полномочия</strong><p>Проверяются в оригинальном реестре. Структура не выдаёт доступ.</p></div></div>}
+    {activePerson&&departments.some(u=>u.participantIds.includes(activePerson.id))&&<p className="muted">Подразделения по плану: {departments.filter(u=>u.participantIds.includes(activePerson.id)).map(u=>u.name).join(', ')}</p>}
     <div className="v8-company-selection-grid"><div>
-      <strong>{activeWorkspace?'Связанные сотрудники':'Связанные рабочие области'}</strong>
-      {activeWorkspace?(members.length?members.map(p=><p key={p.id}>{p.name} <small>· {p.roleLabel||'роль не указана'}</small></p>):<p>Связанных сотрудников пока нет</p>):
+      <strong>{department?'Связь с деятельностью':activeWorkspace?'Связанные сотрудники':'Связанные рабочие области'}</strong>
+      {department?<p>Поручения из непосредственно связанных рабочих областей. Членство не означает доступ к каждой работе.</p>:
+        activeWorkspace?(members.length?members.map(p=><p key={p.id}>{p.name} <small>· {p.roleLabel||'роль не указана'}</small></p>):<p>Связанных сотрудников пока нет</p>):
         units.length?units.map(w=><p key={w.id}>{w.name}</p>):<p>Поручения с сотрудником ещё не созданы</p>}
     </div><div><strong>Поручения и ответственность</strong>
       {relevant.length?relevant.slice(0,compact?4:12).map(t=><button key={t.id} type="button" className="v8-company-task"
@@ -127,6 +151,7 @@ export function AdminCompanyStructure({organization,onNavigate,onOpenAssignment,
         <p>Связанных поручений пока нет</p>}
     </div></div>
     <div className="v8-company-selection-actions">
+      {department&&onOpenDepartment&&action('Изменить подразделение',()=>onOpenDepartment(department.unit.id))}
       {action('Поручения',()=>onNavigate('work'))}
       {action(activeWorkspace?'Планы Atlas':'Сотрудники и роли',()=>onNavigate(activeWorkspace?'resources':'people'))}
       {activePerson&&onEnrollEmployee&&action('Подключение сотрудника T3',()=>onEnrollEmployee(activePerson.id))}
@@ -134,7 +159,7 @@ export function AdminCompanyStructure({organization,onNavigate,onOpenAssignment,
     </div>
   </section>}
   <div className="v8-company-links"><div><strong>Рабочие связи</strong>
-    <small>Выберите область или сотрудника. Связи выведены из черновиков поручений, а не из подписанных полномочий.</small></div>
+    <small>Выберите подразделение, рабочую область или сотрудника. Явная структура и связи поручений являются планом, а не подписанными полномочиями.</small></div>
    {!compact&&action('Контекст и связи T3',()=>onNavigate('context'))}</div>
  </div>;
 }
@@ -153,7 +178,7 @@ function attention(org:DashboardOrganization|null):DashboardAttention[] {
  return rows.slice(0,8);
 }
 function asDate(value:string):string{if(!value)return 'Без срока';const d=new Date(value+'T00:00:00');return Number.isFinite(d.valueOf())?d.toLocaleDateString('ru-RU'):'Без срока';}
-export default function AdminDashboard({organization,nativeHost,atlasView,managerContext,onNavigate,onCreateOrganization,onNewAssignment,onOpenAssignment,onEnrollEmployee}:DashboardProps){
+export default function AdminDashboard({organization,nativeHost,atlasView,managerContext,onNavigate,onCreateOrganization,onNewAssignment,onOpenAssignment,onEnrollEmployee,onOpenDepartment}:DashboardProps){
  const id=organization?.id??'_start';
  const [widgets,setWidgets]=useState<Widget[]>(()=>read(id));
  const [edit,setEdit]=useState(false),[catalog,setCatalog]=useState(false),[demo,setDemo]=useState(false);
@@ -201,7 +226,7 @@ export default function AdminDashboard({organization,nativeHost,atlasView,manage
     </button>):
     <div className="v8-empty-line">Поручений ещё нет. Создайте первое и назначьте исполнителя.</div>}
     <div className="v8-card-actions">{action('Поручения',()=>go('work'))}</div></div>;
-  if(id==='structure')return org?<AdminCompanyStructure organization={org} onNavigate={go} onOpenAssignment={openAssignment} onEnrollEmployee={isDemo?undefined:onEnrollEmployee} compact/>:<div className="v8-empty-line">Структура компании появится после создания организации.</div>;
+  if(id==='structure')return org?<AdminCompanyStructure organization={org} onNavigate={go} onOpenAssignment={openAssignment} onEnrollEmployee={isDemo?undefined:onEnrollEmployee} onOpenDepartment={isDemo?undefined:onOpenDepartment} compact/>:<div className="v8-empty-line">Структура компании появится после создания организации.</div>;
   if(id==='context')return original?
     (widgets.some(w=>w.id==='attention')&&managerContext?
       <div className="v8-widget-rows"><p className="muted">Поиск и вопросы доступны в очереди решений. Полная карта организации, источники и рабочие связи открываются в контексте.</p>

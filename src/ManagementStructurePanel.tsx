@@ -1,5 +1,5 @@
-import React,{useState} from 'react';
-import {MANAGEMENT_ACTIONS,MANAGEMENT_ROLES,managementRoleTemplate} from './organization.mjs';
+import React,{useEffect,useState} from 'react';
+import {MANAGEMENT_ACTIONS,MANAGEMENT_ROLES,managementRoleTemplate,managementUnitView} from './organization.mjs';
 
 type Item={id:string;name:string};
 export type ManagementUnit={id:string;name:string;parentId:string|null;participantIds:string[];workspaceIds:string[]};
@@ -9,7 +9,7 @@ export type ManagementAppointment={id:string;participantId:string;role:Managemen
  scope:{kind:ScopeKind;ids:string[]};requestedActions:string[]};
 export type ManagementPlan={units:ManagementUnit[];appointments:ManagementAppointment[]};
 type Org={id:string;participants:Item[];workspaces:Item[];managementPlan?:ManagementPlan};
-type Props={organization:Org;command:(value:unknown)=>boolean;onOpenPerson:(id:string)=>void};
+type Props={organization:Org;command:(value:unknown)=>boolean;onOpenPerson:(id:string)=>void;focusUnitId?:string|null};
 const unitBlank=():ManagementUnit=>({id:'',name:'',parentId:null,participantIds:[],workspaceIds:[]});
 const appointmentBlank=():ManagementAppointment=>({id:'',participantId:'',role:'DEPARTMENT_HEAD',
  title:MANAGEMENT_ROLES.DEPARTMENT_HEAD,scope:{kind:'DEPARTMENT',ids:[]},
@@ -22,30 +22,32 @@ function Checklist({label,items,selected,onChange}:{label:string;items:Item[];se
     <span>{item.name}</span></label>):<p className="muted">Сначала добавьте соответствующие записи.</p>}
  </fieldset>;
 }
-export default function ManagementStructurePanel({organization,command,onOpenPerson}:Props){
+export default function ManagementStructurePanel({organization,command,onOpenPerson,focusUnitId=null}:Props){
  const plan=organization.managementPlan??{units:[],appointments:[]};
  const [unit,setUnit]=useState<ManagementUnit|null>(null);
  const [appointment,setAppointment]=useState<ManagementAppointment|null>(null);
+ useEffect(()=>{
+   const found=organization.managementPlan?.units.find(row=>row.id===focusUnitId);
+   if(found){setAppointment(null);setUnit({...found,participantIds:[...found.participantIds],workspaceIds:[...found.workspaceIds]});}
+ },[organization.id,focusUnitId]);
  const send=(value:Record<string,unknown>)=>command({...value,organizationId:organization.id});
  const names=(ids:string[],items:Item[])=>ids.map(id=>items.find(x=>x.id===id)?.name??id).join(', ');
  const scopeName=(ap:ManagementAppointment)=>ap.scope.kind==='ORGANIZATION'?'Вся организация':
    (ap.scope.kind==='DEPARTMENT'?'Подразделения: ':'Рабочие области: ')+
    names(ap.scope.ids,ap.scope.kind==='DEPARTMENT'?plan.units:organization.workspaces);
- const unitPath=(u:ManagementUnit)=>{const path=[u.name];let id=u.parentId;
-  while(id){const parent=plan.units.find(x=>x.id===id);if(!parent)break;path.unshift(parent.name);id=parent.parentId;}
-  return path.join(' / ');
- };
+ const unitPath=(u:ManagementUnit)=>managementUnitView(organization,u.id)?.path??u.name;
  const insideEditedUnit=(candidate:ManagementUnit)=>{let current:ManagementUnit|undefined=candidate;
-  while(current){if(current.id===unit?.id)return true;const parentId=current.parentId;
+  while(current){if(current.id===unit?.id)return true;const parentId:string|null=current.parentId;
    current=plan.units.find(x=>x.id===parentId);}
   return false;
  };
  const changeRole=(role:ManagementRole)=>setAppointment(old=>old?{...old,role,
-   title:MANAGEMENT_ROLES[role],requestedActions:managementRoleTemplate(role)}:null);
+   title:MANAGEMENT_ROLES[role],requestedActions:managementRoleTemplate(role),
+   scope:{kind:role==='DIRECTOR'||role==='ADMINISTRATOR'?'ORGANIZATION':'DEPARTMENT',ids:[]}}:null);
  return <section className="card padded v8-management-panel" data-testid="management-structure">
   <div className="section-head"><h2>Организация и управленческие назначения</h2><span className="status neutral">План структуры</span></div>
   <p className="muted">Подразделения, ответственность и запрашиваемые полномочия сохраняются вместе с организацией. Назначение должности не выдаёт подписанные права. Реальные допуски проверяет оригинальный T3.</p>
-  <div className="section-head"><h3>Подразделения</h3><button className="secondary" type="button" onClick={()=>setUnit(unitBlank())}>Добавить подразделение</button></div>
+  <div className="section-head"><h3>Подразделения</h3><button className="secondary" type="button" onClick={()=>{setAppointment(null);setUnit(unitBlank());}}>Добавить подразделение</button></div>
   {plan.units.map(row=><div className="simple-row" key={row.id}>
     <div><strong>{unitPath(row)}</strong><small>{row.participantIds.length} сотрудников · {row.workspaceIds.length} рабочих областей</small>
       <small>{names(row.participantIds,organization.participants)||'Сотрудники не указаны'}</small></div>
@@ -66,7 +68,7 @@ export default function ManagementStructurePanel({organization,command,onOpenPer
       {unit.id&&<button className="secondary" type="button" onClick={()=>{if(window.confirm('Удалить подразделение из плана структуры?')&&send({type:'REMOVE_MANAGEMENT_UNIT',unitId:unit.id}))setUnit(null);}}>Удалить</button>}</div>
   </form>}
   <div className="section-head"><h3>Управленческие назначения</h3><button className="secondary" type="button" disabled={!organization.participants.length}
-   onClick={()=>setAppointment(appointmentBlank())}>Добавить назначение</button></div>
+   onClick={()=>{setUnit(null);setAppointment(appointmentBlank());}}>Добавить назначение</button></div>
   {plan.appointments.map(ap=><div className="simple-row" key={ap.id}>
    <div><strong>{organization.participants.find(p=>p.id===ap.participantId)?.name} · {ap.title}</strong>
     <small>{scopeName(ap)} · {ap.requestedActions.length} запрошенных действий</small><small>Права не выданы этим назначением</small></div>

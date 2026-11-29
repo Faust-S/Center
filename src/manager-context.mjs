@@ -1,6 +1,7 @@
 // Read-only, ephemeral manager projection of ONE currently selected organization.
 // Every row links back to its owning editor or original observed source.
 // This is neither a knowledge graph, authorization registry, nor an additional Store.
+import {managementUnitView} from './organization.mjs';
 const fold = value => String(value ?? '').normalize('NFKC').toLocaleLowerCase('ru')
   .replaceAll('ё','е').replace(/\s+/g,' ').trim();
 
@@ -27,10 +28,18 @@ export function buildManagerContext(organization, atlasView = null) {
         : 'Рабочая область без обязательной связи с Atlas.',
       'Черновик Admin Center', space.atlasRef?.projectId);
   }
+  for(const unit of organization.managementPlan?.units??[]){
+    const view=managementUnitView(organization,unit.id);
+    if(view)add('department',unit.id,view.path,
+      'Подразделение по плану: '+view.participants.length+' сотрудников, '+view.workspaces.length+' рабочих областей. Не подтверждённые права.',
+      'Черновик Admin Center',[...view.participants.map(p=>p.name),...view.workspaces.map(w=>w.name)].join(' '));
+  }
   for (const person of organization.participants ?? []) {
     add('person', person.id, person.name,
       [person.roleLabel || 'Функция не указана',
        'Контакт из черновика, не подтверждённые права.',
+       ...(organization.managementPlan?.units??[]).filter(u=>u.participantIds.includes(person.id)).map(u=>'Подразделение: '+u.name),
+       ...(organization.managementPlan?.appointments??[]).filter(a=>a.participantId===person.id).map(a=>'Назначение по плану: '+a.title),
        person.personalAgentPlan === 'PLANNED'
          ? 'Место Personal Agent запланировано, лицензия не выдана.' : ''].filter(Boolean).join(' '),
       'Черновик Admin Center');

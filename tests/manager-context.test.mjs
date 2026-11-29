@@ -63,3 +63,15 @@ test('the existing decision queue opens a draft missing its responsible reviewer
  north.assignments[0].reviewerId=north.participants[0].id;
  assert.equal(managerAttention(north,{today:'2026-10-01'}).some(item=>item.key==='reviewer:north-task'),false);
 });
+
+test('department search and person context reuse exact saved organizational associations',()=>{
+ const north=org('north','Группа');
+ north.managementPlan={units:[{id:'unit',name:'Снабжение',parentId:null,
+   participantIds:['north-person'],workspaceIds:['north-space']}],
+   appointments:[{id:'appointment',participantId:'north-person',title:'Заместитель по закупкам',
+    role:'DEPUTY',scope:{kind:'DEPARTMENT',ids:['unit']},requestedActions:['observe']}]};
+ const rows=buildManagerContext(north);
+ assert.equal(rows.find(r=>r.kind==='department').id,'unit');
+ assert.equal(searchManagerContext(rows,'Заместитель по закупкам')[0].id,'north-person');
+ assert.equal(searchManagerContext(buildManagerContext(org('south','Другая')),'Заместитель по закупкам').length,0);
+});

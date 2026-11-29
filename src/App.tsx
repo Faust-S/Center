@@ -110,6 +110,7 @@ export default function App() {
   },[page,state.activeOrganizationId]);
   const [managerOriginal,setManagerOriginal]=useState<ManagerOriginalSelection|null>(null);
   const [focusedEmployeeContact,setFocusedEmployeeContact]=useState<string|null>(null);
+  const [managementUnitFocus,setManagementUnitFocus]=useState<{organizationId:string;unitId:string}|null>(null);
   const [seatRouteOrganization,setSeatRouteOrganization]=useState<string|null>(null);
   useEffect(()=>setSeatRouteOrganization(null),[state.activeOrganizationId]);
   // UI-only presence of the original signed child WebView; signing state,
@@ -266,6 +267,7 @@ export default function App() {
   const draftMatches=queryText&&org?[
     ...org.participants.map(p=>({key:'p:'+p.id,name:p.name,label:'Сотрудник',page:'people' as Page})),
     ...org.workspaces.map(w=>({key:'w:'+w.id,name:w.name,label:'Рабочая область',page:'resources' as Page})),
+    ...(org.managementPlan?.units??[]).map(u=>({key:'d:'+u.id,name:u.name,label:'Подразделение',page:'people' as Page})),
     ...org.assignments.map(a=>({key:'a:'+a.id,name:a.title,label:'Поручение',page:'work' as Page}))
   ].filter(entry=>entry.name.toLocaleLowerCase('ru').includes(queryText)).slice(0,18):[];
 
@@ -373,6 +375,10 @@ export default function App() {
     }
     setPage(next);setMenuOpen(false);setV8Menu('');
   };
+  const openManagementUnit=(unitId:string)=>{
+    if(!org?.managementPlan?.units.some(u=>u.id===unitId))return;
+    setManagementUnitFocus({organizationId:org.id,unitId});go('people');
+  };
   const openEmployeeConnection=(contactId:string)=>{
     // Draft roster selection is only navigation; T3 grants, PROOF and native
     // Human confirmation are still handled by the existing signed owner.
@@ -418,6 +424,7 @@ export default function App() {
   };
   const openContextEntry = (entry:{kind:string;id:string}) => {
     if(!org)return;
+    if(entry.kind==='department'){openManagementUnit(entry.id);return;}
     if(entry.kind==='assignment'){
       const item=org.assignments.find(a=>a.id===entry.id);
       if(item)startAssignment(item);
@@ -776,7 +783,7 @@ export default function App() {
         {draftMatches.map(hit=><button key={hit.key} className="nav-link" type="button"
           onClick={()=>{setNavQuery('');if(hit.key.startsWith('a:')){
             const task=org?.assignments.find(a=>a.id===hit.key.slice(2));if(task)startAssignment(task);
-          }else go(hit.page);}}>
+          }else if(hit.key.startsWith('d:'))openManagementUnit(hit.key.slice(2));else go(hit.page);}}>
           <span className="nav-icon" aria-hidden="true">·</span><span>{hit.name}<small className="v8-nav-kind">{hit.label}</small></span>
         </button>)}
         {!contextualPages.length&&!draftMatches.length&&<p className="v8-nav-caption">Совпадений нет</p>}
@@ -832,7 +839,7 @@ export default function App() {
           requestAnimationFrame(()=>document.querySelector<HTMLInputElement>('[data-testid="org-name"]')?.focus());
         }}
         onNewAssignment={()=>{if(org)startAssignment();else setCreatingOrg(true);}}
-        onEnrollEmployee={openEmployeeConnection}
+        onEnrollEmployee={openEmployeeConnection} onOpenDepartment={openManagementUnit}
         onOpenAssignment={id=>{const found=org?.assignments.find(t=>t.id===id);if(found)startAssignment(found);}}
       />}
       {(!org || creatingOrg) && organizationForm}
@@ -906,13 +913,14 @@ export default function App() {
       </section>}
 
       {org && page==='people' && <>
-        <ManagementStructurePanel key={org.id} organization={org} command={command}
+        <ManagementStructurePanel key={org.id+'|'+(managementUnitFocus?.organizationId===org.id?managementUnitFocus.unitId:'')} organization={org} command={command}
+          focusUnitId={managementUnitFocus?.organizationId===org.id?managementUnitFocus.unitId:null}
           onOpenPerson={id=>{const person=org.participants.find(p=>p.id===id);if(person)openInspectorPreview('person',person.id,person.name);}}/>
         <section className="card v8-people-structure">
           <div className="section-head"><h2>Структура компании</h2><span className="status neutral">Рабочие области · роли · ответственность</span></div>
           <p className="muted">Состав организации строится из сохранённых рабочих областей и сотрудников. Подписанные полномочия T3 проверяются отдельно.</p>
           <AdminCompanyStructure key={org.id} organization={org} onNavigate={go}
-             onEnrollEmployee={openEmployeeConnection}
+             onEnrollEmployee={openEmployeeConnection} onOpenDepartment={openManagementUnit}
              onOpenAssignment={id=>{const task=org.assignments.find(item=>item.id===id);if(task)startAssignment(task);}}/>
         </section>
         <section className="card v8-people-structure"><h2>Матрица сотрудников и подключений</h2>
