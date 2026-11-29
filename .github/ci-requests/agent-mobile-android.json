@@ -1,0 +1,11 @@
+{
+  "candidate": "b6636675f0cb11888f6a0e61dc5a91c7229d8f74",
+  "tree": "8eea4c32846511d310034a4ea07a802510b4e8ea",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M31_2_ORIGINAL_OBSIDIAN_PROJECT_WATCH",
+  "reason": "QUALIFY_EXACT_ORIGINAL_WORK_AND_PERSISTED_SAF_READ_WITH_SYNTHETIC_EMULATOR_NOTE",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "2543823aa199c51bb0ba25560d8da27c000907ce"
+}
