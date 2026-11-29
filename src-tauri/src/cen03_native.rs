@@ -239,6 +239,16 @@ fn check_bound_request(input:&Value,operation:&str)->Result<(),String>{
               }
           }
       },
+      "d3EmployeeDelegatedTaskGrantIssue"|"d3EmployeeDelegatedTaskGrantReadback"=>{
+          let write=operation=="d3EmployeeDelegatedTaskGrantIssue";
+          if !input.as_object().is_some_and(|m|m.len()==if write{6}else{4})||
+             !["assignerPersonId","assignerEnrollmentId","employeePersonId","enrollmentId"].iter()
+               .all(|k|input[*k].as_str().is_some_and(t3::valid_identifier))||
+             input["assignerPersonId"]==input["employeePersonId"]||
+             (write&&(input["confirmed"]!=true||!validate_hex(input["expectedRegistryDigest"].as_str()))){
+              return Err("CEN_D3_DELEGATED_TASK_DATA_INTENT_INVALID".into());
+          }
+      },
       "d3EmployeeTaskGrantIssue"|"d3EmployeeTaskGrantReadback"=>{
           if !input["employeePersonId"].as_str().is_some_and(t3::valid_identifier)||
              !input["enrollmentId"].as_str().is_some_and(t3::valid_identifier){
@@ -437,6 +447,8 @@ fn supported_state(result:&Value,organization_id:&str,
         !view["snapshot"]["d3EmployeeManagementGrantReadbackAvailable"].is_boolean())||
        (view["snapshot"]["d3EmployeeManagementRightsAvailable"]!=Value::Null&&
         !view["snapshot"]["d3EmployeeManagementRightsAvailable"].is_boolean())||
+       (view["snapshot"]["d3EmployeeDelegatedTaskDataAvailable"]!=Value::Null&&
+        !view["snapshot"]["d3EmployeeDelegatedTaskDataAvailable"].is_boolean())||
        !view["snapshot"]["tasks"].is_array()||
        !view["snapshot"]["totalTasks"].as_u64().is_some_and(|n|n<=256){
 
@@ -457,7 +469,8 @@ fn supported_state(result:&Value,organization_id:&str,
                  "d3EmployeeWorkspaceRightsAvailable",
                  "d3EmployeeCorporateSeatsAvailable",
                  "d3EmployeeManagementGrantReadbackAvailable",
-                 "d3EmployeeManagementRightsAvailable"] {
+                 "d3EmployeeManagementRightsAvailable",
+                 "d3EmployeeDelegatedTaskDataAvailable"] {
         if projected["snapshot"][name]==Value::Null {
             projected["snapshot"][name]=Value::Bool(false);
         }
@@ -592,6 +605,9 @@ fn exact_kernel_apply_capability(view:&Value,operation:&str)->bool{
         "d3EmployeeManagementRightsReadback"|"d3EmployeeManagementRightsIssue"=>
             snapshot["d3EmployeeEnrollmentAvailable"]==true&&
             snapshot["d3EmployeeManagementRightsAvailable"]==true,
+        "d3EmployeeDelegatedTaskGrantIssue"|"d3EmployeeDelegatedTaskGrantReadback"=>
+            snapshot["d3EmployeeEnrollmentAvailable"]==true&&
+            snapshot["d3EmployeeDelegatedTaskDataAvailable"]==true,
         "d3EmployeeTaskGrantIssue"|"d3EmployeeTaskGrantReadback"=>
             snapshot["d3EmployeeEnrollmentAvailable"]==true,
         "d3EmployeeWorkspaceGrantIssue"|"d3EmployeeWorkspaceGrantReadback"=>
@@ -2075,6 +2091,16 @@ pub async fn center_corporate_action(
             return Err("CEN_D3_EMPLOYEE_WORKSPACE_RIGHTS_HUMAN_CANCELLED".into());
         }
     }
+    if operation=="d3EmployeeDelegatedTaskGrantIssue"{
+        let holder=input["assignerPersonId"].as_str().unwrap_or("");
+        let who=input["employeePersonId"].as_str().unwrap_or("");
+        let answer=rfd::MessageDialog::new()
+            .set_title("IWXA T3: передача поручений")
+            .set_description(&format!("Разрешить руководителю {} передавать подписанные поручения сотруднику {} в выбранной рабочей области? Право ограничено данным получателем и сроком действующих полномочий. Административные права, ключи и личные данные не передаются.",holder,who))
+            .set_buttons(rfd::MessageButtons::YesNo)
+            .set_level(rfd::MessageLevel::Info).show();
+        if answer!=rfd::MessageDialogResult::Yes{return Ok(json!({"status":"CANCELLED"}));}
+    }
     if operation=="d3EmployeeTaskGrantIssue"{
         let who=input["employeePersonId"].as_str().unwrap_or("");
         let enrollment=input["enrollmentId"].as_str().unwrap_or("");
@@ -2400,6 +2426,32 @@ pub async fn center_corporate_action(
             if let Err(error)=verify_corporate_seat_readback(&result,&input,&operation,&organization_id,&observed){
                 let _=close_original_owner(&app);
                 return Err(error);
+            }
+        }
+        if matches!(operation.as_str(),"d3EmployeeDelegatedTaskGrantReadback"|"d3EmployeeDelegatedTaskGrantIssue"){
+            let write=operation=="d3EmployeeDelegatedTaskGrantIssue";
+            let active=result["recordState"]=="SIGNED_ACTIVE";
+            let fields=["schema","organizationId","workspaceId","assignerPersonId","assignerEnrollmentId",
+                "employeePersonId","enrollmentId","registryDigest","statusSequence","recordState",
+                "assignmentGrantId","grantId","expiresAt","originalReadback","taskSigned","taskDelivered"];
+            if !result.as_object().is_some_and(|m|m.len()==fields.len()&&fields.iter().all(|k|m.contains_key(*k)))||
+               result["schema"]!="IWXA_T3_DELEGATED_TASK_DATA_VIEW/1"||
+               result["organizationId"]!=organization_id||result["workspaceId"]!=observed["snapshot"]["workspaceId"]||
+               !["assignerPersonId","assignerEnrollmentId","employeePersonId","enrollmentId"].iter().all(|k|result[*k]==input[*k])||
+               result["assignerPersonId"]==observed["snapshot"]["actorId"]||
+               result["employeePersonId"]==observed["snapshot"]["actorId"]||
+               result["originalReadback"]!=true||result["taskSigned"]!=false||result["taskDelivered"]!=false||
+               !validate_hex(result["registryDigest"].as_str())||
+               !result["statusSequence"].as_u64().is_some_and(|n|n>0)||
+               !matches!(result["recordState"].as_str(),Some("HOLD"|"NOT_ISSUED"|"POLICY_UNAVAILABLE"|"ASSIGNMENT_REQUIRED"|"SIGNED_ACTIVE"))||
+               (!result["assignmentGrantId"].is_null()&&!result["assignmentGrantId"].as_str().is_some_and(t3::valid_identifier))||
+               (active&&(!result["assignmentGrantId"].as_str().is_some_and(t3::valid_identifier)||
+                 !result["grantId"].as_str().is_some_and(t3::valid_identifier)||
+                 !result["expiresAt"].as_str().is_some_and(|v|v.len()==24&&v.ends_with('Z'))))||
+               (!active&&(!result["grantId"].is_null()||!result["expiresAt"].is_null()))||
+               (write&&(!active||result["registryDigest"]==input["expectedRegistryDigest"])){
+                if write{let _=close_original_owner(&app);}
+                return Err("CEN_D3_DELEGATED_TASK_DATA_READBACK_INVALID".into());
             }
         }
         if operation=="d3EmployeeManagementGrantReadback"{
