@@ -1,0 +1,11 @@
+{
+  "candidate": "aa3e5e94aa1dd0ec8e1510f3b55f9f428fca0cc9",
+  "tree": "dd6348ba61de3248f5b3257c81200a3c6ae048fa",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M31_1_ORIGINAL_MORNING_PLAN_AND_NATIVE_CALENDAR",
+  "reason": "QUALIFY_EXACT_CALENDAR_SELECTION_AND_ORIGINAL_WORK_WITH_EMULATOR_FIXTURES",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "835f8774fa4eda9976fb810bfb6f2fb6decf7121"
+}
