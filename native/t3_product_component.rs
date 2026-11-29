@@ -287,6 +287,26 @@ pub fn spawn_admin_d3_host(app:&AppHandle,organization_id:&str)
     }
     command.spawn().map_err(|_|"T3_D3_ORIGINAL_HOST_START_FAILED".into())
 }
+
+pub fn spawn_management_holder_d3_host(app:&AppHandle,root:&Path,organization_id:&str)
+    ->Result<std::process::Child,String>{
+    if !cfg!(target_os="windows")||!root.is_absolute()||!valid_identifier(organization_id){
+        return Err("T3_D3_MANAGEMENT_HOLDER_WINDOWS_REQUIRED".into());
+    }
+    // The root is picked by native UI, not by WebView. The existing original
+    // owner verifies Windows DPAPI, signed enrollment and independent proof.
+    let exe=binary(app,"admin-d3")?;
+    let mut command=Command::new(exe);
+    command.arg("d3-holder-host").arg(root).arg(organization_id)
+        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+    #[cfg(target_os="windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x08000000);
+    }
+    command.spawn().map_err(|_|"T3_D3_MANAGEMENT_HOLDER_START_FAILED".into())
+}
+
 pub fn valid_identifier(s:&str)->bool{
     !s.is_empty() && s.len()<=160 &&
     s.as_bytes().iter().enumerate().all(|(i,b)|

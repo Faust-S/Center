@@ -925,6 +925,7 @@ fn refuse_while_closing(app:&AppHandle)->Result<(),String>{
 }
 struct OriginalOwner{
     organization_id:String,
+    holder_mode:bool,
     child:Child,
     input:Option<ChildStdin>,
     responses:Receiver<Result<Vec<u8>,String>>,
@@ -1038,7 +1039,7 @@ impl OriginalOwner{
                 if sender.send(result).is_err()||stop{break;}
             }
         });
-        Ok(Self{organization_id:organization_id.into(),
+        Ok(Self{organization_id:organization_id.into(),holder_mode:false,
             child,input:Some(input),responses,next_id:0,
             shutdown_available:false,reply_confirmed:false})
     }
@@ -1106,6 +1107,9 @@ fn original_owner_call(app:&AppHandle,organization_id:&str,verb:&str,
     // A command queued before close may have acquired the mutex later.
     // Reject it before opening a new signer or dispatching any operation.
     refuse_while_closing(app)?;
+    if guard.owner.as_ref().is_some_and(|owner|owner.holder_mode){
+        return Err("CEN_D3_MANAGEMENT_HOLDER_MODE_ACTIVE".into());
+    }
     if guard.owner.as_ref()
         .map(|owner|owner.organization_id.as_str())!=Some(organization_id){
         // A signed Workspace must never survive a switch to another
@@ -1196,7 +1200,9 @@ fn record_signed_workspace_visible(
 fn original_signed_workspace_origins(view:&Value)
     ->Result<(tauri::Url,String,String),String>{
     let s=&view["snapshot"];
-    if s["product"]!="admin"||s["d3RecipientAvailable"]!=true||
+    let holder=view["status"]=="D3_HOLDER_READY"&&s["holderMode"]==true&&
+        s["managementWorkspaceAvailable"]==true&&s["d3RecipientAvailable"]==false;
+    if s["product"]!="admin"||(!holder&&s["d3RecipientAvailable"]!=true)||
         s["T3_READY"]!=false||
         !s["originalControlEpoch"].as_u64().is_some_and(|n|n>0) {
         return Err("CEN_D3_ORIGINAL_CONTROL_NOT_CONNECTED".into());
@@ -1386,8 +1392,14 @@ pub async fn center_corporate_open_signed_workspace(
         // The URL is taken ONLY from the same installed DPAPI/Ed25519 owner
         // that Center uses for Task/Result. No WebView input can select a URL.
         let view=private_owner_state(&app,&organization_id)?;
+        mount_existing_signed_workspace(&app,&view)
+    }).await.map_err(|_|"CEN_D3_ORIGINAL_WORKSPACE_WORKER_FAILED".to_owned())?
+}
+
+
+fn mount_existing_signed_workspace(app:&AppHandle,view:&Value)->Result<(),String>{
         let (url,ui_origin,kernel_origin)=
-            original_signed_workspace_origins(&view)?;
+            original_signed_workspace_origins(view)?;
         // Keep a single WebView. The separate browser Kernel realm remains
         // an iframe at the pinned Control origin, not a second native window.
         if let Some(existing)=app.get_webview(SIGNED_WORKSPACE_WEBVIEW){
@@ -1395,8 +1407,8 @@ pub async fn center_corporate_open_signed_workspace(
             // the signed T3 child and original Kernel stay alive. Reuse that
             // SAME child under the already revalidated native owner instead
             // of marooning the user behind an ALREADY_OPEN error.
-            restore_original_signed_workspace_view(&app,&existing)?;
-            record_signed_workspace_visible(&app,true)?;
+            restore_original_signed_workspace_view(app,&existing)?;
+            record_signed_workspace_visible(app,true)?;
             let _=existing.set_focus();
             return Ok(());
         }
@@ -1426,9 +1438,170 @@ pub async fn center_corporate_open_signed_workspace(
             tauri::LogicalPosition::new(x,y),
             tauri::LogicalSize::new(logical.width-x,logical.height-y))
             .map_err(|_|"CEN_D3_ORIGINAL_WORKSPACE_CREATE_FAILED")?;
-        record_signed_workspace_visible(&app,true)?;
+        record_signed_workspace_visible(app,true)?;
         Ok(())
-    }).await.map_err(|_|"CEN_D3_ORIGINAL_WORKSPACE_WORKER_FAILED".to_owned())?
+}
+
+fn management_holder_view(result:&Value,organization_id:&str)->Result<Value,String>{
+    let invalid=||"CEN_D3_MANAGEMENT_HOLDER_READBACK_INVALID".to_owned();
+    let view=&result["view"];let s=&view["snapshot"];let h=&s["managementHolder"];
+    if result["schema"]!=SCHEMA||result["operation"]!="D3_STATE"||
+       result["ownerMode"]!="ORIGINAL_SIGNED_CORPORATE_D3"||result["organizationId"]!=organization_id||
+       result["productionActivation"]!=false||result["T3_READY"]!=false||result["activeSeats"]!=0||
+       view["status"]!="D3_HOLDER_READY"||s["holderMode"]!=true||s["product"]!="admin"||
+       s["organizationId"]!=organization_id||s["d3RecipientAvailable"]!=false||
+       s["d3TaskIssueAvailable"]!=false||s["d3InspectAvailable"]!=false||
+       s["d3ApplyAvailable"]!=false||s["d3ApplyRecoverAvailable"]!=false||
+       s["productionActivation"]!=false||s["T3_READY"]!=false||
+       h["schema"]!="IWXA_T3_ORIGINAL_MANAGEMENT_HOLDER_SESSION/1"||
+       h["organizationId"]!=organization_id||h["workspaceId"]!=s["workspaceId"]||
+       h["personId"]!=s["actorId"]||h["contextId"]!=s["contextId"]||h["contextEpoch"]!=s["contextEpoch"]||
+       h["originalReadback"]!=true||h["independentHolder"]!=true||h["holderProofVerified"]!=true||
+       h["authorizationEstablished"]!=false||h["productionActivation"]!=false||
+       !s["originalKernelAttached"].is_boolean()||
+       !h["contextEpoch"].as_u64().is_some_and(|n|n>0&&n<=9_007_199_254_740_991)||
+       !["organizationId","workspaceId","personId","contextId","credentialKeyId"].iter()
+           .all(|key|h[*key].as_str().is_some_and(t3::valid_identifier))||
+       !["organizationName","personName"].iter().all(|key|h[*key].as_str()
+           .is_some_and(|v|!v.is_empty()&&original_text_len(v)<=160))||
+       !h["holderProofValidUntil"].as_str().is_some_and(|s|s.len()==24&&s.ends_with('Z')){
+        return Err(invalid());
+    }
+    let exact=["schema","organizationId","organizationName","workspaceId","personId","personName",
+        "credentialKeyId","contextId","contextEpoch","groupStates","grants","originalReadback",
+        "independentHolder","authorizationEstablished","productionActivation","holderProofVerified","holderProofValidUntil"];
+    if !h.as_object().is_some_and(|m|m.len()==exact.len()&&exact.iter().all(|k|m.contains_key(*k))){
+        return Err(invalid());
+    }
+    let groups=h["groupStates"].as_object().ok_or_else(invalid)?;
+    let sizes=[("observe",2usize),("issue",1),("review",1),("apply",1)];
+    if groups.len()!=4||!sizes.iter().all(|(k,_)|groups.get(*k).and_then(Value::as_str)
+       .is_some_and(|v|matches!(v,"NOT_RECEIVED"|"SIGNED_ACTIVE"|"HOLD")))||
+       s["managementWorkspaceAvailable"]!=json!(groups["observe"]=="SIGNED_ACTIVE"){
+        return Err(invalid());
+    }
+    let expected:usize=sizes.iter().filter(|(key,_)|groups[*key]=="SIGNED_ACTIVE").map(|(_,n)|*n).sum();
+    let rows=h["grants"].as_array().ok_or_else(invalid)?;
+    let mut seen=std::collections::HashSet::new();
+    let mut kinds=std::collections::HashSet::new();
+    if expected==0||rows.len()!=expected{return Err(invalid());}
+    for row in rows{
+        let fields=["kind","grantId","actions","resources","purposes","expiresAt"];
+        let kind=row["kind"].as_str().ok_or_else(invalid)?;
+        let (group,actions,purpose,resource)=match kind{
+            "management-workspace-read"=>("observe",json!(["workspace.read"]),"workspace.read",h["workspaceId"].clone()),
+            "management-activity-read"=>("observe",json!(["activity.read"]),"activity.read",h["workspaceId"].clone()),
+            "management-task-assign"=>("issue",json!(["task.assign"]),"assignment",h["workspaceId"].clone()),
+            "management-review"=>("review",json!(["package.accept","package.reject"]),"package-reconciliation",
+              json!(format!("workspace:{}",h["workspaceId"].as_str().unwrap_or("")))),
+            "management-apply"=>("apply",json!(["application.apply"]),"application",h["workspaceId"].clone()),
+            _=>return Err(invalid())
+        };
+        if !row.as_object().is_some_and(|m|m.len()==fields.len()&&fields.iter().all(|k|m.contains_key(*k)))||
+           !row["grantId"].as_str().is_some_and(|v|t3::valid_identifier(v)&&seen.insert(v))||
+           !kinds.insert(kind)||groups[group]!="SIGNED_ACTIVE"||row["actions"]!=actions||
+           row["resources"]!=json!([resource])||row["purposes"]!=json!([purpose])||
+           !row["expiresAt"].as_str().is_some_and(|v|v.len()==24&&v.ends_with('Z')){
+            return Err(invalid());
+        }
+    }
+    Ok(view.clone())
+}
+
+fn read_management_holder_locked(app:&AppHandle,guard:&mut Session)->Result<Value,String>{
+    refuse_while_closing(app)?;
+    let owner=guard.owner.as_mut().filter(|o|o.holder_mode)
+        .ok_or("CEN_D3_MANAGEMENT_HOLDER_NOT_SELECTED")?;
+    let organization_id=owner.organization_id.clone();
+    let reply=owner.call("state",&Value::Null);
+    let view=reply.and_then(|result|management_holder_view(&result,&organization_id));
+    if view.is_err(){
+        let _=close_original_signed_workspace(app);
+        release_original_owner_in_session(guard);
+    }
+    view
+}
+fn public_management_holder_state(view:Value,visible:bool)->Value{
+    let projected=public_signed_workspace_projection(view);
+    json!({"status":"D3_HOLDER_READY","holder":projected["snapshot"]["managementHolder"],
+        "workspaceAvailable":projected["snapshot"]["originalSignedWorkspaceAvailable"],
+        "workspaceVisible":visible,"kernelAttached":projected["snapshot"]["originalKernelAttached"]})
+}
+
+#[tauri::command]
+pub async fn center_management_holder_open(app:AppHandle)->Result<Value,String>{
+    refuse_while_closing(&app)?;
+    // Explicit OS selection of the EXISTING original employee root. No
+    // WebView path, account password, key selection or new enrollment.
+    let Some(folder)=rfd::FileDialog::new()
+        .set_title("Выберите папку существующего корпоративного подключения IWXA")
+        .pick_folder() else{return Ok(json!({"status":"CANCELLED"}));};
+    tauri::async_runtime::spawn_blocking(move||{
+        refuse_while_closing(&app)?;
+        let root=folder;
+        if !root.is_absolute()||!root.is_dir(){
+            return Err("CEN_D3_MANAGEMENT_HOLDER_FOLDER_INVALID".into());
+        }
+        let identity_path=root.join("identity.json");
+        let metadata=fs::symlink_metadata(&identity_path).map_err(|_|"CEN_D3_MANAGEMENT_HOLDER_FOLDER_INVALID")?;
+        if !metadata.is_file()||metadata.file_type().is_symlink()||metadata.len()>MAX_REQUEST as u64{
+            return Err("CEN_D3_MANAGEMENT_HOLDER_FOLDER_INVALID".into());
+        }
+        // A local identifier is only the requested organization. The
+        // original owner independently verifies it against signed identity.
+        let bytes=fs::read(identity_path).map_err(|_|"CEN_D3_MANAGEMENT_HOLDER_FOLDER_INVALID")?;
+        let identity:Value=serde_json::from_slice(&bytes).map_err(|_|"CEN_D3_MANAGEMENT_HOLDER_FOLDER_INVALID")?;
+        let org=identity["org"].as_str().filter(|v|t3::valid_identifier(v))
+            .ok_or("CEN_D3_MANAGEMENT_HOLDER_FOLDER_INVALID")?.to_owned();
+        let state=app.state::<Mutex<Session>>();
+        let mut guard=state.lock().map_err(|_|"CEN_D3_ORIGINAL_HOST_SESSION_UNAVAILABLE")?;
+        refuse_while_closing(&app)?;
+        close_original_signed_workspace(&app)?;
+        release_original_owner_in_session(&mut guard);
+        let child=t3::spawn_management_holder_d3_host(&app,&root,&org)?;
+        let mut owner=OriginalOwner::from_child(child,&org)?;
+        owner.holder_mode=true;
+        guard.owner=Some(owner);
+        let view=read_management_holder_locked(&app,&mut guard)?;
+        Ok(public_management_holder_state(view,false))
+    }).await.map_err(|_|"CEN_D3_MANAGEMENT_HOLDER_WORKER_FAILED".to_owned())?
+}
+#[tauri::command]
+pub async fn center_management_holder_state(app:AppHandle)->Result<Value,String>{
+    tauri::async_runtime::spawn_blocking(move||{
+        let state=app.state::<Mutex<Session>>();
+        let mut guard=state.lock().map_err(|_|"CEN_D3_ORIGINAL_HOST_SESSION_UNAVAILABLE")?;
+        if !guard.owner.as_ref().is_some_and(|o|o.holder_mode){return Ok(json!({"status":"NOT_SELECTED"}));}
+        let view=read_management_holder_locked(&app,&mut guard)?;
+        Ok(public_management_holder_state(view,guard.signed_workspace_visible&&
+            app.get_webview(SIGNED_WORKSPACE_WEBVIEW).is_some()))
+    }).await.map_err(|_|"CEN_D3_MANAGEMENT_HOLDER_WORKER_FAILED".to_owned())?
+}
+#[tauri::command]
+pub async fn center_management_holder_workspace(app:AppHandle)->Result<(),String>{
+    tauri::async_runtime::spawn_blocking(move||{
+        let view={
+            let state=app.state::<Mutex<Session>>();
+            let mut guard=state.lock().map_err(|_|"CEN_D3_ORIGINAL_HOST_SESSION_UNAVAILABLE")?;
+            read_management_holder_locked(&app,&mut guard)?
+        };
+        if view["snapshot"]["managementWorkspaceAvailable"]!=true{
+            return Err("CEN_D3_MANAGEMENT_HOLDER_OBSERVE_REQUIRED".into());
+        }
+        mount_existing_signed_workspace(&app,&view)
+    }).await.map_err(|_|"CEN_D3_MANAGEMENT_HOLDER_WORKER_FAILED".to_owned())?
+}
+#[tauri::command]
+pub async fn center_management_holder_close(app:AppHandle)->Result<(),String>{
+    tauri::async_runtime::spawn_blocking(move||{
+        let state=app.state::<Mutex<Session>>();
+        let mut guard=state.lock().map_err(|_|"CEN_D3_ORIGINAL_HOST_SESSION_UNAVAILABLE")?;
+        if guard.owner.as_ref().is_some_and(|o|o.holder_mode){
+            close_original_signed_workspace(&app)?;
+            release_original_owner_in_session(&mut guard);
+        }
+        Ok(())
+    }).await.map_err(|_|"CEN_D3_MANAGEMENT_HOLDER_WORKER_FAILED".to_owned())?
 }
 
 fn corporate_age_root(app:&AppHandle,organization_id:&str)->Result<PathBuf,String>{
