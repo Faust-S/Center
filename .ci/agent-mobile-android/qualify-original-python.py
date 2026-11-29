@@ -420,7 +420,12 @@ def main():
                             if value in fixed:
                                 received.append(value);status("M31_WATCH_CHECK",value)
                     if project.returncode!=0 or set(received)!=fixed:
-                        for code in ("TASK_WATCH_FIXTURE_CREATED","TASK_WATCH_PICKER","TASK_WATCH_FOLDER","TASK_WATCH_SELECT_FOLDER","TASK_WATCH_FOLDER_BINDING",
+                        for code in ("TASK_WATCH_FIXTURE_CREATED_TEE","TASK_WATCH_FIXTURE_CREATED",
+                                     "TASK_WATCH_FIXTURE_CHANGED_TEE","TASK_WATCH_FIXTURE_CHANGED","TASK_WATCH_PICKER",
+                                     "TASK_WATCH_FOLDER_PICKER_LOST","TASK_WATCH_FOLDER_ROOTS_UNAVAILABLE","TASK_WATCH_FOLDER_ROOT_UNAVAILABLE",
+                                     "TASK_WATCH_FOLDER_LOCATION_UNCONFIRMED","TASK_WATCH_FOLDER_DIRECTORY_UNAVAILABLE",
+                                     "TASK_WATCH_FOLDER_DIRECTORY_UNCONFIRMED","TASK_WATCH_FOLDER_FOLDER_UNAVAILABLE",
+                                     "TASK_WATCH_FOLDER_FOLDER_UNCONFIRMED","TASK_WATCH_SELECT_FOLDER","TASK_WATCH_FOLDER_BINDING",
                                      "TASK_WATCH_GRANT_DIALOG","TASK_WATCH_GRANT","TASK_WATCH_INITIAL_BYTES",
                                      "TASK_WATCH_UNCHANGED_RUN","TASK_WATCH_UNCHANGED","TASK_WATCH_UNCHANGED_COPY",
                                      "TASK_WATCH_UNCHANGED_MODEL","TASK_WATCH_CHANGED_BYTES","TASK_WATCH_STALE_SELECTION",
