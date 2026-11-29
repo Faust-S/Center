@@ -151,6 +151,8 @@ def main():
                     if code.encode() in p.stdout:status(label+"_FAILURE_CHECK",code)
                 for classification,pattern in (
                     ("INSTRUMENTATION_CRASH",rb"Process crashed|INSTRUMENTATION_FAILED"),
+                    ("REGEX_SYNTAX",rb"PatternSyntaxException|U_REGEX_RULE_SYNTAX"),
+                    ("CLASS_INITIALIZATION",rb"ExceptionInInitializerError|NoClassDefFoundError"),
                     ("ILLEGAL_STATE",rb"java\.lang\.IllegalStateException"),
                     ("SECURITY",rb"java\.lang\.SecurityException"),
                     ("NULL_POINTER",rb"java\.lang\.NullPointerException"),
@@ -568,6 +570,17 @@ def main():
                 check(run([adb,"shell","getprop","ro.kernel.qemu"],timeout=30).stdout.strip()==b"1" and
                       run([adb,"emu","avd","name"],timeout=30).stdout.splitlines()[0].strip()==b"iwxa_mobile_ci",
                       "QWEN_DISPOSABLE_EMULATOR")
+                for args in (("cmd","connectivity","airplane-mode","enable"),
+                             ("svc","wifi","disable"),("svc","data","disable")):
+                    stage("QWEN_OFFLINE",[adb,"shell",*args],timeout=30)
+                filter_ok=native_source_case(adb,"message-reply-filter",
+                    "0000000000004000800000000000000c","M32_REPLY_FILTER",
+                    {"NATIVE_REPLY_FILTER_KNOWN","NATIVE_REPLY_FILTER_UNKNOWN","NATIVE_REPLY_FILTER_FORMAT"},
+                    fail_codes=("TASK_REPLY_FILTER_FORMAT","TASK_REPLY_FILTER_KNOWN","TASK_REPLY_FILTER_DATE",
+                                "TASK_REPLY_FILTER_TIME","TASK_REPLY_FILTER_NUMBERS","TASK_REPLY_FILTER_UNKNOWN",
+                                "TASK_REPLY_FILTER_UNICODE_BOUNDARY","TASK_REPLY_FILTER_RELATIVE_DATE",
+                                "TASK_REPLY_FILTER_UNCERTAINTY","TASK_PRODUCT_OFFLINE"))
+                check(filter_ok,"M32_REPLY_FILTER_PREREQUISITE")
                 try:
                     model_id=qwen.profile(json.loads((mobile/"native/recommended-models.json").read_text(encoding="utf-8")))
                 except (ValueError,KeyError,TypeError):
@@ -595,9 +608,6 @@ def main():
                           bool(n) and n[0]==str(qwen.PUBLIC["bytes"]).encode("ascii"),"QWEN_DEVICE_BYTES")
                     stage("QWEN_DEVICE_PUBLISH",[adb,"shell","-T",commands["publish"]],timeout=30)
                     status("QWEN_DEVICE_BYTES","PASS")
-                for args in (("cmd","connectivity","airplane-mode","enable"),
-                             ("svc","wifi","disable"),("svc","data","disable")):
-                    stage("QWEN_OFFLINE",[adb,"shell",*args],timeout=30)
                 qwen_expected={"NATIVE_REPLY_COLD_SHARE","NATIVE_REPLY_SELECTED_SOURCE","NATIVE_REPLY_ORIGINAL_JOB",
                                "NATIVE_REPLY_MODEL_RESULT","NATIVE_REPLY_REVIEW","NATIVE_REPLY_COPY","NATIVE_REPLY_RETAINED_EDIT",
                                "NATIVE_REPLY_ANDROID_CHOOSER","NATIVE_REPLY_INSTALLED","NATIVE_REPLY_EDITOR_MODEL_DRAFT",
