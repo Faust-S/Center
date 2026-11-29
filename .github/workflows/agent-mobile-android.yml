@@ -1,4 +1,4 @@
-name: IWXA mobile M32.1.8 Android share Intent lifecycle
+name: IWXA mobile M32.1.9 native reply dialog identification
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     env:
-      PRIVATE_PIN: 'aba7287b86c32b9994f095d0403c3e77609616a6'
-      PRIVATE_TREE: 'fc8ae93ee53475fd3bccc66c8cca382ef82fa966'
+      PRIVATE_PIN: 'efc94851de8cc5b79b817cf164f5cfa75b6a7b6b'
+      PRIVATE_TREE: '02cb6bff39673871f7f4a2a17c5bb09444806b88'
       T3_PIN: 'ff27d248d224d04d8d06142842bad9087d9ab277'
       T3_TREE: '02ce7263c3122d5f9fa1580ff9948996a4e4c9eb'
     steps:
