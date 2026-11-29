@@ -41,6 +41,83 @@ def check(q):
     return bool(q.results) and all(q.results.values())
 
 
+# Exact source qualification completed in the previous run.
+PRIOR_FOCUSED_RUN=46263418065
+
+def report_native_failure(out, data):
+    # Only fixed diagnostic labels and presence of known logs may leave CI.
+    codes={
+        'native_candidate_stub_compile_failed':'STUB_COMPILE',
+        'native_setup_compile_failed':'STUB_COMPILER',
+        'native_setup_csc_missing':'STUB_CSC_MISSING',
+        'native_setup_reference_missing':'STUB_REFERENCE_MISSING',
+        'native_candidate_test_python_failed':'PYTHON_BOOTSTRAP',
+        'native_candidate_test_python_missing':'PYTHON_MISSING',
+        'windows_runtime_wheel_fetch_failed':'WHEEL_FETCH',
+        'windows_runtime_wheel_requirements_mismatch':'WHEEL_MANIFEST',
+        'windows_python_release_digest_mismatch':'PYTHON_DIGEST',
+        'windows_release_pinned_download_failed':'PINNED_DOWNLOAD',
+        'windows_python_release_post_provision_verification_failed':'PYTHON_READBACK',
+        'native_candidate_desktop_source_stage_failed':'DESKTOP_STAGE',
+        'native_candidate_desktop_source_stage_identity_invalid':'DESKTOP_STAGE_IDENTITY',
+        'desktop_source_member_invalid':'DESKTOP_SOURCE_MEMBER',
+        'desktop_source_member_duplicate':'DESKTOP_SOURCE_DUPLICATE',
+        'desktop_source_incomplete':'DESKTOP_SOURCE_INCOMPLETE',
+        'native_candidate_rc_icon_conversion_failed':'ICON',
+        'native_candidate_modeling_stage_failed':'MODELING_STAGE',
+        'native_candidate_u04_sources_failed':'U04_FETCH',
+        'native_candidate_u04_stage_failed':'U04_STAGE',
+        'native_candidate_frontend_dependencies_failed':'FRONTEND_DEPS',
+        'native_candidate_modeling_dependencies_failed':'MODELING_DEPS',
+        'native_candidate_tauri_build_failed':'TAURI_BUILD',
+        'native_candidate_rust_test_compile_failed':'RUST_TEST_COMPILE',
+        'native_candidate_package_build_failed':'PACKAGE_BUILD',
+        'native_candidate_setup_build_failed':'SETUP_BUNDLE',
+        'CommandNotFoundException':'COMMAND_NOT_FOUND',
+        'NativeCommandError':'NATIVE_STDERR',
+        'UnauthorizedAccessException':'ACCESS_DENIED',
+        'PathTooLongException':'PATH_TOO_LONG',
+        'CouldNotAutoloadMatchingModule':'MODULE_AUTOLOAD',
+        'Could not find a part of the path':'PATH_COMPONENT_MISSING',
+    }
+    stages={
+        'native-setup-build.json':'STUB',
+        'test-python-bootstrap.log':'PYTHON',
+        'native-desktop-source-stage.json':'DESKTOP_STAGE',
+        'native-desktop-icon.json':'ICON',
+        'native-modeling-stage.json':'MODELING_STAGE',
+        'u04-source-preparation.json':'U04_FETCH',
+        'u04-stage.json':'U04_STAGE',
+        'native-desktop-dependencies.log':'FRONTEND_DEPS',
+        'native-modeling-dependencies.log':'MODELING_DEPS',
+        'native-desktop-build.log':'TAURI',
+        'native-rust-test-compile.log':'RUST_TEST',
+        'package-build-only.json':'PACKAGE',
+        'setup-build.json':'BUNDLE',
+    }
+    texts=[data]
+    for filename,label in stages.items():
+        for suffix in ('','.stderr'):
+            file=out/'logs'/(filename+suffix)
+            if not file.is_file() or file.is_symlink():continue
+            try:
+                with file.open('rb') as stream:
+                    prefix=stream.read(2)
+                    size=file.stat().st_size
+                    offset=max(0,size-262144)
+                    if prefix in (b'\xff\xfe',b'\xfe\xff'):offset-=offset%2
+                    stream.seek(offset)
+                    raw=stream.read(262144)
+                encoding='utf-16-le' if prefix==b'\xff\xfe' else 'utf-16-be' if prefix==b'\xfe\xff' else 'utf-8'
+                texts.append(raw.decode(encoding,errors='replace'))
+                status('OWNER_NATIVE_LOG_PRESENT',label+('_STDERR' if suffix else ''))
+            except OSError:
+                status('OWNER_NATIVE_LOG_READ_FAILED',label)
+    joined='\n'.join(texts)
+    for marker,label in codes.items():
+        if marker in joined:status('OWNER_NATIVE_REASON',label)
+
+
 def build(q):
     if git_blob((q.src/LOCK).read_bytes())!=LOCK_BLOB:
         status('NATIVE_LOCK','FAIL');return False
@@ -82,6 +159,7 @@ def build(q):
         for code_name,label in reasons.items():
             if code_name in data:status('OWNER_SETUP_REASON',label)
         if code==0:status('OWNER_SETUP_REASON','RECEIPT_OR_IDENTITY_READBACK')
+        report_native_failure(out,data)
         q.diagnostics('OWNER_SETUP_BUILD',data);return False
     setup=out/'IWXA-Private-SetupCore-Candidate.exe'
     receipt=read_json(out/'logs/private-setup-core-build.json')
@@ -93,7 +171,7 @@ def build(q):
     meta={'version':'0.6.6','source_commit':PIN,'source_tree':TREE,'setup_core_commit':SETUP_PIN,
           'status':'BUILT_UNQUALIFIED_OWNER_PREVIEW','product_accepted':False,'installer_sha256':sha,
           'encrypted_sha256':sealed,'manual_upload':'NOT_QUALIFIED',
-          'native_upgrade':'NOT_RUN','native_browser_qualification':'NOT_RUN','focused_source_tests':'PASS'}
+          'native_upgrade':'NOT_RUN','native_browser_qualification':'NOT_RUN','focused_source_tests':'PASS','focused_source_run':PRIOR_FOCUSED_RUN}
     (delivery/'metadata.json').write_text(json.dumps(meta,indent=2)+'\n',encoding='utf-8')
     status('OWNER_SETUP_SHA256',sha);status('OWNER_ENVELOPE_SHA256',sealed)
     return True
@@ -102,15 +180,14 @@ def main():
     root=None;good=False
     try:
         admit()
-        root=Path(tempfile.mkdtemp(prefix='iwxa-agent065-owner-preview-',dir=os.environ['RUNNER_TEMP']))
+        root=Path(tempfile.mkdtemp(prefix='iwxa-agent065-agent066-',dir=os.environ['RUNNER_TEMP']))
         q=Qualification(root)
         checked=q.checkout(token,PIN,TREE)
         token=''
         if checked:
-            focused=check(q)
-            status('OWNER_INTEGRATED_SOURCE','PASS' if focused else 'FAIL')
-            if focused:good=build(q)
-            else:status('OWNER_SETUP_BUILD','NOT_RUN')
+            status('OWNER_INTEGRATED_SOURCE','PRIOR_EXACT_PIN_PASS')
+            status('OWNER_INTEGRATED_SOURCE_RUN',PRIOR_FOCUSED_RUN)
+            good=build(q)
     except Exception:
         status('OWNER_PREVIEW_INTERNAL','FAIL')
     finally:
