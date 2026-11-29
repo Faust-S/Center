@@ -190,6 +190,13 @@ fn check_bound_request(input:&Value,operation:&str)->Result<(),String>{
               return Err("CEN_D3_EMPLOYEE_SIGNED_PROOF_REQUIRED".into());
           }
       },
+      "d3EmployeeManagementGrantReadback"=>{
+          if !input.as_object().is_some_and(|m|m.len()==2)||
+             !input["employeePersonId"].as_str().is_some_and(t3::valid_identifier)||
+             !input["enrollmentId"].as_str().is_some_and(t3::valid_identifier){
+              return Err("CEN_D3_MANAGEMENT_READBACK_SCOPE_REQUIRED".into());
+          }
+      },
       "d3EmployeeRead"|"d3EmployeeExportInvite"=>{
           if !input["employeePersonId"].as_str().is_some_and(t3::valid_identifier)||
              !input["enrollmentId"].as_str().is_some_and(t3::valid_identifier) {
@@ -404,6 +411,8 @@ fn supported_state(result:&Value,organization_id:&str,
         !view["snapshot"]["d3EmployeeWorkspaceRightsAvailable"].is_boolean())||
        (view["snapshot"]["d3EmployeeCorporateSeatsAvailable"]!=Value::Null&&
         !view["snapshot"]["d3EmployeeCorporateSeatsAvailable"].is_boolean())||
+       (view["snapshot"]["d3EmployeeManagementGrantReadbackAvailable"]!=Value::Null&&
+        !view["snapshot"]["d3EmployeeManagementGrantReadbackAvailable"].is_boolean())||
        !view["snapshot"]["tasks"].is_array()||
        !view["snapshot"]["totalTasks"].as_u64().is_some_and(|n|n<=256){
 
@@ -422,7 +431,8 @@ fn supported_state(result:&Value,organization_id:&str,
                  "d3EmployeeRegistryReadbackAvailable",
                  "d3EmployeeTaskIssueAvailable",
                  "d3EmployeeWorkspaceRightsAvailable",
-                 "d3EmployeeCorporateSeatsAvailable"] {
+                 "d3EmployeeCorporateSeatsAvailable",
+                 "d3EmployeeManagementGrantReadbackAvailable"] {
         if projected["snapshot"][name]==Value::Null {
             projected["snapshot"][name]=Value::Bool(false);
         }
@@ -448,6 +458,60 @@ fn valid_admin_receipt_location(view:&Value,physical:&Value,allow_legacy:bool)->
         (physical==&snapshot["d3ApplicationReceiptWorkspaceId"]&&
           (allow_legacy||snapshot["d3ApplicationReceiptWorkspaceReady"]==true)))
 }
+
+fn verify_management_grant_readback(result:&Value,input:&Value,observed:&Value)->Result<(),String>{
+    let snapshot=&observed["snapshot"];
+    let top=["schema","organizationId","workspaceId","actorId","contextId","contextEpoch",
+      "employeePersonId","enrollmentId","credentialKeyId","membershipRoleId","registryDigest",
+      "statusSequence","observedAt","statusValidUntil","total","unverifiedCount","truncated","grants",
+      "originalReadback","authorizationEstablished","independentManagementSession","grantIssued","productionActivation"];
+    let exact=|value:&Value,fields:&[&str]|value.as_object().is_some_and(|m|
+        m.len()==fields.len()&&fields.iter().all(|k|m.contains_key(*k)));
+    let id=|value:&Value|value.as_str().is_some_and(t3::valid_identifier);
+    let utc=|value:&Value|value.as_str().is_some_and(|s|s.len()==24&&s.ends_with('Z')&&
+        s.bytes().all(|c|c.is_ascii_digit()||matches!(c,b'-'|b'T'|b':'|b'.'|b'Z')));
+    let count=|value:&Value|value.as_u64().filter(|v|*v<=4096);
+    let valid_list=|value:&Value|value.as_array().is_some_and(|rows|{
+        let mut seen=std::collections::HashSet::new();
+        !rows.is_empty()&&rows.len()<=128&&rows.iter().all(|row|id(row)&&seen.insert(row.as_str().unwrap()))
+    });
+    let invalid=||"CEN_D3_MANAGEMENT_ORIGINAL_READBACK_INVALID".to_owned();
+    if !exact(result,&top)||result["schema"]!="IWXA_T3_ORIGINAL_MANAGEMENT_GRANT_VIEW/1"||
+       result["organizationId"]!=snapshot["organizationId"]||result["workspaceId"]!=snapshot["workspaceId"]||
+       result["actorId"]!=snapshot["actorId"]||result["contextId"]!=snapshot["contextId"]||
+       result["contextEpoch"]!=snapshot["contextEpoch"]||result["employeePersonId"]!=input["employeePersonId"]||
+       result["employeePersonId"]==result["actorId"]||result["enrollmentId"]!=input["enrollmentId"]||
+       !id(&result["credentialKeyId"])||!id(&result["membershipRoleId"])||
+       !validate_hex(result["registryDigest"].as_str())||
+       !result["statusSequence"].as_u64().is_some_and(|n|n>0&&n<=9_007_199_254_740_991)||
+       !utc(&result["observedAt"])||!utc(&result["statusValidUntil"])||
+       result["originalReadback"]!=true||result["authorizationEstablished"]!=false||
+       result["independentManagementSession"]!=false||result["grantIssued"]!=false||
+       result["productionActivation"]!=false{
+        return Err(invalid());
+    }
+    let total=count(&result["total"]).ok_or_else(invalid)?;
+    let unknown=count(&result["unverifiedCount"]).ok_or_else(invalid)?;
+    let rows=result["grants"].as_array().ok_or_else(invalid)?;
+    if total+unknown>4096||rows.len() as u64!=total.min(64)||
+       result["truncated"]!=json!(total>64){
+        return Err(invalid());
+    }
+    let fields=["grantId","roleId","rightClass","actions","resources","purposes","expiresAt","remainingDepth","recordState"];
+    let mut seen=std::collections::HashSet::new();
+    for row in rows{
+        if !exact(row,&fields)||!id(&row["grantId"])||!id(&row["roleId"])||
+           !seen.insert(row["grantId"].as_str().unwrap())||
+           !matches!(row["rightClass"].as_str(),Some("ENTITLEMENT"|"DATA"|"ACTION"|"ACCEPTANCE"|"ADMINISTRATION"))||
+           !valid_list(&row["actions"])||!valid_list(&row["resources"])||!valid_list(&row["purposes"])||
+           !utc(&row["expiresAt"])||!row["remainingDepth"].as_u64().is_some_and(|n|n<=8)||
+           !matches!(row["recordState"].as_str(),Some("SIGNED_ACTIVE"|"SUSPENDED"|"REVOKED"|"SUPERSEDED"|"EXPIRED")){
+            return Err(invalid());
+        }
+    }
+    Ok(())
+}
+
 fn exact_kernel_apply_capability(view:&Value,operation:&str)->bool{
     let snapshot=&view["snapshot"];
     match operation{
@@ -463,6 +527,9 @@ fn exact_kernel_apply_capability(view:&Value,operation:&str)->bool{
         "d3EmployeeSeatCommandReadback"=>
             snapshot["d3EmployeeEnrollmentAvailable"]==true&&
             snapshot["d3EmployeeCorporateSeatsAvailable"]==true,
+        "d3EmployeeManagementGrantReadback"=>
+            snapshot["d3EmployeeEnrollmentAvailable"]==true&&
+            snapshot["d3EmployeeManagementGrantReadbackAvailable"]==true,
         "d3EmployeeTaskGrantIssue"|"d3EmployeeTaskGrantReadback"=>
             snapshot["d3EmployeeEnrollmentAvailable"]==true,
         "d3EmployeeWorkspaceGrantIssue"|"d3EmployeeWorkspaceGrantReadback"=>
@@ -1896,6 +1963,9 @@ pub async fn center_corporate_action(
                 let _=close_original_owner(&app);
                 return Err(error);
             }
+        }
+        if operation=="d3EmployeeManagementGrantReadback"{
+            verify_management_grant_readback(&result,&input,&observed)?;
         }
         if operation=="d2ActivityReadback"{
             // The source stays the ORIGINAL trusted T2 Kernel and private
