@@ -263,9 +263,9 @@ def main():
             for index in sorted(set(indices)):
                 status("M30_HOST_FAILED_CASE_INDEX",index)
             status("M30_HOST_FAILURE_INDEX_COUNT",len(set(indices)))
-            check(len(catalog)==184,"M30_HOST_CATALOG_SIZE")
+            check(len(catalog)==185,"M30_HOST_CATALOG_SIZE")
             check(host.returncode==0 and observations.get("INTEGRATION")=="PASS" and
-                  observations.get("TESTS")==184 and observations.get("FAILURES")==0 and
+                  observations.get("TESTS")==185 and observations.get("FAILURES")==0 and
                   observations.get("SKIPS")==0,"M30_HOST_INTEGRATION")
             status("M30_HOST_INTEGRATION","PASS")
             # New UI and readback tests use the original selected-source route.
@@ -626,7 +626,9 @@ def main():
                              "DIALOG_BUTTON_FOUND","DIALOG_LABEL_DIFFERENT","DIALOG_LABEL_CASE_TRANSFORMED",
                              "UI_NATIVE_UNAVAILABLE","UI_NATIVE_BUSY","UI_PAGE_CHANGED","UI_REPLY_INVALID",
                              "UI_REPLY_CHANGED","UI_MODEL_REQUIRED","UI_DOCUMENT_INVALID","UI_BACKGROUND_RUNNING",
-                             "UI_UNCONFIRMED","UI_RESPONSE_INVALID","UI_BUSY","UI_OTHER_STATUS","UI_NO_STATUS","UI_UI_UNAVAILABLE")
+                             "UI_UNCONFIRMED","UI_RESPONSE_INVALID","UI_BUSY","UI_OTHER_STATUS","UI_NO_STATUS","UI_UI_UNAVAILABLE",
+                             "QWEN_RESPONSE_FORMAT_INVALID","QWEN_RESPONSE_DRAFT_MISSING","QWEN_RESPONSE_DRAFT_INVALID",
+                             "QWEN_RESPONSE_TOKEN_LIMIT","QWEN_DRAFT_PRESENT","QWEN_DRAFT_ABSENT")
                 qwen_results=[]
                 try:
                     for mode,case_id,label in (

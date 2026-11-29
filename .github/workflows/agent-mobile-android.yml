@@ -1,4 +1,4 @@
-name: IWXA mobile M32.1.13 Android ICU and Qwen reply qualification
+name: IWXA mobile M32.1.14 compact model reply and full Android qualification
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 130
     env:
-      PRIVATE_PIN: 'a3f216a0d4d30afa3d9ea2577ded0d9bcf33cc38'
-      PRIVATE_TREE: '90bb5b805ce89aad0d135730b0946a1f90371182'
+      PRIVATE_PIN: '3cf99049a70be5ff169492b8112be803dfba6367'
+      PRIVATE_TREE: '53079267654c5fd40a196b50e5bff3de06074279'
       T3_PIN: 'ff27d248d224d04d8d06142842bad9087d9ab277'
       T3_TREE: '02ce7263c3122d5f9fa1580ff9948996a4e4c9eb'
     steps:
