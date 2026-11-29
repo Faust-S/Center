@@ -54,6 +54,7 @@ def build(q):
     env['PATH']=str(Path(python).parent)+os.pathsep+env.get('PATH','')
     env['IWXA_AGENT065_MODELING_PYTHON']=str(python)
     env['IWXA_AGENT06_QUALIFICATION_SCOPE']='PERSONAL_RELEASE'
+    env['QUALIFICATION_GROUP']='owner-preview'
     env.pop('CARGO_TARGET_DIR',None)
     env.pop('IWXA_AGENT066_DIAGNOSTIC_CONTINUE',None)
     cmd=['powershell.exe','-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass',
@@ -65,13 +66,29 @@ def build(q):
           and git_blob((q.src/LOCK).read_bytes())==LOCK_BLOB)
     status('OWNER_SETUP_BUILD','PASS' if good else 'FAIL')
     if not good:
+        # Only fixed labels can leave the private build directory.
+        reasons={
+            'private_setup_upgrade_build_scope_denied':'SCOPE_DENIED',
+            'private_setup_witness_powershell_parse_failed':'WITNESS_PARSE_FAILED',
+            'private_setup_checkout_not_clean':'SOURCE_DIRTY',
+            'private_setup_core_checkout_not_pinned_and_clean':'SETUP_OWNER_DIRTY',
+            'private_setup_core_expected_agent06_consistent_version':'VERSION_MISMATCH',
+            'private_setup_witness_modeling_receipt_preflight_failed':'RECEIPT_PREFLIGHT_FAILED',
+            'private_setup_native_product_package_build_failed':'NATIVE_PACKAGE_FAILED',
+            'private_setup_core_package_build_failed':'SETUP_PACKAGE_FAILED',
+            'private_setup_core_native_package_identity_invalid':'PACKAGE_IDENTITY_FAILED',
+        }
+        status('OWNER_SETUP_EXIT',code)
+        for code_name,label in reasons.items():
+            if code_name in data:status('OWNER_SETUP_REASON',label)
+        if code==0:status('OWNER_SETUP_REASON','RECEIPT_OR_IDENTITY_READBACK')
         q.diagnostics('OWNER_SETUP_BUILD',data);return False
     setup=out/'IWXA-Private-SetupCore-Candidate.exe'
     receipt=read_json(out/'logs/private-setup-core-build.json')
     if receipt.get('setup_bytes')!=setup.stat().st_size:return False
     delivery=Path(os.environ['RUNNER_TEMP'])/'iwxa-agent066-owner-delivery'
     delivery.mkdir(exist_ok=False)
-    envelope=delivery/'IWXA-Personal-Agent-0.6.6-owner-af524075.iwxae'
+    envelope=delivery/'IWXA-Personal-Agent-0.6.6-owner-d3f30919.iwxae'
     sha,sealed=encrypt_file(setup,envelope,Path(__file__).with_name('delivery-recipient.pem').read_bytes())
     meta={'version':'0.6.6','source_commit':PIN,'source_tree':TREE,'setup_core_commit':SETUP_PIN,
           'status':'BUILT_UNQUALIFIED_OWNER_PREVIEW','product_accepted':False,'installer_sha256':sha,
