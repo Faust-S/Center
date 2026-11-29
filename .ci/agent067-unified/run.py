@@ -40,6 +40,20 @@ def original_source_checks(q,py):
     # Reuse the existing all-Node regression and original native modeling
     # gate. The real Setup pipeline compiles the desktop exactly once.
     q.desktop(build=False)
+    management='tests/t3_original_management_decision_intake.test.mjs'
+    if management not in q.files:
+        status('UNIFIED_MANAGEMENT_SOURCE_MISSING','FAIL');return False
+    code,data=q.run('UNIFIED_MANAGEMENT_DECISION',['node','--test','--test-reporter=tap',management],timeout=180,report=False)
+    counts={}
+    for line in data.splitlines():
+        parts=line.strip().split()
+        if len(parts)==3 and parts[0]=='#' and parts[1] in ('pass','fail','skipped') and parts[2].isdigit():
+            counts[parts[1]]=int(parts[2])
+    ok=code==0 and counts.get('pass',0)>=4 and counts.get('fail')==0 and counts.get('skipped')==0
+    status('UNIFIED_MANAGEMENT_DECISION_PASS',counts.get('pass',0))
+    status('UNIFIED_MANAGEMENT_DECISION','PASS' if ok else 'FAIL')
+    q.results['UNIFIED_MANAGEMENT_DECISION']=ok
+    if not ok:q.diagnostics('UNIFIED_MANAGEMENT_DECISION',data)
     good=bool(q.results) and all(q.results.values())
     status('UNIFIED_SOURCE','PASS' if good else 'FAIL')
     return good
@@ -173,12 +187,13 @@ def build(q,python):
     status('UNIFIED_ONE_DIST','PASS')
     delivery=Path(os.environ['RUNNER_TEMP'])/'iwxa-agent067-unified-delivery'
     delivery.mkdir(exist_ok=False)
-    envelope=delivery/'IWXA-Personal-Agent-0.6.7-unified-06390f34.iwxae'
+    envelope=delivery/'IWXA-Personal-Agent-0.6.7-unified-abd12630.iwxae'
     sha,sealed=encrypt_file(setup,envelope,Path(__file__).with_name('delivery-recipient.pem').read_bytes())
     meta={'version':VERSION,'source_commit':PIN,'source_tree':TREE,'setup_core_commit':SETUP_PIN,
           'workspace_knowledge':KNOWLEDGE,'platform_version':'0.4.0',
           'activity_owner':ACTIVITY,'activity_owner_tree':ACTIVITY_TREE,
           'activity_source_cycle':'PASS','activity_real_local_model':'PASS','activity_installed_gui':'NOT_RUN',
+          'management_decision_source':'PASS','management_installed_route':'NOT_RUN',
           'status':'BUILT_UNQUALIFIED_OWNER_PREVIEW','product_accepted':False,'installer_sha256':sha,
           'encrypted_sha256':sealed,'native_upgrade':'NOT_RUN','native_gui':'NOT_RUN',
           'protected_history_production_activated':False,'original_one_dist_included':True,'source_tests':'PASS'}
