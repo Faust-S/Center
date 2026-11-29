@@ -189,6 +189,14 @@ def main():
         # Use the ordinary public Task route, not a forged lineage fixture.
         plain_args={k:v for k,v in args.items() if k!='verified_workflow'}
         plain_args['request_id']='ordinary-program-result-0001'
+        # Saved results must be readable without reconnecting. New execution,
+        # however, requires a freshly confirmed native connection after restart.
+        cold.command('provider_switch',{'slot_id':'workflow_execution','provider_id':PROGRAM_ID},'provider',PROGRAM_ID)
+        rejects(lambda:cold.command('public_program_task_draft',plain_args,'provider',PROGRAM_ID))
+        require(not (restarted.core_root/'tasks'/task_id_for_request(plain_args['request_id'])/'task.json').exists(),'WORKFLOW_STALE_CONNECTION_CREATED_TASK')
+        new_connection=cold.command('public_program_connect',{'confirmed':True},'provider',PROGRAM_ID)
+        require(new_connection['connected'] is True and new_connection['connection_epoch']!=epoch,'WORKFLOW_FRESH_CONNECTION_REQUIRED')
+        plain_args['connection_epoch']=new_connection['connection_epoch']
         normal=cold.command('public_program_task_draft',plain_args,'provider',PROGRAM_ID)
         require(normal['state']=='READY_FOR_REVIEW','ORDINARY_TASK_PREPARED')
         normal_task=normal['task_id']
