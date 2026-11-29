@@ -1476,6 +1476,8 @@ fn management_holder_view(result:&Value,organization_id:&str)->Result<Value,Stri
        h["authorizationEstablished"]!=false||h["productionActivation"]!=false||
        !s["originalKernelAttached"].is_boolean()||
        !s["managementInvitationReceived"].is_boolean()||
+       (!s["managementTaskAvailable"].is_null()&&!s["managementTaskAvailable"].is_boolean())||
+       (s["managementTaskAvailable"]==true&&h["groupStates"]["issue"]!="SIGNED_ACTIVE")||
        (!s["managementQueueAvailable"].is_null()&&!s["managementQueueAvailable"].is_boolean())||
        (s["managementQueueAvailable"]==true&&
           (s["originalKernelAttached"]!=true||s["managementWorkspaceAvailable"]!=true))||
@@ -1548,7 +1550,8 @@ fn public_management_holder_state(view:Value,visible:bool)->Value{
         "workspaceVisible":visible,"kernelAttached":projected["snapshot"]["originalKernelAttached"],
         "invitationReceived":projected["snapshot"]["managementInvitationReceived"],
         "queueSupported":projected["snapshot"]["managementQueueAvailable"].is_boolean(),
-        "queueAvailable":projected["snapshot"]["managementQueueAvailable"]==true})
+        "queueAvailable":projected["snapshot"]["managementQueueAvailable"]==true,
+        "taskAvailable":projected["snapshot"]["managementTaskAvailable"]==true})
 }
 
 #[tauri::command]
@@ -1769,6 +1772,120 @@ pub async fn center_management_holder_queue(app:AppHandle,binding:Value,query:Va
         let reply=owner.call("action",&json!({"operation":"d3ManagementQueueReadback",
             "organizationId":s["organizationId"],"binding":expected,"input":query}));
         let result=reply.and_then(|r|management_queue_result(&r,&binding,&query));
+        if result.is_err(){
+            let _=close_original_signed_workspace(&app);
+            release_original_owner_in_session(&mut guard);
+        }
+        result
+    }).await.map_err(|_|"CEN_D3_MANAGEMENT_HOLDER_WORKER_FAILED".to_owned())?
+}
+
+
+fn management_task_id(v:&Value)->bool{
+    v.as_str().is_some_and(|s|s.starts_with("task:")&&s.len()>5&&s.len()<=105&&
+        s[5..].bytes().all(|b|b.is_ascii_alphanumeric()||b==b'-'))
+}
+fn management_task_input(operation:&str,input:&Value)->bool{
+    let fields:&[&str]=match operation{
+        "d3ManagementTaskTargets"=>&[],
+        "d3ManagementTaskReadback"=>&["taskId"],
+        "d3ManagementTaskIssue"=>&["taskId","task","recipientId","grantId","expectedRegistryDigest","confirmed"],
+        "d3ManagementTaskExport"=>&["taskId","recipientId","packageSha256","expectedRegistryDigest","confirmed"],
+        _=>return false
+    };
+    if !input.as_object().is_some_and(|m|m.len()==fields.len()&&fields.iter().all(|k|m.contains_key(*k))){return false;}
+    if operation=="d3ManagementTaskTargets"{return true;}
+    if !management_task_id(&input["taskId"]){return false;}
+    if operation=="d3ManagementTaskReadback"{return true;}
+    if input["confirmed"]!=true||!input["recipientId"].as_str().is_some_and(t3::valid_identifier)||
+       !validate_hex(input["expectedRegistryDigest"].as_str()){return false;}
+    if operation=="d3ManagementTaskExport"{return validate_hex(input["packageSha256"].as_str());}
+    input["grantId"].as_str().is_some_and(t3::valid_identifier)&&
+      input["task"].as_str().is_some_and(|v|!v.trim().is_empty()&&original_text_len(v)<=10000)
+}
+fn management_task_result(reply:&Value,binding:&Value,operation:&str,input:&Value)->Result<Value,String>{
+    let invalid=||"CEN_D3_MANAGEMENT_TASK_READBACK_INVALID".to_owned();
+    let r=&reply["result"];
+    if reply["schema"]!=SCHEMA||reply["operation"]!="D3_ACTION"||
+       reply["ownerMode"]!="ORIGINAL_SIGNED_CORPORATE_D3"||
+       reply["organizationId"]!=binding["organizationId"]||reply["productionActivation"]!=false||
+       reply["T3_READY"]!=false||reply["activeSeats"]!=0||
+       !["organizationId","workspaceId","actorId","contextId","contextEpoch"].iter().all(|k|r[*k]==binding[*k])||
+       r["taskDelivered"]!=false{return Err(invalid());}
+    if operation=="d3ManagementTaskTargets"{
+        let rows=r["rows"].as_array().ok_or_else(invalid)?;
+        let total=management_queue_count(&r["total"]).ok_or_else(invalid)?;
+        let mut seen=std::collections::HashSet::new();
+        if r["schema"]!="IWXA_T3_MANAGEMENT_TASK_TARGETS/1"||r["originalReadback"]!=true||
+           r["taskSigned"]!=false||!validate_hex(r["registryDigest"].as_str())||
+           rows.len() as u64!=total.min(256)||r["truncated"]!=json!(total>256)||
+           !rows.iter().all(|row|{
+               row.as_object().is_some_and(|m|m.len()==5)&&
+               ["recipientId","enrollmentId","grantId","assignmentGrantId"].iter().all(|k|row[*k].as_str().is_some_and(t3::valid_identifier))&&
+               row["recipientId"]!=binding["actorId"]&&
+               row["recipientId"].as_str().is_some_and(|v|seen.insert(v))&&
+               row["expiresAt"].as_str().is_some_and(|v|v.len()==24&&v.ends_with('Z'))
+           }){return Err(invalid());}
+        return Ok(r.clone());
+    }
+    if r["taskId"]!=input["taskId"]{return Err(invalid());}
+    if r["found"]==false{
+        if operation!="d3ManagementTaskReadback"||
+           !matches!(r["status"].as_str(),Some("ORIGINAL_SIGNED_CARRIER_WITHOUT_INVENTORY_HOLD"|"NOT_IN_ORIGINAL_TASK_INVENTORY"))||
+           r.get("packageSha256").is_some(){return Err(invalid());}
+        return Ok(r.clone());
+    }
+    if r["found"]!=true||r["originalReadback"]!=true||
+       !["recipientId","grantId","assignmentGrantId"].iter().all(|k|r[*k].as_str().is_some_and(t3::valid_identifier))||
+       r["recipientId"]==binding["actorId"]||!validate_hex(r["taskRevisionId"].as_str())||
+       !validate_hex(r["packageSha256"].as_str())||
+       !r["statusSequence"].as_u64().is_some_and(|n|n>0)||
+       (operation=="d3ManagementTaskIssue"&&(r["recipientId"]!=input["recipientId"]||r["grantId"]!=input["grantId"]))||
+       (operation=="d3ManagementTaskExport"&&(r["recipientId"]!=input["recipientId"]||
+         r["packageSha256"]!=input["packageSha256"]||r["status"]!="SIGNED_TASK_EXPORTED_NOT_DELIVERED"||
+         !r["bytes"].as_u64().is_some_and(|n|n>0&&n<=MAX_IWXA)))||
+       (operation!="d3ManagementTaskExport"&&r["status"]!="SIGNED_TASK_PERSISTED_NOT_DELIVERED"){
+        return Err(invalid());
+    }
+    Ok(r.clone())
+}
+#[tauri::command]
+pub async fn center_management_holder_task(app:AppHandle,binding:Value,operation:String,input:Value)->Result<Value,String>{
+    if !management_task_input(&operation,&input){return Err("CEN_D3_MANAGEMENT_TASK_INTENT_INVALID".into());}
+    tauri::async_runtime::spawn_blocking(move||{
+        let state=app.state::<Mutex<Session>>();
+        let matches=|view:&Value|{
+            let s=&view["snapshot"];
+            binding==json!({"organizationId":s["organizationId"],"workspaceId":s["workspaceId"],
+                "actorId":s["actorId"],"contextId":s["contextId"],"contextEpoch":s["contextEpoch"]})&&
+              s["managementTaskAvailable"]==true
+        };
+        {
+            let mut guard=state.lock().map_err(|_|"CEN_D3_ORIGINAL_HOST_SESSION_UNAVAILABLE")?;
+            if !matches(&read_management_holder_locked(&app,&mut guard)?){
+                return Err("CEN_D3_MANAGEMENT_TASK_CONTEXT_CHANGED".into());
+            }
+        }
+        let path=if operation=="d3ManagementTaskIssue"{
+            let answer=rfd::MessageDialog::new().set_title("IWXA: новое поручение")
+                .set_description(&format!("Подписать поручение сотруднику {} под вашей корпоративной идентичностью?\n\n{}",
+                  input["recipientId"].as_str().unwrap_or(""),input["task"].as_str().unwrap_or("")))
+                .set_buttons(rfd::MessageButtons::YesNo).set_level(rfd::MessageLevel::Info).show();
+            if answer!=rfd::MessageDialogResult::Yes{return Ok(json!({"status":"CANCELLED"}));}
+            None
+        }else if operation=="d3ManagementTaskExport"{
+            let Some(path)=rfd::FileDialog::new().set_title("Сохранить подписанное поручение IWXA")
+                .set_file_name("iwxa-task.iwxa").add_filter("IWXA",&["iwxa"]).save_file()
+                else{return Ok(json!({"status":"CANCELLED"}));};
+            Some(path)
+        }else{None};
+        let mut guard=state.lock().map_err(|_|"CEN_D3_ORIGINAL_HOST_SESSION_UNAVAILABLE")?;
+        let view=read_management_holder_locked(&app,&mut guard)?;
+        if !matches(&view){return Err("CEN_D3_MANAGEMENT_TASK_CONTEXT_CHANGED".into());}
+        let owner=guard.owner.as_mut().filter(|o|o.holder_mode).ok_or("CEN_D3_MANAGEMENT_HOLDER_NOT_SELECTED")?;
+        let reply=owner.call("action",&json!({"operation":operation,"organizationId":binding["organizationId"],
+            "binding":binding,"input":input,"archivePath":path.as_ref().map(|p|p.to_string_lossy().to_string())}));
+        let result=reply.and_then(|r|management_task_result(&r,&binding,&operation,&input));
         if result.is_err(){
             let _=close_original_signed_workspace(&app);
             release_original_owner_in_session(&mut guard);
