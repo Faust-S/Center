@@ -1476,6 +1476,10 @@ fn management_holder_view(result:&Value,organization_id:&str)->Result<Value,Stri
        h["authorizationEstablished"]!=false||h["productionActivation"]!=false||
        !s["originalKernelAttached"].is_boolean()||
        !s["managementInvitationReceived"].is_boolean()||
+       (!s["managementApplicationAvailable"].is_null()&&!s["managementApplicationAvailable"].is_boolean())||
+       (s["managementApplicationAvailable"]==true&&
+           (s["originalKernelAttached"]!=true||h["groupStates"]["apply"]!="SIGNED_ACTIVE"||
+            h["groupStates"]["review"]!="SIGNED_ACTIVE"||s["managementResultAvailable"]!=true))||
        (!s["managementResultAvailable"].is_null()&&!s["managementResultAvailable"].is_boolean())||
        (s["managementResultAvailable"]==true&&h["groupStates"]["review"]!="SIGNED_ACTIVE")||
        (!s["managementTaskAvailable"].is_null()&&!s["managementTaskAvailable"].is_boolean())||
@@ -1554,7 +1558,8 @@ fn public_management_holder_state(view:Value,visible:bool)->Value{
         "queueSupported":projected["snapshot"]["managementQueueAvailable"].is_boolean(),
         "queueAvailable":projected["snapshot"]["managementQueueAvailable"]==true,
         "taskAvailable":projected["snapshot"]["managementTaskAvailable"]==true,
-        "resultAvailable":projected["snapshot"]["managementResultAvailable"]==true})
+        "resultAvailable":projected["snapshot"]["managementResultAvailable"]==true,
+        "applicationAvailable":projected["snapshot"]["managementApplicationAvailable"]==true})
 }
 
 #[tauri::command]
@@ -1903,7 +1908,9 @@ fn management_result_input(operation:&str,input:&Value)->bool{
         "d3ManagementResultInbox"=>&["offset"],
         "d3ManagementResultReceive"=>&[],
         "d3ManagementResultReadback"=>&["packageSha256","offset"],
-        "d3ManagementResultApplicationReadback"=>&["packageSha256","acceptanceId","resultRevisionId"],
+        "d3ManagementResultApplicationReadback"|"d3ManagementResultRecover"=>&["packageSha256","acceptanceId","resultRevisionId"],
+        "d3ManagementResultApply"=>&["packageSha256","acceptanceId","resultRevisionId","grantId","effectKey",
+            "payloadDigest","sourceLedgerDigest","sourceLedgerSequence","confirmed"],
         "d3ManagementResultDecide" if input["decision"]=="REJECT"=>
             &["packageSha256","previewDigest","operationId","decision","confirmed","reason"],
         "d3ManagementResultDecide"=>&["packageSha256","previewDigest","operationId","decision","confirmed"],
@@ -1911,7 +1918,13 @@ fn management_result_input(operation:&str,input:&Value)->bool{
     };
     if !input.as_object().is_some_and(|m|m.len()==fields.len()&&fields.iter().all(|k|m.contains_key(*k))){return false;}
     if operation=="d3ManagementResultReceive"{return true;}
-    if operation=="d3ManagementResultApplicationReadback"{return ["packageSha256","acceptanceId","resultRevisionId"].iter().all(|k|validate_hex(input[*k].as_str()));}
+    if matches!(operation,"d3ManagementResultApplicationReadback"|"d3ManagementResultRecover"|"d3ManagementResultApply"){
+        return ["packageSha256","acceptanceId","resultRevisionId"].iter().all(|k|validate_hex(input[*k].as_str()))&&
+          (operation!="d3ManagementResultApply"||
+            (input["confirmed"]==true&&input["grantId"].as_str().is_some_and(t3::valid_identifier)&&
+             ["effectKey","payloadDigest","sourceLedgerDigest"].iter().all(|k|validate_hex(input[*k].as_str()))&&
+             input["sourceLedgerSequence"].as_u64().is_some_and(|v|v>0&&v<=9_007_199_254_740_991)));
+    }
     if operation!="d3ManagementResultInbox"&&!validate_hex(input["packageSha256"].as_str()){return false;}
     if operation!="d3ManagementResultDecide"{return management_queue_count(&input["offset"]).is_some();}
     input["confirmed"]==true&&validate_hex(input["previewDigest"].as_str())&&
@@ -1928,7 +1941,8 @@ fn management_result_readback(reply:&Value,binding:&Value,operation:&str,input:&
        reply["organizationId"]!=binding["organizationId"]||reply["productionActivation"]!=false||
        reply["T3_READY"]!=false||reply["activeSeats"]!=0||
        !["organizationId","workspaceId","actorId","contextId","contextEpoch"].iter().all(|k|r[*k]==binding[*k])||
-       r["externalContextCoreApplied"]!=false||
+       (!matches!(operation,"d3ManagementResultApply"|"d3ManagementResultRecover")&&
+          r["externalContextCoreApplied"]!=false)||
        r["companyWideDecisionVerified"]!=false{return Err(invalid());}
     if r["schema"]=="IWXA_T3_MANAGEMENT_RESULT_HOLD/1"{
         let fields=["schema","status","originalReadback","companyWideDecisionVerified","externalContextCoreApplied",
@@ -1940,10 +1954,16 @@ fn management_result_readback(reply:&Value,binding:&Value,operation:&str,input:&
         }
         return Ok(r.clone());
     }
-    if operation=="d3ManagementResultApplicationReadback"{
+    if matches!(operation,"d3ManagementResultApplicationReadback"|"d3ManagementResultApply"|"d3ManagementResultRecover"){
+        let applying=operation=="d3ManagementResultApply";
+        let recovering=operation=="d3ManagementResultRecover";
+        let status=r["status"].as_str().unwrap_or("");
+        let confirmed=status=="KERNEL_CONFIRMED";
         if r["schema"]!="IWXA_T3_MANAGEMENT_APPLICATION_READBACK/1"||
            !["packageSha256","acceptanceId","resultRevisionId"].iter().all(|k|r[*k]==input[*k])||
-           !["applicationAuthorized","applicationAttempted","targetKernelReadback"].iter().all(|k|r[*k]==false){
+           r["applicationAuthorized"]!=false||r["applicationAttempted"]!=json!(applying&&confirmed)||
+           r["targetKernelReadback"]!=json!(confirmed)||r["externalContextCoreApplied"]!=json!(confirmed)||
+           r["originalReadback"]!=json!(status=="SOURCE_READY"||confirmed){
             return Err(invalid());
         }
         let common=["schema","packageSha256","acceptanceId","resultRevisionId","applicationAuthorized",
@@ -1951,21 +1971,46 @@ fn management_result_readback(reply:&Value,binding:&Value,operation:&str,input:&
             "status","originalReadback","organizationId","workspaceId","actorId","contextId","contextEpoch"];
         let ready=["taskId","taskRevisionId","executorId","grantId","sourceLedgerDigest",
             "sourceLedgerSequence","effectKey","payloadDigest","accessValidUntil"];
-        if r["status"]=="SOURCE_READY"{
-            if r["originalReadback"]!=true||!management_task_id(&r["taskId"])||
-               !["taskRevisionId","sourceLedgerDigest","effectKey","payloadDigest"].iter().all(|k|validate_hex(r[*k].as_str()))||
-               !["executorId","grantId"].iter().all(|k|r[*k].as_str().is_some_and(t3::valid_identifier))||
-               r["executorId"]==binding["actorId"]||
-               !r["sourceLedgerSequence"].as_u64().is_some_and(|v|v>0)||
-               !r["accessValidUntil"].as_str().is_some_and(|v|!v.is_empty()&&v.len()<=40)||
-               !r.as_object().is_some_and(|m|m.len()==common.len()+ready.len()&&
-                 common.iter().chain(ready.iter()).all(|k|m.contains_key(*k))){
+        let hold=matches!(status,"ACCESS_REQUIRED"|"SOURCE_HOLD"|"TARGET_AUTHORITY_HOLD");
+        if hold{
+            if !r.as_object().is_some_and(|m|m.len()==common.len()&&common.iter().all(|k|m.contains_key(*k))){
                 return Err(invalid());
             }
-        }else if !matches!(r["status"].as_str(),Some("ACCESS_REQUIRED"|"SOURCE_HOLD"|"TARGET_AUTHORITY_HOLD"))||
-           r["originalReadback"]!=false||
-           !r.as_object().is_some_and(|m|m.len()==common.len()&&common.iter().all(|k|m.contains_key(*k))){
+            return Ok(r.clone());
+        }
+        if !match status {
+            "SOURCE_READY"=>!applying&&!recovering,
+            "SOURCE_CHANGED"=>applying,
+            "WORKSPACE_REQUIRED"|"RECOVERY_REQUIRED"|"KERNEL_CONFIRMED"=>applying||recovering,
+            "OUTCOME_UNKNOWN"=>recovering,
+            _=>false
+        }{return Err(invalid());}
+        let extra:&[&str]=match status{
+            "KERNEL_CONFIRMED"=>&["receiptWorkspaceId","objectId","eventId","automaticRetryAllowed"],
+            "RECOVERY_REQUIRED"|"OUTCOME_UNKNOWN"=>&["automaticRetryAllowed"],
+            _=>&[]
+        };
+        if !management_task_id(&r["taskId"])||
+           !["taskRevisionId","sourceLedgerDigest","effectKey","payloadDigest"].iter().all(|k|validate_hex(r[*k].as_str()))||
+           !["executorId","grantId"].iter().all(|k|r[*k].as_str().is_some_and(t3::valid_identifier))||
+           r["executorId"]==binding["actorId"]||
+           !r["sourceLedgerSequence"].as_u64().is_some_and(|v|v>0&&v<=9_007_199_254_740_991)||
+           !r["accessValidUntil"].as_str().is_some_and(|v|v.len()==24&&v.ends_with('Z'))||
+           !r.as_object().is_some_and(|m|m.len()==common.len()+ready.len()+extra.len()&&
+               common.iter().chain(ready.iter()).chain(extra.iter()).all(|k|m.contains_key(*k)))||
+           (extra.contains(&"automaticRetryAllowed")&&r["automaticRetryAllowed"]!=false)||
+           (applying&&status!="SOURCE_CHANGED"&&
+              !["grantId","effectKey","payloadDigest","sourceLedgerDigest","sourceLedgerSequence"]
+                 .iter().all(|k|r[*k]==input[*k])){
             return Err(invalid());
+        }
+        if confirmed{
+            let receipt=r["receiptWorkspaceId"].as_str().and_then(|v|v.strip_prefix("workspace:registry:"));
+            if !validate_hex(receipt)||r["receiptWorkspaceId"]==binding["workspaceId"]||
+               r["objectId"]!=json!(format!("result:applied:{}",r["effectKey"].as_str().unwrap_or("")))||
+               !r["eventId"].as_str().is_some_and(t3::valid_identifier){
+                return Err(invalid());
+            }
         }
         return Ok(r.clone());
     }
@@ -2025,7 +2070,9 @@ pub async fn center_management_holder_result(app:AppHandle,binding:Value,operati
             let s=&view["snapshot"];
             binding==json!({"organizationId":s["organizationId"],"workspaceId":s["workspaceId"],
                 "actorId":s["actorId"],"contextId":s["contextId"],"contextEpoch":s["contextEpoch"]})&&
-              s["managementResultAvailable"]==true
+              s["managementResultAvailable"]==true&&
+              (!matches!(operation.as_str(),"d3ManagementResultApply"|"d3ManagementResultRecover")||
+                s["managementApplicationAvailable"]==true)
         };
         {
             let mut guard=state.lock().map_err(|_|"CEN_D3_ORIGINAL_HOST_SESSION_UNAVAILABLE")?;
@@ -2042,6 +2089,12 @@ pub async fn center_management_holder_result(app:AppHandle,binding:Value,operati
                 return Err("CEN_D3_IWXA_SOURCE_INVALID".into());
             }
             Some(path)
+        }else if operation=="d3ManagementResultApply"{
+            let answer=rfd::MessageDialog::new().set_title("IWXA: применение результата")
+                .set_description("Применить ранее принятый результат под вашей корпоративной идентичностью? Будет сохранена исходная служебная запись применения. План Atlas, рабочие документы и данные других участников не изменяются автоматически.")
+                .set_buttons(rfd::MessageButtons::YesNo).set_level(rfd::MessageLevel::Info).show();
+            if answer!=rfd::MessageDialogResult::Yes{return Ok(json!({"status":"CANCELLED"}));}
+            None
         }else if operation=="d3ManagementResultDecide"{
             let description=if input["decision"]=="ACCEPT"{
                 "Принять прочитанный результат под вашей корпоративной идентичностью? Решение будет зафиксировано исходным Reconciliation. Рабочая область и план не изменятся.".to_owned()
