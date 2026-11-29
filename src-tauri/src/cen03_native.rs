@@ -3659,6 +3659,63 @@ mod tests{
 }
 
 #[cfg(test)]
+mod management_inventory_boundary_tests{
+    use super::*;
+    #[test]
+    fn management_inventory_exact_paging_and_scope(){
+        let operation="d3ManagementTaskInventory";
+        let input=json!({"offset":0,"expectedCatalogDigest":null});
+        assert!(management_task_input(operation,&input));
+        assert!(!management_task_input(operation,&json!({"offset":-1,"expectedCatalogDigest":null})));
+        assert!(!management_task_input(operation,&json!({"offset":0,"expectedCatalogDigest":null,"actorId":"person:other"})));
+        let binding=json!({"organizationId":"org:one","workspaceId":"workspace:one","actorId":"person:manager",
+            "contextId":"context:one","contextEpoch":1});
+        let result=json!({"schema":"IWXA_T3_MANAGEMENT_TASK_INVENTORY/1",
+            "catalogDigest":"a".repeat(64),"offset":0,"total":2,
+            "originalReadback":true,"taskDelivered":false,"executionStateVerified":false,
+            "status":"CURRENT_LOCAL_READBACK","nextOffset":null,
+            "organizationId":binding["organizationId"],"workspaceId":binding["workspaceId"],
+            "actorId":binding["actorId"],"contextId":binding["contextId"],"contextEpoch":binding["contextEpoch"],
+            "rows":[{"taskId":"task:one","status":"SIGNED_TASK_PERSISTED_NOT_DELIVERED",
+                "recipientId":"person:worker","title":"Работа","taskRevisionId":"b".repeat(64),"packageSha256":"c".repeat(64)},
+                {"taskId":"task:two","status":"HOLD"}]});
+        let reply=json!({"schema":SCHEMA,"operation":"D3_ACTION","ownerMode":"ORIGINAL_SIGNED_CORPORATE_D3",
+            "organizationId":"org:one","productionActivation":false,"T3_READY":false,"activeSeats":0,"result":result});
+        assert!(management_task_result(&reply,&binding,operation,&input).is_ok());
+        for (key,value) in [("taskDelivered",json!(true)),("executionStateVerified",json!(true)),
+            ("actorId",json!("person:other")),("nextOffset",json!(2)),("total",json!(3))]{
+            let mut bad=reply.clone();bad["result"][key]=value;
+            assert!(management_task_result(&bad,&binding,operation,&input).is_err());
+        }
+        let mut bad=reply.clone();bad["result"]["rows"][1]["title"]=json!("Непроверенный текст");
+        assert!(management_task_result(&bad,&binding,operation,&input).is_err());
+        let mut bad=reply.clone();bad["result"]["rows"][1]["taskId"]=json!("task:one");
+        assert!(management_task_result(&bad,&binding,operation,&input).is_err());
+        let mut changed=reply.clone();changed["result"]["status"]=json!("SOURCE_CHANGED");
+        changed["result"]["rows"]=json!([]);
+        assert!(management_task_result(&changed,&binding,operation,&input).is_ok());
+        assert!(management_task_result(&reply,&binding,operation,
+            &json!({"offset":0,"expectedCatalogDigest":"f".repeat(64)})).is_err());
+    }
+    #[test]
+    fn management_inventory_native_bootstrap_does_not_offer_workspace_read(){
+        let view=json!({"status":"D3_HOLDER_READY","snapshot":{
+            "product":"admin","holderMode":true,"d3RecipientAvailable":false,"T3_READY":false,
+            "managementWorkspaceAvailable":false,"managementApplicationConnectAvailable":true,
+            "originalControlEpoch":1,"originalControlOrigin":"http://127.0.0.1:32100",
+            "originalIsolatedWorkspaceUrl":format!("http://127.0.0.1:32101/workspace/isolated-signed-workspace.html#{}","a".repeat(48))
+        }});
+        assert!(original_signed_workspace_origins(&view).is_ok());
+        let public=public_management_holder_state(view.clone(),false);
+        assert_eq!(public["workspaceAvailable"],false);
+        assert_eq!(public["applicationConnectAvailable"],true);
+        assert_eq!(public["workspaceVisible"],false);
+        let mut denied=view;denied["snapshot"]["managementApplicationConnectAvailable"]=json!(false);
+        assert!(original_signed_workspace_origins(&denied).is_err());
+    }
+}
+
+#[cfg(test)]
 mod corporate_seat_boundary_tests{
     use super::*;
     #[test]
