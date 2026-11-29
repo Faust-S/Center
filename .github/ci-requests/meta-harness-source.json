@@ -1,0 +1,10 @@
+{
+  "schema": "IWXA_CI_ONCE/1",
+  "workflow": "meta-harness-source",
+  "prepared_sha": "206046adf8ddf2b9a47f62a282b7f6030c0ff589",
+  "profile": "agent066-meta-harness-integration",
+  "revisions": {
+    "agent": "d4b569974a85b34794832bf8f1cc080620c78d58",
+    "agent_tree": "880a3bc5d352b76a0d0488887a29b14c7d1c05f7"
+  }
+}
