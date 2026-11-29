@@ -1,0 +1,11 @@
+{
+  "workflow": "agent067-t3-04-one-dist-setup",
+  "prepared": "22917d1b4e968483426c8815fc5671eebe87a96b",
+  "profile": "t3-04-original-one-dist-workflow-packaging",
+  "pins": {
+    "professionalAgent": "2998a6e30ecc137bf2af1874d05eac3930c513c5",
+    "workspaceKnowledge": "b214ed6b7d3fc21479b6513d0598bb1e72e9f8ab",
+    "stableT3": "55bce290ae6ae46504ce3952112d9ec80792b2a3"
+  },
+  "reason": "Qualify exact published T3 0.4.0 Kernel extraction, assembled original Agent One Dist and actual installed native Workflow source closure without building a new EXE"
+}
