@@ -198,23 +198,24 @@ def main():
             for index in sorted(set(indices)):
                 status("M30_HOST_FAILED_CASE_INDEX",index)
             status("M30_HOST_FAILURE_INDEX_COUNT",len(set(indices)))
-            check(len(catalog)==170,"M30_HOST_CATALOG_SIZE")
+            check(len(catalog)==179,"M30_HOST_CATALOG_SIZE")
             check(host.returncode==0 and observations.get("INTEGRATION")=="PASS" and
-                  observations.get("TESTS")==170 and observations.get("FAILURES")==0 and
+                  observations.get("TESTS")==179 and observations.get("FAILURES")==0 and
                   observations.get("SKIPS")==0,"M30_HOST_INTEGRATION")
             status("M30_HOST_INTEGRATION","PASS")
             # New UI and readback tests use the original selected-source route.
             js=run(["node","--test","--test-reporter=tap","mobile/qualification/local-document-source.test.mjs",
                     "mobile/qualification/meeting-source.test.mjs",
                     "mobile/qualification/daily-work-review.test.mjs","mobile/qualification/morning-plan.test.mjs",
-                    "mobile/qualification/project-watch.test.mjs","mobile/qualification/knowledge-sources.test.mjs"],timeout=120)
+                    "mobile/qualification/project-watch.test.mjs","mobile/qualification/knowledge-sources.test.mjs",
+                    "mobile/qualification/github-comparison.test.mjs"],timeout=120)
             counts={}
             for line in js.stdout.decode("utf-8","replace").splitlines():
                 match=re.fullmatch(r"# (tests|pass|fail|skipped) ([0-9]{1,5})",line.strip())
                 if match:counts[match[1]]=int(match[2])
             for key,value in sorted(counts.items()):
                 status("M30_DOCUMENT_JS_"+key.upper(),value)
-            check(js.returncode==0 and counts.get("tests")==71 and counts.get("pass")==71 and
+            check(js.returncode==0 and counts.get("tests")==77 and counts.get("pass")==77 and
                   counts.get("fail")==0 and counts.get("skipped")==0,"M30_DOCUMENT_JS")
             status("M30_DOCUMENT_JS","PASS")
             stage("BACKGROUND_WITNESS_SYNTAX",[sys.executable,"-m","py_compile",
@@ -438,6 +439,26 @@ def main():
                     check(project.returncode==0 and len(received)==len(fixed) and set(received)==fixed and
                           re.search(rb"OK \(1 test\)",project.stdout) is not None,"M31_WATCH_NATIVE")
                     status("M31_WATCH_NATIVE","PASS")
+                    comparison=run([adb,"shell","am","instrument","-w","-r","-e","class",
+                         "ru.iwxa.agent.mobile.OriginalTaskProductInstalledTest#installedTask",
+                         "-e","iwxa_task_phase","github-comparison","-e","iwxa_task_case",
+                         "00000000000040008000000000000007",
+                         "ru.iwxa.agent.mobile.test/androidx.test.runner.AndroidJUnitRunner"],timeout=600)
+                    fixed={"NATIVE_GITHUB_CAPTURED_PAIR","NATIVE_GITHUB_RESULT","NATIVE_GITHUB_REVIEW","NATIVE_GITHUB_INSTALLED"}
+                    received=[]
+                    for line in comparison.stdout.decode("utf-8","replace").splitlines():
+                        if line.startswith("INSTRUMENTATION_STATUS: iwxa_task_check="):
+                            value=line.split("=",1)[1].strip()
+                            if value in fixed:
+                                received.append(value);status("M31_GITHUB_CHECK",value)
+                    if comparison.returncode!=0 or set(received)!=fixed:
+                        for code in ("TASK_GITHUB_ARGUMENTS","TASK_GITHUB_JOB","TASK_GITHUB_EXECUTION",
+                                     "TASK_GITHUB_SOURCE","TASK_GITHUB_REVIEW","TASK_GITHUB_EXTERNAL",
+                                     "TASK_GITHUB_READBACK","TASK_GITHUB_CLEANUP"):
+                            if code.encode() in comparison.stdout:status("M31_GITHUB_FAILURE_CHECK",code)
+                    check(comparison.returncode==0 and len(received)==len(fixed) and set(received)==fixed and
+                          re.search(rb"OK \(1 test\)",comparison.stdout) is not None,"M31_GITHUB_NATIVE")
+                    status("M31_GITHUB_NATIVE","PASS")
                 finally:
                     for args in (("cmd","connectivity","airplane-mode","disable"),
                                  ("svc","wifi","enable"),("svc","data","enable")):
