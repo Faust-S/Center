@@ -1,10 +1,11 @@
+import ManagementTaskPanel from './ManagementTaskPanel';
 import ManagementWorkQueue from './ManagementWorkQueue';
 import React,{useEffect,useRef,useState} from 'react';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
 type Props={invoke:Invoke;brandMark:string;initial:any;onExit:()=>void};
 const groups=[
  {id:'observe',title:'Просмотр работы и деятельности',available:true},
- {id:'issue',title:'Назначение поручений',available:false},
+ {id:'issue',title:'Назначение поручений',available:true},
  {id:'review',title:'Приёмка результатов',available:false},
  {id:'apply',title:'Применение результатов',available:false}
 ];
@@ -14,7 +15,8 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
  const [busy,setBusy]=useState(false),[error,setError]=useState(
    initial?.status==='HOLDER_RECONNECT_REQUIRED'?'Сеанс завершён. Откройте своё корпоративное подключение снова.':'');
  const [shown,setShown]=useState(initial?.workspaceVisible===true);
- const [section,setSection]=useState<'work'|'access'>('work');
+ const [section,setSection]=useState<'work'|'access'|'tasks'>('work');
+ const [recoveryTaskId,setRecoveryTaskId]=useState('');
  const [connectionGeneration,setConnectionGeneration]=useState(0);
  const locked=useRef(false),live=useRef(true);
  useEffect(()=>{
@@ -72,6 +74,11 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
            if(shown){await invoke('center_corporate_hide_signed_workspace');setShown(false);}
            setSection('work');await read();
          })}><span aria-hidden="true">▤</span><span className="v8-rail-label">Рабочий стол</span></button>
+       {view?.taskAvailable===true&&<button type="button" className={!shown&&section==='tasks'?'active':''} aria-label="Поручения"
+         disabled={busy} onClick={()=>void run(async()=>{
+           if(shown){await invoke('center_corporate_hide_signed_workspace');setShown(false);}
+           setSection('tasks');await read();
+         })}><span aria-hidden="true">☷</span><span className="v8-rail-label">Поручения</span></button>}
        <button type="button" className={!shown&&section==='access'?'active':''} aria-label="Мой доступ"
          disabled={busy} onClick={()=>void run(async()=>{
            if(shown){await invoke('center_corporate_hide_signed_workspace');setShown(false);}
@@ -91,7 +98,7 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
    </aside>
    <main className="main">
      <header className="top"><div className="v8-page-location">
-       <strong>{shown?'Рабочая область':h&&section==='work'?'Рабочий стол':'Мой доступ'}</strong>
+       <strong>{shown?'Рабочая область':h&&section==='work'?'Рабочий стол':h&&section==='tasks'?'Поручения':'Мой доступ'}</strong>
        <small>{h?.organizationName??'Вход по корпоративному подключению'}</small></div>
        {shown?<button type="button" className="secondary" disabled={busy}
          onClick={()=>void run(async()=>{await invoke('center_corporate_hide_signed_workspace');setShown(false);setSection('work');await read();})}>К рабочему столу</button>:
@@ -112,6 +119,12 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
            onClick={()=>void run(()=>connect(true))}>Получить приглашение .iwxa</button>
        </div>
      </section>:<>
+       {!shown&&section==='work'&&view.taskAvailable===true&&<div className="actions">
+         <button className="primary" type="button" disabled={busy} onClick={()=>setSection('tasks')}>Новое поручение</button>
+       </div>}
+       {!shown&&section==='tasks'&&<ManagementTaskPanel key={h.organizationId+'|'+h.workspaceId+'|'+h.personId+'|'+connectionGeneration}
+         view={view} invoke={invoke} run={run} busy={busy} recoveryTaskId={recoveryTaskId}
+         onRememberTaskId={setRecoveryTaskId}/>}
        {!shown&&section==='work'&&<ManagementWorkQueue key={h.organizationId+'|'+h.workspaceId+'|'+h.personId+'|'+connectionGeneration}
          view={view} invoke={invoke} run={run} busy={busy}
          onOpenWorkspace={()=>void run(async()=>{await invoke('center_management_holder_workspace');setShown(true);})}
@@ -135,10 +148,12 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
          <h2>Мои полномочия</h2>
          {groups.map(group=><div className="simple-row" key={group.id}>
            <div><strong>{group.title}</strong>
-             <small>{group.available?'Просмотр исходных данных в доступной рабочей области':'Операция программы ещё не подключена к этому режиму'}</small></div>
+             <small>{group.id==='observe'?'Просмотр исходных данных в доступной рабочей области':
+               group.id==='issue'?(view.taskAvailable===true?'Назначение и передача только разрешённым получателям':'Необходим действующий подписанный маршрут назначения'):
+               'Операция программы ещё не подключена к этому режиму'}</small></div>
            <span className="status neutral">{states[h.groupStates?.[group.id]]??'Не подтверждено'}</span>
          </div>)}
-         <p className="muted">Доступен первый режим просмотра. Подписанное право на поручение, приёмку или применение не означает, что соответствующая операция программы уже подключена.</p>
+         <p className="muted">Для назначения требуется отдельное право передачи конкретному исполнителю. Приёмка и применение результатов независимым руководителем пока не подключены.</p>
        </section>
        </>}
      </>}
