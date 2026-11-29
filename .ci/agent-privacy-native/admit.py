@@ -6,8 +6,8 @@ import re
 import subprocess
 import sys
 
-PIN = 'ee726801a4c1c27751b0742611a3c992d0708a1a'
-TREE = '2d7c14d03453a1bfea47261c7ae41ef65aaf8f49'
+PIN = 'fb7260817b2ba1ea63b89156021517feecb9324b'
+TREE = '4734c7b6271428811e4b0c7215a7cb7ad88a2c77'
 WORKFLOW = 'agent-privacy-native'
 PREFIX = 'refs/heads/ci/once/' + WORKFLOW + '/'
 REQUEST = '.github/ci-requests/' + WORKFLOW + '.json'
