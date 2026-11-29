@@ -22,13 +22,14 @@ jobs:
       max-parallel: 2
       matrix:
         os: [windows-2022]
-        mode: [SINGLE_TEXT, SINGLE_CONTEXT, COMBINED, COMBINED_LINKED]
+        mode: [COMBINED]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 55
     env:
-      PRIVATE_PIN: '549913f1651425baa81e601eae3e402ac0161afc'
-      PRIVATE_TREE: '98beac7a7f62a8d3a9ed748e44e0e55dc0c5ef66'
+      PRIVATE_PIN: 'bf130c31fde3cb56a098047a399ff9cf50d7bf13'
+      PRIVATE_TREE: '2d75a2057d9a9ea6e15331152c587f067a7f0246'
       IWXA_NATIVE_QWEN_PRODUCT_TEST: '1'
+      IWXA_QWEN_DIRECT_TWO_SOURCE_CONTROL: '1'
       IWXA_QWEN_QUALIFICATION_MODEL: 'QWEN3_4B_Q4_K_M'
       IWXA_NATIVE_QWEN_CONTEXT_TEST: ${{ matrix.mode != 'SINGLE_TEXT' && '1' || '0' }}
       IWXA_NATIVE_QWEN_TOOL_TEST: ${{ (matrix.mode == 'COMBINED' || matrix.mode == 'COMBINED_LINKED') && '1' || '0' }}
@@ -50,9 +51,9 @@ jobs:
         run: |
           python tools/ci/verify_once_request.py \
             --repository Faust-S/Center --workflow meta-harness-qwen-context-native \
-            --profile native-qwen-context-four-modes \
-            --revision agent=549913f1651425baa81e601eae3e402ac0161afc \
-            --revision agent_tree=98beac7a7f62a8d3a9ed748e44e0e55dc0c5ef66
+            --profile native-qwen-combined-audit \
+            --revision agent=bf130c31fde3cb56a098047a399ff9cf50d7bf13 \
+            --revision agent_tree=2d75a2057d9a9ea6e15331152c587f067a7f0246
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
@@ -128,6 +129,11 @@ jobs:
                              "-r","requirements-ci.txt"],timeout=420):
                       status("PYTHON_DEPS","FAIL"); return 1
                   status("PYTHON_DEPS","PASS")
+                  if not ok([sys.executable,"-m","py_compile",
+                             "tests/test_meta_harness_qwen_native_product.py",
+                             "tests/meta_harness_qwen_diagnostic.py"],timeout=60):
+                      status("QWEN_NATIVE_TEST_SYNTAX","FAIL"); return 1
+                  status("QWEN_NATIVE_TEST_SYNTAX","PASS")
                   # Prove the exact revised profile and response observer before
                   # downloading the multi-gigabyte native model.
                   source_check=run([sys.executable,"-m","pytest","-q","--color=no","--tb=no",
@@ -207,6 +213,8 @@ jobs:
                       if re.fullmatch(r"QWEN_PRODUCT_(?:PROVIDER_COUNT|DELIVERY_COUNT)=(?:[0-3]|MANY)",line.strip()):
                           print(line.strip(),flush=True)
                       if re.fullmatch(r"QWEN_PRODUCT_HTTP_TIMING=(?:(?:SETUP|SMOKE|GRAPH|OTHER):)?(?:STREAM|NONSTREAM):[0-9]{1,3}:(?:COMPLETE|INCOMPLETE):[0-9]{1,10}:[0-9]{1,12}:(?:-1|[0-9]{1,10}):(?:-1|[0-9]{1,10}):[0-9]{1,10}",line.strip()):
+                          print(line.strip(),flush=True)
+                      if re.fullmatch(r"QWEN_PRODUCT_DIRECT_TWO_SOURCE=(?:FILE_WEB|WEB_FILE):(?:PASS|FAIL|INCOMPLETE|ERROR)",line.strip()):
                           print(line.strip(),flush=True)
                       match=re.fullmatch(r"QWEN_PRODUCT_BLOCKED=([A-Z][A-Z_0-9]{1,100})",line.strip())
                       if match:
