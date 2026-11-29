@@ -24,8 +24,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     env:
-      PRIVATE_PIN: '827f9cf88c3dc124d5764d292e8e93b2a757b9ca'
-      PRIVATE_TREE: 'b5b9dbbea2381e160c4d9a46f70c52df6388c5ef'
+      PRIVATE_PIN: 'd4b569974a85b34794832bf8f1cc080620c78d58'
+      PRIVATE_TREE: '880a3bc5d352b76a0d0488887a29b14c7d1c05f7'
       QUALIFY_SCOPE: CONSOLIDATED_SOURCE
     steps:
       - uses: actions/setup-python@v5
@@ -43,9 +43,9 @@ jobs:
         run: |
           python tools/ci/verify_once_request.py \
             --repository Faust-S/Center --workflow meta-harness-source \
-            --profile consolidated-source \
-            --revision agent=827f9cf88c3dc124d5764d292e8e93b2a757b9ca \
-            --revision agent_tree=b5b9dbbea2381e160c4d9a46f70c52df6388c5ef
+            --profile agent066-meta-harness-integration \
+            --revision agent=d4b569974a85b34794832bf8f1cc080620c78d58 \
+            --revision agent_tree=880a3bc5d352b76a0d0488887a29b14c7d1c05f7
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
@@ -201,6 +201,10 @@ jobs:
                           "tests/test_interactive_task_list_status.py"],
                       "TOOL_READ":["tests/test_meta_harness_tool_read.py","tests/test_meta_harness_mcp_read.py"],
                       "WORK_BOARD":["tests/test_work_board_state_transaction.py"],
+                      "BROWSER_CORE_REGRESSION":["tests/test_agent066_browser_core_integration.py",
+                          "tests/test_agent067_mcp_stdio_port.py","tests/test_browser_action_context.py",
+                          "tests/test_browser_model_proposals.py","tests/test_browser_native_bridge.py",
+                          "tests/test_shared_browser_mcp.py"],
                       "ORIGINAL_HANDOFF":["tests/test_meta_harness_contextual_handoff_graph.py"],
                       "ORIGINAL_HUMAN_REVIEW":["tests/test_fc6_graph_control_human_review_integration.py",
                           "tests/test_fc6_graph_control_human_review_ui.py",
@@ -332,6 +336,9 @@ jobs:
                       status("DESKTOP_META_FILE_COUNT",len(meta_tests))
                       tests=desktop_test("DESKTOP_META_TESTS",meta_tests)
                       composer=desktop_test("DESKTOP_COMPOSER_REGRESSION",["tests/task-composer-workspace.test.mjs","tests/task-model-readback-ui.test.mjs","tests/navigation-view-persistence.test.mjs","tests/native-gui-qa-labels.test.mjs","tests/interactive-task-list-state.test.mjs","tests/saved-task-list.test.mjs","tests/task-review-readback.test.mjs"])
+                      browser=desktop_test("DESKTOP_BROWSER_REGRESSION",["tests/browser-action-review.test.mjs",
+                          "tests/browser-pane-model.test.mjs","tests/browser-pane-queue-race.test.mjs",
+                          "tests/browser-policy.test.mjs","tests/browser-popup-bootstrap.test.mjs"])
                       compiled=run(npm+["run","build"],cwd=desktop,timeout=420)
                       build=compiled.returncode==0
                       if not build:
@@ -345,7 +352,7 @@ jobs:
                               if key not in seen and len(seen)<50:
                                   seen.add(key);status("DESKTOP_TSC_CASE",key)
                       status("DESKTOP_BUILD","PASS" if build else "FAIL")
-                      failed=failed or not tests or not composer or not build
+                      failed=failed or not tests or not composer or not browser or not build
                   else:
                       failed=True
                   return int(failed)
