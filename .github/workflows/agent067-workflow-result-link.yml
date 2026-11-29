@@ -1,0 +1,105 @@
+name: Agent 0.6.7 original Workflow Result link
+on:
+  push:
+    branches: ['ci/once/agent067-workflow-result-link/**']
+    paths: ['.github/ci-requests/agent067-workflow-result-link.json']
+permissions:
+  contents: read
+concurrency:
+  group: agent067-workflow-result-link
+  cancel-in-progress: false
+jobs:
+  native-readback:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUTF8: '1'
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node qualification/validate-agent067-workflow-result-link-request.mjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/knowledge
+          ref: b214ed6b7d3fc21479b6513d0598bb1e72e9f8ab
+          path: workspace-source
+          persist-credentials: false
+      - name: Require authorized private read-only checkout
+        env:
+          PRIVATE_SOURCE_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: test -n "$PRIVATE_SOURCE_TOKEN" || { echo AGENT_SOURCE_ACCESS_REQUIRED; exit 1; }
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: ea5cb9b2ba5df883d9f8f982807920f6f3af5b9a
+          path: professional-agent
+          persist-credentials: false
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+      - name: Exact native dependencies
+        run: |
+          test "$(git -C professional-agent rev-parse HEAD)" = "ea5cb9b2ba5df883d9f8f982807920f6f3af5b9a"
+          test "$(git -C workspace-source rev-parse HEAD)" = "b214ed6b7d3fc21479b6513d0598bb1e72e9f8ab"
+          python -m pip install -r professional-agent/requirements-ci.txt ortools==9.14.6206 > "$RUNNER_TEMP/workflow-result-deps-private.log" 2>&1 || { echo WORKFLOW_RESULT_DEPENDENCIES_FAIL; exit 1; }
+      - name: Original public result projection and ordinary Task regression
+        run: |
+          rc=0
+          python qualification/workflow-program-input.py professional-agent workspace-source > "$RUNNER_TEMP/workflow-result-native-private.log" 2>&1 || rc=$?
+          python -c 'import re,sys;from pathlib import Path;t=Path(sys.argv[1]).read_text(encoding="utf-8",errors="replace");print("\n".join(re.findall(r"^WORKFLOW_[A-Z_]+_PASS$",t,re.M)));print("\n".join(sorted(set(re.findall(r"(?:AssertionError|ValueError|KeyError|AttributeError|WitnessError|InteractionSurfaceError|CalledProcessError): (?:[A-Z_]+|[a-z_]+)",t)))))' "$RUNNER_TEMP/workflow-result-native-private.log"
+          test "$rc" = 0
+      - name: Remove private source and diagnostics
+        if: always()
+        run: |
+          rm -rf professional-agent
+          rm -f "$RUNNER_TEMP"/workflow-result-*-private.log
+  desktop-source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node qualification/validate-agent067-workflow-result-link-request.mjs
+      - name: Require authorized private read-only checkout
+        env:
+          PRIVATE_SOURCE_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: test -n "$PRIVATE_SOURCE_TOKEN" || { echo AGENT_SOURCE_ACCESS_REQUIRED; exit 1; }
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: ea5cb9b2ba5df883d9f8f982807920f6f3af5b9a
+          path: professional-agent
+          persist-credentials: false
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+      - name: Existing result readback source tests and TypeScript
+        working-directory: professional-agent/desktop
+        run: |
+          test "$(git rev-parse HEAD)" = "ea5cb9b2ba5df883d9f8f982807920f6f3af5b9a"
+          npm ci --ignore-scripts --no-audit --no-fund > "$RUNNER_TEMP/workflow-result-ui-deps-private.log" 2>&1 || { echo WORKFLOW_RESULT_UI_DEPENDENCIES_FAIL; exit 1; }
+          rc=0
+          node --test tests/public-program-result-readback.test.mjs tests/task-actions-program-result.test.mjs > "$RUNNER_TEMP/workflow-result-ui-tests-private.log" 2>&1 || rc=$?
+          grep -E '^# (tests|pass|fail|skipped) [0-9]+$' "$RUNNER_TEMP/workflow-result-ui-tests-private.log" || true
+          test "$rc" = 0
+          rc=0
+          npx tsc --noEmit > "$RUNNER_TEMP/workflow-result-types-private.log" 2>&1 || rc=$?
+          pythonless_codes=$(grep -oE 'error TS[0-9]+' "$RUNNER_TEMP/workflow-result-types-private.log" | sort -u || true)
+          if [ "$rc" != 0 ]; then printf '%s\n' "$pythonless_codes"; exit "$rc"; fi
+          echo WORKFLOW_RESULT_TYPES_PASS
+      - name: Remove private source and diagnostics
+        if: always()
+        run: |
+          rm -rf professional-agent
+          rm -f "$RUNNER_TEMP"/workflow-result-*-private.log

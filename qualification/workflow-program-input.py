@@ -157,8 +157,52 @@ def main():
         rejects(lambda:read(engine,'0'*64),'u01_workflow_result_work_changed')
         rejects(lambda:read(engine,tid='TASK-U01-other'),'u01_workflow_result_task_changed')
         print('WORKFLOW_APPROVED_REAL_ALLOCATION_PASS',flush=True)
+        from runtime.program_workflow_input import inspect_saved_program_workflow_link
+        from unittest.mock import patch
+        def public_link(current):
+            full=current.query('public_program_result',{'receipt_id':rid})
+            link=full['workflow_link']
+            require(full['data']['output']==result['output'] and full['output_digest']==result['outputDigest'],'WORKFLOW_PUBLIC_OUTPUT_CHANGED')
+            require(link['state']=='ORIGINAL_WORKFLOW_RESULT_LINK_VERIFIED'
+                    and link['agentWorkspaceId']==area and link['taskId']==task and link['receiptId']==rid
+                    and link['outputDigest']==result['outputDigest'] and link['candidateDigest']==result['candidateDigest']
+                    and link['projectRef']==prepared['reference']['projectRef'] and link['workRef']==prepared['reference']['workRef']
+                    and link['source']['sha256']==prepared['reference']['source']['sha256']
+                    and link['predecessors']==[],'WORKFLOW_PUBLIC_LINK_EXACT')
+            require(not any(link[k] for k in ('currentMethodVerified','workCompleted','finalHumanAcceptanceProven','resultReuseProven','executionPerformed','executionAuthority')),'WORKFLOW_PUBLIC_LINK_AUTHORITY')
+            require(not any(k in link for k in ('reference','output','parameters','message')) and 'text' not in link['source'],'WORKFLOW_PUBLIC_LINK_CONTENT')
+            return link
+        link=public_link(surface)
+        with patch('runtime.program_workflow_input.inspect_saved_program_workflow_link',side_effect=AssertionError('METADATA_ONLY_LINK_READ')):
+            meta=surface.query('public_program_result',{'receipt_id':rid,'metadata_only':True})
+            require('workflow_link' not in meta and 'data' not in meta and meta['output_verified'] is True,'WORKFLOW_METADATA_ONLY_COMPAT')
+        rejects(lambda:inspect_saved_program_workflow_link(engine,workspace_id=area,task_id=task,receipt_id=rid,output_digest='0'*64),'u01_workflow_result_task_changed')
+        with patch('runtime.program_workflow_input.inspect_saved_program_workflow_link',side_effect=ValueError('u01_workflow_manifest_changed')):
+            unavailable=surface.query('public_program_result',{'receipt_id':rid})
+            require(unavailable['workflow_link']=={'state':'WORKFLOW_LINK_UNAVAILABLE'} and unavailable['data']['output']==result['output'],'WORKFLOW_UNAVAILABLE_LINK_OUTPUT_PRESERVED')
+        print('WORKFLOW_PUBLIC_RESULT_LINK_PASS',flush=True)
         restarted=DailyDriverEngine(cfg)
         require(read(restarted)==result,'COLD_ORIGINAL_RESULT')
+        cold=Surface(lambda kind,body:getattr(restarted.interaction,kind)(body))
+        require(public_link(cold)==link,'WORKFLOW_COLD_PUBLIC_LINK')
+        print('WORKFLOW_COLD_PUBLIC_LINK_PASS',flush=True)
+        # Use the ordinary public Task route, not a forged lineage fixture.
+        plain_args={k:v for k,v in args.items() if k!='verified_workflow'}
+        plain_args['request_id']='ordinary-program-result-0001'
+        normal=cold.command('public_program_task_draft',plain_args,'provider',PROGRAM_ID)
+        require(normal['state']=='READY_FOR_REVIEW','ORDINARY_TASK_PREPARED')
+        normal_task=normal['task_id']
+        normal_candidates=[c for c in restarted.task_detail(normal_task)['action_candidates'] if c['operation']=='program.invoke']
+        require(len(normal_candidates)==1,'ORDINARY_TASK_CANDIDATE')
+        normal_candidate=normal_candidates[0]['candidate_id']
+        cold.command('review_task',{'action':'accept','accept_action_candidates':[normal_candidate]},'task',normal_task)
+        normal_plan=cold.command('tool_prepare',{'task_id':normal_task},'action_candidate',normal_candidate)
+        normal_approval=cold.command('tool_approve',{'decision':'approve'},'tool_plan',normal_plan['plan_id'])
+        normal_done=cold.command('tool_execute',{'approval_id':normal_approval['approval_id']},'tool_plan',normal_plan['plan_id'])
+        require(normal_done['receipt']['status']=='SUCCEEDED','ORDINARY_PROGRAM_EXECUTION')
+        normal_output=cold.query('public_program_result',{'receipt_id':normal_done['receipt']['receipt_id']})
+        require(normal_output['output_verified'] is True and 'workflow_link' not in normal_output,'ORDINARY_RESULT_NO_FALSE_LINK')
+        print('WORKFLOW_ORDINARY_RESULT_COMPAT_PASS',flush=True)
         print('WORKFLOW_COLD_RESULT_PASS',flush=True)
         print('WORKFLOW_ORIGINAL_PROGRAM_CHAIN_PASS',flush=True)
 
