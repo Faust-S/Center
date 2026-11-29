@@ -11,5 +11,5 @@ assert.equal(event.after,head);assert.equal(process.env.GITHUB_REF,'refs/heads/c
 assert.equal(event.ref,process.env.GITHUB_REF);assert.equal(git('rev-parse','HEAD'),head);
 assert.equal(git('rev-list','--parents','-n','1',head),head+' '+before);
 assert.equal(git('diff','--name-status',before,head),'A\t'+path);
-assert.deepEqual(JSON.parse(readFileSync(path,'utf8')),{workflow,prepared:before,profile:"t3-04-original-one-dist-workflow-packaging",pins:{"professionalAgent":"2998a6e30ecc137bf2af1874d05eac3930c513c5","workspaceKnowledge":"b214ed6b7d3fc21479b6513d0598bb1e72e9f8ab","stableT3":"55bce290ae6ae46504ce3952112d9ec80792b2a3"},reason:"Qualify exact published T3 0.4.0 Kernel extraction, assembled original Agent One Dist and actual installed native Workflow source closure without building a new EXE"});
+assert.deepEqual(JSON.parse(readFileSync(path,'utf8')),{workflow,prepared:before,profile:"t3-04-original-one-dist-workflow-packaging",pins:{"professionalAgent":"e45e84394d35acdb49d12c78174fd49943aa2065","workspaceKnowledge":"b214ed6b7d3fc21479b6513d0598bb1e72e9f8ab","stableT3":"55bce290ae6ae46504ce3952112d9ec80792b2a3"},reason:"Qualify exact published T3 0.4.0 Kernel extraction, assembled original Agent One Dist and actual installed native Workflow source closure without building a new EXE"});
 console.log('EXACT_T3_04_ONE_DIST_REQUEST_PASS');
