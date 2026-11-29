@@ -1,0 +1,11 @@
+{
+  "candidate": "a3c3652f1d836cdb001c6b81101794515498a7dd",
+  "tree": "3d9d03a844f432f57cb5869a1641fa1aef50a643",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M30_5_ORIGINAL_HOST_ANDROID_AND_SEQUENCE",
+  "reason": "FIX_TWO_LOCALIZED_TEST_HARNESS_FAILURES_WITHOUT_CHANGING_PRODUCTION",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "5e79fe6e9b10c3624621d4c2e032a3027fd2a2d7"
+}
