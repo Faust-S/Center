@@ -1,4 +1,4 @@
-name: IWXA mobile M32.1.7 rate-limit recovery and independent reply
+name: IWXA mobile M32.1.8 Android share Intent lifecycle
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     env:
-      PRIVATE_PIN: '3af383a083595133375c8a92e3121795bff2038b'
-      PRIVATE_TREE: '03759972ea906d2cea44c5c69d872b7f41168700'
+      PRIVATE_PIN: 'aba7287b86c32b9994f095d0403c3e77609616a6'
+      PRIVATE_TREE: 'fc8ae93ee53475fd3bccc66c8cca382ef82fa966'
       T3_PIN: 'ff27d248d224d04d8d06142842bad9087d9ab277'
       T3_TREE: '02ce7263c3122d5f9fa1580ff9948996a4e4c9eb'
     steps:

@@ -132,7 +132,7 @@ def main():
                     value=line.split("=",1)[1].strip()
                     if value in expected or value in alternatives:
                         received.append(value);status(label+"_CHECK",value)
-                elif line.startswith("INSTRUMENTATION_STATUS: iwxa_watch_stage="):
+                elif line.startswith("INSTRUMENTATION_STATUS: "+("iwxa_reply_stage" if phase=="message-reply" else "iwxa_watch_stage")+"="):
                     value=line.split("=",1)[1].strip()
                     if value in stages:
                         last_stage=value
@@ -389,7 +389,9 @@ def main():
                         {"NATIVE_REPLY_COLD_SHARE","NATIVE_REPLY_SELECTED_SOURCE","NATIVE_REPLY_ORIGINAL_JOB",
                          "NATIVE_REPLY_MODEL_RESULT","NATIVE_REPLY_REVIEW","NATIVE_REPLY_COPY","NATIVE_REPLY_RETAINED_EDIT",
                          "NATIVE_REPLY_ANDROID_CHOOSER","NATIVE_REPLY_INSTALLED"},
-                        fail_codes=("TASK_REPLY_ARGUMENTS","TASK_REPLY_MANIFEST","TASK_REPLY_SOURCE","TASK_REPLY_DRAFT",
+                        fail_codes=("TASK_REPLY_ARGUMENTS","TASK_REPLY_MANIFEST","TASK_REPLY_INTENT_ACTION","TASK_REPLY_INTENT_TYPE",
+                                    "TASK_REPLY_INTENT_SCRUB","TASK_PRODUCT_OFFLINE","TASK_PRODUCT_FIXTURE_DIR","TASK_PRODUCT_FIXTURE_FRESH",
+                                    "TASK_PRODUCT_FIXTURE_DIGEST","TASK_PRODUCT_WEBVIEW_TIMEOUT","TASK_REPLY_SOURCE","TASK_REPLY_DRAFT",
                                     "TASK_REPLY_MODEL","TASK_REPLY_SCHEDULE_DIALOG","TASK_REPLY_SCHEDULE_SOURCE","TASK_REPLY_JOB",
                                     "TASK_REPLY_RESULT_SOURCE","TASK_REPLY_REVIEW_REQUIRED","TASK_REPLY_EXTERNAL",
                                     "TASK_REPLY_NO_PREAPPROVAL_SHARE","TASK_REPLY_REVIEW_DIALOG","TASK_REPLY_ACCEPTED",
@@ -401,6 +403,9 @@ def main():
                                     "TASK_PRODUCT_REPLY_READY","TASK_PRODUCT_REPLY_INBOX","TASK_PRODUCT_REPLY_SOURCE",
                                     "TASK_PRODUCT_REPLY_DRAFT","TASK_PRODUCT_REPLY_JOB","TASK_PRODUCT_REPLY_RESULT",
                                     "TASK_PRODUCT_REPLY_ACCEPTED","TASK_PRODUCT_REPLY_COPIED","TASK_PRODUCT_REPLY_CONTROL","TASK_PRODUCT_REPLY_MODEL"),
+                        stages=("OFFLINE","MANIFEST","MODEL_FIXTURE","ACTIVITY_LAUNCH","ACTIVITY_RESUMED","BRIDGE_READY",
+                                "INBOX","WORK_NAVIGATION","MODEL_SELECTION","SCHEDULE","RUN","REVIEW","EDITOR","COPY",
+                                "EDITOR_REOPEN","CHOOSER","READBACK"),
                         alternatives={"NATIVE_REPLY_EDITOR_MODEL_DRAFT","NATIVE_REPLY_EDITOR_MANUAL_DRAFT"})
                 finally:
                     check(run([adb,"shell","getprop","ro.kernel.qemu"],timeout=30).stdout.strip()==b"1" and
