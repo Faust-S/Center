@@ -198,9 +198,9 @@ def main():
             for index in sorted(set(indices)):
                 status("M30_HOST_FAILED_CASE_INDEX",index)
             status("M30_HOST_FAILURE_INDEX_COUNT",len(set(indices)))
-            check(len(catalog)==179,"M30_HOST_CATALOG_SIZE")
+            check(len(catalog)==182,"M30_HOST_CATALOG_SIZE")
             check(host.returncode==0 and observations.get("INTEGRATION")=="PASS" and
-                  observations.get("TESTS")==179 and observations.get("FAILURES")==0 and
+                  observations.get("TESTS")==182 and observations.get("FAILURES")==0 and
                   observations.get("SKIPS")==0,"M30_HOST_INTEGRATION")
             status("M30_HOST_INTEGRATION","PASS")
             # New UI and readback tests use the original selected-source route.
@@ -215,7 +215,7 @@ def main():
                 if match:counts[match[1]]=int(match[2])
             for key,value in sorted(counts.items()):
                 status("M30_DOCUMENT_JS_"+key.upper(),value)
-            check(js.returncode==0 and counts.get("tests")==84 and counts.get("pass")==84 and
+            check(js.returncode==0 and counts.get("tests")==87 and counts.get("pass")==87 and
                   counts.get("fail")==0 and counts.get("skipped")==0,"M30_DOCUMENT_JS")
             status("M30_DOCUMENT_JS","PASS")
             stage("BACKGROUND_WITNESS_SYNTAX",[sys.executable,"-m","py_compile",
@@ -463,6 +463,25 @@ def main():
                     for args in (("cmd","connectivity","airplane-mode","disable"),
                                  ("svc","wifi","enable"),("svc","data","enable")):
                         run([adb,"shell",*args],timeout=30)
+                public_watch=run([adb,"shell","am","instrument","-w","-r","-e","class",
+                     "ru.iwxa.agent.mobile.OriginalTaskProductInstalledTest#installedTask",
+                     "-e","iwxa_task_phase","public-github-watch","-e","iwxa_task_case",
+                     "00000000000040008000000000000008",
+                     "ru.iwxa.agent.mobile.test/androidx.test.runner.AndroidJUnitRunner"],timeout=600)
+                fixed={"NATIVE_PUBLIC_WATCH_LIVE_READ","NATIVE_PUBLIC_WATCH_CANCELLED_READ","NATIVE_PUBLIC_WATCH_SCHEDULED",
+                       "NATIVE_PUBLIC_WATCH_UNCHANGED","NATIVE_PUBLIC_WATCH_READBACK","NATIVE_PUBLIC_WATCH_INSTALLED"}
+                received=[]
+                for line in public_watch.stdout.decode("utf-8","replace").splitlines():
+                    if line.startswith("INSTRUMENTATION_STATUS: iwxa_task_check="):
+                        value=line.split("=",1)[1].strip()
+                        if value in fixed:
+                            received.append(value);status("M31_PUBLIC_WATCH_CHECK",value)
+                if public_watch.returncode!=0 or set(received)!=fixed:
+                    for value in sorted(set(re.findall(rb"TASK_PUBLIC_WATCH_[A-Z_]{1,100}",public_watch.stdout))):
+                        status("M31_PUBLIC_WATCH_FAILURE_CHECK",value.decode("ascii"))
+                check(public_watch.returncode==0 and len(received)==len(fixed) and set(received)==fixed and
+                      re.search(rb"OK \(1 test\)",public_watch.stdout) is not None,"M31_PUBLIC_WATCH_NATIVE")
+                status("M31_PUBLIC_WATCH_NATIVE","PASS")
             status("PHYSICAL_ARM64","NOT_RUN")
             return 0
         except StageFailure as e:
