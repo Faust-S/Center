@@ -1,0 +1,134 @@
+import React,{useEffect,useRef,useState} from 'react';
+type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
+type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean};
+const labels:Record<string,string>={PENDING:'Ожидает решения',ACCEPTED:'Принят',REJECTED:'Отклонён',HOLD:'Требует уточнения'};
+export default function ManagementResultPanel({view,invoke,run,busy}:Props){
+ const [inbox,setInbox]=useState<any>(null),[selected,setSelected]=useState<any>(null);
+ const [notice,setNotice]=useState(''),[reason,setReason]=useState(''),[rejecting,setRejecting]=useState(false);
+ const [attempted,setAttempted]=useState(false);
+ const active=useRef(true),started=useRef(false);
+ const h=view.holder;
+ useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
+ const binding={organizationId:h.organizationId,workspaceId:h.workspaceId,actorId:h.personId,
+   contextId:h.contextId,contextEpoch:h.contextEpoch};
+ const command=async(operation:string,input:Record<string,unknown>)=>{
+   const result=await invoke('center_management_holder_result',{binding,operation,input});
+   if(result?.status==='CANCELLED')return result;
+   if(!Object.entries(binding).every(([k,v])=>result?.[k]===v)||
+      result.externalContextCoreApplied!==false||result.companyWideDecisionVerified!==false||
+      result.originalReadback!==true)throw Error('CEN_MANAGEMENT_RESULT_SCOPE_REQUIRED');
+   return result;
+ };
+ const loadInbox=async(offset=0)=>{
+   const result=await command('d3ManagementResultInbox',{offset});
+   if(!active.current)return;
+   if(result.schema!=='IWXA_T3_MANAGEMENT_RESULT_INBOX/1'||result.offset!==offset)
+     throw Error('CEN_MANAGEMENT_RESULT_INBOX_REQUIRED');
+   setInbox(result);
+ };
+ const show=(result:any)=>{
+   if(result.schema!=='IWXA_T3_MANAGEMENT_RESULT_REVIEW/1'||result.signatureVerified!==true||
+      result.organizationRecipient!==true)throw Error('CEN_MANAGEMENT_RESULT_REVIEW_REQUIRED');
+   setSelected(result);
+ };
+ const open=()=>void run(async()=>{
+   setNotice('');setRejecting(false);setReason('');
+   const result=await command('d3ManagementResultReceive',{});
+   if(!active.current||result.status==='CANCELLED')return;
+   show(result);setAttempted(false);await loadInbox();
+   setNotice('Результат получен. Приёмка выполняется отдельно.');
+ });
+ const read=(packageSha256:string,offset=0)=>void run(async()=>{
+   setNotice('');setRejecting(false);setReason('');
+   const result=await command('d3ManagementResultReadback',{packageSha256,offset});
+   if(!active.current)return;
+   if(result.packageSha256!==packageSha256||result.offset!==offset)throw Error('CEN_MANAGEMENT_RESULT_REVIEW_REQUIRED');
+   show(result);setAttempted(false);
+ });
+ const refresh=(offset=0)=>void run(async()=>{setInbox(null);await loadInbox(offset);});
+ useEffect(()=>{
+   if(view.resultAvailable===true&&!busy&&!started.current){started.current=true;refresh();}
+ },[view.resultAvailable,busy]);
+ const decide=(decision:'ACCEPT'|'REJECT')=>void run(async()=>{
+   const reviewed=selected;
+   if(!reviewed||attempted||reviewed.decisionState!=='PENDING'||
+     (decision==='ACCEPT'?!(reviewed.canAccept&&reviewed.allTextRead):!reviewed.canReject||!reason.trim()))return;
+   setAttempted(true);setNotice('');
+   const result=await command('d3ManagementResultDecide',{packageSha256:reviewed.packageSha256,
+     previewDigest:reviewed.previewDigest,operationId:'decision:'+crypto.randomUUID(),
+     decision,confirmed:true,...(decision==='REJECT'?{reason:reason.trim()}: {})});
+   if(!active.current)return;
+   if(result.status==='CANCELLED'){setAttempted(false);return;}
+   if(result.packageSha256!==reviewed.packageSha256||result.taskRevisionId!==reviewed.taskRevisionId||
+      result.decisionState!==(decision==='ACCEPT'?'ACCEPTED':'REJECTED'))throw Error('CEN_MANAGEMENT_RESULT_DECISION_REQUIRED');
+   show(result);setRejecting(false);setReason('');
+   setNotice(decision==='ACCEPT'?'Результат принят. Изменения рабочей области ещё не применены.':'Результат отклонён. Решение сохранено в исходном журнале.');
+   await loadInbox();
+ });
+ const back=()=>{setSelected(null);setAttempted(false);setNotice('');setReason('');setRejecting(false);};
+ return <section className="v8-dashboard" data-testid="management-result-panel">
+   <div className="v8-dashboard-heading"><div><div className="v8-eyebrow">УПРАВЛЕНЧЕСКИЕ РЕШЕНИЯ</div>
+     <h1>Результаты</h1><p>{h.organizationName} · {h.personName}</p></div>
+     <div className="v8-dashboard-actions"><button className="primary" type="button" disabled={busy||!view.resultAvailable}
+       onClick={open}>Получить результат</button></div></div>
+   {!view.resultAvailable?<section className="card padded">Не подтверждено действующее право приёмки.</section>:<>
+     {notice&&<div className="notice" role="status">{notice}</div>}
+     {selected?<section className="card padded" data-testid="management-result-detail">
+       <div className="section-head"><h2>{selected.taskTitle||selected.taskId}</h2>
+         <button className="quiet" type="button" disabled={busy} onClick={back}>К списку</button></div>
+       <p>Исполнитель: {selected.executorId} <span className="status neutral">{labels[selected.decisionState]}</span></p>
+       <div className="nested-form"><h3>Результат работы</h3>
+         <p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{selected.text||'Нет текста в записи результата.'}</p>
+         {selected.totalTextLength>8000&&<div className="actions">
+           <button className="secondary" disabled={busy||selected.offset===0}
+             onClick={()=>read(selected.packageSha256,0)}>К началу</button>
+           <small>{selected.offset+1}–{selected.offset+selected.text.length} из {selected.totalTextLength} знаков</small>
+           <button className="secondary" disabled={busy||selected.nextOffset===null}
+             onClick={()=>read(selected.packageSha256,selected.nextOffset)}>Продолжить чтение</button>
+         </div>}
+       </div>
+       {selected.decisionState==='PENDING'&&<>
+         {!selected.allTextRead&&<p className="muted">Прочитайте оставшуюся часть результата перед приёмкой.</p>}
+         {!selected.canAccept&&<p className="muted">Приёмка недоступна по состоянию исходной редакции или журнала. Уточните исходные данные.</p>}
+         <div className="actions">
+           <button className="primary" disabled={busy||attempted||!selected.canAccept||!selected.allTextRead}
+             onClick={()=>decide('ACCEPT')}>Принять результат</button>
+           <button className="secondary" disabled={busy||attempted||!selected.canReject}
+             onClick={()=>setRejecting(v=>!v)}>Отклонить</button>
+         </div>
+         {rejecting&&<div className="nested-form"><label>Причина отклонения
+           <textarea rows={3} maxLength={1000} value={reason} disabled={busy||attempted} onChange={e=>setReason(e.target.value)}/></label>
+           <button type="button" className="primary" disabled={busy||attempted||!reason.trim()}
+             onClick={()=>decide('REJECT')}>Подтвердить отклонение</button></div>}
+       </>}
+       <details><summary>Исходные сведения</summary>
+         <p style={{overflowWrap:'anywhere'}}>Поручение: {selected.taskId}<br/>Редакция: {selected.taskRevisionId}<br/>
+           Редакция результата: {selected.resultRevisionId}<br/>Пакет: {selected.packageSha256}</p>
+         <p>Состояние сверки: {selected.classification}</p>
+         {selected.acceptanceId&&<p style={{overflowWrap:'anywhere'}}>Решение: {selected.acceptanceId}</p>}
+       </details>
+       <p className="muted">Решение зафиксировано только в журнале этого корпоративного подключения. Применение в Workspace и получение решения другими участниками не подтверждаются автоматически.</p>
+     </section>:<section className="card padded">
+       <div className="section-head"><h2>Полученные результаты</h2>
+         <button className="secondary" type="button" disabled={busy} onClick={()=>refresh()}>Обновить</button></div>
+       {!inbox&&<p className="muted">{busy?'Чтение исходного журнала…':'Прочитайте исходный журнал.'}</p>}
+       {inbox?.total===0&&<p className="muted">В этом подключении ещё нет полученных результатов.</p>}
+       {inbox?.rows.map((r:any)=><div className="simple-row" key={r.packageSha256}>
+         <div style={{minWidth:0,flex:1,overflowWrap:'anywhere'}}>
+           <strong>{r.taskId||'Исходная запись требует уточнения'}</strong>
+           <small>{r.executorId||r.packageSha256} · {labels[r.decisionState]}</small></div>
+         <button type="button" className="secondary" disabled={busy||r.decisionState==='HOLD'}
+           onClick={()=>read(r.packageSha256)}>Открыть</button>
+       </div>)}
+       {inbox?.total>16&&<div className="actions">
+         <button className="quiet" disabled={busy||inbox.offset===0}
+           onClick={()=>refresh(Math.max(0,inbox.offset-16))}>Назад</button>
+         <small>{inbox.offset+1}–{Math.min(inbox.offset+16,inbox.total)} из {inbox.total}</small>
+         <button className="quiet" disabled={busy||inbox.offset+16>=inbox.total}
+           onClick={()=>refresh(inbox.offset+16)}>Далее</button>
+       </div>}
+     </section>}
+     <p className="muted">Получить и принять можно только подписанный Result, связанный с исходным поручением этого руководителя. Файл остаётся корпоративным пакетом IWXA.</p>
+   </>}
+ </section>;
+}
