@@ -1903,6 +1903,7 @@ fn management_result_input(operation:&str,input:&Value)->bool{
         "d3ManagementResultInbox"=>&["offset"],
         "d3ManagementResultReceive"=>&[],
         "d3ManagementResultReadback"=>&["packageSha256","offset"],
+        "d3ManagementResultApplicationReadback"=>&["packageSha256","acceptanceId","resultRevisionId"],
         "d3ManagementResultDecide" if input["decision"]=="REJECT"=>
             &["packageSha256","previewDigest","operationId","decision","confirmed","reason"],
         "d3ManagementResultDecide"=>&["packageSha256","previewDigest","operationId","decision","confirmed"],
@@ -1910,6 +1911,7 @@ fn management_result_input(operation:&str,input:&Value)->bool{
     };
     if !input.as_object().is_some_and(|m|m.len()==fields.len()&&fields.iter().all(|k|m.contains_key(*k))){return false;}
     if operation=="d3ManagementResultReceive"{return true;}
+    if operation=="d3ManagementResultApplicationReadback"{return ["packageSha256","acceptanceId","resultRevisionId"].iter().all(|k|validate_hex(input[*k].as_str()));}
     if operation!="d3ManagementResultInbox"&&!validate_hex(input["packageSha256"].as_str()){return false;}
     if operation!="d3ManagementResultDecide"{return management_queue_count(&input["offset"]).is_some();}
     input["confirmed"]==true&&validate_hex(input["previewDigest"].as_str())&&
@@ -1934,6 +1936,35 @@ fn management_result_readback(reply:&Value,binding:&Value,operation:&str,input:&
         if !matches!(operation,"d3ManagementResultReceive"|"d3ManagementResultReadback")||
            r["status"]!="SOURCE_HOLD"||r["originalReadback"]!=false||
            !r.as_object().is_some_and(|m|m.len()==fields.len()&&fields.iter().all(|k|m.contains_key(*k))){
+            return Err(invalid());
+        }
+        return Ok(r.clone());
+    }
+    if operation=="d3ManagementResultApplicationReadback"{
+        if r["schema"]!="IWXA_T3_MANAGEMENT_APPLICATION_READBACK/1"||
+           !["packageSha256","acceptanceId","resultRevisionId"].iter().all(|k|r[*k]==input[*k])||
+           !["applicationAuthorized","applicationAttempted","targetKernelReadback"].iter().all(|k|r[*k]==false){
+            return Err(invalid());
+        }
+        let common=["schema","packageSha256","acceptanceId","resultRevisionId","applicationAuthorized",
+            "applicationAttempted","externalContextCoreApplied","companyWideDecisionVerified","targetKernelReadback",
+            "status","originalReadback","organizationId","workspaceId","actorId","contextId","contextEpoch"];
+        let ready=["taskId","taskRevisionId","executorId","grantId","sourceLedgerDigest",
+            "sourceLedgerSequence","effectKey","payloadDigest","accessValidUntil"];
+        if r["status"]=="SOURCE_READY"{
+            if r["originalReadback"]!=true||!management_task_id(&r["taskId"])||
+               !["taskRevisionId","sourceLedgerDigest","effectKey","payloadDigest"].iter().all(|k|validate_hex(r[*k].as_str()))||
+               !["executorId","grantId"].iter().all(|k|r[*k].as_str().is_some_and(t3::valid_identifier))||
+               r["executorId"]==binding["actorId"]||
+               !r["sourceLedgerSequence"].as_u64().is_some_and(|v|v>0)||
+               !r["accessValidUntil"].as_str().is_some_and(|v|!v.is_empty()&&v.len()<=40)||
+               !r.as_object().is_some_and(|m|m.len()==common.len()+ready.len()&&
+                 common.iter().chain(ready.iter()).all(|k|m.contains_key(*k))){
+                return Err(invalid());
+            }
+        }else if !matches!(r["status"].as_str(),Some("ACCESS_REQUIRED"|"SOURCE_HOLD"|"TARGET_AUTHORITY_HOLD"))||
+           r["originalReadback"]!=false||
+           !r.as_object().is_some_and(|m|m.len()==common.len()&&common.iter().all(|k|m.contains_key(*k))){
             return Err(invalid());
         }
         return Ok(r.clone());
