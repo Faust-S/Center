@@ -1,0 +1,11 @@
+{
+  "candidate": "8e4e31c458b97dbc097b3526ca53366c98919e0d",
+  "tree": "9d93cbc5d110bcb47de41aee9c3c7b21774e6105",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M32_1_6_INSTALLED_MESSAGE_REPLY",
+  "reason": "QUALIFY_EXACT_ORIGINAL_REPLY_AND_NATIVE_EDITOR",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "b9eb4caad976e3cda9fdc20ddf79df1b6f0f321f"
+}
