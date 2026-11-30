@@ -18,7 +18,7 @@ try{
   mode:writer.mode,service:writer.service,granted_operations:writer.granted_operations,
   substrate:'WEBVIEW2_NATIVE_INDEXEDDB',secureContext:isSecureContext});
  status.textContent='Connected';
- const allowed=new Set(['createWorkspace','commitObjectGraph','getObject','listObjects','listEventsSince','getObjectRevision']);
+ const allowed=new Set(['createWorkspace','getWorkspace','commitObjectGraph','getObject','listObjects','listEventsSince','getObjectRevision']);
  for(;;){
   const c=await call('poll');
   if(!c.command){await pause(30);continue;}

@@ -1,7 +1,7 @@
 import json,os,re,subprocess
 from pathlib import Path
-EXPECTED=json.loads("{\"core\":\"9921da67c75813481b7fdfd82887b6b76047d1a9\",\"coreTree\":\"eb415ff0d8d962fdaa6bbf3e8560b01fb5007cf6\",\"t2\":\"0ef367272ce58d9f72d1126ed291590a0a3e45e2\",\"t2Tree\":\"2163af2af15b8c1a0bb49e1516bd0c5f39c6fa10\",\"scope\":\"W08_48_INDEPENDENT_COORDINATOR_PHYSICAL_RECOVERY\",\"product_accepted\":false}")
-WORKFLOW='agent067-physical-recovery'
+EXPECTED=json.loads("{\"core\":\"105738cdba6c4ed6c412e989577ee01b709d50ba\",\"coreTree\":\"6548bed4f8387e4cb05fe77f77ac47bf5b4efb76\",\"t2\":\"0ef367272ce58d9f72d1126ed291590a0a3e45e2\",\"t2Tree\":\"2163af2af15b8c1a0bb49e1516bd0c5f39c6fa10\",\"agent\":\"7594a923da6ef0d581a10a39c0120f5614628fa5\",\"agentTree\":\"e5e2992095a351e47ab394bf56566fee59eef890\",\"scope\":\"W08_56_JOINED_NATIVE_JOURNAL_AND_PROTECTED_OWNER_NONPROMOTING\",\"product_accepted\":false}")
+WORKFLOW='agent067-joined-method'
 REQUEST='.github/ci-requests/'+WORKFLOW+'.json'
 def require(ok):
     if not ok:raise ValueError('ADMISSION_DENIED')
@@ -26,5 +26,5 @@ def admit():
 if __name__=='__main__':
     try:admit()
     except Exception:
-        print('EXACT_PHYSICAL_ADMISSION=FAIL',flush=True);raise SystemExit(1)
-    print('EXACT_PHYSICAL_ADMISSION=PASS',flush=True)
+        print('EXACT_JOINED_METHOD_ADMISSION=FAIL',flush=True);raise SystemExit(1)
+    print('EXACT_JOINED_METHOD_ADMISSION=PASS',flush=True)

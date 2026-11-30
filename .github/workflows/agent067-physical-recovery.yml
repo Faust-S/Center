@@ -1,14 +1,14 @@
-name: Agent 0.6.7 W08.48 independent process physical method recovery
+name: Agent 0.6.7 W08.56 joined native journal and original protected owner
 on:
   push:
     branches: ['ci/once/agent067-protected-history/**']
-    paths: ['.github/ci-requests/agent067-physical-recovery.json']
+    paths: ['.github/ci-requests/agent067-joined-method.json']
 permissions:
   contents: read
 jobs:
   physical-recovery:
     runs-on: windows-2022
-    timeout-minutes: 25
+    timeout-minutes: 30
     env:
       PYTHONUTF8: '1'
       PYTHONDONTWRITEBYTECODE: '1'
@@ -29,7 +29,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
-      - name: Exact protected Kernel and signed owner cold recovery in physical browser
+      - name: Original protected Kernel and original native journal joined recovery
         shell: bash
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
