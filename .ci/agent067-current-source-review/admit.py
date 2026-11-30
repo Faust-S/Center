@@ -1,6 +1,6 @@
 import json,os,re,subprocess
 from pathlib import Path
-EXPECTED=json.loads("{\"core\":\"105738cdba6c4ed6c412e989577ee01b709d50ba\",\"coreTree\":\"6548bed4f8387e4cb05fe77f77ac47bf5b4efb76\",\"t2\":\"0ef367272ce58d9f72d1126ed291590a0a3e45e2\",\"t2Tree\":\"2163af2af15b8c1a0bb49e1516bd0c5f39c6fa10\",\"agent\":\"5493587baffe29c2fb2bd2e8b43b28ded0d99911\",\"native\":\"c80df61ca0970b638898e099d45bc74c469d984e\",\"platform\":\"55bce290ae6ae46504ce3952112d9ec80792b2a3\",\"scope\":\"W08_50_CURRENT_SOURCE_AND_PLATFORM_RELEASE_REVIEW\",\"product_accepted\":false}")
+EXPECTED=json.loads("{\"core\":\"105738cdba6c4ed6c412e989577ee01b709d50ba\",\"coreTree\":\"6548bed4f8387e4cb05fe77f77ac47bf5b4efb76\",\"t2\":\"0ef367272ce58d9f72d1126ed291590a0a3e45e2\",\"t2Tree\":\"2163af2af15b8c1a0bb49e1516bd0c5f39c6fa10\",\"agent\":\"5493587baffe29c2fb2bd2e8b43b28ded0d99911\",\"native\":\"c80df61ca0970b638898e099d45bc74c469d984e\",\"platform\":\"55bce290ae6ae46504ce3952112d9ec80792b2a3\",\"scope\":\"W08_51_ORIGINAL_COMPONENT_BINDING_CANDIDATE\",\"product_accepted\":false}")
 REQUEST='.github/ci-requests/agent067-current-source-review.json'
 def require(ok):
     if not ok:raise ValueError('ADMISSION_DENIED')

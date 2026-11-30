@@ -1,4 +1,4 @@
-name: Agent 0.6.7 W08.50 current source and platform technical review
+name: Agent 0.6.7 W08.51 exact six-component Product Graph candidate
 on:
   push:
     branches: ['ci/once/agent067-protected-history/**']
