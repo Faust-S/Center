@@ -1,4 +1,4 @@
-name: Agent 0.6.7 installed PERSONAL method editor and dependency preview
+name: Agent 0.6.7 W08.40 accessible method editor native retry
 on:
   push:
     branches: ['ci/once/agent067-protected-history/**']

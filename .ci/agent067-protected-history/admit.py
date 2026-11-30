@@ -2,7 +2,7 @@ import json,os,re,subprocess
 from pathlib import Path
 WORKFLOW="agent067-protected-history"
 REQUEST='.github/ci-requests/'+WORKFLOW+'.json'
-EXPECTED=json.loads("{\"core\":\"3be8a69b45df6eed373b31abf89554d28e30f514\",\"coreTree\":\"8ccc62b483ad7b4dba89fe58bf3cd5f71a45bf0b\",\"agent\":\"2f0019fadf7d8905cb4e0febf8672c8c403d5e64\",\"agentTree\":\"c67d9a938675dcab65c8ceb1f5e532f55f3f7e59\",\"t3\":\"c80df61ca0970b638898e099d45bc74c469d984e\",\"t3Tree\":\"1e70e1301f9583dbd184d31f340843d9dc73228d\",\"t2\":\"0ef367272ce58d9f72d1126ed291590a0a3e45e2\",\"t2Tree\":\"2163af2af15b8c1a0bb49e1516bd0c5f39c6fa10\",\"scope\":\"W08_37_NATIVE_READ_ONLY_METHOD_EDITOR_PREVIEW\",\"product_accepted\":false}")
+EXPECTED=json.loads("{\"core\":\"105738cdba6c4ed6c412e989577ee01b709d50ba\",\"coreTree\":\"6548bed4f8387e4cb05fe77f77ac47bf5b4efb76\",\"agent\":\"c4fad7bd0ea99c5df89a12c9fa085e87f5355ceb\",\"agentTree\":\"6d719833fe95009122b18a8d25b3a4315d69cceb\",\"t3\":\"c80df61ca0970b638898e099d45bc74c469d984e\",\"t3Tree\":\"1e70e1301f9583dbd184d31f340843d9dc73228d\",\"t2\":\"0ef367272ce58d9f72d1126ed291590a0a3e45e2\",\"t2Tree\":\"2163af2af15b8c1a0bb49e1516bd0c5f39c6fa10\",\"scope\":\"W08_40_ACCESSIBLE_EDITOR_KEYBOARD_RETRY\",\"product_accepted\":false}")
 def require(ok):
     if not ok: raise ValueError('ADMISSION_DENIED')
 def git(*args):
