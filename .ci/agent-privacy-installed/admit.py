@@ -1,11 +1,11 @@
 """One exact disposable private installed browser build; no delivery."""
 import json,os,re,subprocess
 from pathlib import Path
-PIN='b132937b2f40a8f0d61331e257a5069bf7c900be'
-TREE='996b073fd372b7dd4a5c935fdb91fb76b2ec282e'
-KNOWLEDGE='b1a87b7be4c9a9fa70ae37bb82b61ab339085be8'
-PLATFORM='55bce290ae6ae46504ce3952112d9ec80792b2a3'
-EXPECTED={"candidate":"b132937b2f40a8f0d61331e257a5069bf7c900be","tree":"996b073fd372b7dd4a5c935fdb91fb76b2ec282e","scope":"P03_INSTALLED_GUI_SOCKS5_INDEPENDENT","workflow":"agent-privacy-installed","workspace_knowledge":"b1a87b7be4c9a9fa70ae37bb82b61ab339085be8","stable_platform":"55bce290ae6ae46504ce3952112d9ec80792b2a3","product_accepted":False,"prior_http_run":46408408801}
+EXPECTED=json.loads("{\"candidate\":\"ebb251f140d4fc27f3323599ea10dad13f3b31b6\",\"tree\":\"1ec0424155c03afd0a156dbd8ae3d64efe941888\",\"scope\":\"P03_AGENT068_BOUND_PLATFORM_SOCKS5_FIRST\",\"workflow\":\"agent-privacy-installed\",\"workspace_knowledge\":\"ae994e81b724740a384b86fbd0b523e9396b985a\",\"stable_platform\":\"55bce290ae6ae46504ce3952112d9ec80792b2a3\",\"coreTree\":\"763e5ecc7918be7a3f20550417706740ccc0512a\",\"t2\":\"0ef367272ce58d9f72d1126ed291590a0a3e45e2\",\"t2Tree\":\"2163af2af15b8c1a0bb49e1516bd0c5f39c6fa10\",\"t3\":\"c80df61ca0970b638898e099d45bc74c469d984e\",\"t3Tree\":\"1e70e1301f9583dbd184d31f340843d9dc73228d\",\"activationReceiptSha256\":\"d6c2e829d42afa63b9cb346a77ce2a7bbd4d6b7b80ef5ee706b722cf4b697c4c\",\"activationGateSha256\":\"4c27b580e0d2adc24b738eb740521894803916572addb03530dd18d376e9484e\",\"product_accepted\":false,\"prior_http_run\":46408408801,\"prior_socks5_run\":46461323905,\"prior_bound_run\":46504717474}")
+PIN=EXPECTED['candidate']
+TREE=EXPECTED['tree']
+KNOWLEDGE=EXPECTED['workspace_knowledge']
+PLATFORM=EXPECTED['stable_platform']
 REQUEST='.github/ci-requests/agent-privacy-installed.json'
 def require(ok):
     if not ok:raise ValueError('ADMISSION_DENIED')
