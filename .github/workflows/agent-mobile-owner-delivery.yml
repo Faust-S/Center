@@ -1,4 +1,4 @@
-name: IWXA Mobile Agent M35.2 ARM64 encrypted owner candidate
+name: IWXA Mobile Agent M35.3 ARM64 encrypted owner candidate
 on:
   push:
     branches:

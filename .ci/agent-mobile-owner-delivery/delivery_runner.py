@@ -70,8 +70,14 @@ def source_diagnostics(report, mobile):
                  "ANDROID_GRADLE_CONFIGURATION_PASS","ANDROID_GRADLE_ASSEMBLY_STARTED",
                  "IMAGE_PACKAGING_TESTS=PASS","IMAGE_OWNER_ARM64_APK_IDENTITY=PASS"):
         if flag in report.splitlines():status("OWNER_SOURCE_OBSERVED",flag)
-    for code in re.findall(r"(?m)^Error: (RELEASE_STAGE_FAILED|RELEASE_PROCESS_START_FAILED|[A-Z][A-Z0-9_]{1,70})(?::[^\r\n]*)?$",report):
+    # Fixed paths from the existing release script are safe diagnostics.
+    allowed_stages=set(re.findall(r"'((?:qualification|scripts)/[a-zA-Z0-9_./-]+\.(?:mjs|cjs|py))'",script))
+    for code,stage_name in re.findall(r"(?m)^Error: (RELEASE_STAGE_FAILED|RELEASE_PROCESS_START_FAILED|[A-Z][A-Z0-9_]{1,70})(?:: ([^\r\n]*))?$",report):
         status("OWNER_SOURCE_ERROR",code)
+        if stage_name in allowed_stages:
+            status("OWNER_SOURCE_STAGE",stage_name)
+    if re.search(r"(?m)^ModuleNotFoundError: No module named ['\"](?:jsonschema|pypdf|referencing|rpds|attrs|pytest)['\"]",report):
+        status("OWNER_SOURCE_IMPORT","PINNED_HOST_DEPENDENCY_MISSING")
 
 
 def assembly_receipt(report):
@@ -203,6 +209,13 @@ def main():
                     all(lock.get("packages", {}).get("", {}).get(k) == manifest[k] for k in
                         ("dependencies", "devDependencies", "engines")), "OWNER_LOCK")
             stage("OWNER_NPM_CI", ["npm", "ci", "--no-audit", "--no-fund"], mobile, env, 600)
+            # Match the already successful installed qualification's pinned
+            # host dependencies. Android wheels remain separate inputs.
+            stage("OWNER_HOST_PYTHON_DEPENDENCIES",
+                  [sys.executable,"-m","pip","install","--disable-pip-version-check",
+                   "-r","requirements.txt","pytest==9.0.2"],source,env,300)
+            stage("OWNER_HOST_PYTHON_IMPORTS",[sys.executable,"-c",
+                  "from jsonschema import Draft202012Validator, FormatChecker; import pypdf, referencing, rpds, pytest"],source,env,60)
             preflight=checked(["npm","run","check:source"],mobile,env,600)
             preflight_report=preflight.stdout.decode("utf-8",errors="replace")
             source_diagnostics(preflight_report,mobile)
