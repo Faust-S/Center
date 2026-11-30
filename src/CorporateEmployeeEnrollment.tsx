@@ -1,4 +1,4 @@
-import React,{useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {prepareEmployeeDraftTask,employeeDraftSelectionCurrent,verifyEmployeeDraftSources} from './corporate-draft-task.mjs';
 import CorporateSeatAssignments from './CorporateSeatAssignments';
 import {createNativeAtlasPort,readNativeAtlasRecordedResult} from './atlas-native.mjs';

@@ -1,6 +1,6 @@
 import {prepareManagementAnalysisFollowup,recheckManagementAnalysisFollowup,managementAnalysisReference,managementFollowupTaskText} from './management-analysis-followup.mjs';
 type AnalysisSource=ReturnType<typeof prepareManagementAnalysisFollowup>;
-import React,{useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
 type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean;
  recoveryTaskId:string;initialNewTask?:boolean;initialAnalysis?:AnalysisSource|null;onRememberTaskId:(id:string)=>void;onClearInitialAnalysis?:()=>void};

@@ -3,7 +3,7 @@ import ManagementResultPanel from './ManagementResultPanel';
 import ManagementReceiptWorkspace from './ManagementReceiptWorkspace';
 import ManagementTaskPanel from './ManagementTaskPanel';
 import ManagementWorkQueue from './ManagementWorkQueue';
-import React,{useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
 type Props={invoke:Invoke;brandMark:string;initial:any;onExit:()=>void};
 const groups=[

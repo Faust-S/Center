@@ -1,4 +1,4 @@
-import React,{useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {checkCorporateCarrierExpectation,checkCorporateCarrierMatch,
  parseCorporateDeliveryHandoff,matchesCorporateDeliveryReceipt,matchesCorporateSignedPair}
  from '../runtime/cen04-corporate-carrier.mjs';

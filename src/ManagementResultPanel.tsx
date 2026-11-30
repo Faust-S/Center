@@ -1,4 +1,4 @@
-import React,{useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import ManagementReceiptWorkspace from './ManagementReceiptWorkspace';
 import {managementResultRejectionReason,managementResultDecisionProgress,managementResultInboxLabel,presentManagementResultDocument,readManagementResultPage} from './management-result-document.mjs';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;

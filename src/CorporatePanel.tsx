@@ -1,4 +1,4 @@
-import React,{useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import CorporateD3Panel from './CorporateD3Panel';
 import type {ManagerOriginalSelection} from './manager-original-selection';
 import type {AcceptedAtlasFocus,AcceptedAtlasReturn,AppliedResultDraftSelection} from './atlas-result-context.mjs';

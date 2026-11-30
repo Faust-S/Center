@@ -1,4 +1,4 @@
-import React,{useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {prepareOriginalTeamRead,readOriginalSeatView,prepareOriginalManagementRead,readOriginalManagementGrantView,prepareOriginalManagementRightsRead,readOriginalManagementRightsView,prepareOriginalManagementRightsIssue,prepareOriginalManagementInvitationExport,readOriginalManagementInvitationReceipt,prepareOriginalDelegatedTaskData,readOriginalDelegatedTaskData} from '../runtime/cen03-corporate-seats.mjs';
 
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;

@@ -1,4 +1,4 @@
-import React,{useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 
 // The same public UI is embedded in both Windows products. Native transport
 // calls the separately bundled original T3 age/DPAPI owner. It never obtains

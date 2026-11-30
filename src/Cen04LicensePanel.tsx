@@ -1,5 +1,5 @@
 import {CENTER_PRODUCT_VERSION} from './product-version.mjs';
-import React,{useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {prepareAdminPublisherTestRequest} from '../runtime/cen04-issuer-request.mjs';
 import Cen04CorporateIntakePanel from './Cen04CorporateIntakePanel';
 

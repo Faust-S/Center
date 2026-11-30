@@ -1,4 +1,4 @@
-import React,{useEffect,useState} from 'react';
+import {useEffect,useState} from 'react';
 import {MANAGEMENT_ACTIONS,MANAGEMENT_ROLES,managementRoleTemplate,managementUnitView} from './organization.mjs';
 
 type Item={id:string;name:string};

@@ -1,4 +1,4 @@
-import React,{useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {prepareManagementAnalysisFollowup} from './management-analysis-followup.mjs';
 import {managementEvidenceBreakdown,readManagementOverview} from './management-overview.mjs';
 import {prepareWorkspaceResultReview,readWorkspaceResultReview} from './workspace-result-review.mjs';

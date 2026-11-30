@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useRef, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import {readManagerSignedContext,managerSignedInboxArgs,prepareManagerOriginalSelection} from './manager-owner-context.mjs';
 import {managerActivityArgs,readManagerActivity,managerActivityMatchesSignedOwner,managerActivityFailureCode} from './manager-activity.mjs';
 import type {ManagerOriginalSelection} from './manager-original-selection';
@@ -27,10 +27,6 @@ type Props={
  onOpenOriginal:(selection:ManagerOriginalSelection)=>void;
  invoke?:((command:string,args?:Record<string,unknown>)=>Promise<any>)|null;
  sourceGeneration?:number;
-};
-const destinations:Record<string,Destination>={
- organization:'overview',workspace:'resources',person:'people',department:'people',
- assignment:'work','atlas-project':'resources','atlas-work':'resources'
 };
 const names:Record<string,string>={
  organization:'Организация',workspace:'Рабочая область',person:'Сотрудник (черновик)',department:'Подразделение (план)',
