@@ -57,23 +57,32 @@ def verify_native_manifest(manifest,digest):
         if len(entries)!=1 or entries[0].get('sha256')!=digest:return False
     return True
 
-def source_checks(q):
-    code,data=q.run('SETUP_PRIVACY_SOURCE',['node','--test','--test-reporter=tap',
-        'tests/native-setup-privacy-qualification.test.mjs','tests/native-setup-optional-args.test.mjs',
-        'tests/native-setup-personal-release-scope.test.mjs','tests/native-setup-proxy-gui.test.mjs'],cwd=q.src/'desktop',timeout=180,report=False)
+def node_source(q,label,files,expected):
+    code,data=q.run(label,['node','--test','--test-reporter=tap',*files],cwd=q.src/'desktop',timeout=180,report=False)
     counts={}
     for line in data.splitlines():
         match=re.fullmatch(r'# (tests|pass|fail|cancelled|skipped|todo) ([0-9]+)',line.strip())
         if match:
             require(match[1] not in counts)
             counts[match[1]]=int(match[2])
-    check('SETUP_PRIVACY_SOURCE',code==0 and counts=={'tests':11,'pass':11,'fail':0,'cancelled':0,'skipped':0,'todo':0})
-    status('SETUP_PRIVACY_TESTS',11)
-    code,data=q.run('INSTALLED_PROXY_EVIDENCE_SOURCE',[sys.executable,'-B','-m','unittest','discover',
-        '-s','tests','-p','test_installed_proxy_gui_evidence.py'],timeout=90,report=False)
-    check('INSTALLED_PROXY_EVIDENCE_SOURCE',code==0 and re.search(r'(?m)^Ran 9 tests in [0-9.]+s\s*$',data)
+    check(label,code==0 and counts=={'tests':expected,'pass':expected,'fail':0,'cancelled':0,'skipped':0,'todo':0})
+    status(label+'_TESTS',expected)
+
+def python_source(q,label,name,expected):
+    code,data=q.run(label,[sys.executable,'-B','-m','unittest','discover','-s','tests','-p',name],
+                    timeout=120,report=False)
+    check(label,code==0 and re.search(r'(?m)^Ran '+str(expected)+r' tests in [0-9.]+s\s*$',data)
           and re.search(r'(?m)^OK\s*$',data) and 'skipped=' not in data)
-    status('INSTALLED_PROXY_EVIDENCE_TESTS',9)
+    status(label+'_TESTS',expected)
+
+def source_checks(q):
+    node_source(q,'SETUP_PRIVACY_SOURCE',[
+        'tests/native-setup-privacy-qualification.test.mjs','tests/native-setup-optional-args.test.mjs',
+        'tests/native-setup-personal-release-scope.test.mjs','tests/native-setup-proxy-gui.test.mjs'],12)
+    node_source(q,'BROWSER_OPEN_NODE_SOURCE',['tests/browser-policy.test.mjs','tests/browser-pane-model.test.mjs'],53)
+    python_source(q,'INSTALLED_PROXY_EVIDENCE_SOURCE','test_installed_proxy_gui_evidence.py',10)
+    python_source(q,'WINDOWS_HELPER_SOURCE','test_browser_helper_lifetime.py',8)
+    python_source(q,'BROWSER_NATIVE_REJECTION_SOURCE','test_browser_partition_transport.py',9)
     for label,path in (('OUTER','tools/build_setup_core_windows_candidate.ps1'),('INNER','qualification/phase1/build_native_windows_setup_candidate.ps1'),('GUI','tools/qualify_setup_core_browser_gui.ps1')):
         # PowerShell parses source but never executes the script in this gate.
         env=dict(q.env);env['IWXA_PS_PARSE_PATH']=str(q.src/path)
@@ -110,6 +119,15 @@ def build_install(q,python):
            'original_t3_g4_candidate_not_installed','private_setup_core_package_build_failed'):
             if marker in data:status('SETUP_BUILD_REASON',marker)
     check('PRIVACY_SETUP_BUILD',good)
+    # Original application target, already compiled by the same candidate
+    # pipeline. Execute its actual browser unit tests before the installed
+    # UIA route. Do not expose individual private Rust test output.
+    native=out/'build/native-desktop/src-tauri'
+    code,data=q.run('BROWSER_OPEN_RUST',['cargo','test','--locked','--quiet','--features',
+        'privacy-qualification','--bin','iwxa-personal','browser_pane::tests'],
+        cwd=native,env=env,timeout=1800,report=False)
+    check('BROWSER_OPEN_RUST',code==0 and re.search(r'test result: ok\. 10 passed; 0 failed; 0 ignored;',data))
+    status('BROWSER_OPEN_RUST_TESTS',10)
     proof=read_json(out/'logs/privacy-native-build.json')
     binary=out/'build/native-desktop/src-tauri/target/release/iwxa-personal.exe'
     digest=sha256_file(binary)

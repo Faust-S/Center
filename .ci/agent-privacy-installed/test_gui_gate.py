@@ -30,6 +30,9 @@ class Gate(unittest.TestCase):
             self.assertEqual(isolation_result(file),('UNKNOWN','PASS'))
     def test_fixed_diagnostics(self):
         self.assertEqual(diagnostic({'stage':'OPEN','detail':'PROXY_ROUTE'}),('OPEN','PROXY_ROUTE'))
+        for detail in ('OPEN_NATIVE_PROXY_PEER','OPEN_NATIVE_PROXY_ENDPOINT','OPEN_NATIVE_PROXY_BIND','OPEN_NATIVE_PROFILE'):
+            self.assertEqual(diagnostic({'stage':'OPEN','detail':detail}),('OPEN',detail))
+        self.assertEqual(diagnostic({'stage':'OPEN','detail':'OPEN_NATIVE_C:/private'}),('OPEN','UNKNOWN'))
         self.assertEqual(diagnostic({'stage':'ADMISSION','detail':'ADMISSION_SETUP_REGISTRATION'}),
                          ('ADMISSION','ADMISSION_SETUP_REGISTRATION'))
         self.assertEqual(diagnostic({'stage':'ADMISSION','detail':'C:/private'}),
