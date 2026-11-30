@@ -1,4 +1,4 @@
-name: IWXA M34.4 pinned 3B to 14B model range comparison
+name: IWXA M34.9 exact context allocation and 14B memory comparison
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -6,38 +6,39 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: iwxa-mobile-model-range-comparison
+  group: iwxa-mobile-context-allocation-addressed
   cancel-in-progress: false
 jobs:
-  model:
-    name: model-${{ matrix.model }}
+  check:
+    name: context-${{ matrix.phase }}
     if: ${{ github.event.created == false && github.event.deleted == false && github.event.forced == false }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 155
+    timeout-minutes: 65
     strategy:
       fail-fast: false
-      max-parallel: 2
       matrix:
-        model: [granite, qwenseven, qweneight, mistral, qwenfourteen]
+        phase: [source, memory]
     env:
-      PRIVATE_PIN: '778f3ad9d465d2d5bc3b2097532ff7ebf63f9fc0'
-      PRIVATE_TREE: '7757699a512c24dfc35629451c5594734275a763'
+      PRIVATE_PIN: '9b1411f8f49bc784a08016a2566da0b066f3b640'
+      PRIVATE_TREE: 'd4ee4aac0965e7c55f904fe82bffa900b3b6edae'
       T3_PIN: 'ff27d248d224d04d8d06142842bad9087d9ab277'
       T3_TREE: '02ce7263c3122d5f9fa1580ff9948996a4e4c9eb'
-      MODEL_KEY: ${{ matrix.model }}
+      CONTEXT_PHASE: ${{ matrix.phase }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
           fetch-depth: 2
           persist-credentials: false
-      - name: Admit exact one-shot model comparison
+      - name: Admit exact one-shot candidate
         run: python3 .ci/agent-mobile-android/admit-once.py
-      - name: Verify public fixed-case harness
-        run: |
-          python3 -m py_compile .ci/agent-mobile-android/model-contract/compare-range.py
-          python3 .ci/agent-mobile-android/model-contract/compare-range.py --self-test
-      - name: Measure one exact public model with original llama.cpp
+      - uses: actions/setup-node@v4
+        if: matrix.phase == 'source'
+        with:
+          node-version: '22.16.0'
+      - name: Check harness syntax
+        run: python3 -m py_compile .ci/agent-mobile-android/model-contract/context-addressed.py
+      - name: Verify exact source or measure real pinned Qwen3 14B
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
-        run: python3 .ci/agent-mobile-android/model-contract/compare-range.py
+        run: python3 .ci/agent-mobile-android/model-contract/context-addressed.py
