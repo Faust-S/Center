@@ -1,10 +1,12 @@
 import React,{useEffect,useRef,useState} from 'react';
+import {prepareManagementAnalysisFollowup} from './management-analysis-followup.mjs';
 import {readManagementOverview} from './management-overview.mjs';
 import {prepareWorkspaceResultReview,readWorkspaceResultReview} from './workspace-result-review.mjs';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
 type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean;
  onOpenWorkspace:()=>void;onRefreshAccess:()=>void;onOpenTasks:()=>void;
- onOpenResults:()=>void;onOpenResult:(packageSha256:string)=>void};
+ onOpenResults:()=>void;onOpenResult:(packageSha256:string)=>void;
+ onOpenAnalysisFollowup:(source:ReturnType<typeof prepareManagementAnalysisFollowup>)=>void};
 type Filter='ALL'|'REVISION_REVIEW'|'TASK_MISSING'|'RESULT_PRESENT'|'TASK_PRESENT';
 type Query={filter:Filter;executorId:string|null;offset:number;executorOffset:number;
  taskId:string|null;recordOffset:number;expectedSourceDigest:string|null};
@@ -22,7 +24,7 @@ const issues:Record<string,string>={
 const kindLabels:Record<string,string>={TASK:'Поручение',RESULT:'Результат',DRAFT:'Черновик',DOCUMENT:'Документ',HISTORY:'История'};
 const cleanQuery=(q:Query)=>Object.fromEntries(Object.entries(q).filter(([,v])=>v!==null));
 export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspace,onRefreshAccess,
- onOpenTasks,onOpenResults,onOpenResult}:Props){
+ onOpenTasks,onOpenResults,onOpenResult,onOpenAnalysisFollowup}:Props){
  const [data,setData]=useState<any>(null);
  const [query,setQuery]=useState<Query>(fresh);
  const [reading,setReading]=useState(false);
@@ -157,6 +159,12 @@ export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspac
          <small style={{overflowWrap:'anywhere',display:'block'}}>Автор: {row.personId} · источников: {row.sourceCount}</small>
          <small style={{overflowWrap:'anywhere',display:'block'}}>Object: {row.objectId}</small>
          <small style={{overflowWrap:'anywhere',display:'block'}}>Result: {row.resultId}</small>
+         {view.taskAvailable===true&&h.groupStates?.observe==='SIGNED_ACTIVE'&&h.groupStates?.issue==='SIGNED_ACTIVE'&&
+           <button type="button" className="secondary" disabled={busy||reading}
+             onClick={()=>void run(async()=>{
+               if(!active.current)return;
+               onOpenAnalysisFollowup(prepareManagementAnalysisFollowup(view,data,row.objectId));
+             })}>Подготовить поручение по документу</button>}
        </details>)}
        {data.managementAnalyses.total>data.managementAnalyses.rows.length&&<p className="muted">Показано {data.managementAnalyses.rows.length} из {data.managementAnalyses.total} документов.</p>}
        <button className="secondary" type="button" disabled={busy||!view.workspaceAvailable} onClick={onOpenWorkspace}>Полные документы в Workspace</button>
