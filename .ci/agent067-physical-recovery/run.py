@@ -23,6 +23,8 @@ def checkout(q,folder,repo,pin,tree,auth=None):
 
 def run(q,token):
     if not token:return False
+    if q.run('CHECKOUT_NEWLINES',['git','config','--global','core.autocrlf','false'],cwd=q.root,report=False)[0]:return False
+    if q.run('CHECKOUT_LONG_PATHS',['git','config','--global','core.longpaths','true'],cwd=q.root,report=False)[0]:return False
     core=q.root/'knowledge';t2=q.root/'t2'
     auth=dict(q.env)
     auth.update({'GIT_CONFIG_COUNT':'1','GIT_CONFIG_KEY_0':'http.https://github.com/.extraheader',
@@ -36,7 +38,11 @@ def run(q,token):
     def do(label,args,cwd=q.root,timeout=600):
         code,data=q.run(label,args,cwd=cwd,timeout=timeout,report=False)
         status(label,'PASS' if code==0 else 'FAIL')
-        if code:q.diagnostics(label,data)
+        if code:
+            q.diagnostics(label,data)
+            for reason in ('DISPOSABLE_RUNNER','BASE_DIGEST','BASE_FILES','FILE','CHANGE_SCOPE','PINNED_REBUILD_MISMATCH','OUTPUT_EXISTS','ROUNDTRIP','FAILED'):
+                marker='PROTECTED_K036_ARCHIVE_'+reason
+                if re.search(r'(?m)^'+marker+r'\r?$',data):status(label+'_REASON',marker)
         return code==0
     if not all(do(label,['node',*args]) for label,args in (
         ('K035_MATERIALIZE',[cs/'materialize-k035-atomic-graph-successor.mjs',source/'canonical-source-inputs/k035-rc20/SOURCE_AUTHORITY.json',t2,target/'k035']),
@@ -79,7 +85,7 @@ def run(q,token):
         for value in allowed:
             if re.search(r'(?m)^'+key+'='+re.escape(value)+r'\r?$',data):status(key,value)
     good=code==0 and all(re.search(r'(?m)^'+marker+r'\r?$',data) for marker in
-        ('PHYSICAL_SAVED_METHOD_RECOVERY=PASS','ACTUAL_NATIVE_INDEXEDDB=PASS','PHYSICAL_GRAPH_DISPATCHES=7','WEBVIEW2_COLD_RESTARTS=2','WEBVIEW2_PROCESS_EXITS=3','PHYSICAL_SIGNED_CHECKS=25'))
+        ('PHYSICAL_SAVED_METHOD_RECOVERY=PASS','ACTUAL_NATIVE_INDEXEDDB=PASS','PHYSICAL_GRAPH_DISPATCHES=7','WEBVIEW2_COLD_RESTARTS=2','WEBVIEW2_PROCESS_EXITS=3','PHYSICAL_SIGNED_CHECKS=20'))
     status('EXACT_PHYSICAL_RECOVERY','PASS' if good else 'FAIL')
     if not good:q.diagnostics('PHYSICAL_RECOVERY',data)
     return good

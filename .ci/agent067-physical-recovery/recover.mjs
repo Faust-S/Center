@@ -161,6 +161,7 @@ try{
  assert(result.status==='PASS'&&result.graphDispatches===7&&result.partialRevisionRecoveryAfterReconnect===true&&
   result.retainedExactRequest===true&&result.qualificationHarnessOnly===true&&result.productionWriteActivation===false&&
   result.productionGrant===false,'QA_ORIGINAL_WITNESS_INCOMPLETE');
+ assert.equal(checks.length,20,'QA_ORIGINAL_SUBJECT_CHECK_COUNT');
  assert.equal(coldRestarts,2,'QA_RESTART_COUNT');
  assert.equal(pageIds.size,3);assert.equal(browserIds.size,3);assert.equal(windowIds.size,3);
  await close();assert.equal(closed,3);

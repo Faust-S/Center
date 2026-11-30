@@ -1,7 +1,7 @@
-name: Agent 0.6.7 W08.46 signed owner real WebView2 recovery
+name: Agent 0.6.7 W08.47 physical recovery via original admitted candidate lane
 on:
   push:
-    branches: ['ci/once/agent067-physical-recovery/**']
+    branches: ['ci/once/agent067-protected-history/**']
     paths: ['.github/ci-requests/agent067-physical-recovery.json']
 permissions:
   contents: read
