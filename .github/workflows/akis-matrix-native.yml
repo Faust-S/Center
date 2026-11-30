@@ -1,0 +1,127 @@
+name: AKIS native matrix regeneration
+on:
+  push:
+    branches: ['ci/once/akis-matrix-native/*']
+    paths: ['.github/ci-requests/akis-matrix-native.json']
+permissions:
+  contents: read
+concurrency:
+  group: akis-matrix-native
+  cancel-in-progress: false
+jobs:
+  qualify:
+    if: ${{ github.event.created == false && github.event.deleted == false && github.event.forced == false }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify exact request
+        run: |
+          python - <<'PY'
+          import json,os,subprocess
+          from pathlib import Path
+          path='.github/ci-requests/akis-matrix-native.json'
+          parent=subprocess.check_output(['git','rev-parse','HEAD^'],text=True).strip()
+          expected={'kind':'AKIS_MATRIX_NATIVE_ONCE/1','prepared':parent,'source':'89382d6b842ff7b13c5661ac394b20e087695770','scope':'read-only-current-regeneration-no-artifacts'}
+          assert json.loads(Path(path).read_text(encoding='utf-8'))==expected
+          assert os.environ['GITHUB_REF_NAME']=='ci/once/akis-matrix-native/'+parent
+          assert subprocess.check_output(['git','diff','--name-status','HEAD^','HEAD'],text=True).splitlines()==['A\t'+path]
+          print('AKIS_REQUEST=PASS')
+          PY
+      - name: Verify authorized read scope
+        env:
+          GH_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: |
+          test -n "$GH_TOKEN" || { echo AKIS_PRIVATE_READ_SCOPE=UNAVAILABLE; exit 1; }
+          gh api repos/Faust-S/iwxa --jq '.id' >/dev/null 2>&1 || { echo AKIS_PRIVATE_READ_SCOPE=UNAVAILABLE; exit 1; }
+          echo AKIS_PRIVATE_READ_SCOPE=PASS
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa
+          ref: 89382d6b842ff7b13c5661ac394b20e087695770
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-theory
+          persist-credentials: false
+      - name: Run native qualification
+        working-directory: private-theory
+        run: |
+          test "$(git rev-parse HEAD)" = "89382d6b842ff7b13c5661ac394b20e087695770"
+          mkdir -p "$RUNNER_TEMP/akis-native"
+          python - <<'PY'
+          import json,os,subprocess,sys
+          from pathlib import Path
+          temp=Path(os.environ['RUNNER_TEMP'])/'akis-native'
+          scripts=Path('theory/synthesis')
+          tasks=[
+            ('GUARD','verify_matrix_regeneration.py',[],'PASS_MATRIX_REGENERATION_GUARD'),
+            ('FOUNDATIONS','verify_p01_professional_capital.py',['--s03-only'],None),
+            ('INVESTMENT','verify_p01_professional_capital.py',['--s03-investment-only'],'PASS_S03_INVESTMENT_PROJECTIONS'),
+          ]
+          failed=False
+          for label,name,args,expected in tasks:
+              log=temp/(label+'.log')
+              with log.open('w',encoding='utf-8') as stream:
+                  run=subprocess.run([sys.executable,'-B',str(scripts/name),*args],stdout=stream,stderr=subprocess.STDOUT)
+              try:
+                  result=json.loads(log.read_text(encoding='utf-8'))
+                  ok=run.returncode==0 and isinstance(result,dict) and (expected is None or result.get('status')==expected)
+              except (ValueError,TypeError):
+                  ok=False
+              print('AKIS_'+label+'='+('PASS' if ok else 'FAIL'),flush=True)
+              failed |= not ok
+          if failed:raise SystemExit(1)
+          PY
+      - name: Complete non-destructive native regeneration
+        if: success()
+        working-directory: private-theory
+        run: |
+          python - <<'PY'
+          import json,os,subprocess,sys
+          from pathlib import Path
+          temp=Path(os.environ['RUNNER_TEMP'])/'akis-native'
+          matrix=Path('theory/synthesis/AKIS_CAUSAL_CONCORDANCE.json')
+          candidate=temp/'candidate.json'
+          before=matrix.read_bytes()
+          log=temp/'regeneration.log'
+          with log.open('w',encoding='utf-8') as stream:
+              p=subprocess.run([sys.executable,'-B','theory/synthesis/build_concordance.py','--theory-only','--candidate',str(candidate)],stdout=stream,stderr=subprocess.STDOUT)
+          unchanged=matrix.read_bytes()==before
+          print('AKIS_ORIGINAL_UNCHANGED='+('PASS' if unchanged else 'FAIL'),flush=True)
+          if p.returncode or not candidate.is_file():
+              print('AKIS_FULL_REGENERATION=FAIL',flush=True)
+              raise SystemExit(1)
+          try:
+              report=json.loads(log.read_text(encoding='utf-8').splitlines()[-1])
+              old=json.loads(before);new=json.loads(candidate.read_bytes())
+              counts=report['change_counts']
+              assert set(counts)=={'historical','active','active_index'}
+              assert all(type(n) is int and n>=0 for n in counts.values())
+              assert not report['semantic_equal'] or old==new
+              assert report['byte_equal']==(candidate.read_bytes()==before)
+              for k,v in counts.items():
+                  print('AKIS_DIFF_'+k.upper()+'='+str(v),flush=True)
+              assert report['status'] in {'IDENTICAL','HISTORICAL_DRIFT','ACTIVE_DRIFT','SERIALIZATION_DRIFT'}
+              print('AKIS_REGENERATION_COMPARISON='+report['status'],flush=True)
+              assert len(new['rows'])==len(old['rows'])==332
+              assert [r['id'] for r in new['rows'] if r['id'].startswith('author-formula-')]==[r['id'] for r in old['rows'] if r['id'].startswith('author-formula-')]
+              assert len([r for r in new['rows'] if r['id'].startswith('author-formula-')])==115
+              print('AKIS_FORMULA_AND_ROW_IDENTITIES=PASS',flush=True)
+          except (AssertionError,KeyError,ValueError,TypeError):
+              print('AKIS_COMPARISON_VALIDATION=FAIL',flush=True)
+              raise SystemExit(1)
+          print('AKIS_FULL_REGENERATION=PASS',flush=True)
+          if not unchanged or report['status']!='IDENTICAL':raise SystemExit(1)
+          PY
+      - name: Remove private checkout and diagnostics
+        if: always()
+        run: rm -rf -- private-theory "$RUNNER_TEMP/akis-native"
+      # No private files, source data, diagnostic logs or generated matrices are uploaded.
