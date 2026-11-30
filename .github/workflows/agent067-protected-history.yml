@@ -1,4 +1,4 @@
-name: Agent 0.6.7 verified PERSONAL landing and installed cold catalog
+name: Agent 0.6.7 installed PERSONAL method editor and dependency preview
 on:
   push:
     branches: ['ci/once/agent067-protected-history/**']

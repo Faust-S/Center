@@ -198,7 +198,8 @@ def run(q,token):
     try:witness=read_json(out/'temporary-installed-fixture/installed-witness.json')
     except (OSError,ValueError):pass
     personal_fields=('installed_original_personal_workspace_catalog_verified',
-        'installed_original_personal_workspace_cold_catalog_verified')
+        'installed_original_personal_workspace_cold_catalog_verified',
+        'installed_original_personal_read_only_method_preview_verified')
     personal_ok=isinstance(witness,dict) and all(witness.get(field) is True for field in personal_fields)
     if isinstance(witness,dict) and witness.get('status')=='PASS':
         fields=('installed_native_cold_launch_verified','installed_native_gui_task_draft_saved',
@@ -213,7 +214,7 @@ def run(q,token):
         for key,value in witness_diagnostics(out).items():status(key,value)
         for marker in ('original_t3_qualified_product_one_dist_build_failed','private_setup_core_package_build_failed',
             'private_setup_native_product_package_build_failed','private_setup_core_local_acceptance_failed',
-            'private_setup_core_rollback_failed','private_setup_core_installed_runtime_not_verified','private_setup_core_installed_personal_workspace_not_verified',
+            'private_setup_core_rollback_failed','private_setup_core_installed_runtime_not_verified','private_setup_core_installed_personal_workspace_not_verified','private_setup_core_installed_personal_method_preview_not_verified',
             'private_setup_core_installed_modeling_not_verified','native_candidate_tauri_build_failed',
             'private_setup_core_expected_agent06_consistent_version'):
             if marker in data:status('PROTECTED_AGENT_SETUP_REASON',marker)

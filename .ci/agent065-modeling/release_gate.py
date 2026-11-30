@@ -170,7 +170,8 @@ def witness_diagnostics(out):
         operation = value.get('last_operation')
         if phase in ('PERSONAL_GUI_OPEN','PERSONAL_COLD_GUI'):
             personal_stage=value.get('personal_stage')
-            if type(personal_stage) is str and personal_stage in ('LOCAL_MODE','WORKSPACE_NAVIGATION','OPEN_ORIGINAL_HOST','ORIGINAL_CATALOG','CATALOG_READBACK'):
+            if type(personal_stage) is str and personal_stage in ('LOCAL_MODE','WORKSPACE_NAVIGATION','OPEN_ORIGINAL_HOST','ORIGINAL_CATALOG','CATALOG_READBACK',
+                    'METHOD_EDITOR_OPEN','METHOD_FIRST_STAGE','METHOD_SECOND_STAGE','METHOD_DEPENDENCY','METHOD_STRUCTURE'):
                 result['SETUP_WITNESS_PERSONAL_STAGE']=personal_stage
         if phase == 'MODELING_GUI':
             if type(code) is str and code in GUI_FAILURES:
