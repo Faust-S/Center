@@ -156,16 +156,7 @@ for(const [file,key] of required){
         node_code,node_data=q.run('EDITOR_NATIVE_ROUTE',
             ['node','--test','tests/test_agent067_native_method_recovery.test.mjs'],
             cwd=agent,timeout=120,report=False)
-        for metric,count in re.findall(r'(?m)^# (tests|pass|fail|skipped) ([0-9]+)        status('NATIVE_PERSONAL_QUALIFICATION','PASS' if ok else 'FAIL')
-        return ok
-    finally:
-        status('PRIVATE_CLEANUP','PASS' if cleanup_private(root) else 'FAIL')
-if __name__=='__main__':
-    try: result=main()
-    except Exception:
-        status('NATIVE_PERSONAL_QUALIFICATION','FAIL_INTERNAL');result=False
-    raise SystemExit(0 if result else 1)
-,node_data):
+        for metric,count in re.findall(r'(?m)^# (tests|pass|fail|skipped) ([0-9]+)$',node_data):
             status('EDITOR_NATIVE_'+metric.upper(),count)
         if node_code:
             for diagnostic in ('T3_METHOD_ATTEMPT_READBACK_INVALID','T3_METHOD_ATTEMPT_NOT_CONFIRMED',
