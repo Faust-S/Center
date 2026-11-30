@@ -575,11 +575,11 @@ def main():
                     stage("QWEN_OFFLINE",[adb,"shell",*args],timeout=30)
                 filter_ok=native_source_case(adb,"message-reply-filter",
                     "0000000000004000800000000000000c","M32_REPLY_FILTER",
-                    {"NATIVE_REPLY_FILTER_KNOWN","NATIVE_REPLY_FILTER_UNKNOWN","NATIVE_REPLY_FILTER_FORMAT"},
+                    {"NATIVE_REPLY_FILTER_KNOWN","NATIVE_REPLY_FILTER_UNKNOWN","NATIVE_REPLY_FILTER_FORMAT","NATIVE_REPLY_FILTER_DIAGNOSTICS"},
                     fail_codes=("TASK_REPLY_FILTER_FORMAT","TASK_REPLY_FILTER_KNOWN","TASK_REPLY_FILTER_DATE",
                                 "TASK_REPLY_FILTER_TIME","TASK_REPLY_FILTER_NUMBERS","TASK_REPLY_FILTER_UNKNOWN",
                                 "TASK_REPLY_FILTER_UNICODE_BOUNDARY","TASK_REPLY_FILTER_RELATIVE_DATE",
-                                "TASK_REPLY_FILTER_UNCERTAINTY","TASK_PRODUCT_OFFLINE"))
+                                "TASK_REPLY_FILTER_UNCERTAINTY","TASK_REPLY_FILTER_DIAGNOSTICS","TASK_PRODUCT_OFFLINE"))
                 check(filter_ok,"M32_REPLY_FILTER_PREREQUISITE")
                 try:
                     model_id=qwen.profile(json.loads((mobile/"native/recommended-models.json").read_text(encoding="utf-8")))
@@ -628,19 +628,24 @@ def main():
                              "UI_REPLY_CHANGED","UI_MODEL_REQUIRED","UI_DOCUMENT_INVALID","UI_BACKGROUND_RUNNING",
                              "UI_UNCONFIRMED","UI_RESPONSE_INVALID","UI_BUSY","UI_OTHER_STATUS","UI_NO_STATUS","UI_UI_UNAVAILABLE",
                              "QWEN_RESPONSE_FORMAT_INVALID","QWEN_RESPONSE_DRAFT_MISSING","QWEN_RESPONSE_DRAFT_INVALID",
-                             "QWEN_RESPONSE_TOKEN_LIMIT","QWEN_DRAFT_PRESENT","QWEN_DRAFT_ABSENT")
+                             "QWEN_RESPONSE_TOKEN_LIMIT","QWEN_DRAFT_PRESENT","QWEN_DRAFT_ABSENT",
+                             "QWEN_FORMAT_SHORT","QWEN_FORMAT_LONG","QWEN_FORMAT_SCHEMA","QWEN_FORMAT_LANGUAGE",
+                             "QWEN_FACT_DATE_MISSING","QWEN_FACT_TIME_MISSING","QWEN_FACT_EXTRA_NUMBERS",
+                             "QWEN_FACT_UNKNOWN_MISSING","QWEN_FACT_RELATIVE_DATE")
                 qwen_results=[]
                 try:
                     for mode,case_id,label in (
                         ("known","0000000000004000800000000000000a","M32_QWEN_KNOWN"),
-                        ("unknown","0000000000004000800000000000000b","M32_QWEN_UNKNOWN")):
+                        ("unknown","0000000000004000800000000000000b","M32_QWEN_UNKNOWN"),
+                        ("known","0000000000004000800000000000000d","M32_QWEN_KNOWN_REPEAT"),
+                        ("unknown","0000000000004000800000000000000e","M32_QWEN_UNKNOWN_REPEAT")):
                         reset_reply()
                         provision_reply()
                         qwen_results.append(native_source_case(adb,"message-reply-qwen-"+mode,case_id,label,
                             qwen_expected,fail_codes=qwen_fail,stages=qwen_stages))
                 finally:
                     reset_reply()
-                check(len(qwen_results)==2 and all(qwen_results),"M32_QWEN_NATIVE")
+                check(len(qwen_results)==4 and all(qwen_results),"M32_QWEN_NATIVE")
                 status("M32_QWEN_NATIVE","PASS")
             status("PHYSICAL_ARM64","NOT_RUN")
             return 0
