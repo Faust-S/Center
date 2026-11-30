@@ -83,3 +83,30 @@ test('a different binding or fabricated successful page is not usable as a curre
   await assert.rejects(()=>recheckManagementAnalysisFollowup({view:f.view,source,invoke:f.invoke}),/READBACK_REQUIRED/);
  }
 });
+
+test('document on the third page becomes a verified reference and is reread on that same page',async()=>{
+ const f=fixture();f.data.managementAnalyses={total:29,offset:24,rows:Array.from({length:5},(_,i)=>({
+   ...f.row,objectId:'company:analysis:'+String(i+1).padStart(64,'0'),eventId:'event:'+i,
+   resultId:'RES-'+i,title:'Work '+i}))};
+ const row=f.data.managementAnalyses.rows[4];
+ const source=prepareManagementAnalysisFollowup(f.view,f.data,row.objectId);
+ assert.equal(source.analysisOffset,24);
+ assert.ok(managementFollowupTaskText('Prepare follow-up',source).includes(row.objectId));
+ assert.equal(await recheckManagementAnalysisFollowup({view:f.view,source,invoke:f.invoke}),true);
+ assert.deepEqual(f.calls,[{command:'center_management_holder_queue',args:{binding:f.binding,query:{analysisOffset:24}}}]);
+ // A page response cannot be substituted for the page that was selected.
+ f.data.managementAnalyses.offset=12;f.data.managementAnalyses.total=17;
+ await assert.rejects(()=>recheckManagementAnalysisFollowup({view:f.view,source,invoke:f.invoke}),/READBACK_REQUIRED/);
+});
+test('malformed offsets, incomplete pages and a shifted or lost source cannot start a follow-up',async()=>{
+ for(const offset of [-12,1,13,24,1.5,'12']){
+   const f=fixture();f.data.managementAnalyses.offset=offset;
+   assert.throws(f.source,/READBACK_REQUIRED/);
+ }
+ const f=fixture();f.data.managementAnalyses.offset=12;f.data.managementAnalyses.total=13;
+ const source=f.source();
+ f.data.managementAnalyses.rows=[{...f.row,objectId:'company:analysis:'+'e'.repeat(64)}];
+ assert.equal(await recheckManagementAnalysisFollowup({view:f.view,source,invoke:f.invoke}),false);
+ f.data.status='SOURCE_READ_HOLD';
+ assert.equal(await recheckManagementAnalysisFollowup({view:f.view,source,invoke:f.invoke}),false);
+});
