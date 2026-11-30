@@ -81,7 +81,7 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
  const h=view?.holder;
  const scope=h?JSON.stringify([h.organizationId,h.workspaceId,h.personId]):'';
  const recoveryTaskId=recoveryByScope[scope]??'';
- const rememberTaskId=(id:string)=>setRecoveryByScope(previous=>({...previous,[scope]:id}));
+ const rememberTaskId=(id:string)=>{setInitialAnalysis(null);setInitialNewTask(false);setRecoveryByScope(previous=>({...previous,[scope]:id}));};
  const sectionKey=h?JSON.stringify([scope,h.contextId,h.contextEpoch,connectionGeneration]):'';
  const openTasks=(newTask=false)=>{setInitialAnalysis(null);setInitialNewTask(newTask);setSection('tasks');};
  const openAnalysisFollowup=(source:ReturnType<typeof prepareManagementAnalysisFollowup>)=>{
@@ -174,7 +174,7 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
        {!shown&&section==='tasks'&&<ManagementTaskPanel key={sectionKey}
          view={view} invoke={invoke} run={run} busy={busy} recoveryTaskId={recoveryTaskId}
          initialNewTask={initialNewTask} initialAnalysis={initialAnalysis?.scopeKey===sectionKey?initialAnalysis.source:null}
-         onRememberTaskId={rememberTaskId}/>}
+         onRememberTaskId={rememberTaskId} onClearInitialAnalysis={()=>setInitialAnalysis(null)}/>}
        {!shown&&section==='work'&&<ManagementWorkQueue key={sectionKey}
          view={view} invoke={invoke} run={run} busy={busy}
          onOpenWorkspace={()=>void run(async()=>{await invoke('center_management_holder_workspace');setShown(true);})}
