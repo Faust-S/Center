@@ -76,7 +76,18 @@ class Admin04UnifiedDesign(unittest.TestCase):
         self.assertIn("CENTER_PRODUCT_VERSION=packageInfo.version", product_version)
         self.assertIn('className="v8-page-location"', app)
         self.assertIn('className="v8-profile-mark"', app)
-        self.assertIn('className="v8-rail"', app)
+        # 0.6 extends the original rail with the unified navigation layout.
+        # Check class tokens on the actual aside, not an exact attribute string.
+        rail_classes = [
+            set(classes.split())
+            for classes in re.findall(r'<aside\b[^>]*\bclassName="([^"]+)"', app)
+        ]
+        self.assertTrue(
+            any({"v8-rail", "v8-unified-nav"} <= classes for classes in rail_classes),
+            "The unified navigation must retain the original branded rail",
+        )
+        self.assertIn(".v8-rail{", theme)
+        self.assertIn(".v8-app .v8-unified-nav", theme)
         self.assertIn('className="v8-titlebar"', app)
         self.assertIn('className="v8-inspector-grip"', app)
         self.assertIn("v8-app .main .nested-form", theme)
