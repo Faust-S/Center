@@ -257,6 +257,22 @@ test('management issue and invitation stay bound to the exact original readback'
   managementGrantIds:[],maxTtlSeconds:3600,
   originalReadback:true,authorizationEstablished:false,independentManagementSession:false,grantIssued:false,productionActivation:false};
  assert.equal(readOriginalManagementRightsView(initial,args),initial);
+ // Old issuer views must continue to work without inventing the new right.
+ assert.throws(()=>prepareOriginalManagementRightsIssue(owner,observation,initial,['receive'],900,Date.parse(time)),/INTENT_INVALID/);
+ const receiveInitial={...initial,groupStates:{...initial.groupStates,receive:'NOT_ISSUED'}};
+ assert.equal(readOriginalManagementRightsView(receiveInitial,args),receiveInitial);
+ const receiveIssue=prepareOriginalManagementRightsIssue(owner,observation,receiveInitial,['receive'],900,Date.parse(time));
+ const receiveGrants=[
+   {grantId:'grant:create:one',roleId:'reviewer',rightClass:'ACTION',actions:['workspace.create'],
+    resources:[ws],purposes:['workspace.onboarding'],expiresAt:until,remainingDepth:0,recordState:'SIGNED_ACTIVE'},
+   {grantId:'grant:import:one',roleId:'reviewer',rightClass:'ACTION',actions:['workspace.exchange.import'],
+    resources:[ws],purposes:['workspace.exchange.import'],expiresAt:until,remainingDepth:0,recordState:'SIGNED_ACTIVE'}
+ ];
+ const receiveIssued={...receiveInitial,registryDigest:'8'.repeat(64),statusSequence:8,grantIssued:true,
+   total:2,grants:receiveGrants,groupStates:{...receiveInitial.groupStates,receive:'SIGNED_ACTIVE'},
+   managementGrantIds:receiveGrants.map(r=>r.grantId)};
+ assert.equal(readOriginalManagementRightsView(receiveIssued,receiveIssue),receiveIssued);
+ assert.throws(()=>readOriginalManagementRightsView({...receiveIssued,managementGrantIds:[receiveGrants[0].grantId]},receiveIssue),/SET_READBACK_INVALID/);
  const issue=prepareOriginalManagementRightsIssue(owner,observation,initial,['review'],900,Date.parse(time));
  assert.equal(issue.operation,'d3EmployeeManagementRightsIssue');
  assert.deepEqual(issue.input,{...args.input,groups:['review'],ttlSeconds:900,expectedRegistryDigest:H,confirmed:true});

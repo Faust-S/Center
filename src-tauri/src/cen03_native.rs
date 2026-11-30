@@ -3966,3 +3966,60 @@ mod management_workspace_result_receive_tests{
         assert!(!management_result_input(op,&bad));
     }
 }
+
+#[cfg(test)]
+mod management_business_intake_tests{
+    use super::*;
+    fn fixture()->Value{
+        let org="org:test";let ws="workspace:test";
+        let expires="2026-11-30T12:00:00.000Z";
+        let row=|kind:&str,id:&str,action:&str,purpose:&str|json!({"kind":kind,"grantId":id,
+            "actions":[action],"resources":[ws],"purposes":[purpose],"expiresAt":expires});
+        let holder=json!({"schema":"IWXA_T3_ORIGINAL_MANAGEMENT_HOLDER_SESSION/1",
+          "organizationId":org,"organizationName":"Organization","workspaceId":ws,
+          "personId":"person:manager","personName":"Manager","credentialKeyId":"key:manager",
+          "contextId":"context:test:management:2","contextEpoch":2,
+          "groupStates":{"observe":"SIGNED_ACTIVE","issue":"NOT_RECEIVED","review":"NOT_RECEIVED",
+            "apply":"NOT_RECEIVED","provision":"NOT_RECEIVED","receive":"SIGNED_ACTIVE"},
+          "grants":[row("management-workspace-read","grant:read","workspace.read","workspace.read"),
+            row("management-activity-read","grant:activity","activity.read","activity.read"),
+            row("management-business-create","grant:business-create","workspace.create","workspace.onboarding"),
+            row("management-workspace-import","grant:business-import","workspace.exchange.import","workspace.exchange.import")],
+          "originalReadback":true,"independentHolder":true,"authorizationEstablished":false,
+          "productionActivation":false,"holderProofVerified":true,"holderProofValidUntil":expires});
+        json!({"schema":SCHEMA,"operation":"D3_STATE","ownerMode":"ORIGINAL_SIGNED_CORPORATE_D3",
+          "organizationId":org,"productionActivation":false,"T3_READY":false,"activeSeats":0,
+          "view":{"status":"D3_HOLDER_READY","snapshot":{"product":"admin","holderMode":true,
+            "organizationId":org,"workspaceId":ws,"actorId":"person:manager","contextId":"context:test:management:2",
+            "contextEpoch":2,"d3RecipientAvailable":false,"d3TaskIssueAvailable":false,"d3InspectAvailable":false,
+            "d3ApplyAvailable":false,"d3ApplyRecoverAvailable":false,"productionActivation":false,"T3_READY":false,
+            "originalKernelAttached":false,"managementInvitationReceived":true,"managementWorkspaceAvailable":true,
+            "managementBusinessReceiveAvailable":true,"managementHolder":holder}}})
+    }
+    #[test]
+    fn management_intake_exact_grants_and_scope_are_independent(){
+        let ok=fixture();assert!(management_holder_view(&ok,"org:test").is_ok());
+        let mut bad=ok.clone();bad["view"]["snapshot"]["managementHolder"]["grants"][3]["actions"]=json!(["object.write"]);
+        assert!(management_holder_view(&bad,"org:test").is_err());
+        let mut bad=ok.clone();bad["view"]["snapshot"]["managementHolder"]["grants"][3]["resources"]=json!(["workspace:foreign"]);
+        assert!(management_holder_view(&bad,"org:test").is_err());
+        let mut bad=ok.clone();bad["view"]["snapshot"]["managementHolder"]["grants"].as_array_mut().unwrap().pop();
+        assert!(management_holder_view(&bad,"org:test").is_err());
+        let mut old=ok.clone();
+        let s=&mut old["view"]["snapshot"];
+        s.as_object_mut().unwrap().remove("managementBusinessReceiveAvailable");
+        let h=&mut s["managementHolder"];
+        h["groupStates"].as_object_mut().unwrap().remove("receive");
+        h["grants"].as_array_mut().unwrap().truncate(2);
+        assert!(management_holder_view(&old,"org:test").is_ok());
+        let mut bad=old.clone();bad["view"]["snapshot"]["managementBusinessReceiveAvailable"]=json!(true);
+        assert!(management_holder_view(&bad,"org:test").is_err());
+        let mut receive_only=ok.clone();let s=&mut receive_only["view"]["snapshot"];
+        s["managementWorkspaceAvailable"]=json!(false);s["managementBusinessReceiveAvailable"]=json!(false);
+        let h=&mut s["managementHolder"];h["groupStates"]["observe"]=json!("NOT_RECEIVED");
+        h["grants"].as_array_mut().unwrap().drain(0..2);
+        assert!(management_holder_view(&receive_only,"org:test").is_ok());
+        receive_only["view"]["snapshot"]["managementBusinessReceiveAvailable"]=json!(true);
+        assert!(management_holder_view(&receive_only,"org:test").is_err());
+    }
+}
