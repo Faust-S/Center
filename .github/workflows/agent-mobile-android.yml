@@ -1,4 +1,4 @@
-name: IWXA mobile M33.4 compact report prompt and original outcome diagnostics
+name: IWXA mobile M33.5 source-bound photo report heading and full Android regression
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 130
     env:
-      PRIVATE_PIN: '2ea2a31f3ff81a60d44e2dbdfd7d5464b3413756'
-      PRIVATE_TREE: '9ce09c1bb0c66472520ab93c23cc569c30f0ce2d'
+      PRIVATE_PIN: '254a897bc559a55e67961e67845ec655b869ef3e'
+      PRIVATE_TREE: '457ec31e4955d6958226e11f573ac59f5f689080'
       T3_PIN: 'ff27d248d224d04d8d06142842bad9087d9ab277'
       T3_TREE: '02ce7263c3122d5f9fa1580ff9948996a4e4c9eb'
     steps:
