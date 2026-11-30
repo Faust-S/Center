@@ -1,4 +1,4 @@
-name: Agent 0.6.7 actual T3 0.4 protected One Dist
+name: Agent 0.6.7 W08.49 exact pre-acceptance reproducibility
 on:
   push:
     branches: ['ci/once/agent067-protected-history/**']
@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Faust-S/knowledge
-          ref: d34b0866ebdb9f033d0879576902b1dff6ae9a00
+          ref: 105738cdba6c4ed6c412e989577ee01b709d50ba
           path: exact-core
           persist-credentials: false
       - uses: actions/checkout@v4
@@ -47,7 +47,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Faust-S/iwxa-personal-agent
-          ref: ac8cbe9d45900991c574ddd63014ff77545276fc
+          ref: 5493587baffe29c2fb2bd2e8b43b28ded0d99911
           path: exact-agent
           persist-credentials: false
           show-progress: false

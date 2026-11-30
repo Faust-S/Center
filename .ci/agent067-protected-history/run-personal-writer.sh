@@ -8,8 +8,8 @@ LOG="$RUNNER_TEMP/personal-protected-private.log"
 REPORT="$RUNNER_TEMP/personal-protected-report.json"
 test "$(git -C "$ROOT" rev-parse HEAD)" = "0ef367272ce58d9f72d1126ed291590a0a3e45e2"
 test "$(git -C "$ROOT" rev-parse 'HEAD^{tree}')" = "2163af2af15b8c1a0bb49e1516bd0c5f39c6fa10"
-test "$(git -C "$GITHUB_WORKSPACE/exact-core" rev-parse HEAD)" = "d34b0866ebdb9f033d0879576902b1dff6ae9a00"
-test "$(git -C "$GITHUB_WORKSPACE/exact-core" rev-parse 'HEAD^{tree}')" = "3ce2e8fbb878de63c78b7530a443a0d0e3f82dbb"
+test "$(git -C "$GITHUB_WORKSPACE/exact-core" rev-parse HEAD)" = "105738cdba6c4ed6c412e989577ee01b709d50ba"
+test "$(git -C "$GITHUB_WORKSPACE/exact-core" rev-parse 'HEAD^{tree}')" = "6548bed4f8387e4cb05fe77f77ac47bf5b4efb76"
 echo EXACT_SOURCE_PINS=PASS
 mkdir "$TARGET"
 node "$BASE/canonical-source/scripts/materialize-k035-atomic-graph-successor.mjs" "$BASE/canonical-source-inputs/k035-rc20/SOURCE_AUTHORITY.json" "$ROOT" "$TARGET/k035" >> "$LOG" 2>&1 || { echo K035_MATERIALIZE_FAIL; exit 1; }
@@ -55,4 +55,41 @@ assert o['qualificationHarnessOnly'] is True
 print('ORIGINAL_GRAPH_DISPATCHES='+str(o['graphDispatches']))
 print('SIGNED_PERSONAL_PROOFS='+str(o['realSignedPersonalProofs']))
 print('SIGNED_PROTECTED_WRITER=PASS')
+PY
+
+# Same exact rebuilt original runtime, with the original complete eight-family
+# qualification and real authoring route under temporary signed DATA/ACTION.
+code=0
+node "$CORE/scripts/probe-k036-c3-mapping.mjs" --protected-personal-signed-lifecycle "$TARGET/protected" "$REPORT" >"$LOG" 2>&1 || code=$?
+python - "$REPORT" "$code" <<'PY'
+import json,sys
+from pathlib import Path
+p=Path(sys.argv[1])
+if not p.is_file():
+    print('SIGNED_LIFECYCLE=REPORT_MISSING')
+    raise SystemExit(1)
+r=json.loads(p.read_text())
+print('SIGNED_LIFECYCLE_CHECKS='+str(len(r.get('checks',[]))))
+if int(sys.argv[2]) or r.get('status')!='PASS_PERSONAL_SIGNED_PROTECTED_LIFECYCLE_QUALIFICATION_ONLY':
+    e=r.get('error',{})
+    code=e.get('code')
+    if code in ('ERR_ASSERTION','RESERVED_CANONICAL_TAG','INVALID_CANONICAL_TAG_SHAPE','NON_CANONICAL_VALUE','T3_KERNEL_REVISION_RECEIPT_MISMATCH','T3_ACCESS_NOT_PERMITTED','QUALIFICATION_ROUTE_INTERRUPTED','T3_PROTECTED_OWNER_PRECONDITION_DENIED','PERMISSION_DENIED','CONFLICT','REVISION_CONFLICT','PROJECT_PROCESS_SOURCE_HEAD_MISMATCH','T3_PROTECTED_SOURCE_READER_SCOPE_CHANGED','T3_METHOD_AUTHORING_SCOPE_CHANGED'):
+        print('SIGNED_LIFECYCLE_REASON='+code)
+    # Public fixture check labels only, no raw private logs.
+    checks=r.get('checks',[])
+    if checks and isinstance(checks[-1],str) and checks[-1].isascii() and len(checks[-1])<160:
+        print('SIGNED_LIFECYCLE_LAST_CHECK='+checks[-1])
+    print('SIGNED_LIFECYCLE=FAIL')
+    raise SystemExit(1)
+assert r['runtimeSha256']=='3753c891d7712f7c47dda79696dccb427b0ec8245b034bf77f0e62ebc58bbbaa'
+o=r['observations']['personalSignedProtectedLifecycle']
+assert o['sourceFamilies']==8 and o['sourceRevisions']==24 and o['tombstones']==8
+assert o['signedFamilyWrites']==24 and o['signedRouteWrites']==6
+assert o['independentProtectedExchange'] and o['originalMethodRoute'] and o['partialRecovery'] and o['originalRuntimeReconnect']
+assert not o['physicalBrowser'] and not o['productionWriteActivation'] and o['qualificationHarnessOnly']
+for field in ('sourceFamilies','sourceRevisions','tombstones','signedFamilyWrites','signedMethodFixtureWrites','signedRouteWrites','signedProofs','signedImportReadProofs'):
+    print('SIGNED_LIFECYCLE_'+field.upper()+'='+str(o[field]))
+print('ORIGINAL_SIGNED_METHOD_ROUTE=PASS')
+print('ORIGINAL_SIGNED_INDEPENDENT_EXCHANGE=PASS')
+print('SIGNED_LIFECYCLE=PASS')
 PY

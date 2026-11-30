@@ -5,12 +5,12 @@ AGENT="$GITHUB_WORKSPACE/exact-agent"
 NATIVE="$GITHUB_WORKSPACE/exact-native"
 WORK="$RUNNER_TEMP/agent067-one-dist-proof"
 LOG="$WORK/private.log"
-test "$(git -C "$AGENT" rev-parse HEAD)" = "ac8cbe9d45900991c574ddd63014ff77545276fc"
-test "$(git -C "$AGENT" rev-parse 'HEAD^{tree}')" = "5798a5c592439082bd55ef3d5d8c4b6093537eac"
+test "$(git -C "$AGENT" rev-parse HEAD)" = "5493587baffe29c2fb2bd2e8b43b28ded0d99911"
+test "$(git -C "$AGENT" rev-parse 'HEAD^{tree}')" = "d2bca092a42440cf1c5854898ddc567f89a00fde"
 test "$(git -C "$NATIVE" rev-parse HEAD)" = "c80df61ca0970b638898e099d45bc74c469d984e"
 test "$(git -C "$NATIVE" rev-parse 'HEAD^{tree}')" = "1e70e1301f9583dbd184d31f340843d9dc73228d"
-test "$(git -C "$CORE" rev-parse HEAD)" = "d34b0866ebdb9f033d0879576902b1dff6ae9a00"
-test "$(git -C "$CORE" rev-parse 'HEAD^{tree}')" = "3ce2e8fbb878de63c78b7530a443a0d0e3f82dbb"
+test "$(git -C "$CORE" rev-parse HEAD)" = "105738cdba6c4ed6c412e989577ee01b709d50ba"
+test "$(git -C "$CORE" rev-parse 'HEAD^{tree}')" = "6548bed4f8387e4cb05fe77f77ac47bf5b4efb76"
 mkdir "$WORK"
 echo EXACT_PRODUCT_INPUTS=PASS
 python - "$RUNNER_TEMP/personal-protected-candidate" "$WORK/kernel" <<'PY'
@@ -89,3 +89,89 @@ assert.equal(typeof native.startInteropServer,'function');
 console.log('STAGED_ORIGINAL_READ_ONLY_HOST=PASS');
 JS
 echo PRODUCT_ACCEPTED=false
+
+# Verify that the physical recovery qualification used the exact same
+# executable source tree and changed only these qualification inputs.
+# Do not substitute a newer commit for the installed product pin.
+git -C "$CORE" fetch --no-tags --depth=1 origin 9921da67c75813481b7fdfd82887b6b76047d1a9 >>"$LOG" 2>&1
+test "$(git -C "$CORE" rev-parse FETCH_HEAD)" = "9921da67c75813481b7fdfd82887b6b76047d1a9"
+test "$(git -C "$CORE" rev-parse 'FETCH_HEAD^{tree}')" = "eb415ff0d8d962fdaa6bbf3e8560b01fb5007cf6"
+git -C "$GITHUB_WORKSPACE/exact-core" diff --name-only HEAD FETCH_HEAD > "$WORK/recovery-source-diff.txt"
+python - "$WORK/recovery-source-diff.txt" <<'PY'
+import sys
+from pathlib import Path
+paths=set(Path(sys.argv[1]).read_text().splitlines())
+assert paths=={
+ 'packages/t3-core/docs/IWXA_WORKSPACE_WORKFLOW_DEVELOPMENT_RU.md',
+ 'packages/t3-core/scripts/qualify-k036-personal-signed-protected-write.mjs'}
+print('PHYSICAL_RECOVERY_EXECUTABLE_SOURCE_EQUIVALENCE=PASS')
+PY
+# A second actual Vite build, not a re-zip of the first build. The original
+# assembler reads the same original protected candidate and exact Agent profile.
+mv "$CORE/dist" "$WORK/first-compiled"
+(
+ cd "$CORE"
+ npm run build >>"$LOG" 2>&1 || { echo REPRODUCIBLE_CORE_BUILD_FAIL; exit 1; }
+)
+node "$CORE/scripts/build-original-agent-one-dist.mjs" \
+ --qualified-kernel-dist "$WORK/kernel" \
+ --agent-profile "$AGENT/config/original-t2-agent-product.json" \
+ --t3-build "$CORE/dist" --output "$WORK/dist-second" --receipt "$WORK/receipt-second.json" \
+ --desktop-agent-control --qualification-kernel-candidate iwxa-kernel-k036-protected-history-20261129-candidate.1 \
+ >>"$LOG" 2>&1 || { echo SECOND_ORIGINAL_ONE_DIST_ASSEMBLY_FAIL; exit 1; }
+node --input-type=module - "$CORE" "$WORK" <<'JS'
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readFileSync,writeFileSync,lstatSync,readdirSync} from 'node:fs';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+const [core,work]=process.argv.slice(2);
+const {collectDirectoryEntries,createStoredZip,readStoredZip}=await import(pathToFileURL(join(core,'scripts/zip-store.mjs')));
+const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
+function entries(root){
+ function walk(path){
+  const st=lstatSync(path);assert(!st.isSymbolicLink(),'UNEXPECTED_SYMLINK');
+  if(st.isDirectory())for(const name of readdirSync(path))walk(join(path,name));else assert(st.isFile());
+ }
+ walk(root);
+ const rows=collectDirectoryEntries(root).sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:0);
+ assert(rows.length>0&&rows.length<65535&&new Set(rows.map(r=>r.name)).size===rows.length);
+ return rows;
+}
+function compare(first,second,code){
+ const a=entries(first),b=entries(second);
+ assert.deepEqual(a.map(x=>[x.name,sha(x.bytes)]),b.map(x=>[x.name,sha(x.bytes)]),code);
+ return a;
+}
+const workspace=compare(join(work,'first-compiled'),join(core,'dist'),'COMPILED_WORKSPACE_MISMATCH');
+const oneDist=compare(join(work,'dist'),join(work,'dist-second'),'ONE_DIST_MISMATCH');
+const original=JSON.parse(readFileSync(join(work,'receipt.json'),'utf8'));
+const rebuilt=JSON.parse(readFileSync(join(work,'receipt-second.json'),'utf8'));
+for(const receipt of [original,rebuilt]){
+ assert.equal(receipt.original_kernel_release_accepted,false);
+ assert.equal(receipt.original_protected_history_write_activated,false);
+ assert.equal(receipt.original_runtime_unchanged,true);
+ assert.equal(receipt.original_kernel_candidate_archive_sha256,'97e59135e6cc692107ef3082c89ef23c79b48b454f3885f7a3d7014f81ac38e3');
+}
+const zip=createStoredZip(oneDist),zip2=createStoredZip(entries(join(work,'dist-second')));
+assert(zip.equals(zip2),'DETERMINISTIC_DIST_ARCHIVE_MISMATCH');
+const roundtrip=readStoredZip(zip);
+assert.equal(roundtrip.size,oneDist.length);
+for(const row of oneDist)assert(roundtrip.get(row.name)?.equals(row.bytes),'ZIP_ROUNDTRIP_MISMATCH');
+// Technical evidence only. The existing product graph authority and formal
+// release acceptance/D4 must still bind the current exact subject. This
+// archive is not a Factory2 release, .iwxa Exchange or accepted runtime.
+writeFileSync(join(work,'qualification-only-one-dist.zip'),zip,{flag:'wx'});
+console.log('REPRODUCIBLE_COMPILED_WORKSPACE=PASS');
+console.log('REPRODUCIBLE_ORIGINAL_ONE_DIST=PASS');
+console.log('QUALIFICATION_ONE_DIST_FILES='+oneDist.length);
+console.log('QUALIFICATION_ONE_DIST_BYTES='+zip.length);
+console.log('QUALIFICATION_ONE_DIST_ZIP_SHA256='+sha(zip));
+console.log('QUALIFICATION_COMPILED_WORKSPACE_ZIP_SHA256='+sha(createStoredZip(workspace)));
+console.log('QUALIFICATION_DIST_ROUNDTRIP=PASS');
+console.log('PRODUCT_GRAPH_ACCEPTANCE_BINDING=PENDING');
+console.log('RUNTIME_ACCEPTANCE=PENDING');
+console.log('D4=PENDING');
+console.log('PRODUCTION_WRITE_ACTIVATED=false');
+console.log('PRODUCT_ACCEPTED=false');
+JS
