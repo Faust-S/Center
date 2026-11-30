@@ -1,9 +1,9 @@
 {
-  "candidate": "fcfb44949d9d533d7069ae1e523bbd9deeae8374",
-  "tree": "67ec6d86db9393ae5e0ef2b2d4aab2e63fb7d822",
+  "candidate": "2ea2a31f3ff81a60d44e2dbdfd7d5464b3413756",
+  "tree": "9ce09c1bb0c66472520ab93c23cc569c30f0ce2d",
   "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
   "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
-  "scope": "M33_3_PRIORITY_PHOTO_REPORT",
-  "reason": "RUN_MA07_FIRST_ON_FRESH_ANDROID_THEN_ALL_PREVIOUS_REGRESSIONS",
+  "scope": "M33_4_REPORT_EXECUTION",
+  "reason": "QUALIFY_COMPACT_REPORT_PROJECTION_AND_OBSERVE_ORIGINAL_WORK_OUTCOME",
   "physical": "NOT_RUN"
 }

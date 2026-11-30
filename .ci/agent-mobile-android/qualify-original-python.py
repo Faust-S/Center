@@ -456,6 +456,19 @@ def main():
                     raw=result.stdout.decode("utf-8","replace")
                     for value in re.findall(r"(?m)^INSTRUMENTATION_STATUS: iwxa_native_vision_stage=([^\r\n]*)\r?$",raw):
                         if value in expected:status(label+"_CHECK",value)
+                    diagnostics={
+                        "MA07_DIAG_RUN_CLICKED","MA07_DIAG_UI_SETTLED","MA07_DIAG_READBACK_FAILED",
+                        "MA07_DIAG_RESULT_STATE","MA07_DIAG_RESULT_READY","MA07_DIAG_UI_RESULT_UNCONFIRMED",
+                        "MA07_DIAG_NOT_CLAIMED","MA07_DIAG_JOB_OTHER","MA07_DIAG_JOB_LOCAL_TASK_TIMEOUT",
+                        "MA07_DIAG_JOB_LOCAL_TASK_ENGINE_UNAVAILABLE","MA07_DIAG_JOB_LOCAL_TASK_CONVERSATION_RESIDENT","MA07_DIAG_JOB_LOCAL_TASK_BUSY",
+                        "MA07_DIAG_JOB_LOCAL_CONTEXT_LIMIT","MA07_DIAG_JOB_LOCAL_TASK_CONTEXT_INVALID","MA07_DIAG_JOB_LOCAL_TASK_INFERENCE_FAILED",
+                        "MA07_DIAG_JOB_LOCAL_TASK_GENERATION_INCOMPLETE","MA07_DIAG_JOB_LOCAL_TASK_RESPONSE_TOO_LARGE","MA07_DIAG_JOB_LOCAL_MODEL_NOT_FOUND",
+                        "MA07_DIAG_JOB_LOCAL_MODEL_HASH_MISMATCH","MA07_DIAG_JOB_LOCAL_TASK_STOPPED","MA07_DIAG_JOB_MOBILE_TASK_MODEL_RESPONSE_INVALID",
+                        "MA07_DIAG_JOB_MOBILE_TASK_MODEL_RESPONSE_CHANGED","MA07_DIAG_JOB_MOBILE_TASK_CONTEXT_TOO_LARGE","MA07_DIAG_JOB_MOBILE_DOCUMENT_INVALID",
+                        "MA07_DIAG_JOB_MOBILE_WORK_RESULT_BINDING_INVALID","MA07_DIAG_JOB_mobile_task_failed",
+                    }
+                    for value in re.findall(r"(?m)^INSTRUMENTATION_STATUS: iwxa_native_vision_diagnostic=([^\r\n]*)\r?$",raw):
+                        if value in diagnostics:status(label+"_DIAGNOSTIC",value)
                     passed=verify(raw,result.returncode,"vision",expected)
                     if not passed:
                         diagnose(label,result.stdout)
@@ -463,6 +476,7 @@ def main():
                         for code in ("MA07_SINGLE_JOB","MA07_REPORT_MODEL","MA07_REPORT_PANEL","MA07_EDITOR",
                             "MA07_NO_IMPLICIT_JOB","MA07_PREVIEW_IDENTITY","MA07_EDITOR_SOURCE","MA07_MODEL_SELECTION",
                             "MA07_DIALOG_TITLE","MA07_DIALOG_BUTTON","MA07_DIALOG_LABEL","MA07_DIALOG_SOURCE",
+                            "MA07_RELEASE_ENGINE","MA07_RELEASE_VISION","MA07_EXECUTION",
                             "MA07_JOB","MA07_RELEASE_NAV","MA07_RELEASE_CONTROL","MA07_RELEASE","MA07_WORK_NAV","MA07_RUN",
                             "MA07_RESULT","MA07_SOURCE_BINDING","MA07_IMAGE_IDENTITY","MA07_OBSERVATION_IDENTITY",
                             "MA07_REVIEWED_TEXT","MA07_VISION_MODEL","MA07_VISION_CONVERSATION","MA07_VISION_FINISH",

@@ -1,4 +1,4 @@
-name: IWXA mobile M33.3 priority MA-07 and full independent Android regression
+name: IWXA mobile M33.4 compact report prompt and original outcome diagnostics
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 130
     env:
-      PRIVATE_PIN: 'fcfb44949d9d533d7069ae1e523bbd9deeae8374'
-      PRIVATE_TREE: '67ec6d86db9393ae5e0ef2b2d4aab2e63fb7d822'
+      PRIVATE_PIN: '2ea2a31f3ff81a60d44e2dbdfd7d5464b3413756'
+      PRIVATE_TREE: '9ce09c1bb0c66472520ab93c23cc569c30f0ce2d'
       T3_PIN: 'ff27d248d224d04d8d06142842bad9087d9ab277'
       T3_TREE: '02ce7263c3122d5f9fa1580ff9948996a4e4c9eb'
     steps:
