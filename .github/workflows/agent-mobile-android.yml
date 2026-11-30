@@ -1,4 +1,4 @@
-name: IWXA M34.3 catalog discovery and live interaction
+name: IWXA M34.5 original llama Android rollback library qualification
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -6,16 +6,16 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: iwxa-original-python-android-qualification
+  group: iwxa-mobile-native-library-qualification
   cancel-in-progress: false
 jobs:
-  catalog:
+  rollback:
     if: ${{ github.event.created == false && github.event.deleted == false && github.event.forced == false }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 80
     env:
-      PRIVATE_PIN: '778f3ad9d465d2d5bc3b2097532ff7ebf63f9fc0'
-      PRIVATE_TREE: '7757699a512c24dfc35629451c5594734275a763'
+      PRIVATE_PIN: '66c34e6a6bfce93fb18338508c6613895f948bfe'
+      PRIVATE_TREE: '6f6c9ef7c69a4548559bf3aae34f8af9dcbb9b98'
       T3_PIN: 'ff27d248d224d04d8d06142842bad9087d9ab277'
       T3_TREE: '02ce7263c3122d5f9fa1580ff9948996a4e4c9eb'
     steps:
@@ -24,13 +24,16 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 2
           persist-credentials: false
-      - name: Admit exact one-shot catalog request
+      - name: Admit exact candidate
         run: python3 .ci/agent-mobile-android/admit-once.py
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify exact candidate catalog and addressed source tests
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Verify source regression, injected rollback and actual original Android library
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
-        run: python3 .ci/agent-mobile-android/model-contract/catalog-addressed.py
-
+        run: python3 .ci/agent-mobile-android/model-contract/native-library-addressed.py
