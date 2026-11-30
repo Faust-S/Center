@@ -5,8 +5,8 @@ from pathlib import Path
 import re
 import subprocess
 
-PIN = 'dd8c76d7f96e76d47d4888c1727b8cd5525f42bd'
-TREE = '6e825e65b3d34e5d9576b4bbf3e1df3d26b81362'
+PIN = '7492e0dfcf91372f92b735c05ffaafa08b16f8ee'
+TREE = '91e3c5956713ada489aed236b0b5f2fadbdd238f'
 WORKFLOW = 't5-agent-pilot'
 REQUEST = '.github/ci-requests/' + WORKFLOW + '.json'
 EXPECTED = {'candidate': PIN, 'tree': TREE, 'scope': 'T5_ORIGINAL_AGENT_SOURCE_PILOT',
