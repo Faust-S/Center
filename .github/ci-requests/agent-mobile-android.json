@@ -1,0 +1,11 @@
+{
+  "candidate": "0e3150d46e86bdb2d21bdf06f86cb967e0b38a29",
+  "tree": "499f1be6eb274a5f00773a89f589cbd5380c87fa",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M33_2_INSTALLED_PHOTO_REPORT",
+  "reason": "QUALIFY_REAL_VISION_AND_QWEN_PHOTO_REPORT_AND_INDEPENDENT_NETWORK_REGRESSION",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "8e7ff8e4ce90010cd6ef01055199d448cad8da4a"
+}
