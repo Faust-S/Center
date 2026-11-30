@@ -1,0 +1,99 @@
+name: Agent 0.6.7 W08.57 history witness and exact observations review
+on:
+  push:
+    branches: ['ci/once/agent067-protected-history/**']
+    paths: ['.github/ci-requests/agent067-final-witness-review.json']
+permissions:
+  contents: read
+jobs:
+  witness-source:
+    runs-on: windows-2022
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - run: python .ci/agent067-final-witness-review/admit.py
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: dfe66ad0484a7ae49c5dbf517439861519e2fa44
+          fetch-depth: 8
+          path: exact-agent
+          persist-credentials: false
+          show-progress: false
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+      - name: Parse original witness and run bounded evidence predicates
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if ((git -C exact-agent rev-parse HEAD) -cne 'dfe66ad0484a7ae49c5dbf517439861519e2fa44') {throw 'EXACT_AGENT_HEAD_MISMATCH'}
+          if ((git -C exact-agent rev-parse 'HEAD^{tree}') -cne 'abe1fbd5a4559f5e88429600312bf55be68f19a3') {throw 'EXACT_AGENT_TREE_MISMATCH'}
+          $expected=@('qualification/agent067/joined-native-method-recovery.mjs','qualification/agent067/native-method-journal.py','tests/qualify_agent067_saved_method_witness.ps1','tests/test_agent067_method_attempt_process_recovery.py','tools/build_setup_core_windows_candidate.ps1','tools/qualify_setup_core_native_gui.ps1','tools/qualify_setup_core_runtime.ps1')
+          $changed=@(git -C exact-agent diff --name-only '5493587baffe29c2fb2bd2e8b43b28ded0d99911' HEAD | Sort-Object)
+          if (@(Compare-Object $expected $changed -CaseSensitive).Count -ne 0) {throw 'EXACT_AGENT_EXECUTABLE_SCOPE_CHANGED'}
+          Write-Host 'INSTALLED_AGENT_EXECUTABLE_SOURCE_EQUIVALENCE=PASS'
+          $log=Join-Path $env:RUNNER_TEMP 'agent067-final-witness-review.log'
+          $oldPath=$env:PSModulePath
+          try {
+            Remove-Item Env:PSModulePath -ErrorAction SilentlyContinue
+            $ErrorActionPreference='Continue'
+            & powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PWD 'exact-agent/tests/qualify_agent067_saved_method_witness.ps1') -AgentRoot (Join-Path $PWD 'exact-agent') > $log 2>&1
+            $code=$LASTEXITCODE
+          } finally {
+            $env:PSModulePath=$oldPath
+            $ErrorActionPreference='Stop'
+          }
+          $lines=@(Get-Content -LiteralPath $log)
+          $required=@('SAVED_METHOD_POWERSHELL_PARSE=4/4','SAVED_METHOD_SOURCE_CONTROLS=35/35','INSTALLED_CORE_END_TO_END=NOT_RUN','PRODUCTION_WRITE_ACTIVATED=false')
+          foreach($marker in $required) {if($lines -ccontains $marker){Write-Host $marker}}
+          if($code -ne 0 -or @($required | Where-Object { $lines -cnotcontains $_ }).Count -ne 0) {
+            foreach($line in $lines) {
+              if([string]$line -match 'SAVED_METHOD_(?:POWERSHELL_PARSE_FAILED|TEST_FUNCTION_NOT_UNIQUE|WITNESS_TEST_FAILED_[0-9]+)') {Write-Host $Matches[0]}
+            }
+            throw 'SAVED_METHOD_SOURCE_QUALIFICATION_FAIL'
+          }
+          Write-Host 'PRODUCT_ACCEPTED=false'
+      - name: Remove private sources and temporary logs
+        if: always()
+        shell: pwsh
+        run: |
+          if(Test-Path exact-agent){Remove-Item -LiteralPath exact-agent -Recurse -Force}
+          $log=Join-Path $env:RUNNER_TEMP 'agent067-final-witness-review.log'
+          if(Test-Path $log){Remove-Item -LiteralPath $log -Force}
+          if((Test-Path exact-agent) -or (Test-Path $log)){throw 'PRIVATE_CLEANUP_FAIL'}
+          Write-Host 'PRIVATE_CLEANUP=PASS'
+  exact-observations:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - run: python .ci/agent067-final-witness-review/admit.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/knowledge
+          ref: a5cf6ed4dae1298db89b6a33a8a488f6def87c75
+          path: exact-core
+          persist-credentials: false
+      - name: Review exact observed recovery and preserve pending gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C exact-core rev-parse HEAD)" = 'a5cf6ed4dae1298db89b6a33a8a488f6def87c75'
+          test "$(git -C exact-core rev-parse 'HEAD^{tree}')" = '4b7fffbc567411eb1a11bf7a7e90fae3029d6906'
+          cd exact-core/packages/t3-core
+          node --test tests/c3-current-t3-readiness-review.test.mjs tests/t3-current-activation-binding-plan.test.mjs
+          node scripts/review-c3-current-t3-readiness.mjs docs/C3_T3_040_K036_CURRENT_SUBJECT_TECHNICAL_REVIEW.json docs/C3_T3_040_K036_CURRENT_RUN_OBSERVATIONS.json "$RUNNER_TEMP/c3-current-readiness.json"
+          node --input-type=module -e 'import assert from "node:assert/strict";import {readFileSync} from "node:fs";const r=JSON.parse(readFileSync(process.argv[1]));assert.equal(r.joinedRecovery.checks,55);assert.equal(r.joinedRecovery.signedProofs,358);assert.equal(r.joinedRecovery.installedGuiRoute,false);assert.equal(r.completedTechnicalChecks,6);assert.equal(r.partialChecks,2);assert.equal(r.productionWriteActivation,false);console.log("JOINED_RECOVERY_OBSERVATIONS=PASS");console.log("PRODUCT_ACCEPTED=false");' "$RUNNER_TEMP/c3-current-readiness.json"
+      - name: Remove temporary review
+        if: always()
+        run: rm -f "$RUNNER_TEMP/c3-current-readiness.json"
