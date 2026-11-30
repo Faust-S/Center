@@ -1,0 +1,11 @@
+{
+  "candidate": "9b1411f8f49bc784a08016a2566da0b066f3b640",
+  "tree": "d4ee4aac0965e7c55f904fe82bffa900b3b6edae",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M34_9_CONTEXT_SIZE_AND_14B_MEMORY",
+  "reason": "VERIFY_EXACT_CONTEXT_ALLOCATION_CONTRACT_AND_COMPARE_SAME_QWEN14_WEIGHTS_AT_2048_4096_8192",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "e039610f73a8885e588d60b742989d6478dc7c05"
+}
