@@ -29,6 +29,81 @@ def checkout(q,folder,repo,pin,tree,auth=None):
     status('EXACT_'+repo.upper()+'_SOURCE','PASS')
     return True
 
+def report_native_failure(out, data):
+    # Only fixed diagnostic labels and presence of known logs may leave CI.
+    codes={
+        'native_candidate_stub_compile_failed':'STUB_COMPILE',
+        'native_setup_compile_failed':'STUB_COMPILER',
+        'native_setup_csc_missing':'STUB_CSC_MISSING',
+        'native_setup_reference_missing':'STUB_REFERENCE_MISSING',
+        'native_candidate_test_python_failed':'PYTHON_BOOTSTRAP',
+        'native_candidate_test_python_missing':'PYTHON_MISSING',
+        'windows_runtime_wheel_fetch_failed':'WHEEL_FETCH',
+        'windows_runtime_wheel_requirements_mismatch':'WHEEL_MANIFEST',
+        'windows_python_release_digest_mismatch':'PYTHON_DIGEST',
+        'windows_release_pinned_download_failed':'PINNED_DOWNLOAD',
+        'windows_python_release_post_provision_verification_failed':'PYTHON_READBACK',
+        'native_candidate_desktop_source_stage_failed':'DESKTOP_STAGE',
+        'native_candidate_desktop_source_stage_identity_invalid':'DESKTOP_STAGE_IDENTITY',
+        'desktop_source_member_invalid':'DESKTOP_SOURCE_MEMBER',
+        'desktop_source_member_duplicate':'DESKTOP_SOURCE_DUPLICATE',
+        'desktop_source_incomplete':'DESKTOP_SOURCE_INCOMPLETE',
+        'native_candidate_rc_icon_conversion_failed':'ICON',
+        'native_candidate_modeling_stage_failed':'MODELING_STAGE',
+        'native_candidate_u04_sources_failed':'U04_FETCH',
+        'native_candidate_u04_stage_failed':'U04_STAGE',
+        'native_candidate_activity_sources_failed':'ACTIVITY_STAGE',
+        'native_candidate_frontend_dependencies_failed':'FRONTEND_DEPS',
+        'native_candidate_modeling_dependencies_failed':'MODELING_DEPS',
+        'native_candidate_tauri_build_failed':'TAURI_BUILD',
+        'native_candidate_rust_test_compile_failed':'RUST_TEST_COMPILE',
+        'native_candidate_package_build_failed':'PACKAGE_BUILD',
+        'native_candidate_setup_build_failed':'SETUP_BUNDLE',
+        'CommandNotFoundException':'COMMAND_NOT_FOUND',
+        'NativeCommandError':'NATIVE_STDERR',
+        'UnauthorizedAccessException':'ACCESS_DENIED',
+        'PathTooLongException':'PATH_TOO_LONG',
+        'CouldNotAutoloadMatchingModule':'MODULE_AUTOLOAD',
+        'Could not find a part of the path':'PATH_COMPONENT_MISSING',
+    }
+    stages={
+        'native-setup-build.json':'STUB',
+        'test-python-bootstrap.log':'PYTHON',
+        'native-desktop-source-stage.json':'DESKTOP_STAGE',
+        'native-desktop-icon.json':'ICON',
+        'native-modeling-stage.json':'MODELING_STAGE',
+        'u04-source-preparation.json':'U04_FETCH',
+        'u04-stage.json':'U04_STAGE',
+        'native-desktop-dependencies.log':'FRONTEND_DEPS',
+        'native-modeling-dependencies.log':'MODELING_DEPS',
+        'native-desktop-build.log':'TAURI',
+        'native-rust-test-compile.log':'RUST_TEST',
+        'package-build-only.json':'PACKAGE',
+        'setup-build.json':'BUNDLE',
+    }
+    texts=[data]
+    for filename,label in stages.items():
+        for suffix in ('','.stderr'):
+            file=out/'logs'/(filename+suffix)
+            if not file.is_file() or file.is_symlink():continue
+            try:
+                with file.open('rb') as stream:
+                    prefix=stream.read(2)
+                    size=file.stat().st_size
+                    offset=max(0,size-262144)
+                    if prefix in (b'\xff\xfe',b'\xfe\xff'):offset-=offset%2
+                    stream.seek(offset)
+                    raw=stream.read(262144)
+                encoding='utf-16-le' if prefix==b'\xff\xfe' else 'utf-16-be' if prefix==b'\xfe\xff' else 'utf-8'
+                texts.append(raw.decode(encoding,errors='replace'))
+                status('OWNER_NATIVE_LOG_PRESENT',label+('_STDERR' if suffix else ''))
+            except OSError:
+                status('OWNER_NATIVE_LOG_READ_FAILED',label)
+    joined='\n'.join(texts)
+    for marker,label in codes.items():
+        if marker in joined:status('OWNER_NATIVE_REASON',label)
+
+
 def run(q,token):
     if not token:return False
     # Disable checkout newline conversion only in this disposable runner.
@@ -92,6 +167,9 @@ def run(q,token):
     # modeling is a separate already existing native qualification.
     env.pop('IWXA_AGENT065_MODELING_PYTHON',None)
     env.pop('CARGO_TARGET_DIR',None)
+    # The original Setup owner runs Windows PowerShell 5.1. Do not pass
+    # module search paths inherited from PowerShell 7's runner shell.
+    env.pop('PSModulePath',None)
     cmd=['powershell.exe','-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass',
         '-File',q.src/'tools/build_setup_core_windows_candidate.ps1','-CenterRoot',owner,
         '-CenterCommit',SETUP_PIN,'-ReleaseCacheRoot',q.root/'release-cache','-OutputRoot',out,
@@ -126,6 +204,7 @@ def run(q,token):
             'private_setup_core_installed_modeling_not_verified','native_candidate_tauri_build_failed',
             'private_setup_core_expected_agent06_consistent_version'):
             if marker in data:status('PROTECTED_AGENT_SETUP_REASON',marker)
+        report_native_failure(out,data)
         q.diagnostics('ORIGINAL_SETUP_AND_CLEAN_INSTALL',data)
         return False
     result=json.loads(data)

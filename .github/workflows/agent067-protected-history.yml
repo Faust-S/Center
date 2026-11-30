@@ -1,4 +1,4 @@
-name: Agent 0.6.7 actual protected Exchange and clean Windows qualification
+name: Agent 0.6.7 clean protected Windows qualification retry
 on:
   push:
     branches: ['ci/once/agent067-protected-history/**']
@@ -6,61 +6,6 @@ on:
 permissions:
   contents: read
 jobs:
-  original-one-dist:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 2
-          persist-credentials: false
-      - run: python .ci/agent067-protected-history/admit.py
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22.16.0'
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - uses: actions/checkout@v4
-        with:
-          repository: Faust-S/knowledge
-          ref: d34b0866ebdb9f033d0879576902b1dff6ae9a00
-          path: exact-core
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: Faust-S/T2
-          ref: 0ef367272ce58d9f72d1126ed291590a0a3e45e2
-          path: exact-t2
-          persist-credentials: false
-          show-progress: false
-          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
-      - uses: actions/checkout@v4
-        with:
-          repository: Faust-S/T3
-          ref: c80df61ca0970b638898e099d45bc74c469d984e
-          path: exact-native
-          persist-credentials: false
-          show-progress: false
-          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
-      - uses: actions/checkout@v4
-        with:
-          repository: Faust-S/iwxa-personal-agent
-          ref: ac8cbe9d45900991c574ddd63014ff77545276fc
-          path: exact-agent
-          persist-credentials: false
-          show-progress: false
-          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
-      - name: Reconstruct the pinned original Kernel and signed writer qualification
-        run: bash .ci/agent067-protected-history/run-personal-writer.sh
-      - name: Build genuine read-only protected candidate One Dist and admit actual product payload
-        run: bash .ci/agent067-protected-history/build-one-dist.sh
-      - name: Remove all private source and materialized product bytes
-        if: always()
-        run: |
-          rm -rf exact-t2 exact-native exact-agent exact-core
-          rm -rf "$RUNNER_TEMP/personal-protected-k036" "$RUNNER_TEMP/personal-protected-candidate" "$RUNNER_TEMP/personal-protected-private.log" "$RUNNER_TEMP/personal-protected-report.json" "$RUNNER_TEMP/agent067-one-dist-proof"
   windows-installed:
     runs-on: windows-2022
     timeout-minutes: 230
@@ -85,7 +30,7 @@ jobs:
         with:
           dotnet-version: '8.0.x'
       - name: Reconstruct original Kernel, compile native Setup and run clean personal qualification
-        shell: pwsh
+        shell: bash
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
         run: python .ci/agent067-protected-history/windows-installed.py
