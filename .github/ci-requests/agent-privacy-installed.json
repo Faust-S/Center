@@ -1,0 +1,21 @@
+{
+  "candidate": "0136a3645d865704b7dd922c65df180e093b8511",
+  "tree": "0463979dc31f5391a9fce305611827ad805d4ef2",
+  "scope": "P03_AGENT068_BOUND_PLATFORM_AUTHORIZED_LANE",
+  "workflow": "agent-privacy-installed",
+  "workspace_knowledge": "ae994e81b724740a384b86fbd0b523e9396b985a",
+  "stable_platform": "55bce290ae6ae46504ce3952112d9ec80792b2a3",
+  "coreTree": "763e5ecc7918be7a3f20550417706740ccc0512a",
+  "t2": "0ef367272ce58d9f72d1126ed291590a0a3e45e2",
+  "t2Tree": "2163af2af15b8c1a0bb49e1516bd0c5f39c6fa10",
+  "t3": "c80df61ca0970b638898e099d45bc74c469d984e",
+  "t3Tree": "1e70e1301f9583dbd184d31f340843d9dc73228d",
+  "activationReceiptSha256": "d6c2e829d42afa63b9cb346a77ce2a7bbd4d6b7b80ef5ee706b722cf4b697c4c",
+  "activationGateSha256": "4c27b580e0d2adc24b738eb740521894803916572addb03530dd18d376e9484e",
+  "product_accepted": false,
+  "prior_http_run": 46408408801,
+  "prior_socks5_run": 46461323905,
+  "prior_bound_run": 46504717474,
+  "prior_integrated_run": 46527010313,
+  "prepared_sha": "45d94c54d47745a7afb29e37ba34f68879d1e4e1"
+}
