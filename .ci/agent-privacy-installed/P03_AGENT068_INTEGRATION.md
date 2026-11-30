@@ -1,3 +1,5 @@
 # Agent 0.6.8 P03 combined qualification
 
 Exact private candidate ebb251f140d4fc27f3323599ea10dad13f3b31b6; tree 1ec0424155c03afd0a156dbd8ae3d64efe941888. Same activated original T3 input pins as successful Center 46504717474. Reuse original reconstruction and package consumer, not the owner delivery job. Disposable runner only, no artifacts. SOCKS5 first with original path shape; HTTP only after first succeeds and clean uninstall. Prior protocol results are historical. Distinguish create/hide and unconfirmed cleanup. Check exact activation receipt, gate, file and native owner in staged and installed payloads. This is not full installed regression or product acceptance.
+
+Local preflight: exact public protected_gate.py and test_protected_gate.py (Git blobs 8c9e0abbf476013b7014bf05d0a2e98894beec3f and e021795a78f7d6c64a226518b1f6f5717c60134e): 4/4 Python unittest PASS. Exact admit.py (blob 3e6f5816a59093ab1929611e4fd60393b25286cd): 9/9 local Git event/parent/request admission cases PASS. Public Python compilation and Windows PowerShell parsing are also explicit pre-secret workflow steps. Real Windows build and GUI not yet executed.

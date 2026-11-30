@@ -44,6 +44,16 @@ jobs:
           python -B -m unittest discover -s .ci/agent-privacy-native -p test_firewall_scope.py
           python -B -m unittest discover -s .ci/agent-privacy-installed -p test_gui_gate.py
           python -B -m unittest discover -s .ci/agent-privacy-installed -p test_protected_gate.py
+          python -B -c "from pathlib import Path; [compile(p.read_bytes(), str(p), 'exec') for p in Path('.ci/agent-privacy-installed').glob('*.py')]"
+      - name: Parse public Windows witness before private checkout
+        shell: powershell
+        run: |
+          foreach($path in @('.ci/agent-privacy-installed/installed-readback.ps1','.ci/agent-privacy-native/isolate.ps1')){
+            $tokens=$null
+            $errors=$null
+            $null=[System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $path).Path,[ref]$tokens,[ref]$errors)
+            if($errors.Count -ne 0){throw 'PUBLIC_WITNESS_PARSE_FAILED'}
+          }
       - name: Build and verify original disposable installation
         shell: bash
         env:
