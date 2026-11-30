@@ -87,7 +87,7 @@ def main():
                             "PYTHON_SOURCE_REVISION_MISMATCH","PYTHON_DEPENDENCIES_CHANGED","PYTHON_SCHEMA_INVALID"}:
                     status(label+"_CODE",code)
             for line in text.splitlines():
-                m=re.search(r"(OriginalMemoryProductInstalledTest\.java|OriginalTaskProductInstalledTest\.java|OriginalMemoryPlugin\.java|OriginalPythonCoreRuntime\.java|OriginalTaskModel\.kt|OriginalCalendarReader\.java|KnowledgeVaultPlugin\.java|DocumentsUiWitness\.java|OriginalWorkPlugin\.java|OriginalWorkWake\.java|OriginalWorkJobService\.java|OriginalWorkBackgroundInstalledTest\.java|NativeModelAdmission\.kt|ModelFileIntegrity\.kt|LocalModelPlugin\.kt)(?::|\s*:)\(?(\d{1,4})(?:[:,]\s*(\d{1,3}))?",line)
+                m=re.search(r"(OriginalMemoryProductInstalledTest\.java|OriginalTaskProductInstalledTest\.java|OriginalMemoryPlugin\.java|OriginalPythonCoreRuntime\.java|OriginalTaskModel\.kt|OriginalCalendarReader\.java|KnowledgeVaultPlugin\.java|DocumentsUiWitness\.java|OriginalWorkPlugin\.java|OriginalWorkWake\.java|OriginalWorkJobService\.java|OriginalWorkBackgroundInstalledTest\.java|NativeModelAdmission\.kt|ModelFileIntegrity\.kt|LocalModelPlugin\.kt|NativeReasoningReceipt\.kt|InstalledRouteTest\.java|OriginalT3InstalledTest\.java)(?::|\s*:)\(?(\d{1,4})(?:[:,]\s*(\d{1,3}))?",line)
                 if m and ("error:" in line or line.startswith("e:")):
                     status(label+"_LOCATION",m[1]+":"+m[2]+":"+(m[3] or "0"))
                     if "keySet" in line:status(label+"_CODE","ANDROID_JSON_KEYSET")
@@ -232,9 +232,9 @@ def main():
                   run(["git","rev-parse","HEAD^{tree}"]).stdout.decode().strip()==tree,"PRIVATE_PIN")
             status("PRIVATE_READ","PASS");status("SOURCE_PIN",pin)
             mobile=source/"mobile"
-            # Run exact original host tests before spending time on Android.
-            # Checkout credentials are already discarded. All child output
-            # remains captured; only fixed numeric results leave the runner.
+            # Retain the previously successful pre-build gates on the exact
+            # new source; do not run unrelated installed product routes.
+            # All child output remains captured.
             stage("HOST_DEPENDENCIES",[sys.executable,"-m","pip","install","--disable-pip-version-check",
                   "-r","requirements.txt","pytest==9.0.2"],timeout=300)
             host=run([sys.executable,"mobile/qualification/qualify-original-work-graph.py",
@@ -310,6 +310,7 @@ def main():
             stage("T3_CHECKOUT",["git","checkout","--detach","-q",t3pin],shared)
             check(run(["git","rev-parse","HEAD^{tree}"],shared).stdout.decode().strip()==t3tree,"T3_TREE")
             t3build=root/"t3-build"
+            stage("T3_MODULE_CLOSURE",[py,"mobile/qualification/test_t3_native_module_sources.py"],timeout=60)
             stage("ORIGINAL_T3_BUILD",[py,"mobile/scripts/prepare-original-t3.py",str(shared),str(t3build)],timeout=1800)
             env["IWXA_MOBILE_T3_BUILD_ROOT"]=str(t3build);env["IWXA_MOBILE_T3_REQUIRED"]="1"
             native=json.loads((mobile/"native/llama-source.json").read_text())
@@ -352,6 +353,16 @@ def main():
                     check(hashlib.sha256(archive.read("assets/iwxa-original-python-core.zip")).hexdigest()==receipt["archive_sha256"] and
                           json.loads(archive.read("assets/iwxa-original-python-core-receipt.json"))==build,
                           "PYTHON_PRODUCT_"+kind+"_IDENTITY")
+                    manifest=json.loads((t3build/"delivery.json").read_text())
+                    entries=manifest["files"]
+                    check(manifest["sourceRevision"]==t3pin and manifest["sourceTree"]==t3tree and
+                          len(entries)==85 and len({row["path"] for row in entries})==85,"APK_T3_INVENTORY")
+                    for row in entries:
+                        asset="assets/public/"+row["path"]
+                        check(asset in names,"APK_T3_MISSING_ASSET")
+                        data=archive.read(asset)
+                        check(len(data)==row["bytes"] and hashlib.sha256(data).hexdigest()==row["sha256"],"APK_T3_ASSET_IDENTITY")
+                    status("APK_T3_VERIFIED_FILES",len(entries))
                 status("PYTHON_PRODUCT_"+kind+"_APK_BYTES",package.stat().st_size)
                 status("PYTHON_PRODUCT_"+kind+"_ORIGINAL_CORE","PASS")
             image="system-images;android-35;google_apis;x86_64"
@@ -381,8 +392,8 @@ def main():
                 status("ANDROID_EMULATOR","PASS")
                 stage("PYTHON_QA_INSTALL_APP",[adb,"install",str(apk)],timeout=180)
                 stage("PYTHON_QA_INSTALL_TEST",[adb,"install",str(testapk)],timeout=180)
-                # Use only these two installed production routes; all other
-                # original work, image, vision and release paths are NOT_RUN.
+                # Qualify three installed routes against the same build;
+                # other work/image/vision/release paths remain NOT_RUN.
                 # One build, no APK or private checkout upload.
                 for args in (("cmd","connectivity","airplane-mode","enable"),
                              ("svc","wifi","disable"),("svc","data","disable")):
@@ -398,14 +409,16 @@ def main():
                          "LLAMA_UNLOAD","LLAMA_NATIVE_CONTEXT","LLAMA_CONTEXT_RESTORED","LLAMA_RECREATED",
                          "LLAMA_NATIVE_CANCEL_RECOVERY","LLAMA_NATIVE_REFRESH","LLAMA_PICKER_CANCEL",
                          "LLAMA_PICKER_RETURN","LLAMA_PICKER_IMPORT","WEBVIEW_TIMEOUT"}
-                for label,method in (("INSTALLED_CATALOG","installedNavigationAndNativeStatus"),
-                                     ("INSTALLED_MODEL_CONTEXT","originalLlamaGeneratesFromInstalledApp")):
+                for label,klass,method in (
+                        ("INSTALLED_CATALOG","InstalledRouteTest","installedNavigationAndNativeStatus"),
+                        ("INSTALLED_MODEL_CONTEXT","InstalledRouteTest","originalLlamaGeneratesFromInstalledApp"),
+                        ("INSTALLED_T3_SHARED_CONTEXT","OriginalT3InstalledTest","installedSharedContextPreference")):
                     cleared=stage("MODEL_ROUTE_RESET",[adb,"shell","pm","clear","ru.iwxa.agent.mobile"],timeout=60)
                     check(cleared.strip()==b"Success","MODEL_ROUTE_RESET")
                     status("STAGE_STARTED",label)
                     try:
                         result=run([adb,"shell","am","instrument","-w","-r","-e","class",
-                                   "ru.iwxa.agent.mobile.InstalledRouteTest#"+method,
+                                   "ru.iwxa.agent.mobile."+klass+"#"+method,
                                    "ru.iwxa.agent.mobile.test/androidx.test.runner.AndroidJUnitRunner"],timeout=1100)
                     except subprocess.TimeoutExpired:
                         status(label,"TIMEOUT");failures+=1;continue
@@ -414,6 +427,19 @@ def main():
                         failures+=1
                         for code in sorted(set(re.findall(rb"INSTALLED_ROUTE_TIMEOUT:([A-Z_0-9]+)",result.stdout))):
                             if code.decode() in allowed:status(label+"_FAILED_STAGE",code.decode())
+                        if label=="INSTALLED_T3_SHARED_CONTEXT":
+                            t3_allowed={"HOME","MORE","T3_CONTEXT_SETTINGS","MODEL_FIELD","T3_SECTION","T3_OPEN",
+                                "CATALOG","T3_ENTRY_RESIDENCY","EMPTY_ORIGINAL_STORE","NEW_WORKSPACE","CONFIRM_CREATE",
+                                "CREATED_ROUTE","CREATED_ID","CREATE_READBACK","NATIVE_LAUNCHER","NATIVE_PANEL",
+                                "NATIVE_WORKSPACE_OPTION","NATIVE_WORKSPACE_SELECT","NATIVE_WORKSPACE_SELECTED",
+                                "NATIVE_MODEL_OPTION","NATIVE_ACTIVATE","NATIVE_READY","T3_CONTEXT_SHARED",
+                                "NATIVE_CONTEXT_RECEIPT","NATIVE_GENERATE","NATIVE_GENERATED","NATIVE_EXPLICIT_SAVE",
+                                "NATIVE_SAVE","NATIVE_SAVED","NATIVE_DRAFT_READBACK","NATIVE_DRAFT_CONTENT",
+                                "NATIVE_DRAFT_ID","T3_CONTEXT_UNLOAD","OFFLINE","MODEL_FIXTURE","WEBVIEW"}
+                            for code in sorted(set(re.findall(rb"INSTALLED_T3_STAGE:([A-Z_0-9]+)",result.stdout))):
+                                if code.decode() in t3_allowed:status(label+"_FAILED_STAGE",code.decode())
+                            stages=[x.decode() for x in re.findall(rb"(?m)^INSTRUMENTATION_STATUS: iwxa_stage=([A-Z_0-9]+)\r?$",result.stdout) if x.decode() in t3_allowed]
+                            if stages:status(label+"_LAST_STAGE",stages[-1])
                         diagnose(label,result.stdout)
                     status(label,"PASS" if passed else "FAIL")
                 check(failures==0,"MODEL_ROUTE_INSTALLED")
