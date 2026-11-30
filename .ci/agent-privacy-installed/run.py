@@ -2,6 +2,7 @@
 import hashlib,json,os,re,sys,tempfile
 from pathlib import Path
 from admit import admit,PIN,TREE,KNOWLEDGE,PLATFORM
+from gui_gate import make_cert,read_small,verify_flow,isolation_result,diagnostic
 sys.path.insert(1,str(Path(__file__).resolve().parents[1]/'agent065-modeling'))
 from qualify import Qualification,cleanup_private,status,git_blob
 from release_gate import SETUP_PIN,checkout_setup_owner,verify_receipt_preflight,verify_setup_build,read_json
@@ -59,23 +60,28 @@ def verify_native_manifest(manifest,digest):
 def source_checks(q):
     code,data=q.run('SETUP_PRIVACY_SOURCE',['node','--test','--test-reporter=tap',
         'tests/native-setup-privacy-qualification.test.mjs','tests/native-setup-optional-args.test.mjs',
-        'tests/native-setup-personal-release-scope.test.mjs'],cwd=q.src/'desktop',timeout=180,report=False)
+        'tests/native-setup-personal-release-scope.test.mjs','tests/native-setup-proxy-gui.test.mjs'],cwd=q.src/'desktop',timeout=180,report=False)
     counts={}
     for line in data.splitlines():
         match=re.fullmatch(r'# (tests|pass|fail|cancelled|skipped|todo) ([0-9]+)',line.strip())
         if match:
             require(match[1] not in counts)
             counts[match[1]]=int(match[2])
-    check('SETUP_PRIVACY_SOURCE',code==0 and counts=={'tests':8,'pass':8,'fail':0,'cancelled':0,'skipped':0,'todo':0})
-    status('SETUP_PRIVACY_TESTS',8)
-    for path in ('tools/build_setup_core_windows_candidate.ps1','qualification/phase1/build_native_windows_setup_candidate.ps1'):
+    check('SETUP_PRIVACY_SOURCE',code==0 and counts=={'tests':10,'pass':10,'fail':0,'cancelled':0,'skipped':0,'todo':0})
+    status('SETUP_PRIVACY_TESTS',10)
+    code,data=q.run('INSTALLED_PROXY_EVIDENCE_SOURCE',[sys.executable,'-B','-m','unittest','discover',
+        '-s','tests','-p','test_installed_proxy_gui_evidence.py'],timeout=90,report=False)
+    check('INSTALLED_PROXY_EVIDENCE_SOURCE',code==0 and re.search(r'(?m)^Ran 4 tests in [0-9.]+s\s*$',data)
+          and re.search(r'(?m)^OK\s*$',data) and 'skipped=' not in data)
+    status('INSTALLED_PROXY_EVIDENCE_TESTS',4)
+    for label,path in (('OUTER','tools/build_setup_core_windows_candidate.ps1'),('INNER','qualification/phase1/build_native_windows_setup_candidate.ps1'),('GUI','tools/qualify_setup_core_browser_gui.ps1')):
         # PowerShell parses source but never executes the script in this gate.
         env=dict(q.env);env['IWXA_PS_PARSE_PATH']=str(q.src/path)
-        code,_=q.run('PS_PARSE_'+('OUTER' if path.startswith('tools/') else 'INNER'),
+        code,_=q.run('PS_PARSE_'+label,
             ['powershell.exe','-NoLogo','-NoProfile','-NonInteractive','-Command',
              "$t=$null;$e=$null;$null=[System.Management.Automation.Language.Parser]::ParseFile($env:IWXA_PS_PARSE_PATH,[ref]$t,[ref]$e);if($e.Count -ne 0){exit 1}"],
             env=env,timeout=60,report=False)
-        check('SETUP_PS_PARSE_'+('OUTER' if path.startswith('tools/') else 'INNER'),code==0)
+        check('SETUP_PS_PARSE_'+label,code==0)
 
 def build_install(q,python):
     check('NATIVE_LOCK',git_blob((q.src/LOCK).read_bytes())==LOCK_BLOB)
@@ -112,21 +118,41 @@ def build_install(q,python):
     manifest=read_json(out/'build/package/bootstrap/package-manifest.json')
     check('ORIGINAL_PACKAGE_READBACK',verify_native_manifest(manifest,digest))
     env.update({'IWXA_PRIVACY_BUILD_SHA256':digest,'IWXA_PRIVACY_BUILD_PIN':PIN,'IWXA_PRIVACY_BUILD_TREE':TREE})
+    certdir=q.root/'gui-certificate';certdir.mkdir()
+    pem,key,der,thumb=make_cert(certdir)
+    env.update({'IWXA_PRIVACY_FIXTURE_SOURCE':str(q.src),'IWXA_PRIVACY_FIXTURE_PYTHON':sys.executable,
+        'IWXA_PRIVACY_FIXTURE_PEM':str(pem),'IWXA_PRIVACY_FIXTURE_KEY':str(key),
+        'IWXA_PRIVACY_FIXTURE_DER':str(der),'IWXA_PRIVACY_FIXTURE_THUMB':thumb})
     sandbox=out/'installed-fixture'
     setup=out/'IWXA-Private-SetupCore-Candidate.exe'
     witness=Path(__file__).with_name('installed-readback.ps1').resolve()
     code,data=q.run('PRIVACY_CLEAN_INSTALL',['powershell.exe','-NoLogo','-NoProfile','-NonInteractive',
         '-ExecutionPolicy','Bypass','-File',owner/'installer/windows/qualify-local-bundle.ps1',
         '-Setup',setup,'-ProductId','iwxa.personal-agent','-SandboxRoot',sandbox,
-        '-SourceCommit',PIN,'-WitnessScript',witness,'-WitnessTimeoutSeconds','300'],env=env,timeout=1800,report=False)
+        '-SourceCommit',PIN,'-WitnessScript',witness,'-WitnessTimeoutSeconds','2400'],env=env,timeout=3000,report=False)
+    prep,cleanup=isolation_result(sandbox/'proxy-isolation-status.txt')
+    status('WINDOWS_PREP_RESULT',prep)
+    status('WINDOWS_PREP_CLEANUP',cleanup)
+    gui=read_small(sandbox/'proxy-gui-result.json')
+    stage,detail=diagnostic(gui)
+    status('INSTALLED_PROXY_GUI_STAGE',stage);status('INSTALLED_PROXY_GUI_DETAIL',detail)
+    bytes_ok=read_small(sandbox/'installed-bytes.json')=={'schema':'IWXA_PRIVACY_INSTALLED_BYTES/1',
+        'status':'PASS','source_commit':PIN,'source_tree':TREE,'native_sha256':digest,
+        'both_launchers_verified':True,'browser_mcp_included':True,'original_one_dist_included':True,
+        'native_gui':'NOT_RUN','proxy_gui':'NOT_RUN'}
+    status('INSTALLED_FEATURE_BYTES','PASS' if bytes_ok else 'FAIL')
+    gui_ok=bytes_ok and prep=='READY' and cleanup=='PASS' and verify_flow(gui)
+    status('INSTALLED_PROXY_GUI','PASS' if gui_ok else 'FAIL')
+    status('INSTALLED_PROXY_HTTP_CONNECT','PASS' if gui_ok else 'FAIL')
+    require(gui_ok)
     check('PRIVACY_CLEAN_INSTALL',code==0 and all(label in data for label in (
         'IWXA_SETUP_LOCAL_RUNTIME_WITNESS_PASS','IWXA_SETUP_LOCAL_REPAIR_AND_CONFIRM_PASS',
         'IWXA_SETUP_LOCAL_NATIVE_INSTALL_AND_PRESERVE_PASS')))
     result=read_json(sandbox/'installed-witness.json')
-    check('INSTALLED_FEATURE_BYTES',result=={'schema':'IWXA_PRIVACY_INSTALLED_BYTES/1',
+    check('INSTALLED_GUI_RECEIPT',result=={'schema':'IWXA_PRIVACY_INSTALLED_BYTES/1',
         'status':'PASS','source_commit':PIN,'source_tree':TREE,'native_sha256':digest,
         'both_launchers_verified':True,'browser_mcp_included':True,'original_one_dist_included':True,
-        'native_gui':'NOT_RUN','proxy_gui':'NOT_RUN'})
+        'native_gui':'PASS','proxy_gui':'PASS'})
     check('CLEAN_UNINSTALL',not (sandbox/'application').exists() and
           (sandbox/'data/uninstall-preservation.fixture').is_file())
     check('COMMITTED_LOCK_AFTER',git_blob((q.src/LOCK).read_bytes())==LOCK_BLOB)
@@ -153,7 +179,7 @@ def main():
         token=''
         if root is not None:
             clean=cleanup_private(root);status('PRIVATE_CLEANUP','PASS' if clean else 'FAIL');good=good and clean
-    status('NATIVE_GUI','NOT_RUN');status('PROXY_GUI','NOT_RUN')
+    status('NATIVE_GUI','PASS' if good else 'NOT_ACCEPTED');status('PROXY_GUI','PASS' if good else 'NOT_ACCEPTED')
     status('FULL_NETWORK_COVERAGE','NOT_RUN');status('PRODUCT_ACCEPTED','false')
     status('PRIVATE_ARTIFACT_UPLOAD','NOT_RUN')
     status('PRIVACY_INSTALLED_BUILD_QUALIFICATION','PASS' if good else 'FAIL')

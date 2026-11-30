@@ -1,4 +1,4 @@
-# Installed bytes only. Invoked by the original Setup Core local qualifier.
+# Exact installed bytes and real disposable HTTPS proxy GUI. Original Setup Core witness.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)][string]$ProgramRoot,
@@ -63,4 +63,29 @@ $result=[ordered]@{
     native_gui='NOT_RUN'
     proxy_gui='NOT_RUN'
 }
+# Preserve the exact binary readback even if the GUI fails.
+[IO.File]::WriteAllText((Join-Path $root 'installed-bytes.json'),($result|ConvertTo-Json -Compress),[Text.UTF8Encoding]::new($false))
+$isolate=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\agent-privacy-native\isolate.ps1'))
+$expectedSource=Join-Path (Split-Path -Parent (Split-Path -Parent $root)) 'source'
+if([IO.Path]::GetFullPath($env:IWXA_PRIVACY_FIXTURE_SOURCE) -ine $expectedSource -or
+   !(Test-Path -LiteralPath $isolate -PathType Leaf) -or
+   !(Test-Path -LiteralPath $env:IWXA_PRIVACY_FIXTURE_PYTHON -PathType Leaf)){
+    throw 'PRIVACY_INSTALLED_GUI_SCOPE'
+}
+$ps=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+$exe=Join-Path $ProgramRoot 'desktop\bin\IWXA Personal.exe'
+$prior=$ErrorActionPreference
+try{
+    $ErrorActionPreference='Continue'
+    & $ps -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $isolate -Installed -SandboxRoot $root -Exe $exe -Python $env:IWXA_PRIVACY_FIXTURE_PYTHON -Source $env:IWXA_PRIVACY_FIXTURE_SOURCE -Pem $env:IWXA_PRIVACY_FIXTURE_PEM -Key $env:IWXA_PRIVACY_FIXTURE_KEY -Der $env:IWXA_PRIVACY_FIXTURE_DER -Thumb $env:IWXA_PRIVACY_FIXTURE_THUMB -Receipt (Join-Path $root 'proxy-gui-result.json') -StageFile (Join-Path $root 'proxy-gui-stage.txt') > (Join-Path $root 'proxy-isolation-status.txt') 2> (Join-Path $root 'proxy-isolation-private.stderr')
+    $code=$LASTEXITCODE
+}finally{$ErrorActionPreference=$prior}
+if($code -ne 0){throw 'PRIVACY_INSTALLED_GUI_FAILED'}
+$proxyResult=Get-Content -LiteralPath (Join-Path $root 'proxy-gui-result.json') -Raw -Encoding UTF8|ConvertFrom-Json
+if($proxyResult.schema -cne 'IWXA_INSTALLED_PROXY_GUI/1' -or $proxyResult.status -cne 'PASS' -or
+   $proxyResult.app_closed -ne $true -or $proxyResult.core_stopped -ne $true){
+    throw 'PRIVACY_INSTALLED_GUI_RECEIPT_INVALID'
+}
+$result.native_gui='PASS'
+$result.proxy_gui='PASS'
 [IO.File]::WriteAllText($ResultPath,($result|ConvertTo-Json -Compress),[Text.UTF8Encoding]::new($false))

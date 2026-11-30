@@ -1,4 +1,4 @@
-name: Agent P03 original installed privacy candidate
+name: Agent P03 installed proxy HTTP CONNECT GUI
 on:
   push:
     branches:
@@ -36,6 +36,13 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
+      - name: Install existing fixture certificate dependency
+        run: python -m pip install --disable-pip-version-check --no-cache-dir cryptography==46.0.4
+      - name: Verify public fixture validation
+        shell: bash
+        run: |
+          python -B -m unittest discover -s .ci/agent-privacy-native -p test_firewall_scope.py
+          python -B -m unittest discover -s .ci/agent-privacy-installed -p test_gui_gate.py
       - name: Build and verify original disposable installation
         shell: bash
         env:
