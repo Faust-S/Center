@@ -1,4 +1,5 @@
 import ManagementResultPanel from './ManagementResultPanel';
+import ManagementReceiptWorkspace from './ManagementReceiptWorkspace';
 import ManagementTaskPanel from './ManagementTaskPanel';
 import ManagementWorkQueue from './ManagementWorkQueue';
 import React,{useEffect,useRef,useState} from 'react';
@@ -8,7 +9,8 @@ const groups=[
  {id:'observe',title:'Просмотр работы и деятельности',available:true},
  {id:'issue',title:'Назначение поручений',available:true},
  {id:'review',title:'Приёмка результатов',available:true},
- {id:'apply',title:'Применение результатов',available:true}
+ {id:'apply',title:'Применение результатов',available:true},
+ {id:'provision',title:'Подготовка служебной области',available:true}
 ];
 const states:Record<string,string>={SIGNED_ACTIVE:'Подписано',NOT_RECEIVED:'Не получено',HOLD:'Требует обновления'};
 export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}:Props){
@@ -60,17 +62,19 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
    const value=await invoke('center_management_holder_state');
    accept(value);return value;
  };
- const connectApplication=()=>void run(async()=>{
+ const connectService=(kind:'application'|'provision')=>void run(async()=>{
    await invoke('center_management_holder_workspace',{applicationOnly:true});
    setShown(false);
    // Native realm attachment is asynchronous. Re-read original state rather
    // than treating a created WebView as proof of a connected Kernel.
    for(let i=0;i<12&&live.current;i++){
      const value=await read();
-     if(value?.applicationAvailable===true||value?.applicationConnectAvailable!==true)break;
+     if(value?.[kind+'Available']===true||value?.[kind+'ConnectAvailable']!==true)break;
      await new Promise(resolve=>setTimeout(resolve,400));
    }
  });
+ const connectApplication=()=>connectService('application');
+ const connectProvision=()=>connectService('provision');
  const h=view?.holder;
  const scope=h?JSON.stringify([h.organizationId,h.workspaceId,h.personId]):'';
  const recoveryTaskId=recoveryByScope[scope]??'';
@@ -150,7 +154,7 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
        </div>}
        {!shown&&section==='results'&&<ManagementResultPanel key={sectionKey}
          view={view} invoke={invoke} run={run} busy={busy} initialResultHash={initialResultHash}
-         onConnectApplication={connectApplication}/>}
+         onConnectApplication={connectApplication} onConnectProvision={connectProvision}/>}
        {!shown&&section==='tasks'&&<ManagementTaskPanel key={sectionKey}
          view={view} invoke={invoke} run={run} busy={busy} recoveryTaskId={recoveryTaskId}
          initialNewTask={initialNewTask} onRememberTaskId={rememberTaskId}/>}
@@ -176,14 +180,16 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
        </section>
        <section className="card padded">
          <h2>Мои полномочия</h2>
-         {groups.map(group=><div className="simple-row" key={group.id}>
+         {groups.filter(group=>Object.hasOwn(h.groupStates??{},group.id)).map(group=><div className="simple-row" key={group.id}>
            <div><strong>{group.title}</strong>
              <small>{group.id==='observe'?'Просмотр исходных данных в доступной рабочей области':
                group.id==='issue'?(view.taskAvailable===true?'Назначение и передача только разрешённым получателям':'Необходим действующий подписанный маршрут назначения'):
                group.id==='review'?(view.resultAvailable===true?'Приёмка результатов собственных поручений':'Необходим действующий подписанный маршрут приёмки'):
+               group.id==='provision'?'Отдельное право подготовки области для исходных записей применения':
                (view.applicationAvailable===true?'Отдельное применение принятых результатов и проверка исходной записи':h.groupStates?.apply==='SIGNED_ACTIVE'?'Подключите рабочую систему для применения и проверьте право приёмки':'Необходимо отдельное подписанное право применения')}</small></div>
            <span className="status neutral">{states[h.groupStates?.[group.id]]??'Не подтверждено'}</span>
          </div>)}
+         <ManagementReceiptWorkspace view={view} invoke={invoke} run={run} busy={busy} onConnect={connectProvision}/>
          <p className="muted">Для назначения требуется отдельное право передачи конкретному исполнителю. Приёмка отделена от применения результата. Применение требует отдельного подтверждения и подключённой рабочей области.</p>
        </section>
        </>}

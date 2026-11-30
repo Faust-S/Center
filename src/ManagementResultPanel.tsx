@@ -1,8 +1,9 @@
 import React,{useEffect,useRef,useState} from 'react';
+import ManagementReceiptWorkspace from './ManagementReceiptWorkspace';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
-type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean;onConnectApplication:()=>void;initialResultHash?:string};
+type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean;onConnectApplication:()=>void;onConnectProvision:()=>void;initialResultHash?:string};
 const labels:Record<string,string>={PENDING:'Ожидает решения',ACCEPTED:'Принят',REJECTED:'Отклонён',HOLD:'Требует уточнения'};
-export default function ManagementResultPanel({view,invoke,run,busy,onConnectApplication,initialResultHash=''}:Props){
+export default function ManagementResultPanel({view,invoke,run,busy,onConnectApplication,onConnectProvision,initialResultHash=''}:Props){
  const [inbox,setInbox]=useState<any>(null),[selected,setSelected]=useState<any>(null);
  const [notice,setNotice]=useState(''),[reason,setReason]=useState(''),[rejecting,setRejecting]=useState(false);
  const [attempted,setAttempted]=useState(false);
@@ -213,6 +214,8 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
              </div>
            </>}
          </>}
+         {h.groupStates?.provision==='SIGNED_ACTIVE'&&<ManagementReceiptWorkspace view={view} invoke={invoke}
+           run={run} busy={busy} onConnect={onConnectProvision}/>}
          {application?.status==='KERNEL_CONFIRMED'&&<details><summary>Подтверждение исходной записи</summary>
            <p style={{overflowWrap:'anywhere'}}>Объект: {application.objectId}<br/>Событие: {application.eventId}</p>
          </details>}
