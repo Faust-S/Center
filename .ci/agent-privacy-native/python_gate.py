@@ -10,7 +10,7 @@ GROUPS = ('test_privacy_proxy_transport', 'test_privacy_proxy_connection', 'test
           'test_browser_proxy_gateway', 'test_browser_proxy_lease', 'test_browser_proxy_host_lifecycle',
           'test_native_proxy_qualification_fixture', 'test_browser_native_proxy_contract',
           'test_browser_privacy_partition', 'test_browser_partition_transport', 'test_browser_helper_lifetime')
-EXPECTED_COUNTS = (17, 13, 6, 4, 9, 2, 15, 9, 19, 26, 15, 12, 8, 7)
+EXPECTED_COUNTS = (17, 13, 6, 4, 9, 2, 15, 9, 20, 26, 15, 13, 8, 7)
 EXPECTED_COUNT = sum(EXPECTED_COUNTS)
 KINDS = ('ASSERTION', 'IMPORT', 'TLS', 'TIMEOUT', 'RESET', 'REFUSED', 'PERMISSION', 'OS', 'VALUE', 'OTHER', 'SKIP')
 

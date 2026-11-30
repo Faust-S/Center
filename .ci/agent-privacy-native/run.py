@@ -419,6 +419,17 @@ def main():
             stage = 'RUST_APPLICATION_CHECK'
             require(rust_result(command(['cargo', 'check', '--locked', '--bin', 'iwxa-personal',
                                          '--message-format=json'], native, env=env, timeout=1800), stage))
+            stage = 'RUST_APPLICATION_PROXY_CHECK'
+            require(rust_result(command(['cargo', 'check', '--locked', '--features', 'privacy-qualification',
+                                         '--bin', 'iwxa-personal', '--message-format=json'],
+                                        native, env=env, timeout=1800), stage))
+            stage = 'RUST_BROWSER_PANE_TEST'
+            pane_test = command(['cargo', 'test', '--locked', '--features', 'privacy-qualification',
+                                 '--bin', 'iwxa-personal', '--message-format=json', 'browser_pane::tests'],
+                                native, env=env, timeout=1800)
+            require(rust_result(pane_test, stage))
+            require(re.search(rb'test result: ok\. 9 passed; 0 failed', pane_test.stdout + pane_test.stderr))
+            print('RUST_BROWSER_PANE_TESTS=9', flush=True)
         status('PRIVATE_CLEANUP', True)
         print('FIXTURE_QUALIFICATION=PASS', flush=True)
         print('FULL_NETWORK_COVERAGE=NOT_RUN\nPRODUCT_ACCEPTED=false', flush=True)
