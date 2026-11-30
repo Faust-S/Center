@@ -1715,10 +1715,11 @@ pub async fn center_management_holder_workspace(app:AppHandle,application_only:O
 }
 
 fn management_queue_query_valid(query:&Value)->bool{
-    let keys=["offset","filter","executorId","executorOffset","taskId","recordOffset","expectedSourceDigest"];
+    let keys=["offset","filter","executorId","executorOffset","taskId","recordOffset","analysisOffset","expectedSourceDigest"];
     query.as_object().is_some_and(|m|m.keys().all(|k|keys.contains(&k.as_str())))&&
-    ["offset","executorOffset","recordOffset"].iter().all(|k|
+    ["offset","executorOffset","recordOffset","analysisOffset"].iter().all(|k|
         query[*k].is_null()||query[*k].as_u64().is_some_and(|v|v<=9_007_199_254_740_991))&&
+    query["analysisOffset"].as_u64().unwrap_or(0)%12==0&&
     (query["filter"].is_null()||matches!(query["filter"].as_str(),
         Some("ALL"|"REVISION_REVIEW"|"TASK_MISSING"|"RESULT_PRESENT"|"TASK_PRESENT")))&&
     ["executorId","taskId"].iter().all(|k|query[*k].is_null()||query[*k].as_str().is_some_and(t3::valid_identifier))&&
@@ -1745,7 +1746,7 @@ fn management_queue_result(reply:&Value,binding:&Value,query:&Value)->Result<Val
     let status=r["status"].as_str().ok_or_else(invalid)?;
     if matches!(status,"ACCESS_REQUIRED"|"WORKSPACE_NOT_CONNECTED"|"WORKSPACE_NOT_PRESENT"|"SOURCE_READ_HOLD"){
         if r["originalKernelReadback"]!=false||
-           ["counts","rows","executors","selected","sourceDigest"].iter().any(|k|r.get(*k).is_some()){
+           ["counts","rows","executors","selected","sourceDigest","managementAnalyses"].iter().any(|k|r.get(*k).is_some()){
             return Err(invalid());
         }
         return Ok(r.clone());
@@ -1755,7 +1756,7 @@ fn management_queue_result(reply:&Value,binding:&Value,query:&Value)->Result<Val
     }
     if status=="SOURCE_CHANGED"{
         if query["expectedSourceDigest"].is_null()||query["expectedSourceDigest"]==r["sourceDigest"]||
-           ["counts","rows","executors","selected"].iter().any(|k|r.get(*k).is_some()){
+           ["counts","rows","executors","selected","managementAnalyses"].iter().any(|k|r.get(*k).is_some()){
             return Err(invalid());
         }
         return Ok(r.clone());
@@ -1818,6 +1819,35 @@ fn management_queue_result(reply:&Value,binding:&Value,query:&Value)->Result<Val
             return Err(invalid());
         }
     }
+    // Only bounded verified document references cross this native read port.
+    // Legacy first-page replies remain readable; explicit page queries require
+    // an offset from the matching original One Core projection.
+    if let Some(analyses)=r.get("managementAnalyses"){
+        let offset=query["analysisOffset"].as_u64().unwrap_or(0);
+        let total=management_queue_count(&analyses["total"]).ok_or_else(invalid)?;
+        let page=analyses["rows"].as_array().ok_or_else(invalid)?;
+        let expected_fields=if analyses.get("offset").is_some(){3}else{2};
+        if !analyses.as_object().is_some_and(|m|m.len()==expected_fields)||
+           (analyses.get("offset").is_some()&&analyses["offset"]!=offset)||
+           (query.get("analysisOffset").is_some()&&analyses["offset"]!=offset)||
+           (offset!=0&&offset>=total)||page.len() as u64!=total.saturating_sub(offset).min(12){
+            return Err(invalid());
+        }
+        let mut seen_analyses=std::collections::HashSet::new();
+        for row in page{
+            let object=row["objectId"].as_str().ok_or_else(invalid)?;
+            if !row.as_object().is_some_and(|m|m.len()==9)||
+               !object.strip_prefix("company:analysis:").is_some_and(|v|validate_hex(Some(v)))||
+               !seen_analyses.insert(object)||
+               !["eventId","personId","agentTaskId","resultId"].iter().all(|k|row[*k].as_str().is_some_and(t3::valid_identifier))||
+               !validate_hex(row["contentSha256"].as_str())||
+               !management_queue_count(&row["sourceCount"]).is_some_and(|v|v<=8)||
+               !row["title"].as_str().is_some_and(|v|!v.trim().is_empty()&&original_text_len(v)<=240)||
+               !row["titleTruncated"].is_boolean(){
+                return Err(invalid());
+            }
+        }
+    }else if query.get("analysisOffset").is_some(){return Err(invalid());}
     if query["taskId"].is_null(){
         if !r["selected"].is_null(){return Err(invalid());}
     }else{
