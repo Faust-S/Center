@@ -270,16 +270,17 @@ def main():
                     "mobile/qualification/model-state.test.mjs",
                     "mobile/qualification/model-catalog-view.test.mjs",
                     "mobile/qualification/llama-adapter.test.mjs",
-                    "mobile/qualification/native-wiring.test.mjs"],timeout=180)
+                    "mobile/qualification/native-wiring.test.mjs",
+                    "mobile/qualification/model-independent-conversation.test.mjs"],timeout=180)
             counts={}
             for line in js.stdout.decode("utf-8","replace").splitlines():
                 match=re.fullmatch(r"# (tests|pass|fail|skipped) ([0-9]{1,5})",line.strip())
                 if match:counts[match[1]]=int(match[2])
                 fail=re.match(r"not ok ([0-9]+)(?: |$)",line)
-                if fail:status("M3410_NODE_FAILED_INDEX",fail[1])
-            for key,value in sorted(counts.items()):status("M3410_NODE_"+key.upper(),value)
-            check(js.returncode==0 and counts.get("tests")==90 and counts.get("pass")==90 and
-                  counts.get("fail")==0 and counts.get("skipped")==0,"M3410_NODE_REGRESSION")
+                if fail:status("M3415_NODE_FAILED_INDEX",fail[1])
+            for key,value in sorted(counts.items()):status("M3415_NODE_"+key.upper(),value)
+            check(js.returncode==0 and counts.get("tests")==103 and counts.get("pass")==103 and
+                  counts.get("fail")==0 and counts.get("skipped")==0,"M3415_NODE_REGRESSION")
             raw=stage("NATIVE_ROLLBACK",["node","mobile/qualification/run-llama-load-rollback.mjs"],timeout=120)
             check(b"ROLLBACK_FAULT_MATRIX=12/12" in raw and b"CONTEXT_ALLOCATION_MATRIX=10/10" in raw and b"MEMORY_MODE_MATRIX=8/8" in raw,"M3413_CONTEXT_MEMORY_MATRIX")
             status("M3410_CONTEXT_MATRIX","10/10")
@@ -419,7 +420,8 @@ def main():
                          "CATALOG_SEARCH_14B","CATALOG_SEARCH_CLEAR","LLAMA_HOME","LLAMA_FIXTURE",
                          "LLAMA_CONTEXT_SETTINGS","LLAMA_CONTEXT_2048","LLAMA_MEMORY_SETTINGS","LLAMA_MEMORY_MODE","LLAMA_LOAD","LLAMA_GENERATE",
                          "LLAMA_SECOND_TURN","LLAMA_CONTEXT_PREFERENCE","LLAMA_CONTEXT_UNCHANGED",
-                         "LLAMA_UNLOAD","LLAMA_NATIVE_CONTEXT","LLAMA_CONTEXT_RESTORED","LLAMA_RECREATED",
+                         "LLAMA_PROCESS_RSS","LLAMA_UNLOAD_DRAFT","LLAMA_UNLOAD_OPEN","LLAMA_UNLOAD_CLICK","LLAMA_UNLOAD_ACK","LLAMA_UNLOAD_NATIVE","LLAMA_UNLOAD_CONTINUATION","LLAMA_UNLOAD_MODEL_FILES",
+                         "LLAMA_NATIVE_CONTEXT","LLAMA_CONTEXT_RESTORED","LLAMA_RECREATED",
                          "LLAMA_NATIVE_CANCEL_RECOVERY","LLAMA_NATIVE_REFRESH","LLAMA_PICKER_CANCEL",
                          "LLAMA_PICKER_RETURN","LLAMA_PICKER_IMPORT","WEBVIEW_TIMEOUT","FIELD_MUTATION"}
                 for label,klass,method in (
@@ -455,6 +457,8 @@ def main():
                             if stages:status(label+"_LAST_STAGE",stages[-1])
                         if b"FIELD_MUTATION" in result.stdout:status(label+"_FAILED_STAGE","FIELD_MUTATION")
                         if b"LLAMA_MEMORY_MODE" in result.stdout:status(label+"_FAILED_STAGE","LLAMA_MEMORY_MODE")
+                        for code in ("LLAMA_PROCESS_RSS","LLAMA_UNLOAD_DRAFT","LLAMA_UNLOAD_OPEN","LLAMA_UNLOAD_CLICK","LLAMA_UNLOAD_ACK","LLAMA_UNLOAD_NATIVE","LLAMA_UNLOAD_CONTINUATION","LLAMA_UNLOAD_MODEL_FILES"):
+                            if re.search(rb"\b"+code.encode()+rb"\b",result.stdout):status(label+"_FAILED_STAGE",code)
                         diagnose(label,result.stdout)
                     status(label,"PASS" if passed else "FAIL")
                 check(failures==0,"MODEL_ROUTE_INSTALLED")
