@@ -1,0 +1,11 @@
+{
+  "candidate": "8176e6b758cddf22a13b2857a9db7729ea5758fd",
+  "tree": "da157d82dfdabea5b99268ed491daa60bad164d8",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M34_15_MODEL_RELEASE_AND_PROCESS_MEMORY",
+  "reason": "ADDRESS_REPRODUCED_RELEASE_DRAFT_CONTRACT_AND_QUALIFY_NATIVE_RSS_WITH_ONE_INSTALLED_BUILD",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "2db3d6c76596aebcf6422456c7ff24c4f3b06034"
+}
