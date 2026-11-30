@@ -1,4 +1,4 @@
-name: IWXA public model catalog metadata verification
+name: IWXA M34.1 addressed catalog source verification
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -9,13 +9,13 @@ concurrency:
   group: iwxa-original-python-android-qualification
   cancel-in-progress: false
 jobs:
-  diagnostic:
+  catalog:
     if: ${{ github.event.created == false && github.event.deleted == false && github.event.forced == false }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
-      PRIVATE_PIN: 'f737cb4cd9a5a1690f3e46e6b818c85ba709e67e'
-      PRIVATE_TREE: '5b177f56b340afc5120ae0df43d939c237800b77'
+      PRIVATE_PIN: '560fb9b6eba4f719105786c09838ca6041c8aa4b'
+      PRIVATE_TREE: 'a4671a398174854b5788d740cc64645b44dd4495'
       T3_PIN: 'ff27d248d224d04d8d06142842bad9087d9ab277'
       T3_TREE: '02ce7263c3122d5f9fa1580ff9948996a4e4c9eb'
     steps:
@@ -24,7 +24,12 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 2
           persist-credentials: false
-      - name: Admit exact public metadata request
+      - name: Admit exact one-shot catalog request
         run: python3 .ci/agent-mobile-android/admit-once.py
-      - name: Verify public model file metadata (no weight download)
-        run: python3 .ci/agent-mobile-android/model-contract/catalog-probe.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact candidate catalog and addressed source tests
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python3 .ci/agent-mobile-android/model-contract/catalog-addressed.py
