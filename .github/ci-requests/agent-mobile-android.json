@@ -1,0 +1,11 @@
+{
+  "candidate": "560fb9b6eba4f719105786c09838ca6041c8aa4b",
+  "tree": "a4671a398174854b5788d740cc64645b44dd4495",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M34_1_ADDRESSED_CATALOG",
+  "reason": "VERIFY_EXACT_MODEL_CATALOG_UI_PROJECTION_WITHOUT_ANDROID_BUILD",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "e6ad92e315e2b30aaf28b595323fba68e5147c19"
+}
