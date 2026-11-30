@@ -263,9 +263,9 @@ def main():
             for index in sorted(set(indices)):
                 status("M30_HOST_FAILED_CASE_INDEX",index)
             status("M30_HOST_FAILURE_INDEX_COUNT",len(set(indices)))
-            check(len(catalog)==185,"M30_HOST_CATALOG_SIZE")
+            check(len(catalog)==186,"M30_HOST_CATALOG_SIZE")
             check(host.returncode==0 and observations.get("INTEGRATION")=="PASS" and
-                  observations.get("TESTS")==185 and observations.get("FAILURES")==0 and
+                  observations.get("TESTS")==186 and observations.get("FAILURES")==0 and
                   observations.get("SKIPS")==0,"M30_HOST_INTEGRATION")
             status("M30_HOST_INTEGRATION","PASS")
             # New UI and readback tests use the original selected-source route.
@@ -273,14 +273,14 @@ def main():
                     "mobile/qualification/meeting-source.test.mjs",
                     "mobile/qualification/daily-work-review.test.mjs","mobile/qualification/morning-plan.test.mjs",
                     "mobile/qualification/project-watch.test.mjs","mobile/qualification/knowledge-sources.test.mjs",
-                    "mobile/qualification/github-comparison.test.mjs"],timeout=120)
+                    "mobile/qualification/github-comparison.test.mjs","mobile/qualification/photo-report-source.test.mjs"],timeout=120)
             counts={}
             for line in js.stdout.decode("utf-8","replace").splitlines():
                 match=re.fullmatch(r"# (tests|pass|fail|skipped) ([0-9]{1,5})",line.strip())
                 if match:counts[match[1]]=int(match[2])
             for key,value in sorted(counts.items()):
                 status("M30_DOCUMENT_JS_"+key.upper(),value)
-            check(js.returncode==0 and counts.get("tests")==89 and counts.get("pass")==89 and
+            check(js.returncode==0 and counts.get("tests")==96 and counts.get("pass")==96 and
                   counts.get("fail")==0 and counts.get("skipped")==0,"M30_DOCUMENT_JS")
             status("M30_DOCUMENT_JS","PASS")
             stage("BACKGROUND_WITNESS_SYNTAX",[sys.executable,"-m","py_compile",

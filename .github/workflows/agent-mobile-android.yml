@@ -1,4 +1,4 @@
-name: IWXA mobile M32.1.16 reply quality and repeated Qwen qualification
+name: IWXA mobile M33.1 photo observation source and full Android regression
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 130
     env:
-      PRIVATE_PIN: '0bb4255bc36c3f30ec3a8d9203a360858256c871'
-      PRIVATE_TREE: 'a41d80c283a04f005e37dc00b5de580245737f6b'
+      PRIVATE_PIN: '7d697442a037db0b3def1cfde43d3fda2a672f73'
+      PRIVATE_TREE: 'aeb1b3dc150eb17ac4d3e7726cb457ac6cf2315b'
       T3_PIN: 'ff27d248d224d04d8d06142842bad9087d9ab277'
       T3_TREE: '02ce7263c3122d5f9fa1580ff9948996a4e4c9eb'
     steps:
