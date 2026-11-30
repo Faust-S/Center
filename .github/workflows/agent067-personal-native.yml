@@ -1,4 +1,4 @@
-name: Agent 0.6.7 original installed protected PERSONAL Host
+name: Agent 0.6.7 exact protected One Dist and Setup packaging
 on:
   push:
     branches:
@@ -29,7 +29,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Original installed receipt and PERSONAL Host composition
+      - name: Protected One Dist packaging and Windows Setup source
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
         run: python .ci/agent067-personal-native/run.py

@@ -177,7 +177,21 @@ for(const [file,key] of required){
                 'T3_PROTECTED_PERSONAL_HOST_COMPOSITION_REQUIRED'):
                 if diagnostic in host_data:status('ORIGINAL_PERSONAL_HOST_DIAGNOSTIC',diagnostic)
         status('ORIGINAL_PERSONAL_HOST','PASS' if host_code==0 else 'FAIL')
-        ok=code==code2==code3==dependency_code==python_code==node_code==host_code==0
+        # Parse the actual existing Windows Setup script, including its
+        # new protected-release option. No private AST/source is logged.
+        ps=r"""
+$tokens=$null
+$errors=$null
+$null=[System.Management.Automation.Language.Parser]::ParseFile(
+ (Join-Path (Get-Location) 'tools/build_setup_core_windows_candidate.ps1'),
+ [ref]$tokens,[ref]$errors)
+if($errors.Count -ne 0){exit 1}
+"""
+        ps_code,_=q.run('SETUP_POWERSHELL_PARSE',
+            ['powershell.exe','-NoProfile','-NonInteractive','-Command',ps],
+            cwd=agent,timeout=120,report=False)
+        status('SETUP_POWERSHELL_PARSE','PASS' if ps_code==0 else 'FAIL')
+        ok=code==code2==code3==dependency_code==python_code==node_code==host_code==ps_code==0
         status('NATIVE_PERSONAL_QUALIFICATION','PASS' if ok else 'FAIL')
         return ok
     finally:
