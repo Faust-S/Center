@@ -1,0 +1,43 @@
+{
+  "workflow": "t7-native",
+  "profile": "NATIVE_SOURCE_ONLY",
+  "pins": {
+    "T7": {
+      "repo": "Faust-S/T7",
+      "commit": "db9cef3bbd0eb46a7d25d62349ba27e257f16a0d",
+      "tree": "9dfad785d427827d67b37cbee8caf644dd446338",
+      "private": true
+    },
+    "T6": {
+      "repo": "Faust-S/T6",
+      "commit": "8b13d7a312f9ff3e5177229d86d88f4b586c3568",
+      "tree": "d284a8069876c8d61dc9975470d64de1e74d9173",
+      "private": true
+    },
+    "T3": {
+      "repo": "Faust-S/T3",
+      "commit": "6ef69ee06a128a9a16a8000b7744b1fd67a2057a",
+      "tree": "fe167686e0012c30d173e34d8ed9e4ad95f752b1",
+      "private": true
+    },
+    "ONE_CORE": {
+      "repo": "Faust-S/knowledge",
+      "commit": "55bce290ae6ae46504ce3952112d9ec80792b2a3",
+      "tree": "defba0b7f2074bc8bd2ac6a981495454be9f7fbe",
+      "private": false
+    },
+    "ARTBAZY": {
+      "repo": "Faust-S/artbazy",
+      "commit": "7c1c7a0750e5928dc3c18f33f25ad3f0ec883b25",
+      "tree": "be47c9ab561e44f0ea0d7c9862937ce73b9328dd",
+      "private": true
+    },
+    "D11": {
+      "repo": "Faust-S/advice-logistics",
+      "commit": "e01951b3d0196190ac62bad5b6c2a9f9626becb6",
+      "tree": "492852b2a6fdb8f354bac35d9bcfec7ccf58d69b",
+      "private": true
+    }
+  },
+  "reason": "Local checkout DNS unavailable; qualify the exact T7 source candidate, existing original function compositions and three original signed TEST corporate source owners. No domain website build or installed acceptance."
+}

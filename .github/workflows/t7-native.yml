@@ -1,0 +1,32 @@
+name: T7 native source qualification
+on:
+  push:
+    branches: ['ci/once/t7-native/*']
+    paths: ['.github/ci-requests/t7-native.json']
+permissions:
+  contents: read
+concurrency:
+  group: iwxa-t7-native-source
+  cancel-in-progress: false
+jobs:
+  native:
+    if: ${{ github.event_name == 'push' && github.event.created == false && github.event.deleted == false && github.event.forced == false }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Admit exact one-time request
+        shell: bash
+        run: python3 .ci/t7-native/admit.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Native source qualification (status only)
+        shell: bash
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python3 .ci/t7-native/run.py
