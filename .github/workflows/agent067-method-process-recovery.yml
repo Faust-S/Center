@@ -1,0 +1,44 @@
+name: Agent 0.6.7 W08.52 exact native request journal process recovery
+on:
+  push:
+    branches: ['ci/once/agent067-protected-history/**']
+    paths: ['.github/ci-requests/agent067-method-process-recovery.json']
+permissions:
+  contents: read
+jobs:
+  method-process:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python .ci/agent067-method-process-recovery/admit.py
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: ee15948b16e65d4d9762dd403db052663eb24e01
+          fetch-depth: 2
+          path: exact-agent
+          persist-credentials: false
+          show-progress: false
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+      - name: Real crash cuts of the exact original native SessionRuntime
+        run: python .ci/agent067-method-process-recovery/run.py
+      - name: Remove private sources and temporary reports
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path exact-agent) {Remove-Item -LiteralPath exact-agent -Recurse -Force}
+          $work=Join-Path $env:RUNNER_TEMP 'agent067-method-process-recovery'
+          if(Test-Path $work){Remove-Item -LiteralPath $work -Recurse -Force}
+          if((Test-Path exact-agent) -or (Test-Path $work)){throw 'PRIVATE_CLEANUP_FAIL'}
+          Write-Host 'PRIVATE_CLEANUP=PASS'
