@@ -1,4 +1,4 @@
-name: Agent 0.6.7 actual T3 0.4 protected One Dist
+name: Agent 0.6.7 actual protected Exchange and clean Windows qualification
 on:
   push:
     branches: ['ci/once/agent067-protected-history/**']
@@ -8,7 +8,7 @@ permissions:
 jobs:
   original-one-dist:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
@@ -61,3 +61,31 @@ jobs:
         run: |
           rm -rf exact-t2 exact-native exact-agent exact-core
           rm -rf "$RUNNER_TEMP/personal-protected-k036" "$RUNNER_TEMP/personal-protected-candidate" "$RUNNER_TEMP/personal-protected-private.log" "$RUNNER_TEMP/personal-protected-report.json" "$RUNNER_TEMP/agent067-one-dist-proof"
+  windows-installed:
+    runs-on: windows-2022
+    timeout-minutes: 230
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - run: python .ci/agent067-protected-history/admit.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Reconstruct original Kernel, compile native Setup and run clean personal qualification
+        shell: pwsh
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python .ci/agent067-protected-history/windows-installed.py

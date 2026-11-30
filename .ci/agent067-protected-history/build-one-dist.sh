@@ -88,4 +88,52 @@ const native=await import(pathToFileURL(join(stage,'t3-original-owner/interop/se
 assert.equal(typeof native.startInteropServer,'function');
 console.log('STAGED_ORIGINAL_READ_ONLY_HOST=PASS');
 JS
+# Run the existing actual product passport/runtime verifier, not merely
+# the packaging inventory test. Protected history remains read-only here.
+product_report="$WORK/actual-product-report.json"
+node "$CORE/scripts/verify-protected-agent-one-dist.mjs" "$WORK/dist" "$WORK/receipt.json" "$RUNNER_TEMP/personal-protected-k036/protected" >"$product_report" 2>>"$LOG" || { echo ACTUAL_AGENT_RUNTIME_FAIL; exit 1; }
+python - "$product_report" <<'PY'
+import json,sys
+r=json.load(open(sys.argv[1]))
+assert r['status']=='PASS_ACTUAL_AGENT_ONE_DIST'
+assert r['actualProductPassport'] and r['originalRuntime'] and r['protectedHistoryRead']
+assert not r['protectedHistoryWriteActivation'] and not r['installedWindows']
+print('ACTUAL_AGENT_RUNTIME_CHECKS='+str(r['checks']))
+print('ACTUAL_AGENT_RUNTIME=PASS')
+PY
+# Use the original full eight-family/Exchange witness with actual strict
+# producer schemas. All test workspaces and archives are disposable.
+exchange_report="$WORK/exchange-report.json"
+code=0
+node "$CORE/scripts/probe-k036-c3-mapping.mjs" --protected-exchange-producers "$RUNNER_TEMP/personal-protected-k036/protected" "$exchange_report" >"$LOG" 2>&1 || code=$?
+python - "$exchange_report" "$code" <<'PY'
+import json,sys
+from pathlib import Path
+p=Path(sys.argv[1])
+if not p.is_file():
+    print('ORIGINAL_PROTECTED_EXCHANGE=REPORT_MISSING')
+    raise SystemExit(1)
+r=json.loads(p.read_text())
+print('ORIGINAL_PROTECTED_EXCHANGE_CHECKS='+str(len(r['checks'])))
+if int(sys.argv[2]) or r['status']!='PASS_PROTECTED_EXCHANGE_COPY':
+    e=r.get('error',{}).get('code')
+    if e in ('COPY_PRODUCER_REFERENCE_MISSING','PERMISSION_DENIED','CONFLICT','CAPABILITY_DENIED','INVALID_INPUT','SCHEMA_VALIDATION_FAILED','ERR_ASSERTION'):
+        print('ORIGINAL_PROTECTED_EXCHANGE_REASON='+e)
+    print('ORIGINAL_PROTECTED_EXCHANGE=FAIL')
+    raise SystemExit(1)
+assert r['runtimeSha256']=='3753c891d7712f7c47dda79696dccb427b0ec8245b034bf77f0e62ebc58bbbaa'
+o=r['observations']['protectedExchange']
+family=o['eightFamilyIndependentCopy']
+assert family['status']=='RETURNED' and family['families']==8 and family['objects']==8 and family['records']==24 and family['tombstones']==8
+assert family['exactHistory'] and family['sourceAbsent']
+assert all(o[k]['status']=='RETURNED' for k in ('sameIdRestore','completeIndependentCopy','restoredCopy','copyOfCopy'))
+assert o['incompletePlan']['status']=='REJECTED' and not o['incompletePlan']['workspaceCreated']
+assert o['missingCopyMap']['status']=='REJECTED' and not o['missingCopyMap']['workspaceCreated']
+assert not o['productionAdapterApproved']
+print('ORIGINAL_PRODUCER_FAMILIES='+str(family['families']))
+print('ORIGINAL_PRODUCER_REVISIONS='+str(family['records']))
+print('ORIGINAL_PRODUCER_TOMBSTONES='+str(family['tombstones']))
+print('ORIGINAL_INDEPENDENT_EXCHANGE=PASS')
+print('ORIGINAL_PROTECTED_EXCHANGE=PASS')
+PY
 echo PRODUCT_ACCEPTED=false
