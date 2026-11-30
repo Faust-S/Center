@@ -1,4 +1,4 @@
-name: IWXA M34.5 original llama Android rollback library qualification
+name: IWXA M34.8 final answer and original native library
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -9,13 +9,13 @@ concurrency:
   group: iwxa-mobile-native-library-qualification
   cancel-in-progress: false
 jobs:
-  rollback:
+  native:
     if: ${{ github.event.created == false && github.event.deleted == false && github.event.forced == false }}
     runs-on: ubuntu-24.04
     timeout-minutes: 80
     env:
-      PRIVATE_PIN: '66c34e6a6bfce93fb18338508c6613895f948bfe'
-      PRIVATE_TREE: '6f6c9ef7c69a4548559bf3aae34f8af9dcbb9b98'
+      PRIVATE_PIN: 'd686cfff8f31141351c6af80b90acf01e3a3b87d'
+      PRIVATE_TREE: '1362c7034fbd33356e499ffbf4d34b853f6e9d6c'
       T3_PIN: 'ff27d248d224d04d8d06142842bad9087d9ab277'
       T3_TREE: '02ce7263c3122d5f9fa1580ff9948996a4e4c9eb'
     steps:
@@ -28,12 +28,12 @@ jobs:
         run: python3 .ci/agent-mobile-android/admit-once.py
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '22.16.0'
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-      - name: Verify source regression, injected rollback and actual original Android library
+      - name: Verify all addressed regressions and build only original Android library
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
-        run: python3 .ci/agent-mobile-android/model-contract/native-library-addressed.py
+        run: python3 .ci/agent-mobile-android/model-contract/native-reasoning-addressed.py
