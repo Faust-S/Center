@@ -1,7 +1,7 @@
 {
-  "candidate": "ebb251f140d4fc27f3323599ea10dad13f3b31b6",
-  "tree": "1ec0424155c03afd0a156dbd8ae3d64efe941888",
-  "scope": "P03_AGENT068_BOUND_PLATFORM_SOCKS5_FIRST",
+  "candidate": "0136a3645d865704b7dd922c65df180e093b8511",
+  "tree": "0463979dc31f5391a9fce305611827ad805d4ef2",
+  "scope": "P03_AGENT068_BOUND_PLATFORM_AUTHORIZED_LANE",
   "workflow": "agent-privacy-installed",
   "workspace_knowledge": "ae994e81b724740a384b86fbd0b523e9396b985a",
   "stable_platform": "55bce290ae6ae46504ce3952112d9ec80792b2a3",
@@ -15,5 +15,6 @@
   "product_accepted": false,
   "prior_http_run": 46408408801,
   "prior_socks5_run": 46461323905,
-  "prior_bound_run": 46504717474
+  "prior_bound_run": 46504717474,
+  "prior_integrated_run": 46527010313
 }

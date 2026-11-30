@@ -18,7 +18,10 @@ try {
         $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_REPOSITORY -ne 'Faust-S/Center' -or
         $env:GITHUB_EVENT_NAME -ne 'push' -or
         (!$Installed -and $env:GITHUB_REF -notmatch '^refs/heads/ci/once/agent-privacy-native/[a-f0-9]{40}$') -or
-        ($Installed -and $env:GITHUB_REF -notmatch '^refs/heads/ci/once/agent-privacy-installed/[a-f0-9]{40}$') -or
+        ($Installed -and ($env:GITHUB_REF -cnotmatch '^refs/heads/ci/once/agent067-protected-history/[a-f0-9]{40}$' -or
+         $env:GITHUB_WORKFLOW_REF -cne ('Faust-S/Center/.github/workflows/agent-privacy-installed.yml@'+$env:GITHUB_REF) -or
+         $env:QUALIFICATION_GROUP -cne 'privacy-installed' -or
+         $env:IWXA_AGENT06_QUALIFICATION_SCOPE -cne 'PERSONAL_RELEASE')) -or
         -not [Environment]::UserInteractive) { throw 'fixture_environment' }
     Set-Stage ('DESKTOP_SESSION')
     if ((Get-Process -Id $PID).SessionId -eq 0) { throw 'no_desktop' }

@@ -75,6 +75,8 @@ def prepare_inputs(q,core,t2,native):
     if not do('ORIGINAL_KERNEL_DEPENDENCIES',['node',npm_cli,'ci','--ignore-scripts','--no-audit','--no-fund'],cwd=target/'protected'):return False
     if not do('ORIGINAL_KERNEL_BUILD',['node','scripts/build.mjs'],cwd=target/'protected'):return False
     staged=q.root/'candidate-archive'
+    # Preserve the real GitHub lane; the unchanged original archive script
+    # owns and checks its own admission. Do not rewrite GITHUB_REF.
     if not do('ORIGINAL_KERNEL_ARCHIVE',[sys.executable,core/'scripts/prepare-protected-k036-candidate.py','--rebuild',
         core/'qualified-runtime/iwxa-kernel-k036-same-store-history-20261019-qualified.1.zip',
         target/'protected/dist',staged]):return False

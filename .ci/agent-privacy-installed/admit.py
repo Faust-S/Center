@@ -1,7 +1,7 @@
 """One exact disposable private installed browser build; no delivery."""
 import json,os,re,subprocess
 from pathlib import Path
-EXPECTED=json.loads("{\"candidate\":\"ebb251f140d4fc27f3323599ea10dad13f3b31b6\",\"tree\":\"1ec0424155c03afd0a156dbd8ae3d64efe941888\",\"scope\":\"P03_AGENT068_BOUND_PLATFORM_SOCKS5_FIRST\",\"workflow\":\"agent-privacy-installed\",\"workspace_knowledge\":\"ae994e81b724740a384b86fbd0b523e9396b985a\",\"stable_platform\":\"55bce290ae6ae46504ce3952112d9ec80792b2a3\",\"coreTree\":\"763e5ecc7918be7a3f20550417706740ccc0512a\",\"t2\":\"0ef367272ce58d9f72d1126ed291590a0a3e45e2\",\"t2Tree\":\"2163af2af15b8c1a0bb49e1516bd0c5f39c6fa10\",\"t3\":\"c80df61ca0970b638898e099d45bc74c469d984e\",\"t3Tree\":\"1e70e1301f9583dbd184d31f340843d9dc73228d\",\"activationReceiptSha256\":\"d6c2e829d42afa63b9cb346a77ce2a7bbd4d6b7b80ef5ee706b722cf4b697c4c\",\"activationGateSha256\":\"4c27b580e0d2adc24b738eb740521894803916572addb03530dd18d376e9484e\",\"product_accepted\":false,\"prior_http_run\":46408408801,\"prior_socks5_run\":46461323905,\"prior_bound_run\":46504717474}")
+EXPECTED=json.loads("{\"candidate\":\"0136a3645d865704b7dd922c65df180e093b8511\",\"tree\":\"0463979dc31f5391a9fce305611827ad805d4ef2\",\"scope\":\"P03_AGENT068_BOUND_PLATFORM_AUTHORIZED_LANE\",\"workflow\":\"agent-privacy-installed\",\"workspace_knowledge\":\"ae994e81b724740a384b86fbd0b523e9396b985a\",\"stable_platform\":\"55bce290ae6ae46504ce3952112d9ec80792b2a3\",\"coreTree\":\"763e5ecc7918be7a3f20550417706740ccc0512a\",\"t2\":\"0ef367272ce58d9f72d1126ed291590a0a3e45e2\",\"t2Tree\":\"2163af2af15b8c1a0bb49e1516bd0c5f39c6fa10\",\"t3\":\"c80df61ca0970b638898e099d45bc74c469d984e\",\"t3Tree\":\"1e70e1301f9583dbd184d31f340843d9dc73228d\",\"activationReceiptSha256\":\"d6c2e829d42afa63b9cb346a77ce2a7bbd4d6b7b80ef5ee706b722cf4b697c4c\",\"activationGateSha256\":\"4c27b580e0d2adc24b738eb740521894803916572addb03530dd18d376e9484e\",\"product_accepted\":false,\"prior_http_run\":46408408801,\"prior_socks5_run\":46461323905,\"prior_bound_run\":46504717474,\"prior_integrated_run\":46527010313}")
 PIN=EXPECTED['candidate']
 TREE=EXPECTED['tree']
 KNOWLEDGE=EXPECTED['workspace_knowledge']
@@ -13,9 +13,11 @@ def git(*args):
     return subprocess.check_output(['git',*args],stderr=subprocess.DEVNULL).decode().strip()
 def admit():
     event=json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text(encoding='utf-8'))
-    ref=os.environ['GITHUB_REF'];prefix='refs/heads/ci/once/agent-privacy-installed/'
+    ref=os.environ['GITHUB_REF'];prefix='refs/heads/ci/once/agent067-protected-history/'
     require(os.environ.get('GITHUB_REPOSITORY')=='Faust-S/Center' and os.environ.get('GITHUB_EVENT_NAME')=='push')
-    require(os.environ.get('RUNNER_ENVIRONMENT')=='github-hosted' and os.environ.get('RUNNER_OS')=='Windows')
+    require(os.environ.get('GITHUB_ACTIONS')=='true' and os.environ.get('RUNNER_ENVIRONMENT')=='github-hosted' and os.environ.get('RUNNER_OS')=='Windows')
+    require(os.environ.get('GITHUB_WORKFLOW_REF')=='Faust-S/Center/.github/workflows/agent-privacy-installed.yml@'+ref)
+    require(os.environ.get('QUALIFICATION_GROUP')=='privacy-installed' and os.environ.get('IWXA_AGENT06_QUALIFICATION_SCOPE')=='PERSONAL_RELEASE')
     require(ref.startswith(prefix) and all(event.get(k) is False for k in ('created','deleted','forced')))
     parent=ref[len(prefix):];head=git('rev-parse','HEAD')
     require(re.fullmatch('[0-9a-f]{40}',parent) and head==os.environ['GITHUB_SHA'])

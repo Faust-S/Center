@@ -11,7 +11,11 @@ $ErrorActionPreference='Stop'
 $root=[IO.Path]::GetFullPath($SandboxRoot)
 if($env:GITHUB_ACTIONS -cne 'true' -or $env:GITHUB_REPOSITORY -cne 'Faust-S/Center' -or
    $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or
-   $env:GITHUB_REF -cnotmatch '^refs/heads/ci/once/agent-privacy-installed/[0-9a-f]{40}$' -or
+   $env:GITHUB_REF -cnotmatch '^refs/heads/ci/once/agent067-protected-history/[0-9a-f]{40}$' -or
+   $env:GITHUB_EVENT_NAME -cne 'push' -or
+   $env:GITHUB_WORKFLOW_REF -cne ('Faust-S/Center/.github/workflows/agent-privacy-installed.yml@'+$env:GITHUB_REF) -or
+   $env:QUALIFICATION_GROUP -cne 'privacy-installed' -or
+   $env:IWXA_AGENT06_QUALIFICATION_SCOPE -cne 'PERSONAL_RELEASE' -or
    $env:IWXA_PRIVACY_BUILD_SHA256 -cnotmatch '^[0-9a-f]{64}$' -or
    $env:IWXA_PRIVACY_BUILD_PIN -cnotmatch '^[0-9a-f]{40}$' -or
    $env:IWXA_PRIVACY_BUILD_TREE -cnotmatch '^[0-9a-f]{40}$' -or

@@ -67,7 +67,7 @@ def source_checks(q):
         'tests/native-setup-privacy-qualification.test.mjs','tests/native-setup-optional-args.test.mjs',
         'tests/native-setup-personal-release-scope.test.mjs','tests/native-setup-proxy-gui.test.mjs'],12)
     node_source(q,'BROWSER_OPEN_NODE_SOURCE',['tests/browser-policy.test.mjs','tests/browser-pane-model.test.mjs'],53)
-    python_source(q,'INSTALLED_PROXY_EVIDENCE_SOURCE','test_installed_proxy_gui_evidence.py',10)
+    python_source(q,'INSTALLED_PROXY_EVIDENCE_SOURCE','test_installed_proxy_gui_evidence.py',11)
     python_source(q,'WINDOWS_HELPER_SOURCE','test_browser_helper_lifetime.py',8)
     python_source(q,'BROWSER_NATIVE_REJECTION_SOURCE','test_browser_partition_transport.py',9)
     python_source(q,'PERSONAL_WORKSPACE_UNIT','test_agent067_installed_personal_workspace.py',3)

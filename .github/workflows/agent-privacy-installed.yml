@@ -2,7 +2,7 @@ name: Agent 0.6.8 P03 on the original activated T3
 on:
   push:
     branches:
-      - 'ci/once/agent-privacy-installed/*'
+      - 'ci/once/agent067-protected-history/*'
     paths:
       - '.github/ci-requests/agent-privacy-installed.json'
 permissions:
@@ -19,6 +19,8 @@ jobs:
       PYTHONUTF8: '1'
       PYTHONDONTWRITEBYTECODE: '1'
       CI: 'true'
+      QUALIFICATION_GROUP: 'privacy-installed'
+      IWXA_AGENT06_QUALIFICATION_SCOPE: 'PERSONAL_RELEASE'
     steps:
       - uses: actions/checkout@v4
         with:
