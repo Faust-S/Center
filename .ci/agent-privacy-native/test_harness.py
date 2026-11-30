@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import os
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
@@ -126,6 +127,37 @@ class PythonGateTests(unittest.TestCase):
 
 
 class PreparationTests(unittest.TestCase):
+    def test_timeout_stage_whitelist(self):
+        with tempfile.TemporaryDirectory() as d:
+            path=Path(d)/'stage.txt'
+            self.assertEqual(run.last_stage(path),'UNKNOWN')
+            for stage in run.PREP_FAILURES:
+                path.write_text(stage,encoding='utf-8')
+                self.assertEqual(run.last_stage(path),stage)
+            for invalid in ('private path','CERTIFICATE_STORE_ADD\nsecret','x'*130):
+                path.write_text(invalid,encoding='utf-8')
+                self.assertEqual(run.last_stage(path),'UNKNOWN')
+
+    def test_timeout_reports_no_cleanup_claim(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            def timeout(argv, cwd, **kwargs):
+                (root/'windows-stage.txt').write_text('CERTIFICATE_STORE_ADD',encoding='utf-8')
+                raise subprocess.TimeoutExpired(argv,1,output=b'private output')
+            out=io.StringIO()
+            with patch.object(run,'command',side_effect=timeout),contextlib.redirect_stdout(out):
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    run.isolate_command(root/'fixture.exe',root,(root/'a',root/'b',root/'c','A'*40),
+                                        root/'receipt.json',root,{},timeout=1)
+            self.assertEqual(out.getvalue(),'WINDOWS_PREP_TIMEOUT_STAGE=CERTIFICATE_STORE_ADD\nWINDOWS_PREP_CLEANUP=NOT_CONFIRMED\n')
+
+    def test_public_preflight_rejects_nonhosted_runner(self):
+        with patch.dict(os.environ,{'RUNNER_TEMP':'unused','RUNNER_ENVIRONMENT':'self-hosted'},clear=True), \
+                patch.object(run.os,'name','nt'),patch.object(run.tempfile,'TemporaryDirectory') as temp, \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(run.environment_preflight(),1)
+            temp.assert_not_called()
+
     def test_ready_and_cleanup_required(self):
         for cleanup, expected in (('PASS', True), ('FAIL', False)):
             out = io.StringIO()

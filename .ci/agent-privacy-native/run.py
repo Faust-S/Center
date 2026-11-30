@@ -95,7 +95,7 @@ PREP_FAILURES = ('ENVIRONMENT', 'DESKTOP_SESSION', 'FIREWALL_PROFILES', 'CERTIFI
                    for family in ('IPV4', 'IPV6')),
                  'CERTIFICATE_LOAD', 'CERTIFICATE_STORE_OPEN', 'CERTIFICATE_STORE_ABSENT',
                  'CERTIFICATE_STORE_ADD', 'CERTIFICATE_STORE_READBACK',
-                 'RUNNER', 'RECEIPT')
+                 'CERTIFICATE_USER_READBACK', 'RUNNER', 'RECEIPT', 'CLEANUP')
 
 
 def preparation_summary(raw):
@@ -113,18 +113,36 @@ def preparation_summary(raw):
     return results[0] == 'READY' and cleanup[0] == 'PASS'
 
 
+def last_stage(path):
+    try:
+        with path.open(encoding='utf-8') as source:
+            stage = source.read(129)
+        return stage if stage in PREP_FAILURES else 'UNKNOWN'
+    except (OSError, ValueError, UnicodeError):
+        return 'UNKNOWN'
+
+
 def isolate_command(exe, source, certs, receipt, root, env, *, timeout=300):
     pem, key, der, thumb = certs
     isolate = Path(__file__).resolve().with_name('isolate.ps1')
-    return command(['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', str(isolate),
-                    '-Exe', str(exe), '-Python', sys.executable, '-Source', str(source), '-Pem', str(pem), '-Key', str(key),
-                    '-Der', str(der), '-Thumb', thumb, '-Receipt', str(receipt)], root, env=env, timeout=timeout)
+    journal = root/'windows-stage.txt'
+    require(not journal.exists())
+    try:
+        return command(['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', str(isolate),
+                        '-Exe', str(exe), '-Python', sys.executable, '-Source', str(source), '-Pem', str(pem), '-Key', str(key),
+                        '-Der', str(der), '-Thumb', thumb, '-Receipt', str(receipt), '-StageFile', str(journal)],
+                       root, env=env, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        print('WINDOWS_PREP_TIMEOUT_STAGE=' + last_stage(journal), flush=True)
+        print('WINDOWS_PREP_CLEANUP=NOT_CONFIRMED', flush=True)
+        raise
 
 
 def environment_preflight():
     # Exercise the same Windows setup and cleanup before fetching any private
     # source or compiling Rust. Placeholder exe is never executed.
-    if os.name != 'nt' or not os.environ.get('RUNNER_TEMP') or os.environ.get('IWXA_TEMP_READ_TOKEN'):
+    if (os.name != 'nt' or not os.environ.get('RUNNER_TEMP') or os.environ.get('IWXA_TEMP_READ_TOKEN')
+            or os.environ.get('RUNNER_ENVIRONMENT') != 'github-hosted'):
         status('WINDOWS_ENVIRONMENT_PREFLIGHT', False)
         return 1
     try:
@@ -185,7 +203,8 @@ def python_summary(raw, returncode):
 
 def main():
     token = os.environ.pop('IWXA_TEMP_READ_TOKEN', '')
-    if os.name != 'nt' or not token or not os.environ.get('RUNNER_TEMP'):
+    if (os.name != 'nt' or not token or not os.environ.get('RUNNER_TEMP')
+            or os.environ.get('RUNNER_ENVIRONMENT') != 'github-hosted'):
         status('PREFLIGHT', False)
         return 1
     stage = 'PRIVATE_CHECKOUT'
