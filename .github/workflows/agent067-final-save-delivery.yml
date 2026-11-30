@@ -1,4 +1,4 @@
-name: Agent 0.6.7 W08.66 qualified installer delivery
+name: Agent 0.6.7 W08.67 qualified installer for existing owner decryptor
 on:
   push:
     branches: ['ci/once/agent067-protected-history/**']
