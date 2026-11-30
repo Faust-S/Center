@@ -1,0 +1,11 @@
+{
+  "candidate": "4e8575523a63db490cffb0c5d89a044018c49b4f",
+  "tree": "a507d91ceb51f0f2d5fb7b12e882d35ef52b4d60",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M34_17_CATALOG_COMPARISON_AND_RSS_REPORT",
+  "reason": "QUALIFY_TWO_NEW_USER_ROUTES_TOGETHER_AFTER_ADDRESSED_SOURCE_REGRESSION",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "f28ffd9174e69330c3bfd85af13c448f2e0f54aa"
+}
