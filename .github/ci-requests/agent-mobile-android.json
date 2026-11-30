@@ -1,0 +1,11 @@
+{
+  "candidate": "66c34e6a6bfce93fb18338508c6613895f948bfe",
+  "tree": "6f6c9ef7c69a4548559bf3aae34f8af9dcbb9b98",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M34_5_LOAD_ROLLBACK_NATIVE_LIBRARY",
+  "reason": "VERIFY_ROLLBACK_FAULT_MATRIX_AND_BUILD_ONLY_PINNED_ORIGINAL_LLAMA_ANDROID_AAR",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "83fb0f90f75c834263bd275d9a15c1fecc3a44e5"
+}
