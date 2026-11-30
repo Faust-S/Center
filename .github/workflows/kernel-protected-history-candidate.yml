@@ -1,4 +1,4 @@
-name: Agent 0.6.7 signed original lifecycle method route and Exchange
+name: Agent 0.6.7 signed lifecycle exact wire comparison retry
 on:
   push:
     branches: ['ci/once/kernel-protected-history-candidate/**']
@@ -22,14 +22,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Faust-S/knowledge
-          ref: 0673c4174cc90a2f6ebd58beddbf0060049ef2a0
+          ref: 06f7e521047e5fade4721c20ca64b73a8d2ab57f
           path: exact-core
           persist-credentials: false
       - name: Exact public source and original signed Workflow regressions
         working-directory: exact-core/packages/t3-core
         run: |
-          test "$(git rev-parse HEAD)" = "0673c4174cc90a2f6ebd58beddbf0060049ef2a0"
-          test "$(git rev-parse 'HEAD^{tree}')" = "f40d40ba8ec08c463187a7a424f346f6a7953f56"
+          test "$(git rev-parse HEAD)" = "06f7e521047e5fade4721c20ca64b73a8d2ab57f"
+          test "$(git rev-parse 'HEAD^{tree}')" = "a0bb984eb6bc55cceb5b2a1953649579c18ddb56"
           node --test tests/t3-current-protected-activation.test.mjs tests/t3-current-activation-binding-plan.test.mjs tests/t3-protected-history-agent-passport.test.mjs tests/t3-workspace-method-authoring.test.mjs tests/t3-original-personal-workspace-access.test.mjs tests/t3-personal-workflow-route-port.test.mjs tests/t3-d1-original-control-http.test.mjs tests/t3-d1-origin-isolated-kernel.test.mjs tests/t3-control-loopback-owner.test.mjs tests/c3-workspace-method-stage-input.test.mjs tests/c3-workspace-method-stage-results.test.mjs tests/t3-d1-real-ed25519-personal.test.mjs tests/c3-workspace-method-revision-apply.test.mjs tests/c3-workspace-method-source-lifecycle.test.mjs > "$RUNNER_TEMP/personal-writer-public.log" 2>&1 || { tail -n 140 "$RUNNER_TEMP/personal-writer-public.log"; exit 1; }
           grep -E '^# (tests|pass|fail|skipped) ' "$RUNNER_TEMP/personal-writer-public.log"
           npm ci --ignore-scripts --no-audit --no-fund
@@ -54,7 +54,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Faust-S/knowledge
-          ref: 0673c4174cc90a2f6ebd58beddbf0060049ef2a0
+          ref: 06f7e521047e5fade4721c20ca64b73a8d2ab57f
           path: exact-core
           persist-credentials: false
       - uses: actions/checkout@v4

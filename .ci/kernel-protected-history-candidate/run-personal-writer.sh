@@ -8,8 +8,8 @@ LOG="$RUNNER_TEMP/personal-protected-private.log"
 REPORT="$RUNNER_TEMP/personal-protected-report.json"
 test "$(git -C "$ROOT" rev-parse HEAD)" = "0ef367272ce58d9f72d1126ed291590a0a3e45e2"
 test "$(git -C "$ROOT" rev-parse 'HEAD^{tree}')" = "2163af2af15b8c1a0bb49e1516bd0c5f39c6fa10"
-test "$(git -C "$GITHUB_WORKSPACE/exact-core" rev-parse HEAD)" = "0673c4174cc90a2f6ebd58beddbf0060049ef2a0"
-test "$(git -C "$GITHUB_WORKSPACE/exact-core" rev-parse 'HEAD^{tree}')" = "f40d40ba8ec08c463187a7a424f346f6a7953f56"
+test "$(git -C "$GITHUB_WORKSPACE/exact-core" rev-parse HEAD)" = "06f7e521047e5fade4721c20ca64b73a8d2ab57f"
+test "$(git -C "$GITHUB_WORKSPACE/exact-core" rev-parse 'HEAD^{tree}')" = "a0bb984eb6bc55cceb5b2a1953649579c18ddb56"
 echo EXACT_SOURCE_PINS=PASS
 mkdir "$TARGET"
 node "$BASE/canonical-source/scripts/materialize-k035-atomic-graph-successor.mjs" "$BASE/canonical-source-inputs/k035-rc20/SOURCE_AUTHORITY.json" "$ROOT" "$TARGET/k035" >> "$LOG" 2>&1 || { echo K035_MATERIALIZE_FAIL; exit 1; }
@@ -73,7 +73,7 @@ print('SIGNED_LIFECYCLE_CHECKS='+str(len(r.get('checks',[]))))
 if int(sys.argv[2]) or r.get('status')!='PASS_PERSONAL_SIGNED_PROTECTED_LIFECYCLE_QUALIFICATION_ONLY':
     e=r.get('error',{})
     code=e.get('code')
-    if code in ('ERR_ASSERTION','QUALIFICATION_ROUTE_INTERRUPTED','T3_PROTECTED_OWNER_PRECONDITION_DENIED','PERMISSION_DENIED','CONFLICT','REVISION_CONFLICT','PROJECT_PROCESS_SOURCE_HEAD_MISMATCH','T3_PROTECTED_SOURCE_READER_SCOPE_CHANGED','T3_METHOD_AUTHORING_SCOPE_CHANGED'):
+    if code in ('ERR_ASSERTION','RESERVED_CANONICAL_TAG','INVALID_CANONICAL_TAG_SHAPE','NON_CANONICAL_VALUE','T3_KERNEL_REVISION_RECEIPT_MISMATCH','T3_ACCESS_NOT_PERMITTED','QUALIFICATION_ROUTE_INTERRUPTED','T3_PROTECTED_OWNER_PRECONDITION_DENIED','PERMISSION_DENIED','CONFLICT','REVISION_CONFLICT','PROJECT_PROCESS_SOURCE_HEAD_MISMATCH','T3_PROTECTED_SOURCE_READER_SCOPE_CHANGED','T3_METHOD_AUTHORING_SCOPE_CHANGED'):
         print('SIGNED_LIFECYCLE_REASON='+code)
     # Public fixture check labels only, no raw private logs.
     checks=r.get('checks',[])
