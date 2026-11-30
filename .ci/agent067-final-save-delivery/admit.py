@@ -2,7 +2,7 @@ import json,os,re,subprocess
 from pathlib import Path
 WORKFLOW="agent067-final-save-delivery"
 REQUEST='.github/ci-requests/'+WORKFLOW+'.json'
-EXPECTED=json.loads("{\"core\":\"ae994e81b724740a384b86fbd0b523e9396b985a\",\"coreTree\":\"763e5ecc7918be7a3f20550417706740ccc0512a\",\"agent\":\"1fc5431a0bf6510ee8046784d419ef79ce3fcad0\",\"agentTree\":\"23e5f89088e0d707f229fcbc4ea0eb97de6d024b\",\"t3\":\"c80df61ca0970b638898e099d45bc74c469d984e\",\"t3Tree\":\"1e70e1301f9583dbd184d31f340843d9dc73228d\",\"t2\":\"0ef367272ce58d9f72d1126ed291590a0a3e45e2\",\"t2Tree\":\"2163af2af15b8c1a0bb49e1516bd0c5f39c6fa10\",\"activationReceiptSha256\":\"d6c2e829d42afa63b9cb346a77ce2a7bbd4d6b7b80ef5ee706b722cf4b697c4c\",\"activationGateSha256\":\"4c27b580e0d2adc24b738eb740521894803916572addb03530dd18d376e9484e\",\"scope\":\"W08_64_CORRECTED_NATIVE_READBACK\",\"product_accepted\":false}")
+EXPECTED=json.loads("{\"core\":\"ae994e81b724740a384b86fbd0b523e9396b985a\",\"coreTree\":\"763e5ecc7918be7a3f20550417706740ccc0512a\",\"agent\":\"1fc5431a0bf6510ee8046784d419ef79ce3fcad0\",\"agentTree\":\"23e5f89088e0d707f229fcbc4ea0eb97de6d024b\",\"t3\":\"c80df61ca0970b638898e099d45bc74c469d984e\",\"t3Tree\":\"1e70e1301f9583dbd184d31f340843d9dc73228d\",\"t2\":\"0ef367272ce58d9f72d1126ed291590a0a3e45e2\",\"t2Tree\":\"2163af2af15b8c1a0bb49e1516bd0c5f39c6fa10\",\"activationReceiptSha256\":\"d6c2e829d42afa63b9cb346a77ce2a7bbd4d6b7b80ef5ee706b722cf4b697c4c\",\"activationGateSha256\":\"4c27b580e0d2adc24b738eb740521894803916572addb03530dd18d376e9484e\",\"scope\":\"W08_65_QUALIFIED_INSTALLER_DELIVERY\",\"product_accepted\":false}")
 CANDIDATE_PIN=EXPECTED['agent']
 CANDIDATE_TREE=EXPECTED['agentTree']
 def require(ok):

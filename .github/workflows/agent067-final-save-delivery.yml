@@ -1,4 +1,4 @@
-name: Agent 0.6.7 W08.64 corrected native readback and owner delivery
+name: Agent 0.6.7 W08.65 qualified installer delivery
 on:
   push:
     branches: ['ci/once/agent067-protected-history/**']

@@ -304,11 +304,20 @@ def main():
     root=None;good=False
     try:
         admit()
+        from owner_delivery import preflight_delivery
+        preflight_delivery()
         root=Path(tempfile.mkdtemp(prefix='iwxa-agent065-protected-',dir=os.environ['RUNNER_TEMP']))
         good=run(Qualification(root),token)
     except Exception as error:
         if type(error).__name__ in ('AssertionError','ValueError','KeyError','OSError','JSONDecodeError','TypeError'):
             status('PROTECTED_AGENT_INTERNAL_REASON',type(error).__name__)
+        # Emit only fixed non-sensitive delivery failure labels.
+        if isinstance(error,ValueError) and str(error) in (
+            'OWNER_DELIVERY_RECIPIENT_CHANGED','OWNER_DELIVERY_RECIPIENT_INVALID',
+            'OWNER_DELIVERY_ALREADY_EXISTS','OWNER_DELIVERY_NOT_QUALIFIED',
+            'OWNER_DELIVERY_INSTALLER_CHANGED','OWNER_DELIVERY_ENVELOPE_INVALID',
+            'OWNER_DELIVERY_DIGEST_CHANGED','OWNER_DELIVERY_UNEXPECTED_FILE'):
+            status('OWNER_DELIVERY_REASON',str(error))
         status('PROTECTED_AGENT_INTERNAL','FAIL')
     finally:
         token=''

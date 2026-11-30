@@ -6,8 +6,45 @@ from release_gate import SETUP_PIN,verify_setup_build
 existing=Path(__file__).resolve().parents[1]/'agent067-unified'
 sys.path.insert(0,str(existing))
 from delivery_crypto import encrypt_file,digest_stream,HEADER,MAGIC,MAX_SIZE
-RECIPIENT='b9f6f34b406311981ccf68184c1eb7ca958d2893357879f201739195f0e22b60'
+RECIPIENT='f8b6d504a924215dfc0b7f166c9369a4621ebb8cc6ab5f574b6eb4d137c66d98'
 NAME='IWXA-Personal-Agent-0.6.7-'+P['agent'][:8]+'.iwxae'
+
+def read_delivery_recipient():
+    pem=(existing/'delivery-recipient.pem').read_bytes()
+    if hashlib.sha256(pem).hexdigest()!=RECIPIENT:
+        raise ValueError('OWNER_DELIVERY_RECIPIENT_CHANGED')
+    return pem
+
+def preflight_delivery():
+    # Fail before fetching private source or compiling the installer if the
+    # original recipient, envelope library or output directory is unusable.
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    pem=read_delivery_recipient()
+    key=serialization.load_pem_public_key(pem)
+    if not isinstance(key,rsa.RSAPublicKey) or key.key_size!=3072:
+        raise ValueError('OWNER_DELIVERY_RECIPIENT_INVALID')
+    folder=Path(os.environ['RUNNER_TEMP']).resolve()/'iwxa-agent067-owner-delivery'
+    if folder.exists() or folder.is_symlink():
+        raise ValueError('OWNER_DELIVERY_ALREADY_EXISTS')
+    # Exercise the exact original envelope on a harmless synthetic input,
+    # in a temporary directory, never on private source or user data.
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix='iwxa-envelope-preflight-') as tmp:
+        plain=Path(tmp)/'fixture'
+        sealed=Path(tmp)/'fixture.iwxae'
+        plain.write_bytes(b'IWXA installer delivery preflight')
+        digest,cipher_digest=encrypt_file(plain,sealed,pem)
+        with sealed.open('rb') as f:
+            magic,pin,tree,size,sha,nonce,wrapped=HEADER.unpack(f.read(HEADER.size))
+            if not (magic==MAGIC and pin==P['agent'].encode() and tree==P['agentTree'].encode()
+                and size==plain.stat().st_size and sha.hex()==digest
+                and sealed.stat().st_size==HEADER.size+size+16):
+                raise ValueError('OWNER_DELIVERY_ENVELOPE_INVALID')
+            f.seek(0)
+            if digest_stream(f)!=cipher_digest:
+                raise ValueError('OWNER_DELIVERY_DIGEST_CHANGED')
+    print('OWNER_DELIVERY_PREFLIGHT=PASS',flush=True)
 
 def seal_installed_setup(q,out,receipt,witness,result,assembly):
     setup=out/'IWXA-Private-SetupCore-Candidate.exe'
@@ -28,9 +65,7 @@ def seal_installed_setup(q,out,receipt,witness,result,assembly):
         and assembly.get('original_protected_activation_receipt_sha256')==P['activationReceiptSha256']
         and assembly.get('original_protected_activation_gate_sha256')==P['activationGateSha256']):
         raise ValueError('OWNER_DELIVERY_NOT_QUALIFIED')
-    pem=(existing/'delivery-recipient.pem').read_text(encoding='ascii').encode('ascii')
-    if hashlib.sha256(pem).hexdigest()!=RECIPIENT:
-        raise ValueError('OWNER_DELIVERY_RECIPIENT_CHANGED')
+    pem=read_delivery_recipient()
     folder=Path(os.environ['RUNNER_TEMP']).resolve()/'iwxa-agent067-owner-delivery'
     folder.mkdir()
     envelope=folder/NAME
