@@ -1,4 +1,4 @@
-name: IWXA M33.7 resolved-source prose experiment and addressed WorkPort
+name: IWXA M33.7 balanced Qwen 1.5B comparison - no Android
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -34,8 +34,9 @@ jobs:
           python3 -m py_compile .ci/agent-mobile-android/model-contract/diagnose.py
           python3 .ci/agent-mobile-android/model-contract/test_metrics.py
           python3 .ci/agent-mobile-android/model-contract/test_resolved_cases.py
+          python3 .ci/agent-mobile-android/model-contract/test_balanced_input.py
           python3 .ci/agent-mobile-android/test_qwen_reply_input.py
-      - name: Evaluate exact resolved-source MA-07 and experimental MA-06 text (no Android)
+      - name: Compare balanced Qwen 1.5B on the same 60 fixed cases
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
         run: python3 .ci/agent-mobile-android/model-contract/diagnose.py

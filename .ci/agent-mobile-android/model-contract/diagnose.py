@@ -14,6 +14,8 @@ import tempfile
 
 import metrics as m
 import resolved_cases as resolved
+import balanced_input as balanced
+import time
 import runpy
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import qwen_reply_input as qwen
@@ -185,7 +187,11 @@ def main():
         mobile = source/'mobile'
         native = json.loads((mobile/'native/llama-source.json').read_text(encoding='utf-8'))
         require(native['repository']=='https://github.com/ggml-org/llama.cpp.git' and native['revision']==LLAMA_PIN, 'LLAMA_PIN')
-        qwen.profile(json.loads((mobile/'native/recommended-models.json').read_text(encoding='utf-8')))
+        catalog=json.loads((mobile/'native/recommended-models.json').read_text(encoding='utf-8'))
+        qwen.profile(catalog)
+        balanced.profile(catalog)
+        status('MODEL_PROFILE','BALANCED_QWEN_1_5B')
+        status('REFERENCE_LIGHT_RUN',46403683632)
         sys.path.insert(0, str(mobile/'native/android/python'))
         import iwxa_document_source as doc
         require(Path(doc.__file__).resolve()==(mobile/'native/android/python/iwxa_document_source.py').resolve(), 'PARSER_PIN')
@@ -193,8 +199,7 @@ def main():
         status('EXACT_PRODUCT_PARSER', 'PASS')
         status('INPUT_KIND', 'CONTROLLED_SYNTHETIC_TEXT')
         status('PRODUCT_ACCEPTANCE', 'NOT_RUN')
-        host_ok=targeted_workport(source,root,env)
-        status('MA07_HOST_INTEGRATION','PASS' if host_ok else 'FAIL')
+        status('MA07_HOST_INTEGRATION','NOT_RUN_REFERENCE_46403683632_PASS')
         llama = root/'llama'
         checkout(llama, 'https://github.com/ggml-org/llama.cpp.git', LLAMA_PIN, None, env)
         build = root/'build'
@@ -203,8 +208,8 @@ def main():
         binary=build/'bin/iwxa-contract-probe'
         require(binary.is_file(), 'PROBE_BINARY')
         model=root/'model.gguf'
-        command('PUBLIC_MODEL_DOWNLOAD', qwen.download_args(model), root, env, 620)
-        require(qwen.verify_file(model, qwen.PUBLIC['bytes'], qwen.PUBLIC['sha256']), 'PUBLIC_MODEL_DIGEST')
+        command('PUBLIC_MODEL_DOWNLOAD', balanced.download_args(model), root, env, 620)
+        require(qwen.verify_file(model, balanced.PUBLIC['bytes'], balanced.PUBLIC['sha256']), 'PUBLIC_MODEL_DIGEST')
         status('PUBLIC_MODEL_DIGEST','PASS')
         counters=Counter()
         failures=0
@@ -218,6 +223,7 @@ def main():
                 sysfile.write_bytes(system.encode('utf-8')); promptfile.write_bytes(prompt.encode('utf-8'))
                 grammar='-'
                 try:
+                    started=time.monotonic()
                     receipt=command('INFERENCE', [str(binary),str(model),str(sysfile),str(promptfile),str(outfile),str(seed),grammar], folder, env, 180, announce=False)
                     end=re.findall(rb'(?m)^IWXA_PROBE=(EOG|LIMIT):([0-9]{1,3})\r?$', receipt)
                     require(len(end)==1 and 1<=int(end[0][1])<=512, 'INFERENCE_RECEIPT')
@@ -225,6 +231,8 @@ def main():
                     require(finish!='LIMIT' or sampled==512, 'INFERENCE_RECEIPT')
                     require(outfile.is_file() and outfile.stat().st_size<=80000, 'INFERENCE_OUTPUT_BOUND')
                     raw=outfile.read_bytes().decode('utf-8','strict')
+                    elapsed_ms=round((time.monotonic()-started)*1000)
+                    status('CASE_HOST_ELAPSED_MS',f'{label}:{elapsed_ms}')
                 except (StageFailure, UnicodeError, OSError):
                     failures+=1; counters[case,mode,'INFRA_OR_ENCODING']+=1
                     status('CASE',label+':INFRA_OR_ENCODING'); continue
@@ -256,7 +264,7 @@ def main():
         status('MA06_EXPERIMENT_SCREEN_COMPLETE','PASS' if reply_pass==12 else 'FAIL')
         status('INFRA_OR_ENCODING_FAILURES',failures)
         status('DIAGNOSTIC_COMPLETE','PASS' if failures==0 else 'FAIL')
-        return int(failures!=0 or not host_ok)
+        return int(failures!=0)
 
 
 if __name__=='__main__':
