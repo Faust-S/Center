@@ -1,0 +1,11 @@
+{
+  "candidate": "778f3ad9d465d2d5bc3b2097532ff7ebf63f9fc0",
+  "tree": "7757699a512c24dfc35629451c5594734275a763",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M34_4_MODEL_RANGE_COMPARISON",
+  "reason": "COMPARE_FIVE_PINNED_3B_TO_14B_MODELS_USING_FIXED_9_CASE_CONTRACT_AND_TIMING",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "e2d2ff7ec1a8e07189c62930dc4b1bf70ee66067"
+}
