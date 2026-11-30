@@ -1,4 +1,4 @@
-name: Agent 0.6.7 W08.43 exact installed witness in constrained WebView2
+name: Agent 0.6.7 W08.44 original UIA structured method preview
 on:
   push:
     branches: ['ci/once/agent067-editor-input-probe/**']
@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Faust-S/iwxa-personal-agent
-          ref: c4fad7bd0ea99c5df89a12c9fa085e87f5355ceb
+          ref: 5493587baffe29c2fb2bd2e8b43b28ded0d99911
           path: exact-agent
           persist-credentials: false
           show-progress: false
@@ -42,7 +42,7 @@ jobs:
       - name: Verify exact private witness source without printing it
         shell: pwsh
         run: |
-          if ((git -C exact-agent rev-parse HEAD) -cne 'c4fad7bd0ea99c5df89a12c9fa085e87f5355ceb' -or (git -C exact-agent rev-parse 'HEAD^{tree}') -cne '6d719833fe95009122b18a8d25b3a4315d69cceb') {throw 'AGENT_PIN_MISMATCH'}
+          if ((git -C exact-agent rev-parse HEAD) -cne '5493587baffe29c2fb2bd2e8b43b28ded0d99911' -or (git -C exact-agent rev-parse 'HEAD^{tree}') -cne 'd2bca092a42440cf1c5854898ddc567f89a00fde') {throw 'AGENT_PIN_MISMATCH'}
           Write-Host 'EXACT_AGENT_WITNESS_SOURCE=PASS'
       - name: Compile the exact original public editor in an isolated fixture
         shell: pwsh

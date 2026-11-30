@@ -9,7 +9,7 @@ import "../../src/styles.css";
 import "../../src/styles/a11y.css";
 const match=(value:string|undefined,expected:string)=>value===expected?"EXACT":!value?"EMPTY":expected.startsWith(value)?"PREFIX":"OTHER";
 function App(){
- const [draft,setDraft]=useState(()=>createWorkspaceMethodDraft({allocate:p=>p+"nativeprobe"}));
+ const [draft,setDraft]=useState(()=>createWorkspaceMethodDraft());
  const [open,setOpen]=useState(false);
  const one=draft.steps[0],two=draft.steps[1];
  const checks=[["NAME",draft.name,"IWXA QA Method"],["OBJECTIVE",draft.objective,"Compare two supplier offers"],

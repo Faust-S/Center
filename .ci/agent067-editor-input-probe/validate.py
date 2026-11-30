@@ -11,5 +11,5 @@ assert os.environ['GITHUB_REF']==event['ref']=='refs/heads/ci/once/agent067-edit
 assert git('rev-list','--parents','-n','1',head)==head+' '+parent
 request='.github/ci-requests/agent067-editor-input-probe.json'
 assert git('diff','--name-status',parent,head)=='A\t'+request
-assert json.loads(Path(request).read_text())=={'prepared':parent,**json.loads("{\"core\":\"105738cdba6c4ed6c412e989577ee01b709d50ba\",\"coreTree\":\"6548bed4f8387e4cb05fe77f77ac47bf5b4efb76\",\"agent\":\"c4fad7bd0ea99c5df89a12c9fa085e87f5355ceb\",\"agentTree\":\"6d719833fe95009122b18a8d25b3a4315d69cceb\",\"scope\":\"W08_43_EXACT_AGENT_WITNESS_CONSTRAINED_IFRAME\",\"product_accepted\":false}")}
+assert json.loads(Path(request).read_text())=={'prepared':parent,**json.loads("{\"core\":\"105738cdba6c4ed6c412e989577ee01b709d50ba\",\"coreTree\":\"6548bed4f8387e4cb05fe77f77ac47bf5b4efb76\",\"agent\":\"5493587baffe29c2fb2bd2e8b43b28ded0d99911\",\"agentTree\":\"d2bca092a42440cf1c5854898ddc567f89a00fde\",\"scope\":\"W08_44_EXACT_EXISTING_PREVIEW_UIA_READBACK\",\"product_accepted\":false}")}
 print('EXACT_EDITOR_PROBE_ADMISSION=PASS')
