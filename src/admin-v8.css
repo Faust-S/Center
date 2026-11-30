@@ -573,3 +573,11 @@ body{padding:11px;background:#172238}
 .v8-result-claim p{margin:3px 0}
 .v8-result-claim:last-child{border-bottom:0}
 .v8-result-source{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;font-size:11px}
+
+/* Separate evidence for review, receipt export and Apply. No invented
+   execution completion or remote delivery state. Reflows at laptop DPI. */
+.v8-result-progress{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:6px;margin:8px 0}
+.v8-result-progress>div{min-width:0;border:1px solid #dbe6f3;border-radius:8px;padding:7px 9px;background:#f9fbfe}
+.v8-result-progress dt{font-size:11px;color:#526d8b;overflow-wrap:anywhere}
+.v8-result-progress dd{margin:4px 0 0;display:flex;align-items:flex-start;gap:5px;font-size:12px;font-weight:600;color:#284466;overflow-wrap:anywhere}
+.v8-result-progress dd>i{margin-top:3px}

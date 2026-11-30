@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import ManagementReceiptWorkspace from './ManagementReceiptWorkspace';
-import {managementResultInboxLabel,presentManagementResultDocument,readManagementResultPage} from './management-result-document.mjs';
+import {managementResultDecisionProgress,managementResultInboxLabel,presentManagementResultDocument,readManagementResultPage} from './management-result-document.mjs';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
 type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean;onConnectApplication:()=>void;onConnectProvision:()=>void;initialResultHash?:string};
 const labels:Record<string,string>={PENDING:'Ожидает решения',ACCEPTED:'Принят',REJECTED:'Отклонён',HOLD:'Требует уточнения'};
@@ -34,6 +34,7 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
  const [notice,setNotice]=useState(''),[reason,setReason]=useState(''),[rejecting,setRejecting]=useState(false);
  const [attempted,setAttempted]=useState(false);
  const [application,setApplication]=useState<any>(null),[applyAttempted,setApplyAttempted]=useState(false);
+ const [exportedDecision,setExportedDecision]=useState<any>(null);
  const active=useRef(true),started=useRef(false);
  const h=view.holder;
  useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
@@ -73,13 +74,14 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
       result.organizationRecipient!==true)throw Error('CEN_MANAGEMENT_RESULT_REVIEW_REQUIRED');
    setResultPages(previous=>readManagementResultPage(previous,result));
    setSelected(result);setApplication(null);setApplyAttempted(false);
+   setExportedDecision((previous:any)=>previous&&['organizationId','workspaceId','actorId','contextId','contextEpoch','packageSha256','acceptanceId','resultRevisionId','decisionState'].every(k=>previous[k]===result[k])?previous:null);
  };
  const open=()=>void run(async()=>{
    setNotice('');setRejecting(false);setReason('');
    const result=await command('d3ManagementResultReceive',{});
    if(!active.current||result.status==='CANCELLED')return;
    if(result.status==='SOURCE_HOLD'){
-     setSelected(null);setResultPages(null);setAttempted(false);await loadInbox();
+     setSelected(null);setResultPages(null);setExportedDecision(null);setAttempted(false);await loadInbox();
      setNotice('Не удалось подтвердить выбранный результат. Проверьте, что он относится к вашему поручению и получены актуальные корпоративные полномочия. Сеанс сохранён.');return;
    }
    show(result);setAttempted(false);await loadInbox();
@@ -90,7 +92,7 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
    const result=await command('d3ManagementResultReadback',{packageSha256,offset});
    if(!active.current)return;
    if(result.status==='SOURCE_HOLD'){
-     setSelected(null);setResultPages(null);setAttempted(false);await loadInbox();
+     setSelected(null);setResultPages(null);setExportedDecision(null);setAttempted(false);await loadInbox();
      setNotice('Исходные сведения результата не подтверждены. Обновите полномочия или выберите другой результат.');return;
    }
    if(result.packageSha256!==packageSha256||result.offset!==offset)throw Error('CEN_MANAGEMENT_RESULT_REVIEW_REQUIRED');
@@ -134,6 +136,7 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
       result.acceptanceId!==reviewed.acceptanceId||result.resultRevisionId!==reviewed.resultRevisionId||
       result.decisionState!==reviewed.decisionState||result.executorId!==reviewed.executorId||
       result.managerPersonId!==h.personId)throw Error('CEN_MANAGEMENT_DECISION_EXPORT_REQUIRED');
+   setExportedDecision(result);
    setNotice('Подписанное решение сохранено. Передайте файл исполнителю. Получение решения ещё не подтверждено.');
  });
  const applicationSelection=()=>selected?.decisionState==='ACCEPTED'&&selected.acceptanceId?
@@ -178,8 +181,10 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
    const result=await command('d3ManagementResultRecover',selection);
    if(active.current&&result.status!=='CANCELLED'){setApplyAttempted(true);showApplication(result);}
  });
- const back=()=>{setSelected(null);setResultPages(null);setAttempted(false);setApplication(null);setApplyAttempted(false);setNotice('');setReason('');setRejecting(false);if(!inbox)refresh();};
+ const back=()=>{setSelected(null);setResultPages(null);setExportedDecision(null);setAttempted(false);setApplication(null);setApplyAttempted(false);setNotice('');setReason('');setRejecting(false);if(!inbox)refresh();};
  const readable=presentManagementResultDocument(resultPages);
+ const decisionProgress=managementResultDecisionProgress({review:selected,exported:exportedDecision,
+   application,canExport:view.decisionExportAvailable===true,canApply:h.groupStates?.apply==='SIGNED_ACTIVE'});
  return <section className="v8-dashboard" data-testid="management-result-panel">
    <div className="v8-dashboard-heading"><div><div className="v8-eyebrow">УПРАВЛЕНЧЕСКИЕ РЕШЕНИЯ</div>
      <h1>Результаты</h1><p>{h.organizationName} · {h.personName}</p></div>
@@ -191,6 +196,10 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
        <div className="section-head"><h2>{selected.taskTitle||selected.taskId}</h2>
          <button className="quiet" type="button" disabled={busy} onClick={back}>К списку</button></div>
        <p>Исполнитель: {selected.executorId} <span className="status neutral">{labels[selected.decisionState]}</span></p>
+       {decisionProgress&&<dl className="v8-result-progress" aria-label="Подтверждённые состояния результата">
+         {decisionProgress.map(step=><div key={step.key}><dt>{step.label}</dt>
+           <dd><i aria-hidden="true" className={'v8-evidence-dot v8-evidence-'+step.tone}/>{step.state}</dd></div>)}
+       </dl>}
        <div className="nested-form"><h3>Результат работы</h3>
          {readable?<AcceptedResultDocument document={readable}/>:<>
            <p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{selected.text||'Нет текста в записи результата.'}</p>
@@ -227,8 +236,8 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
          <h3>Сообщить исполнителю</h3>
          <p>Передайте подписанное решение именно по этой редакции результата. Это не изменяет рабочие документы и не применяет результат.</p>
          {selected.decisionState==='REJECTED'&&<p className="muted">Файл подтверждает отклонение. Причина остаётся в исходном журнале и в этот пакет не включена.</p>}
-         <button type="button" className="secondary" disabled={busy||!selected.acceptanceId}
-           onClick={exportDecision}>Сохранить решение .iwxa</button>
+         <button type="button" className="primary" disabled={busy||!selected.acceptanceId}
+           onClick={exportDecision}>{decisionProgress?.[1]?.tone==='known'?'Сохранить решение повторно':'Сохранить решение .iwxa'}</button>
        </div>}
        {selected.decisionState==='ACCEPTED'&&<div className="nested-form" data-testid="management-result-application">
          <h3>Применение результата</h3>
@@ -261,7 +270,7 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
          <p>Состояние сверки: {selected.classification}</p>
          {selected.acceptanceId&&<p style={{overflowWrap:'anywhere'}}>Решение: {selected.acceptanceId}</p>}
        </details>
-       <p className="muted">Решение зафиксировано в журнале этого корпоративного подключения. Получение решения другими участниками и изменение рабочих данных не подтверждаются автоматически.</p>
+       <p className="muted">{selected.decisionState==='PENDING'?'Решение руководителя ещё не принято.':'Решение зафиксировано в журнале этого корпоративного подключения.'} Получение решения другими участниками и изменение рабочих данных не подтверждаются автоматически.</p>
      </section>:<section className="card padded">
        <div className="section-head"><h2>Полученные результаты</h2>
          <button className="secondary" type="button" disabled={busy} onClick={()=>refresh()}>Обновить</button></div>

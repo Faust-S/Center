@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {managementResultInboxLabel,readManagementResultPage,presentManagementResultDocument} from '../src/management-result-document.mjs';
+import {managementResultDecisionProgress,managementResultInboxLabel,readManagementResultPage,presentManagementResultDocument} from '../src/management-result-document.mjs';
 const H='a'.repeat(64);
 function doc(){
  return {schema:'IWXA_T3_COMPANY_ACCEPTED_RESULT/1',
@@ -73,4 +73,25 @@ test('result list identifies the original Task by its readable title without hid
  for(const bad of [{...row,decisionState:'HOLD'},{...row,taskId:'bad'},{...row,decisionState:'UNKNOWN'}]){
    assert.equal(managementResultInboxLabel(bad),'Исходная запись требует уточнения');
  }
+});
+
+test('decision, export and application remain separate observable states',()=>{
+ const pending=page('test',0,4,{acceptanceId:null});
+ const states=(review,extra={})=>managementResultDecisionProgress({review,...extra}).map(s=>s.state);
+ assert.deepEqual(states(pending),['Ожидает решения','После решения','После приёмки']);
+ const review={...pending,decisionState:'ACCEPTED',acceptanceId:H};
+ const receipt={...review,schema:'IWXA_T3_MANAGEMENT_DECISION_EXPORT/1',
+   status:'SIGNED_DECISION_EXPORTED_NOT_DELIVERED',decisionDelivered:false,acknowledgmentPackageSha256:H};
+ const application={...review,schema:'IWXA_T3_MANAGEMENT_APPLICATION_READBACK/1',status:'KERNEL_CONFIRMED',
+   targetKernelReadback:true,externalContextCoreApplied:true,applicationAuthorized:false,effectKey:H};
+ assert.deepEqual(states(review,{canExport:true,canApply:true}),['Принят','Передача не подтверждена','Запись не подтверждена']);
+ assert.deepEqual(states(review,{exported:receipt,canApply:true}),['Принят','Файл сохранён в этом сеансе','Запись не подтверждена']);
+ assert.deepEqual(states(review,{exported:receipt,application}),['Принят','Файл сохранён в этом сеансе','Запись подтверждена']);
+ assert.deepEqual(states({...review,decisionState:'REJECTED'},{canExport:true,application}),['Отклонён','Передача не подтверждена','Не требуется']);
+ for(const patch of [{contextEpoch:3},{acceptanceId:'b'.repeat(64)},{resultRevisionId:'b'.repeat(64)},
+   {decisionDelivered:true},{originalReadback:false},{signatureVerified:false}]){
+   assert.equal(states(review,{exported:{...receipt,...patch},canExport:true})[1],'Передача не подтверждена');
+ }
+ assert.equal(states(review,{application:{...application,externalContextCoreApplied:false},canApply:true})[2],'Запись не подтверждена');
+ assert.equal(managementResultDecisionProgress({review:{...review,acceptanceId:null}}),null);
 });

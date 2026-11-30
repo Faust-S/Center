@@ -73,3 +73,40 @@ export function managementResultInboxLabel(row){
    row.taskTitle.trim().replace(/\s+/g,' ').slice(0,160).replace(/[\uD800-\uDBFF]$/,''):'';
  return title||row.taskId;
 }
+
+/** Three independent observed states, not a percentage of completed work.
+ * The export observation belongs only to this session and exact decision.
+ * Missing evidence never implies that a transfer or Apply did not occur.
+ * @param {{review?:any,exported?:any,application?:any,canExport?:boolean,canApply?:boolean}} [input]
+ */
+export function managementResultDecisionProgress({review,exported,application,canExport=false,canApply=false}={}){
+ if(review?.schema!=='IWXA_T3_MANAGEMENT_RESULT_REVIEW/1'||review.originalReadback!==true||
+    review.signatureVerified!==true||review.organizationRecipient!==true||
+    review.companyWideDecisionVerified!==false||review.externalContextCoreApplied!==false||
+    !['packageSha256','taskRevisionId','resultRevisionId'].every(k=>hash(review[k]))||
+    !['PENDING','ACCEPTED','REJECTED'].includes(review.decisionState))return null;
+ const terminal=review.decisionState!=='PENDING';
+ if(terminal!==hash(review.acceptanceId)||(!terminal&&review.acceptanceId!==null))return null;
+ const identity=['organizationId','workspaceId','actorId','contextId','contextEpoch',
+    'packageSha256','acceptanceId','resultRevisionId'];
+ const same=x=>!!x&&identity.every(k=>x[k]===review[k]);
+ const saved=terminal&&same(exported)&&exported.schema==='IWXA_T3_MANAGEMENT_DECISION_EXPORT/1'&&
+   exported.status==='SIGNED_DECISION_EXPORTED_NOT_DELIVERED'&&exported.originalReadback===true&&
+   exported.signatureVerified===true&&exported.decisionState===review.decisionState&&
+   exported.decisionDelivered===false&&exported.externalContextCoreApplied===false&&
+   exported.companyWideDecisionVerified===false&&hash(exported.acknowledgmentPackageSha256);
+ const applied=review.decisionState==='ACCEPTED'&&same(application)&&
+   application.schema==='IWXA_T3_MANAGEMENT_APPLICATION_READBACK/1'&&application.status==='KERNEL_CONFIRMED'&&
+   application.targetKernelReadback===true&&application.externalContextCoreApplied===true&&
+   application.applicationAuthorized===false&&hash(application.effectKey);
+ return [
+   {key:'decision',label:'Решение',state:review.decisionState==='ACCEPTED'?'Принят':
+     review.decisionState==='REJECTED'?'Отклонён':'Ожидает решения',
+     tone:terminal?'known':'attention'},
+   {key:'transfer',label:'Передача исполнителю',state:!terminal?'После решения':saved?'Файл сохранён в этом сеансе':
+     canExport?'Передача не подтверждена':'Экспорт недоступен',tone:saved?'known':'unknown'},
+   {key:'application',label:'Применение',state:review.decisionState==='REJECTED'?'Не требуется':
+     applied?'Запись подтверждена':!terminal?'После приёмки':!canApply?'Нет права применения':
+     'Запись не подтверждена',tone:applied?'known':'unknown'}
+ ];
+}
