@@ -148,6 +148,20 @@ export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspac
          ['Исполнители',data.counts.executors,'По прочитанным записям']].map(([label,n,sub])=>
            <div className="v8-summary-stat" key={String(label)}><span>{label}</span><strong>{n}</strong><small>{sub}</small></div>)}
      </div>
+     {data.managementAnalyses&&<section className="card padded" data-testid="management-own-analysis">
+       <div className="section-head"><h2>Собственная работа руководителей</h2>
+         <small className="muted">Документов: {data.managementAnalyses.total}</small></div>
+       {data.managementAnalyses.rows.length===0&&<p className="muted">В прочитанной рабочей области пока нет самостоятельных управленческих документов.</p>}
+       {data.managementAnalyses.rows.map((row:any)=><details className="inspector-card" key={row.objectId}>
+         <summary style={{overflowWrap:'anywhere'}}>{row.title}{row.titleTruncated?'…':''}</summary>
+         <small style={{overflowWrap:'anywhere',display:'block'}}>Автор: {row.personId} · источников: {row.sourceCount}</small>
+         <small style={{overflowWrap:'anywhere',display:'block'}}>Object: {row.objectId}</small>
+         <small style={{overflowWrap:'anywhere',display:'block'}}>Result: {row.resultId}</small>
+       </details>)}
+       {data.managementAnalyses.total>data.managementAnalyses.rows.length&&<p className="muted">Показано {data.managementAnalyses.rows.length} из {data.managementAnalyses.total} документов.</p>}
+       <button className="secondary" type="button" disabled={busy||!view.workspaceAvailable} onClick={onOpenWorkspace}>Полные документы в Workspace</button>
+       <p className="muted">Это документы собственной работы, а не поручения сотрудникам или принятые за них решения.</p>
+     </section>}
      <section className="card padded">
        <div className="section-head"><h2>Работы</h2>
          <small className="muted">Прочитано: {new Date(data.observedAt).toLocaleString('ru-RU')}</small></div>
