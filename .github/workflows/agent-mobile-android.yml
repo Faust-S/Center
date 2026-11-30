@@ -1,4 +1,4 @@
-name: IWXA mobile M33.5 source-bound photo report heading and full Android regression
+name: IWXA mobile M33.5 repeat exact product with bounded public native dependency retry
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']

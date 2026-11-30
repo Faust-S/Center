@@ -22,3 +22,19 @@ def retry_delay(output):
             return None
         delay = max(delay, int(value))
     return delay if delay <= 300 else None
+
+
+NATIVE_ADAPTER_READY = re.compile(rb"(?m)^LLAMA_ADAPTER_APPLIED=[a-f0-9]{64}\r?$")
+NATIVE_NON_TRANSIENT = re.compile(rb"CMake Error|ninja: build stopped|fatal error:|undefined reference|LLAMA_SOURCE_PIN_MISMATCH|LLAMA_AAR_BUILT=|LLAMA_PREPARE_FAILED:\s*(?:git|worktree)\b|(?:^|\n)e: [^\r\n]+\.kt:\d+", re.IGNORECASE)
+
+
+def native_input_retry_delay(output):
+    """Only retry a confirmed Gradle limit after one successful adapter application.
+
+    prepare-llama removes its temporary worktree on failure. Do not repeat a
+    failed source fetch, adapter application, native compiler/linker failure,
+    or a run which already produced an AAR receipt.
+    """
+    if len(NATIVE_ADAPTER_READY.findall(output)) != 1 or NATIVE_NON_TRANSIENT.search(output):
+        return None
+    return retry_delay(output)

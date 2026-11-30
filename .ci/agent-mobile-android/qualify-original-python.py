@@ -14,7 +14,7 @@ import tempfile
 import time
 import xml.etree.ElementTree as ET
 import zipfile
-from gradle_retry import retry_delay
+from gradle_retry import retry_delay, native_input_retry_delay
 import qwen_reply_input as qwen
 
 def status(name,value):
@@ -56,7 +56,7 @@ def main():
                 ("PYTHON_EXCEPTION",r"PyException|Traceback"),
             ):
                 if re.search(pattern,text,re.IGNORECASE):status(label+"_CLASS",key)
-            if label.startswith("PYTHON_GRADLE_CONFIGURATION"):
+            if label.startswith("PYTHON_GRADLE_CONFIGURATION") or label == "LLAMA_NATIVE_INPUTS":
                 # Report fixed public classifications only, never URLs, raw
                 # exception messages, private coordinates or checkout paths.
                 for item,pattern in (
@@ -103,7 +103,8 @@ def main():
                     status(label,"PASS")
                     return p.stdout
                 diagnose(label,p.stdout)
-                delay=retry_delay(p.stdout) if rate_limit_retry and attempt==0 else None
+                policy=native_input_retry_delay if label=="LLAMA_NATIVE_INPUTS" else retry_delay
+                delay=policy(p.stdout) if rate_limit_retry and attempt==0 else None
                 if delay is None:
                     status(label,"FAIL");raise StageFailure(label)
                 status(label+"_RETRY_REASON","HTTP_429")
@@ -327,7 +328,7 @@ def main():
             stage("TASK_RECEIPT_PREFLIGHT",[py,str(witness),"--adb",str(sdkroot/"platform-tools/adb"),
                    "--receipt",str(build_receipt),"--source-receipt",str(source_receipt),"--receipt-only"],timeout=60)
             stage("PYTHON_GRADLE_CONFIGURATION",["bash","./gradlew","help","--no-daemon","--console=plain"],mobile/"android",600,rate_limit_retry=True)
-            stage("LLAMA_NATIVE_INPUTS",["node","scripts/prepare-llama.mjs","--fetch"],mobile,2400)
+            stage("LLAMA_NATIVE_INPUTS",["node","scripts/prepare-llama.mjs","--fetch"],mobile,2400,rate_limit_retry=True)
             stage("SPEECH_NATIVE_INPUTS",["node","scripts/prepare-speech.mjs","--fetch"],mobile,600)
             stage("PUBLIC_QA_MODEL_INPUT",["node","scripts/prepare-qa-model.mjs","--fetch"],mobile,300)
             stage("PUBLIC_QA_VISION_INPUT",["node","scripts/prepare-qa-vision.mjs","--fetch"],mobile,1300)
