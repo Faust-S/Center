@@ -1,0 +1,11 @@
+{
+  "candidate": "d51d577a60699cf38009304264777910a1570b1d",
+  "tree": "0a626a7a723219edd15fd1e3b14ce6868a21c9bb",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M34_6_REAL_REASONING_BOUNDARY",
+  "reason": "VERIFY_EXACT_REASONING_PROJECTION_AND_ACTUAL_PINNED_QWEN3_4B_TOKENS_WITHOUT_ANDROID_REBUILD",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "bfb7d77049ab2ffd6e0ee71dfb403038e6a62224"
+}
