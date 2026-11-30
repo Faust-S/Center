@@ -1,4 +1,4 @@
-name: Agent 0.6.7 W08.63 installed protected save and owner delivery
+name: Agent 0.6.7 W08.64 corrected native readback and owner delivery
 on:
   push:
     branches: ['ci/once/agent067-protected-history/**']
@@ -39,8 +39,8 @@ jobs:
       - name: Deliver ciphertext only after successful installed qualification and cleanup
         uses: actions/upload-artifact@v4
         with:
-          name: IWXA-Agent-0.6.7-ee80d94a-owner-encrypted
-          path: ${{ runner.temp }}/iwxa-agent067-final-save-delivery/
+          name: IWXA-Agent-0.6.7-1fc5431a-owner-encrypted
+          path: ${{ runner.temp }}/iwxa-agent067-owner-delivery/
           retention-days: 7
           if-no-files-found: error
           compression-level: 0
