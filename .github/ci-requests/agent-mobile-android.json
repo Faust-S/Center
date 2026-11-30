@@ -1,0 +1,11 @@
+{
+  "candidate": "d686cfff8f31141351c6af80b90acf01e3a3b87d",
+  "tree": "1362c7034fbd33356e499ffbf4d34b853f6e9d6c",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M34_8_CHAT_REASONING_AND_ORIGINAL_AAR",
+  "reason": "QUALIFY_ACCUMULATED_REASONING_NATIVE_LIBRARY_AND_CHAT_FINAL_PROJECTION_WITHOUT_FULL_APK",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "d49f8cb0a7fdcca2626d4f277d6af2c3d41ed22e"
+}
