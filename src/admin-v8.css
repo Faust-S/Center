@@ -557,3 +557,19 @@ body{padding:11px;background:#172238}
 .v8-evidence-next strong{font-size:12px;color:#284466}
 .v8-evidence-next p{font-size:11px;color:#526d8b;margin:4px 0}
 .v8-evidence-next button{flex:0 1 auto;white-space:normal;max-width:100%}
+
+/* The original signed Result remains readable, without putting the
+   implementation JSON ahead of the employee's actual work. */
+.v8-result-document{min-width:0;overflow-wrap:anywhere}
+.v8-result-document h4{margin:5px 0 7px;color:#284466;font-size:13px}
+.v8-result-document p,.v8-result-document li{white-space:pre-wrap;overflow-wrap:anywhere}
+.v8-result-summary{background:#f9fbfe;border:1px solid #dbe6f3;border-radius:9px;padding:9px 12px;margin:8px 0}
+.v8-result-summary p{margin:5px 0}
+.v8-result-sections{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:10px;margin:8px 0}
+.v8-result-sections section{min-width:0;padding:9px 10px;border:1px solid #dbe6f3;border-radius:9px}
+.v8-result-sections ul{padding-left:19px;margin:5px 0 9px}
+.v8-result-sections li+li{margin-top:5px}
+.v8-result-claim{border-bottom:1px solid #e4ebf4;padding:5px 0 8px}
+.v8-result-claim p{margin:3px 0}
+.v8-result-claim:last-child{border-bottom:0}
+.v8-result-source{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;font-size:11px}

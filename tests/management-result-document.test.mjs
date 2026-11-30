@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readManagementResultPage,presentManagementResultDocument} from '../src/management-result-document.mjs';
+const H='a'.repeat(64);
+function doc(){
+ return {schema:'IWXA_T3_COMPANY_ACCEPTED_RESULT/1',
+   origin:{agent_task_id:'TASK-1',agent_result_id:'RES-1',agent_result_sha256:H,
+     accepted_artifact_sha256:H,review_id:'REV-1',accepted_artifact_id:'ACC-1'},
+   accepted_result:{schema_version:'0.5',task_id:'TASK-1',result_id:'RES-1',summary:'Осталось 22 детали.',
+     claims:[{text:'12 заготовок',basis:'evidence'},{text:'Поставка завтра',basis:'assumption',assumption:'Срок неизвестен'}],
+     uncertainties:['Подтвердить срок'],draft_artifacts:['Записка снабжению'],action_candidates:[{title:'Проверить'}],
+     performed_external_actions:false},
+   human_review:{schema_version:'0.5',decision:'approve_draft',review_id:'REV-1',result_ref:{ref_id:'RES-1'},result_digest:H},
+   accepted_artifact:{schema_version:'0.5',acceptance_kind:'HUMAN_ACCEPTED_DRAFT',accepted_artifact_id:'ACC-1',
+     result_ref:{ref_id:'RES-1'},review_ref:{ref_id:'REV-1'},artifact_digest:H}};
+}
+function page(text,offset=0,end=text.length,patch={}){
+ return {schema:'IWXA_T3_MANAGEMENT_RESULT_REVIEW/1',originalReadback:true,signatureVerified:true,organizationRecipient:true,
+   companyWideDecisionVerified:false,externalContextCoreApplied:false,organizationId:'org:one',workspaceId:'ws:one',
+   actorId:'person:manager',contextId:'context:one',contextEpoch:2,taskId:'task:1',executorId:'person:employee',
+   taskRevisionId:H,resultRevisionId:H,packageSha256:H,previewDigest:H,
+   offset,totalTextLength:text.length,text:text.slice(offset,end),nextOffset:end<text.length?end:null,
+   allTextRead:end===text.length,decisionState:'PENDING',...patch};
+}
+test('render the complete original accepted content without treating employee approval as a manager decision',()=>{
+ const text=JSON.stringify(doc()),view=page(text);
+ const p=readManagementResultPage(null,view),display=presentManagementResultDocument(p);
+ assert.equal(display.summary,'Осталось 22 детали.');
+ assert.deepEqual(display.claims.map(x=>x.basis),['evidence','assumption']);
+ assert.deepEqual(display.uncertainties,['Подтвердить срок']);
+ assert.deepEqual(display.drafts,['Записка снабжению']);
+ assert.equal(display.actionCount,1);assert.equal(display.originalText,text);
+ assert.equal(view.decisionState,'PENDING');
+});
+test('long source is assembled only from contiguous exact pages',()=>{
+ const d=doc();d.accepted_result.summary='Запись '.repeat(2800);
+ const text=JSON.stringify(d);
+ let p=readManagementResultPage(null,page(text,0,8000));
+ assert.equal(p.complete,false);assert.equal(presentManagementResultDocument(p),null);
+ assert.equal(readManagementResultPage(p,page(text,16000,text.length)),null);
+ p=readManagementResultPage(p,page(text,8000,16000));
+ assert.equal(presentManagementResultDocument(p),null);
+ p=readManagementResultPage(p,page(text,16000,text.length));
+ assert.equal(p.complete,true);assert.equal(presentManagementResultDocument(p).originalText,text);
+ assert.deepEqual(readManagementResultPage(p,page(text,0,8000)),p);
+});
+test('never combine different package, revision, preview, scope, missing proof or altered page',()=>{
+ const text=JSON.stringify(doc()),p=readManagementResultPage(null,page(text,0,100));
+ for(const patch of [{packageSha256:'b'.repeat(64)},{resultRevisionId:'b'.repeat(64)},
+   {previewDigest:'b'.repeat(64)},{contextEpoch:3},{actorId:'person:other'},
+   {signatureVerified:false},{originalReadback:false},{nextOffset:999},{offset:101}]){
+   assert.equal(readManagementResultPage(p,page(text,100,text.length,patch)),null);
+ }
+ assert.equal(readManagementResultPage(p,page(text,0,100,{text:'x'.repeat(100)})),null);
+});
+test('legacy plain text and inconsistent full document retain raw view only',()=>{
+ for(const text of ['Обычная записка',JSON.stringify({selected:{summary:'Старый результат'}})]){
+  assert.equal(presentManagementResultDocument(readManagementResultPage(null,page(text))),null);
+ }
+ for(const change of [d=>d.human_review.decision='reject',d=>d.origin.agent_result_id='RES-other',
+   d=>d.accepted_artifact.review_ref.ref_id='REV-other',d=>d.accepted_result.performed_external_actions=true]){
+  const d=doc();change(d);
+  const text=JSON.stringify(d);
+  assert.equal(presentManagementResultDocument(readManagementResultPage(null,page(text))),null);
+ }
+});

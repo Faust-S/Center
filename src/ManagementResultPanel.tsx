@@ -1,10 +1,36 @@
 import React,{useEffect,useRef,useState} from 'react';
 import ManagementReceiptWorkspace from './ManagementReceiptWorkspace';
+import {presentManagementResultDocument,readManagementResultPage} from './management-result-document.mjs';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
 type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean;onConnectApplication:()=>void;onConnectProvision:()=>void;initialResultHash?:string};
 const labels:Record<string,string>={PENDING:'Ожидает решения',ACCEPTED:'Принят',REJECTED:'Отклонён',HOLD:'Требует уточнения'};
+function AcceptedResultDocument({document}:{document:NonNullable<ReturnType<typeof presentManagementResultDocument>>}){
+ return <div className="v8-result-document" data-testid="management-readable-result">
+   <p className="muted">Первичная проверка сотрудником: проект принят. Решение руководителя оформляется отдельно.</p>
+   <div className="v8-result-summary"><h4>Краткий результат</h4>
+     <p>{document.summary||'В исходном результате нет отдельного резюме.'}</p></div>
+   <div className="v8-result-sections">
+     <section><h4>Выводы и основания</h4>
+       {document.claims.length===0?<p className="muted">Нет отдельных выводов.</p>:document.claims.map((claim,i)=>
+         <div key={i} className="v8-result-claim"><p>{claim.text}</p>
+           <small>{claim.basis==='assumption'?'Предположение автора':'Указано автором на основании сведений'}</small>
+           {claim.assumption&&<p className="muted">{claim.assumption}</p>}</div>)}</section>
+     <section><h4>Что требуется уточнить</h4>
+       {document.uncertainties.length===0?<p className="muted">Неопределённости не указаны.</p>:
+         <ul>{document.uncertainties.map((value,i)=><li key={i}>{value}</li>)}</ul>}
+       <h4>Подготовленные материалы</h4>
+       {document.drafts.length===0?<p className="muted">Отдельных материалов нет.</p>:
+         <ul>{document.drafts.map((value,i)=><li key={i}>{value}</li>)}</ul>}
+       {document.actionCount>0&&<p className="muted">Предлагаемых действий: {document.actionCount}. Они не выполнены автоматически; подробности в исходном документе.</p>}
+     </section>
+   </div>
+   <details><summary>Полный исходный подписанный документ</summary>
+     <pre className="v8-result-source">{document.originalText}</pre></details>
+ </div>;
+}
 export default function ManagementResultPanel({view,invoke,run,busy,onConnectApplication,onConnectProvision,initialResultHash=''}:Props){
  const [inbox,setInbox]=useState<any>(null),[selected,setSelected]=useState<any>(null);
+ const [resultPages,setResultPages]=useState<ReturnType<typeof readManagementResultPage>>(null);
  const [notice,setNotice]=useState(''),[reason,setReason]=useState(''),[rejecting,setRejecting]=useState(false);
  const [attempted,setAttempted]=useState(false);
  const [application,setApplication]=useState<any>(null),[applyAttempted,setApplyAttempted]=useState(false);
@@ -45,6 +71,7 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
  const show=(result:any)=>{
    if(result.schema!=='IWXA_T3_MANAGEMENT_RESULT_REVIEW/1'||result.signatureVerified!==true||
       result.organizationRecipient!==true)throw Error('CEN_MANAGEMENT_RESULT_REVIEW_REQUIRED');
+   setResultPages(previous=>readManagementResultPage(previous,result));
    setSelected(result);setApplication(null);setApplyAttempted(false);
  };
  const open=()=>void run(async()=>{
@@ -52,7 +79,7 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
    const result=await command('d3ManagementResultReceive',{});
    if(!active.current||result.status==='CANCELLED')return;
    if(result.status==='SOURCE_HOLD'){
-     setSelected(null);setAttempted(false);await loadInbox();
+     setSelected(null);setResultPages(null);setAttempted(false);await loadInbox();
      setNotice('Не удалось подтвердить выбранный результат. Проверьте, что он относится к вашему поручению и получены актуальные корпоративные полномочия. Сеанс сохранён.');return;
    }
    show(result);setAttempted(false);await loadInbox();
@@ -63,7 +90,7 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
    const result=await command('d3ManagementResultReadback',{packageSha256,offset});
    if(!active.current)return;
    if(result.status==='SOURCE_HOLD'){
-     setSelected(null);setAttempted(false);await loadInbox();
+     setSelected(null);setResultPages(null);setAttempted(false);await loadInbox();
      setNotice('Исходные сведения результата не подтверждены. Обновите полномочия или выберите другой результат.');return;
    }
    if(result.packageSha256!==packageSha256||result.offset!==offset)throw Error('CEN_MANAGEMENT_RESULT_REVIEW_REQUIRED');
@@ -151,7 +178,8 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
    const result=await command('d3ManagementResultRecover',selection);
    if(active.current&&result.status!=='CANCELLED'){setApplyAttempted(true);showApplication(result);}
  });
- const back=()=>{setSelected(null);setAttempted(false);setApplication(null);setApplyAttempted(false);setNotice('');setReason('');setRejecting(false);if(!inbox)refresh();};
+ const back=()=>{setSelected(null);setResultPages(null);setAttempted(false);setApplication(null);setApplyAttempted(false);setNotice('');setReason('');setRejecting(false);if(!inbox)refresh();};
+ const readable=presentManagementResultDocument(resultPages);
  return <section className="v8-dashboard" data-testid="management-result-panel">
    <div className="v8-dashboard-heading"><div><div className="v8-eyebrow">УПРАВЛЕНЧЕСКИЕ РЕШЕНИЯ</div>
      <h1>Результаты</h1><p>{h.organizationName} · {h.personName}</p></div>
@@ -164,7 +192,10 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
          <button className="quiet" type="button" disabled={busy} onClick={back}>К списку</button></div>
        <p>Исполнитель: {selected.executorId} <span className="status neutral">{labels[selected.decisionState]}</span></p>
        <div className="nested-form"><h3>Результат работы</h3>
-         <p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{selected.text||'Нет текста в записи результата.'}</p>
+         {readable?<AcceptedResultDocument document={readable}/>:<>
+           <p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{selected.text||'Нет текста в записи результата.'}</p>
+           {selected.totalTextLength>8000&&selected.nextOffset!==null&&<p className="muted">Дочитайте исходные страницы. Полный документ Core будет представлен по разделам после чтения всех его частей.</p>}
+         </>}
          {selected.totalTextLength>8000&&<div className="actions">
            <button className="secondary" disabled={busy||selected.offset===0}
              onClick={()=>read(selected.packageSha256,0)}>К началу</button>
