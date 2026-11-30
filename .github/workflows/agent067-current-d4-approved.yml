@@ -1,0 +1,60 @@
+name: Agent 0.6.7 W08.61 owner-approved exact post-acceptance D4
+on:
+  push:
+    branches: ['ci/once/agent067-protected-history/**']
+    paths: ['.github/ci-requests/agent067-current-d4-approved.json']
+permissions:
+  contents: read
+jobs:
+  exact-materialization:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - run: python .ci/agent067-current-d4-approved/admit.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/knowledge
+          ref: 105738cdba6c4ed6c412e989577ee01b709d50ba
+          path: exact-core
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/knowledge
+          ref: b4c7cf6a21dba2e917e8a7855618ed77f7a55dfa
+          path: review-tools
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/T2
+          ref: 0ef367272ce58d9f72d1126ed291590a0a3e45e2
+          path: exact-t2
+          persist-credentials: false
+          show-progress: false
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: 5493587baffe29c2fb2bd2e8b43b28ded0d99911
+          path: exact-agent
+          persist-credentials: false
+          show-progress: false
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+      - name: Execute approved current D4 with the original build pipeline
+        run: bash .ci/agent067-current-d4-approved/run.sh
+      - name: Remove all temporary private material
+        if: always()
+        run: |
+          rm -rf exact-t2 exact-agent exact-core review-tools "$RUNNER_TEMP/agent067-current-source-review" "$RUNNER_TEMP/agent067-current-d4-approved"
+          for path in exact-t2 exact-agent exact-core review-tools "$RUNNER_TEMP/agent067-current-source-review" "$RUNNER_TEMP/agent067-current-d4-approved"; do test ! -e "$path"; done
+          echo PRIVATE_CLEANUP=PASS
