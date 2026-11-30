@@ -1,0 +1,11 @@
+{
+  "candidate": "254a897bc559a55e67961e67845ec655b869ef3e",
+  "tree": "457ec31e4955d6958226e11f573ac59f5f689080",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M33_5_SOURCE_BOUND_REPORT_HEADING",
+  "reason": "QUALIFY_SOURCE_BOUND_REPORT_HEADING_AND_INDEPENDENT_MODEL_NARRATIVE",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "3665000d6b0ee6f54c35f6c86a991331760f0019"
+}
