@@ -1,0 +1,11 @@
+{
+  "candidate": "abbf9d17c6602d83c49ecc7e03f6f28a3fd141e5",
+  "tree": "9733879dad68ef525a68aaf5dfb2d4a180ecf53c",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M34_19_ARM64_EVIDENCE_AND_MODEL_CATALOG",
+  "reason": "QUALIFY_EXACT_NATIVE_EVIDENCE_PROJECTION_AFTER_COMPLETED_ARM64_STUDY_AND_ANDROID_COMPARISON",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "1734432d2ea4f69a20682c69a5e9444146597e20"
+}
