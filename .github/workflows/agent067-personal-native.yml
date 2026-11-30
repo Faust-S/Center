@@ -1,4 +1,4 @@
-name: Agent 0.6.7 exact protected One Dist and Setup packaging
+name: Agent 0.6.7 exact installed protected origin qualification
 on:
   push:
     branches:

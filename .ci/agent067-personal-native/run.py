@@ -143,7 +143,8 @@ for(const [file,key] of required){
                 ['python','-m','pytest','-q','tests/test_original_personal_workflow_composer.py',
                  'tests/test_original_personal_workflow_task_owner.py',
                  'tests/test_session_runtime_state_transaction.py',
-                 'tests/test_workspace_composer_integration.py'],
+                 'tests/test_workspace_composer_integration.py',
+                 'tests/test_agent06_t3_installed_kernel_origin.py'],
                 cwd=agent,timeout=300,report=False)
             for count,outcome in re.findall(r'([0-9]+) (passed|failed|skipped|errors?)',python_data):
                 status('EDITOR_PYTHON_'+outcome.upper(),count)
