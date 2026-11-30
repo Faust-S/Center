@@ -6,6 +6,7 @@
 #include "sampling.h"
 #include "ggml-backend.h"
 #include <algorithm>
+#include <chrono>
 #include <fstream>
 #include <iostream>
 #include <memory>
@@ -37,6 +38,11 @@ static void prefill(llama_context *ctx, common_batch &batch,
 static void probe(char **argv) {
     // Match ai_chat.cpp's context, incremental system/user formatting and
     // sampler. Fixed seed and optional grammar are experimental variables.
+    using clock = std::chrono::steady_clock;
+    const auto start = clock::now();
+    auto ms = [](clock::duration value) {
+        return std::chrono::duration_cast<std::chrono::milliseconds>(value).count();
+    };
     auto mp = llama_model_default_params();
     mp.n_gpu_layers = 0;
     std::unique_ptr<llama_model, decltype(&llama_model_free)> model(
@@ -48,6 +54,7 @@ static void probe(char **argv) {
     std::unique_ptr<llama_context, decltype(&llama_free)> ctx(
         llama_init_from_model(model.get(), cp), llama_free);
     if (!ctx) throw std::runtime_error("context");
+    const auto loaded = clock::now();
     auto templates = common_chat_templates_init(model.get(), "");
     if (!common_chat_templates_was_explicit(templates.get())) throw std::runtime_error("template");
     common_chat_msg system, user;
@@ -82,6 +89,11 @@ static void probe(char **argv) {
     std::ofstream out(argv[4], std::ios::binary | std::ios::trunc);
     if (!out) throw std::runtime_error("output");
     const auto *vocab = llama_model_get_vocab(model.get());
+    const auto prefilled = clock::now();
+    auto timing = [&]() {
+        std::cout << "IWXA_PROBE_TIMING=" << ms(loaded-start) << ":"
+                  << ms(prefilled-loaded) << ":" << ms(clock::now()-prefilled) << std::endl;
+    };
     for (int n = 1; n <= 512; ++n) {
         auto id = common_sampler_sample(sampler.get(), ctx.get(), -1);
         common_sampler_accept(sampler.get(), id, true);
@@ -91,6 +103,7 @@ static void probe(char **argv) {
         if (llama_vocab_is_eog(vocab, id)) {
             out.close();
             if (!out) throw std::runtime_error("write");
+            timing();
             std::cout << "IWXA_PROBE=EOG:" << n << std::endl;
             return;
         }
@@ -100,6 +113,7 @@ static void probe(char **argv) {
     }
     out.close();
     if (!out) throw std::runtime_error("write");
+    timing();
     std::cout << "IWXA_PROBE=LIMIT:512" << std::endl;
 }
 
