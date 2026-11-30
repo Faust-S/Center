@@ -48,7 +48,23 @@ def checkout_inputs(q,token):
             or modules[0]['platformRelease']['version']!='0.4.0'
             or modules[0]['platformRelease']['sourceCommit']!=PLATFORM):return None
     status('WORKSPACE_HOST_PIN','PASS')
-    return core/'packages/t3-core',t2,native
+    core=core/'packages/t3-core'
+    # Check the real original archive admission before any rebuild. Missing
+    # input files deliberately stop the original builder after its own lane
+    # check. This probe never changes environment identity or creates output.
+    absent=q.root/'archive-admission-absent'
+    output=q.root/'archive-admission-output'
+    if absent.exists() or output.exists():return None
+    code,data=q.run('ORIGINAL_ARCHIVE_ADMISSION',[sys.executable,
+        core/'scripts/prepare-protected-k036-candidate.py','--rebuild',absent,absent,output],
+        cwd=q.root,report=False,timeout=60)
+    good=(code==1 and data.strip()=='PROTECTED_K036_ARCHIVE_BASE_FILE' and not output.exists())
+    status('ORIGINAL_ARCHIVE_ADMISSION','PASS' if good else 'FAIL')
+    if not good:
+        if data.strip()=='PROTECTED_K036_ARCHIVE_DISPOSABLE_RUNNER':
+            status('ORIGINAL_ARCHIVE_ADMISSION_REASON','PROTECTED_K036_ARCHIVE_DISPOSABLE_RUNNER')
+        return None
+    return core,t2,native
 
 def prepare_inputs(q,core,t2,native):
     source=t2/'t2'/'current'/'final-successor'
