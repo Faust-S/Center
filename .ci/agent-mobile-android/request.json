@@ -1,9 +1,9 @@
 {
-  "candidate": "254a897bc559a55e67961e67845ec655b869ef3e",
-  "tree": "457ec31e4955d6958226e11f573ac59f5f689080",
+  "candidate": "1f2dd1a72c8e397178b85bdc121dcd9d8fa42b1b",
+  "tree": "6b9b8f90f6d099721e5ff32180d7e1a8f5b86202",
   "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
   "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
-  "scope": "M33_5_REPEAT_NATIVE_DEPENDENCY",
-  "reason": "REQUALIFY_UNCHANGED_M33_5_AFTER_NATIVE_DEPENDENCY_FAILURE",
+  "scope": "M33_6_TYPED_PHOTO_REPORT",
+  "reason": "QUALIFY_TYPED_PHOTO_REPORT_DRAFT_AND_EXACT_FAILURE_REASON",
   "physical": "NOT_RUN"
 }
