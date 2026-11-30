@@ -1,0 +1,161 @@
+"""Reuse original Setup Core and original T3 builder; no private artifacts leave runner."""
+import hashlib,json,os,re,sys,tempfile
+from pathlib import Path
+from admit import admit,PIN,TREE,KNOWLEDGE,PLATFORM
+sys.path.insert(1,str(Path(__file__).resolve().parents[1]/'agent065-modeling'))
+from qualify import Qualification,cleanup_private,status,git_blob
+from release_gate import SETUP_PIN,checkout_setup_owner,verify_receipt_preflight,verify_setup_build,read_json
+
+LOCK='desktop/modeling-native/package-lock.json'
+LOCK_BLOB='9da7e581c3bd6041b45499a11deb1571e73d77d0'
+FEATURE='privacy-qualification'
+EXES=('IWXA Personal Agent.exe','desktop/bin/IWXA Personal.exe')
+BUILD_LABEL='AGENT067_PRIVACY_CANDIDATE_BUILT_UNQUALIFIED'
+
+def require(ok):
+    if not ok:raise ValueError('qualification_failed')
+
+def check(label,ok):
+    status(label,'PASS' if ok else 'FAIL')
+    require(ok)
+
+def sha256_file(path):
+    digest=hashlib.sha256()
+    with Path(path).open('rb') as f:
+        for data in iter(lambda:f.read(1024*1024),b''):digest.update(data)
+    return digest.hexdigest()
+
+def checkout_knowledge(q):
+    owner=q.root/'knowledge';owner.mkdir()
+    for label,args in (
+        ('WORKSPACE_HOST_INIT',['git','init','-q']),
+        ('WORKSPACE_HOST_FETCH',['git','fetch','--no-tags','--depth','1','https://github.com/Faust-S/knowledge.git',KNOWLEDGE]),
+        ('WORKSPACE_HOST_CHECKOUT',['git','checkout','--detach','-q',KNOWLEDGE])):
+        code,_=q.run(label,args,cwd=owner,timeout=480,report=False)
+        check(label,code==0)
+    code,head=q.run('WORKSPACE_HOST_HEAD',['git','rev-parse','HEAD'],cwd=owner,report=False)
+    lock=json.loads((q.src/'config/public-module-sources.json').read_text(encoding='utf-8'))
+    modules=[row for row in lock['modules'] if row['id']=='t3']
+    check('WORKSPACE_HOST_PIN',code==0 and head.strip()==KNOWLEDGE and len(modules)==1
+          and modules[0]['revision']==KNOWLEDGE and modules[0]['platformRelease']['version']=='0.4.0'
+          and modules[0]['platformRelease']['sourceCommit']==PLATFORM)
+    return owner/'packages/t3-core'
+
+def verify_native_manifest(manifest,digest):
+    if (type(manifest) is not dict or manifest.get('source_commit')!=PIN or manifest.get('source_tree')!=TREE
+            or manifest.get('desktop_native_included') is not True
+            or manifest.get('browser_mcp_included') is not True
+            or manifest.get('t3_original_one_dist_included') is not True
+            or manifest.get('t3_original_signer_included') is not False
+            or manifest.get('personal_credentials_embedded') is not False):
+        return False
+    rows=manifest.get('files')
+    if type(rows) is not list:return False
+    for name in EXES:
+        entries=[row for row in rows if type(row) is dict and row.get('path')==name]
+        if len(entries)!=1 or entries[0].get('sha256')!=digest:return False
+    return True
+
+def source_checks(q):
+    code,data=q.run('SETUP_PRIVACY_SOURCE',['node','--test','--test-reporter=tap',
+        'tests/native-setup-privacy-qualification.test.mjs','tests/native-setup-optional-args.test.mjs',
+        'tests/native-setup-personal-release-scope.test.mjs'],cwd=q.src/'desktop',timeout=180,report=False)
+    counts={}
+    for line in data.splitlines():
+        match=re.fullmatch(r'# (tests|pass|fail|cancelled|skipped|todo) ([0-9]+)',line.strip())
+        if match:
+            require(match[1] not in counts)
+            counts[match[1]]=int(match[2])
+    check('SETUP_PRIVACY_SOURCE',code==0 and counts=={'tests':8,'pass':8,'fail':0,'cancelled':0,'skipped':0,'todo':0})
+    status('SETUP_PRIVACY_TESTS',8)
+    for path in ('tools/build_setup_core_windows_candidate.ps1','qualification/phase1/build_native_windows_setup_candidate.ps1'):
+        # PowerShell parses source but never executes the script in this gate.
+        env=dict(q.env);env['IWXA_PS_PARSE_PATH']=str(q.src/path)
+        code,_=q.run('PS_PARSE_'+('OUTER' if path.startswith('tools/') else 'INNER'),
+            ['powershell.exe','-NoLogo','-NoProfile','-NonInteractive','-Command',
+             "$t=$null;$e=$null;$null=[System.Management.Automation.Language.Parser]::ParseFile($env:IWXA_PS_PARSE_PATH,[ref]$t,[ref]$e);if($e.Count -ne 0){exit 1}"],
+            env=env,timeout=60,report=False)
+        check('SETUP_PS_PARSE_'+('OUTER' if path.startswith('tools/') else 'INNER'),code==0)
+
+def build_install(q,python):
+    check('NATIVE_LOCK',git_blob((q.src/LOCK).read_bytes())==LOCK_BLOB)
+    owner=checkout_setup_owner(q)
+    require(owner is not None)
+    core=checkout_knowledge(q)
+    out=q.root/'setup-output'
+    env=dict(q.env)
+    env['PATH']=str(Path(python).parent)+os.pathsep+env.get('PATH','')
+    env['IWXA_AGENT065_MODELING_PYTHON']=str(python)
+    env['IWXA_AGENT06_QUALIFICATION_SCOPE']='PERSONAL_RELEASE'
+    env['QUALIFICATION_GROUP']='privacy-installed'
+    env.pop('CARGO_TARGET_DIR',None)
+    env.pop('IWXA_AGENT066_DIAGNOSTIC_CONTINUE',None)
+    cmd=['powershell.exe','-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass',
+         '-File',q.src/'tools/build_setup_core_windows_candidate.ps1','-CenterRoot',owner,
+         '-CenterCommit',SETUP_PIN,'-ReleaseCacheRoot',q.root/'release-cache','-OutputRoot',out,
+         '-PublicT3CoreRoot',core,'-RequireOriginalT3','-QualificationBuildOnly','-QualificationPrivacyBrowser']
+    code,data=q.run('PRIVACY_SETUP_BUILD',cmd,env=env,report=False,timeout=9000)
+    good=(code==0 and data.strip()==BUILD_LABEL and verify_receipt_preflight(out)
+          and verify_setup_build(out,PIN,TREE,'0.6.7'))
+    if not good:
+        for marker in ('private_setup_privacy_build_scope_denied','native_candidate_privacy_scope_denied',
+           'private_setup_privacy_native_build_unverified','private_setup_native_product_package_build_failed',
+           'native_candidate_tauri_build_failed','native_candidate_desktop_dependencies_failed',
+           'original_t3_g4_candidate_not_installed','private_setup_core_package_build_failed'):
+            if marker in data:status('SETUP_BUILD_REASON',marker)
+    check('PRIVACY_SETUP_BUILD',good)
+    proof=read_json(out/'logs/privacy-native-build.json')
+    binary=out/'build/native-desktop/src-tauri/target/release/iwxa-personal.exe'
+    digest=sha256_file(binary)
+    check('PRIVACY_FEATURE_BYTES',proof=={'schema':'IWXA_PRIVACY_NATIVE_BUILD/1','source_commit':PIN,
+            'source_tree':TREE,'feature':FEATURE,'native_sha256':digest})
+    manifest=read_json(out/'build/package/bootstrap/package-manifest.json')
+    check('ORIGINAL_PACKAGE_READBACK',verify_native_manifest(manifest,digest))
+    env.update({'IWXA_PRIVACY_BUILD_SHA256':digest,'IWXA_PRIVACY_BUILD_PIN':PIN,'IWXA_PRIVACY_BUILD_TREE':TREE})
+    sandbox=out/'installed-fixture'
+    setup=out/'IWXA-Private-SetupCore-Candidate.exe'
+    witness=Path(__file__).with_name('installed-readback.ps1').resolve()
+    code,data=q.run('PRIVACY_CLEAN_INSTALL',['powershell.exe','-NoLogo','-NoProfile','-NonInteractive',
+        '-ExecutionPolicy','Bypass','-File',owner/'installer/windows/qualify-local-bundle.ps1',
+        '-Setup',setup,'-ProductId','iwxa.personal-agent','-SandboxRoot',sandbox,
+        '-SourceCommit',PIN,'-WitnessScript',witness,'-WitnessTimeoutSeconds','300'],env=env,timeout=1800,report=False)
+    check('PRIVACY_CLEAN_INSTALL',code==0 and all(label in data for label in (
+        'IWXA_SETUP_LOCAL_RUNTIME_WITNESS_PASS','IWXA_SETUP_LOCAL_REPAIR_AND_CONFIRM_PASS',
+        'IWXA_SETUP_LOCAL_NATIVE_INSTALL_AND_PRESERVE_PASS')))
+    result=read_json(sandbox/'installed-witness.json')
+    check('INSTALLED_FEATURE_BYTES',result=={'schema':'IWXA_PRIVACY_INSTALLED_BYTES/1',
+        'status':'PASS','source_commit':PIN,'source_tree':TREE,'native_sha256':digest,
+        'both_launchers_verified':True,'browser_mcp_included':True,'original_one_dist_included':True,
+        'native_gui':'NOT_RUN','proxy_gui':'NOT_RUN'})
+    check('CLEAN_UNINSTALL',not (sandbox/'application').exists() and
+          (sandbox/'data/uninstall-preservation.fixture').is_file())
+    check('COMMITTED_LOCK_AFTER',git_blob((q.src/LOCK).read_bytes())==LOCK_BLOB)
+    return True
+
+def main():
+    token=os.environ.pop('IWXA_TEMP_READ_TOKEN','')
+    root=None;good=False
+    try:
+        admit()
+        root=Path(tempfile.mkdtemp(prefix='iwxa-agent065-privacy-installed-',dir=os.environ['RUNNER_TEMP']))
+        q=Qualification(root)
+        require(q.checkout(token,PIN,TREE));token=''
+        source_checks(q)
+        python=q.venv('privacyqa',['requirements-ci.txt','qualification/modeling-preparation/requirements.txt'])
+        require(python is not None)
+        code,_=q.run('NATIVE_MODELING_DEPS',[python,'-m','pip','install','--disable-pip-version-check',
+                   '--no-cache-dir','ortools==9.14.6206'],timeout=600,report=False)
+        check('NATIVE_MODELING_DEPS',code==0)
+        good=build_install(q,python)
+    except Exception:
+        status('PRIVACY_INSTALLED_INTERNAL','FAIL')
+    finally:
+        token=''
+        if root is not None:
+            clean=cleanup_private(root);status('PRIVATE_CLEANUP','PASS' if clean else 'FAIL');good=good and clean
+    status('NATIVE_GUI','NOT_RUN');status('PROXY_GUI','NOT_RUN')
+    status('FULL_NETWORK_COVERAGE','NOT_RUN');status('PRODUCT_ACCEPTED','false')
+    status('PRIVATE_ARTIFACT_UPLOAD','NOT_RUN')
+    status('PRIVACY_INSTALLED_BUILD_QUALIFICATION','PASS' if good else 'FAIL')
+    return 0 if good else 1
+if __name__=='__main__':raise SystemExit(main())

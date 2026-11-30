@@ -1,0 +1,66 @@
+# Installed bytes only. Invoked by the original Setup Core local qualifier.
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory=$true)][string]$ProgramRoot,
+    [Parameter(Mandatory=$true)][string]$DataRoot,
+    [Parameter(Mandatory=$true)][string]$SandboxRoot,
+    [Parameter(Mandatory=$true)][string]$ResultPath
+)
+Set-StrictMode -Version Latest
+$ErrorActionPreference='Stop'
+$root=[IO.Path]::GetFullPath($SandboxRoot)
+if($env:GITHUB_ACTIONS -cne 'true' -or $env:GITHUB_REPOSITORY -cne 'Faust-S/Center' -or
+   $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or
+   $env:GITHUB_REF -cnotmatch '^refs/heads/ci/once/agent-privacy-installed/[0-9a-f]{40}$' -or
+   $env:IWXA_PRIVACY_BUILD_SHA256 -cnotmatch '^[0-9a-f]{64}$' -or
+   $env:IWXA_PRIVACY_BUILD_PIN -cnotmatch '^[0-9a-f]{40}$' -or
+   $env:IWXA_PRIVACY_BUILD_TREE -cnotmatch '^[0-9a-f]{40}$' -or
+   [IO.Path]::GetFullPath($ProgramRoot) -ine (Join-Path $root 'application') -or
+   [IO.Path]::GetFullPath($DataRoot) -ine (Join-Path $root 'data') -or
+   [IO.Path]::GetFullPath($ResultPath) -ine (Join-Path $root 'installed-witness.json') -or
+   (Test-Path -LiteralPath $ResultPath)){
+    throw 'PRIVACY_INSTALLED_READBACK_SCOPE'
+}
+function Hash([string]$path){
+    $stream=[IO.File]::OpenRead($path)
+    $sha=[Security.Cryptography.SHA256]::Create()
+    try{return ([BitConverter]::ToString($sha.ComputeHash($stream))).Replace('-','').ToLowerInvariant()}
+    finally{$sha.Dispose();$stream.Dispose()}
+}
+$manifest=Get-Content -LiteralPath (Join-Path $ProgramRoot 'package-manifest.json') -Raw -Encoding UTF8|ConvertFrom-Json
+if($manifest.source_commit -cne $env:IWXA_PRIVACY_BUILD_PIN -or
+   $manifest.source_tree -cne $env:IWXA_PRIVACY_BUILD_TREE -or
+   $manifest.desktop_native_included -ne $true -or $manifest.browser_mcp_included -ne $true -or
+   $manifest.t3_original_one_dist_included -ne $true -or $manifest.t3_original_signer_included -ne $false){
+    throw 'PRIVACY_INSTALLED_MANIFEST'
+}
+foreach($name in @('IWXA Personal Agent.exe','desktop/bin/IWXA Personal.exe')){
+    $rows=@($manifest.files|Where-Object {$_.path -ceq $name})
+    $path=Join-Path $ProgramRoot $name
+    if($rows.Count -ne 1 -or $rows[0].sha256 -cne $env:IWXA_PRIVACY_BUILD_SHA256 -or
+       !(Test-Path -LiteralPath $path -PathType Leaf) -or
+       ((Get-Item -LiteralPath $path).Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+       (Hash $path) -cne $env:IWXA_PRIVACY_BUILD_SHA256){
+        throw 'PRIVACY_INSTALLED_BINARY'
+    }
+}
+foreach($name in @('tools/iwxa_browser_host.py','runtime/browser_native_bridge.py','runtime/browser_proxy_gateway.py')){
+    $rows=@($manifest.files|Where-Object {$_.path -ceq $name})
+    $path=Join-Path $ProgramRoot $name
+    if($rows.Count -ne 1 -or !(Test-Path -LiteralPath $path -PathType Leaf) -or (Hash $path) -cne $rows[0].sha256){
+        throw 'PRIVACY_INSTALLED_COMPONENT'
+    }
+}
+$result=[ordered]@{
+    schema='IWXA_PRIVACY_INSTALLED_BYTES/1'
+    status='PASS'
+    source_commit=$env:IWXA_PRIVACY_BUILD_PIN
+    source_tree=$env:IWXA_PRIVACY_BUILD_TREE
+    native_sha256=$env:IWXA_PRIVACY_BUILD_SHA256
+    both_launchers_verified=$true
+    browser_mcp_included=$true
+    original_one_dist_included=$true
+    native_gui='NOT_RUN'
+    proxy_gui='NOT_RUN'
+}
+[IO.File]::WriteAllText($ResultPath,($result|ConvertTo-Json -Compress),[Text.UTF8Encoding]::new($false))
