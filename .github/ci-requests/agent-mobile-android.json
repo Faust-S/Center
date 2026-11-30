@@ -1,0 +1,11 @@
+{
+  "candidate": "ad369d614bbe687ef8ebc7bc76d086fb28d431c7",
+  "tree": "00807b4f8e0b9569185ab51e7252d54bb0fcc9b8",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M34_13_NATIVE_ECONOMY_INSTALLED",
+  "reason": "QUALIFY_NEW_MEMORY_MODE_AND_SCOPED_FIELD_MUTATIONS_IN_ONE_APK_AFTER_M3412_T3_PASS",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "3cad4cc6508b7844cd61427ac01a21d963f492f8"
+}
