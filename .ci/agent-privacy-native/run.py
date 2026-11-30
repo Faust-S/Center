@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -81,6 +82,59 @@ def make_cert(root):
     der.write_bytes(cert.public_bytes(serialization.Encoding.DER))
     private.write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
     return pem, private, der, cert.fingerprint(hashes.SHA1()).hex().upper()
+
+
+PREP_FAILURES = ('ENVIRONMENT', 'DESKTOP_SESSION', 'FIREWALL_PROFILES', 'CERTIFICATE_ABSENT',
+                 'RUNTIME_DISCOVERY', 'RUNTIME_PROCESSES', 'FIREWALL_RULES', 'CERTIFICATE_IMPORT',
+                 'RUNNER', 'RECEIPT')
+
+
+def preparation_summary(raw):
+    # Never echo PowerShell output or exceptions. Emit only exact fixed codes.
+    lines = raw.decode('utf-8', errors='replace').splitlines()
+    results = [line.removeprefix('IWXA_PREP_RESULT=') for line in lines if line.startswith('IWXA_PREP_RESULT=')]
+    cleanup = [line.removeprefix('IWXA_PREP_CLEANUP=') for line in lines if line.startswith('IWXA_PREP_CLEANUP=')]
+    if len(results) != 1 or results[0] not in (*PREP_FAILURES, 'READY') or len(cleanup) != 1 or cleanup[0] not in ('PASS', 'FAIL'):
+        print('WINDOWS_PREP_DIAGNOSTIC=FAIL', flush=True)
+        return False
+    if results[0] != 'READY':
+        status('WINDOWS_PREP_' + results[0], False)
+    status('WINDOWS_PREPARATION', results[0] == 'READY')
+    status('WINDOWS_PREP_CLEANUP', cleanup[0] == 'PASS')
+    return results[0] == 'READY' and cleanup[0] == 'PASS'
+
+
+def isolate_command(exe, source, certs, receipt, root, env, *, timeout=300):
+    pem, key, der, thumb = certs
+    isolate = Path(__file__).resolve().with_name('isolate.ps1')
+    return command(['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', str(isolate),
+                    '-Exe', str(exe), '-Python', sys.executable, '-Source', str(source), '-Pem', str(pem), '-Key', str(key),
+                    '-Der', str(der), '-Thumb', thumb, '-Receipt', str(receipt)], root, env=env, timeout=timeout)
+
+
+def environment_preflight():
+    # Exercise the same Windows setup and cleanup before fetching any private
+    # source or compiling Rust. Placeholder exe is never executed.
+    if os.name != 'nt' or not os.environ.get('RUNNER_TEMP') or os.environ.get('IWXA_TEMP_READ_TOKEN'):
+        status('WINDOWS_ENVIRONMENT_PREFLIGHT', False)
+        return 1
+    try:
+        with tempfile.TemporaryDirectory(prefix='iwxa-public-preflight-', dir=os.environ['RUNNER_TEMP']) as directory:
+            root = Path(directory)
+            exe = root/'fixture-placeholder.exe'
+            shutil.copyfile(sys.executable, exe)
+            tools = root/'tools'; tools.mkdir()
+            (tools/'qualify_browser_proxy_native.py').write_text('print(\'{"preflight":"ok"}\')\n', encoding='utf-8')
+            receipt = root/'public-receipt.json'
+            result = isolate_command(exe, root, make_cert(root), receipt, root, dict(os.environ), timeout=120)
+            ready = preparation_summary(result.stdout)
+            require(ready and result.returncode == 0 and receipt.is_file())
+            require(json.loads(receipt.read_text(encoding='utf-8-sig')) == {'preflight': 'ok'})
+        status('WINDOWS_ENVIRONMENT_PREFLIGHT', True)
+        return 0
+    except Exception:
+        status('WINDOWS_ENVIRONMENT_PREFLIGHT', False)
+        return 1
 
 
 def receipt_summary(raw):
@@ -160,16 +214,13 @@ def main():
                 stage = 'PYTHON_REGRESSION'
                 require(False)
             stage = 'WINDOWS_FIXTURE'
-            pem, key, der, thumb = make_cert(root)
             result_path = root/'fixture-result.json'
-            isolate = Path(__file__).resolve().with_name('isolate.ps1')
-            result = command(['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', str(isolate),
-                              '-Exe', str(exe), '-Python', sys.executable, '-Source', str(src), '-Pem', str(pem), '-Key', str(key),
-                              '-Der', str(der), '-Thumb', thumb, '-Receipt', str(result_path)], root, env=env, timeout=300)
+            result = isolate_command(exe, src, make_cert(root), result_path, root, env)
+            ready = preparation_summary(result.stdout)
             if not result_path.is_file():
                 require(status('WINDOWS_FIXTURE_PREPARATION', False))
             passed = receipt_summary(result_path.read_text(encoding='utf-8-sig'))
-            require(status(stage, passed and result.returncode == 0))
+            require(status(stage, ready and passed and result.returncode == 0))
         status('PRIVATE_CLEANUP', True)
         print('FIXTURE_QUALIFICATION=PASS', flush=True)
         print('FULL_NETWORK_COVERAGE=NOT_RUN\nPRODUCT_ACCEPTED=false', flush=True)
@@ -181,4 +232,4 @@ def main():
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    sys.exit(environment_preflight() if sys.argv[1:] == ['--environment-preflight'] else main())

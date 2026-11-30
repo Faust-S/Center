@@ -109,4 +109,35 @@ class PythonGateTests(unittest.TestCase):
         self.assertNotIn('private text',repr(rows))
 
 
+class PreparationTests(unittest.TestCase):
+    def test_ready_and_cleanup_required(self):
+        for cleanup, expected in (('PASS', True), ('FAIL', False)):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(run.preparation_summary(f'IWXA_PREP_RESULT=READY\nIWXA_PREP_CLEANUP={cleanup}\n'.encode()), expected)
+            self.assertIn('WINDOWS_PREPARATION=PASS', out.getvalue())
+
+    def test_all_fixed_failure_stages(self):
+        for stage in run.PREP_FAILURES:
+            out = io.StringIO()
+            with self.subTest(stage=stage), contextlib.redirect_stdout(out):
+                self.assertFalse(run.preparation_summary(f'IWXA_PREP_RESULT={stage}\nIWXA_PREP_CLEANUP=PASS\n'.encode()))
+            self.assertIn(f'WINDOWS_PREP_{stage}=FAIL', out.getvalue())
+
+    def test_unknown_or_duplicate_diagnostics_rejected(self):
+        for raw in (b'', b'IWXA_PREP_RESULT=private-path\nIWXA_PREP_CLEANUP=PASS',
+                    b'IWXA_PREP_RESULT=READY\nIWXA_PREP_RESULT=READY\nIWXA_PREP_CLEANUP=PASS',
+                    b'IWXA_PREP_RESULT=READY\nIWXA_PREP_CLEANUP=unknown'):
+            out = io.StringIO()
+            with self.subTest(raw=raw), contextlib.redirect_stdout(out):
+                self.assertFalse(run.preparation_summary(raw))
+            self.assertEqual(out.getvalue(), 'WINDOWS_PREP_DIAGNOSTIC=FAIL\n')
+
+    def test_unrelated_private_output_never_published(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertTrue(run.preparation_summary(b'private-text\nIWXA_PREP_RESULT=READY\nIWXA_PREP_CLEANUP=PASS\n'))
+        self.assertNotIn('private-text', out.getvalue())
+
+
 if __name__=='__main__':unittest.main()

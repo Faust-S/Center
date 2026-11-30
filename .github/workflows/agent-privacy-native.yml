@@ -38,6 +38,9 @@ jobs:
       - name: Verify public qualification harness
         shell: bash
         run: python .ci/agent-privacy-native/test_harness.py
+      - name: Verify disposable Windows environment without private source
+        shell: bash
+        run: python .ci/agent-privacy-native/run.py --environment-preflight
       - name: Isolated qualification, fixed result labels only
         shell: bash
         env:
