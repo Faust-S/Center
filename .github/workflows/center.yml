@@ -226,7 +226,7 @@ jobs:
       - run: npm install --no-audit --no-fund
       - name: Build native Center with original Atlas storage
         run: npx tauri build --no-bundle
-      - name: Qualify IWXA Setup Core native package and GUI (Center 0.5)
+      - name: Qualify IWXA Setup Core native package and GUI
         shell: pwsh
         timeout-minutes: 5
         run: ./installer/windows/test-native-package.ps1
@@ -249,7 +249,8 @@ jobs:
       - name: Verify IWXA Setup Core Windows distribution and record hashes
         shell: pwsh
         run: |
-          $installer = Get-Item -LiteralPath 'artifacts/IWXA-Admin-Center-0.5.0-dev.1-Setup.exe' -ErrorAction Stop
+          $product = Get-Content -LiteralPath 'installer/products/center.json' -Raw | ConvertFrom-Json
+          $installer = Get-Item -LiteralPath ('artifacts/IWXA-Admin-Center-'+$product.version+'-Setup.exe') -ErrorAction Stop
           $sha = Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256
           New-Item -ItemType Directory -Force -Path 'artifacts' | Out-Null
           "$($installer.Name) SHA256=$($sha.Hash) SIZE=$($installer.Length)" | Set-Content 'artifacts/installer-sha256.txt'

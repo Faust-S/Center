@@ -21,7 +21,11 @@ public static class SetupUiNativeMouse {
 }
 '@
 $artifact = Join-Path $env:GITHUB_WORKSPACE 'artifacts'
-$oldSetup = Join-Path $artifact 'IWXA-Admin-Center-0.5.0-dev.1-Setup.exe'
+$product=Get-Content -LiteralPath (Join-Path $env:GITHUB_WORKSPACE 'installer/products/center.json') -Raw|ConvertFrom-Json
+$baseVersion=[string]$product.version
+if($baseVersion -cnotmatch '^(\d+\.\d+\.\d+)-dev\.(\d+)$'){throw 'S3_E2E_DEVELOPMENT_VERSION_REQUIRED'}
+$nextVersion=$Matches[1]+'-dev.'+([int]$Matches[2]+1)
+$oldSetup = Join-Path $artifact ('IWXA-Admin-Center-'+$baseVersion+'-Setup.exe')
 $newSetup = Join-Path $artifact 'setup-core-center-upgrade.exe'
 $root = Join-Path $env:LOCALAPPDATA 'Programs/IWXA Admin Center'
 $dataRoot = Join-Path $env:LOCALAPPDATA 'ru.iwxa.admin-center/atlas-store-v1'
@@ -158,7 +162,7 @@ try {
     for ($i=0; $i -lt 90; $i++) {
         Start-Sleep -Milliseconds 350
         $installed = Get-ItemProperty -Path 'HKCU:\Software\IWXA\SetupCore\Products\iwxa.admin-center' -ErrorAction SilentlyContinue
-        if ($installed.Version -eq '0.5.0-dev.2' -and
+        if ($installed.Version -ceq $nextVersion -and
             (Test-Path -LiteralPath ($root + '.iwxa-previous'))) {
             $switched = $true
             break
