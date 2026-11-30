@@ -14,7 +14,7 @@ import zipfile
 from delivery_admit import EXPECTED, KEY_PATH
 from delivery_crypto import PIN, TREE, encrypt_file
 
-NAME = "IWXA-Mobile-Agent-ARM64-owner-abbf9d17.apk.iwxae"
+NAME = "IWXA-Mobile-Agent-ARM64-owner-3be9e022.apk.iwxae"
 CIPHER_DIR = "iwxa-mobile-owner-cipher"
 
 
@@ -48,6 +48,30 @@ def exact_checkout(label, url, pin, tree, dest, env, auth=None):
             checked(["git", "rev-parse", "HEAD^{tree}"], dest, env).stdout.decode().strip() == tree,
             label + "_PIN_MISMATCH")
     status(label + "_PIN", "PASS")
+
+
+def source_diagnostics(report, mobile):
+    # Print only bounded counts, fixed filenames from the release test list,
+    # source line numbers and error categories. Never print private TAP bodies.
+    script=(mobile/"scripts/qualify-release.mjs").read_text()
+    allowed=set(re.findall(r"'qualification/([a-z0-9-]+\.test\.mjs)'",script))
+    for label in ("tests","pass","fail","skipped","todo"):
+        values=re.findall(r"(?m)^# "+label+r" (\d+)\s*$",report)
+        if len(values)==1: status("OWNER_SOURCE_"+label.upper(),values[0])
+    parts=re.split(r"(?m)^not ok (\d+)(?: [^\r\n]*)?\r?\n",report)
+    for i in range(1,min(len(parts),401),2):
+        idx=parts[i]
+        body=parts[i+1].split("\n# Subtest:",1)[0].split("\nok ",1)[0]
+        refs=re.findall(r"(?:qualification/)([a-z0-9-]+\.test\.mjs):(\d{1,6})(?::\d+)?",body)
+        found=next(((name,line) for name,line in refs if name in allowed),("UNKNOWN","0"))
+        kind=next((k for k in ("ReferenceError","SyntaxError","TypeError","AssertionError","ERR_ASSERTION","ERR_MODULE_NOT_FOUND") if k in body),"OTHER")
+        status("OWNER_SOURCE_FAILURE",idx+":"+found[0]+":"+found[1]+":"+kind)
+    for flag in ("SOURCE_PASS; NATIVE_NOT_RUN","ANDROID_GRADLE_WRAPPER_PASS",
+                 "ANDROID_GRADLE_CONFIGURATION_PASS","ANDROID_GRADLE_ASSEMBLY_STARTED",
+                 "IMAGE_PACKAGING_TESTS=PASS","IMAGE_OWNER_ARM64_APK_IDENTITY=PASS"):
+        if flag in report.splitlines():status("OWNER_SOURCE_OBSERVED",flag)
+    for code in re.findall(r"(?m)^Error: (RELEASE_STAGE_FAILED|RELEASE_PROCESS_START_FAILED|[A-Z][A-Z0-9_]{1,70})(?::[^\r\n]*)?$",report):
+        status("OWNER_SOURCE_ERROR",code)
 
 
 def assembly_receipt(report):
@@ -146,6 +170,15 @@ def main():
             auth.update({"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "http.https://github.com/.extraheader",
                          "GIT_CONFIG_VALUE_0": "AUTHORIZATION: basic " + base64.b64encode(("x-access-token:" + token).encode()).decode()})
             exact_checkout("OWNER_SOURCE", "https://github.com/Faust-S/iwxa-personal-agent.git", PIN, TREE, source, env, auth)
+            # The qualified product files are unchanged. The one additional
+            # commit repairs the test-only full-suite fixture.
+            parent = "abbf9d17c6602d83c49ecc7e03f6f28a3fd141e5"
+            # Compare the exact parent tree without exporting any private file.
+            stage("OWNER_QUALIFIED_SOURCE_FETCH",["git","fetch","--no-tags","--depth","1",
+                  "https://github.com/Faust-S/iwxa-personal-agent.git",parent],source,auth,240)
+            delta=stage("OWNER_QUALIFIED_SOURCE_DIFF",["git","diff","--name-status",parent,PIN],source,env,60).strip()
+            require(delta=="M\tmobile/qualification/remote-draft-navigation.test.mjs","OWNER_PRODUCT_DIFF")
+            status("OWNER_PRODUCT_UNCHANGED","PASS")
             del auth, token
             mobile = source / "mobile"
             manifest = json.loads((mobile / "package.json").read_text())
@@ -155,6 +188,12 @@ def main():
                     all(lock.get("packages", {}).get("", {}).get(k) == manifest[k] for k in
                         ("dependencies", "devDependencies", "engines")), "OWNER_LOCK")
             stage("OWNER_NPM_CI", ["npm", "ci", "--no-audit", "--no-fund"], mobile, env, 600)
+            preflight=checked(["npm","run","check:source"],mobile,env,600)
+            preflight_report=preflight.stdout.decode("utf-8",errors="replace")
+            source_diagnostics(preflight_report,mobile)
+            status("OWNER_FULL_SOURCE_PREFLIGHT","PASS" if preflight.returncode==0 else "FAIL")
+            require(preflight.returncode==0 and "SOURCE_PASS; NATIVE_NOT_RUN" in preflight_report.splitlines(),
+                    "OWNER_FULL_SOURCE_PREFLIGHT_FAILED")
             t3pin, t3tree = EXPECTED["original_t3"], EXPECTED["original_t3_tree"]
             t3spec = json.loads((mobile / "product/t3-source.json").read_text())
             require((t3spec.get("repository"), t3spec.get("revision"), t3spec.get("tree")) ==
@@ -188,6 +227,7 @@ def main():
             report = result.stdout.decode("utf-8", errors="replace")
             status("OWNER_ASSEMBLY", "PASS" if result.returncode == 0 else "FAIL")
             if result.returncode:
+                source_diagnostics(report,mobile)
                 # Reuse the existing bounded public diagnostic categories, not raw compiler output.
                 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "agent-mobile-android"))
                 from gradle_diagnostics import failure_kinds, http_statuses
