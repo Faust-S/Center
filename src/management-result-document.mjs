@@ -59,3 +59,17 @@ export function presentManagementResultDocument(pages){
    uncertainties:r.uncertainties,drafts:r.draft_artifacts,actionCount:r.action_candidates.length,
    originalText:pages.text};
 }
+
+/** Read-only row label. Original review provides an optional signed-task
+ * title; old inventories still work. HOLD must never disclose a stale title.
+ * @param {any} row @returns {string}
+ */
+export function managementResultInboxLabel(row){
+ if(row?.decisionState==='HOLD')return 'Исходная запись требует уточнения';
+ if(!['PENDING','ACCEPTED','REJECTED'].includes(row?.decisionState)||
+    typeof row.taskId!=='string'||!/^task:[A-Za-z0-9-]{1,100}$/.test(row.taskId))
+    return 'Исходная запись требует уточнения';
+ const title=typeof row.taskTitle==='string'?
+   row.taskTitle.trim().replace(/\s+/g,' ').slice(0,160).replace(/[\uD800-\uDBFF]$/,''):'';
+ return title||row.taskId;
+}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readManagementResultPage,presentManagementResultDocument} from '../src/management-result-document.mjs';
+import {managementResultInboxLabel,readManagementResultPage,presentManagementResultDocument} from '../src/management-result-document.mjs';
 const H='a'.repeat(64);
 function doc(){
  return {schema:'IWXA_T3_COMPANY_ACCEPTED_RESULT/1',
@@ -62,5 +62,15 @@ test('legacy plain text and inconsistent full document retain raw view only',()=
   const d=doc();change(d);
   const text=JSON.stringify(d);
   assert.equal(presentManagementResultDocument(readManagementResultPage(null,page(text))),null);
+ }
+});
+
+test('result list identifies the original Task by its readable title without hiding legacy or held rows',()=>{
+ const row={taskId:'task:order-241',decisionState:'PENDING',taskTitle:'  Проверить  заказ М-241  '};
+ assert.equal(managementResultInboxLabel(row),'Проверить заказ М-241');
+ assert.equal(managementResultInboxLabel({...row,taskTitle:undefined}),'task:order-241');
+ assert.equal(managementResultInboxLabel({...row,taskTitle:'x'.repeat(159)+'😀'}),'x'.repeat(159));
+ for(const bad of [{...row,decisionState:'HOLD'},{...row,taskId:'bad'},{...row,decisionState:'UNKNOWN'}]){
+   assert.equal(managementResultInboxLabel(bad),'Исходная запись требует уточнения');
  }
 });

@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import ManagementReceiptWorkspace from './ManagementReceiptWorkspace';
-import {presentManagementResultDocument,readManagementResultPage} from './management-result-document.mjs';
+import {managementResultInboxLabel,presentManagementResultDocument,readManagementResultPage} from './management-result-document.mjs';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
 type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean;onConnectApplication:()=>void;onConnectProvision:()=>void;initialResultHash?:string};
 const labels:Record<string,string>={PENDING:'Ожидает решения',ACCEPTED:'Принят',REJECTED:'Отклонён',HOLD:'Требует уточнения'};
@@ -269,7 +269,7 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
        {inbox?.total===0&&<p className="muted">В этом подключении ещё нет полученных результатов.</p>}
        {inbox?.rows.map((r:any)=><div className="simple-row" key={r.packageSha256}>
          <div style={{minWidth:0,flex:1,overflowWrap:'anywhere'}}>
-           <strong>{r.taskId||'Исходная запись требует уточнения'}</strong>
+           <strong>{managementResultInboxLabel(r)}</strong>
            <small>{r.executorId||r.packageSha256} · {labels[r.decisionState]}</small></div>
          <button type="button" className="secondary" disabled={busy||r.decisionState==='HOLD'}
            onClick={()=>read(r.packageSha256)}>Открыть</button>
