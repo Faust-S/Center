@@ -1,0 +1,11 @@
+{
+  "candidate": "0bb4255bc36c3f30ec3a8d9203a360858256c871",
+  "tree": "a41d80c283a04f005e37dc00b5de580245737f6b",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M32_1_16_REPLY_QUALITY_REPEAT",
+  "reason": "QUALIFY_REPLY_QUALITY_DIAGNOSTICS_AND_FOUR_INDEPENDENT_QWEN_RUNS",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "a4113b13176ed0d48663e0982ee9c76b1155c0eb"
+}
