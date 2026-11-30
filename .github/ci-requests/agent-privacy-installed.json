@@ -1,0 +1,11 @@
+{
+  "candidate": "b132937b2f40a8f0d61331e257a5069bf7c900be",
+  "tree": "996b073fd372b7dd4a5c935fdb91fb76b2ec282e",
+  "scope": "P03_INSTALLED_GUI_SOCKS5_INDEPENDENT",
+  "workflow": "agent-privacy-installed",
+  "workspace_knowledge": "b1a87b7be4c9a9fa70ae37bb82b61ab339085be8",
+  "stable_platform": "55bce290ae6ae46504ce3952112d9ec80792b2a3",
+  "product_accepted": false,
+  "prior_http_run": 46408408801,
+  "prepared_sha": "6984031c8c48acd8223c162fc210947460160343"
+}
