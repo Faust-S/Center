@@ -46,7 +46,7 @@ class AdmissionTests(unittest.TestCase):
 
 class ReceiptTests(unittest.TestCase):
     def row(self):
-        return {'qualification':'FIXTURE_ONLY_NOT_FULL_NETWORK_COVERAGE','cases':[{'scheme':scheme,'mode':mode,'status':'PASS','private':'never_print'} for scheme,mode in run.CASES]}
+        return {'qualification':'FIXTURE_ONLY_NOT_FULL_NETWORK_COVERAGE','cases':[{'scheme':scheme,'mode':mode,'status':'PASS','stage':'OBSERVE','private':'never_print'} for scheme,mode in run.CASES]}
     def test_only_fixed_labels(self):
         out=io.StringIO()
         with contextlib.redirect_stdout(out):self.assertTrue(run.receipt_summary(json.dumps(self.row())))
@@ -56,8 +56,27 @@ class ReceiptTests(unittest.TestCase):
         for rows in ([], self.row()['cases'][::-1], self.row()['cases']+[{}]):
             with self.subTest(rows=rows),self.assertRaises(ValueError):run.receipt_summary(json.dumps(self.row()|{'cases':rows}))
     def test_failure_not_promoted(self):
-        row=self.row();row['cases'][2]['status']='FAIL'
+        row=self.row();row['cases'][2].update(status='FAIL',reason='AUTH_HANDLER_FAILED')
         with contextlib.redirect_stdout(io.StringIO()):self.assertFalse(run.receipt_summary(json.dumps(row)))
+
+    def test_native_diagnostics_are_fixed_and_complete(self):
+        row=self.row()
+        row['cases'][0].update(status='FAIL',stage='WEBVIEW_CREATE',reason='NATIVE_EXIT')
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertFalse(run.receipt_summary(json.dumps(row)))
+        self.assertIn('NATIVE_HTTP_PAGE_STAGE=WEBVIEW_CREATE',out.getvalue())
+        self.assertIn('NATIVE_HTTP_PAGE_REASON=NATIVE_EXIT',out.getvalue())
+        self.assertNotIn('never_print',out.getvalue())
+
+    def test_native_diagnostic_unknown_or_unconfirmed_pass_rejected(self):
+        for changed in ({'stage':'private text'},{'status':'FAIL','reason':'private text'},
+                        {'stage':'WINDOW_CREATE'},{'status':'FAIL'},{'reason':'NATIVE_EXIT'}):
+            row=self.row();row['cases'][3].update(changed)
+            out=io.StringIO()
+            with self.subTest(changed=changed),contextlib.redirect_stdout(out),self.assertRaises(ValueError):
+                run.receipt_summary(json.dumps(row))
+            self.assertEqual(out.getvalue(),'')
     def test_certificate_is_fixture_only(self):
         from cryptography import x509
         from cryptography.hazmat.primitives import hashes, serialization
@@ -95,7 +114,7 @@ class PythonGateTests(unittest.TestCase):
             row['groups'][6]['issues']=[[3,'RESET']]
             self.assertFalse(run.python_summary(json.dumps(row),1))
         self.assertIn('PYTHON_GROUP_07_CASE_003=RESET',out.getvalue())
-        self.assertIn('PYTHON_TESTS=93',out.getvalue())
+        self.assertIn('PYTHON_TESTS=97',out.getvalue())
 
     def test_invalid_private_text_not_printed(self):
         row=self.row();row['groups'][0]['issues']=[[1,'secret']]

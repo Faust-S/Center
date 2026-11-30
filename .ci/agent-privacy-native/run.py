@@ -15,6 +15,14 @@ from admit import PIN, TREE
 from python_gate import GROUPS, EXPECTED_COUNT, EXPECTED_COUNTS, KINDS
 
 CASES = (('http', 'page'), ('socks5', 'page'), ('http', 'site_auth'), ('http', 'wrong_token'))
+NATIVE_STAGES = ('UNKNOWN', 'ENVIRONMENT', 'INPUT', 'PROFILE', 'TAURI_RUN', 'WINDOW_CREATE',
+                 'WEBVIEW_CREATE', 'WEBVIEW_DISPATCH', 'CORE_WEBVIEW', 'AUTH_INSTALL',
+                 'NAVIGATE', 'OBSERVE')
+NATIVE_FAILURES = ('NATIVE_EXIT', 'NATIVE_TIMEOUT', 'NATIVE_START', 'NATIVE_INPUT',
+                   'RECEIPT_INVALID', 'AUTH_NOT_INSTALLED', 'AUTH_HANDLER_FAILED',
+                   'SITE_CREDENTIAL_OBSERVED', 'PROXY_CHALLENGE_UNOBSERVED',
+                   'WRONG_TOKEN_REACHED_ORIGIN', 'UPSTREAM_UNOBSERVED',
+                   'PAGE_UNOBSERVED', 'SITE_DENIAL_UNOBSERVED', 'EVALUATION_FAILED')
 
 
 def status(label, passed):
@@ -165,15 +173,25 @@ def environment_preflight():
 
 
 def receipt_summary(raw):
-    # Powershell redirects child output to a private file. Only strict case
-    # identifiers and PASS/FAIL enter the public log.
+    # Validate every row before emitting any fixed labels. Never publish
+    # native receipt details, private exception strings, paths or credentials.
     row = json.loads(raw)
     require(type(row) is dict and row.get('qualification') == 'FIXTURE_ONLY_NOT_FULL_NETWORK_COVERAGE')
     cases = row.get('cases')
     require(type(cases) is list and len(cases) == len(CASES))
-    require(all(type(r) is dict and (r.get('scheme'), r.get('mode')) == expected and r.get('status') in ('PASS', 'FAIL') for r, expected in zip(cases, CASES)))
+    for r, expected in zip(cases, CASES):
+        require(type(r) is dict and (r.get('scheme'), r.get('mode')) == expected
+                and r.get('status') in ('PASS', 'FAIL') and r.get('stage') in NATIVE_STAGES)
+        if r['status'] == 'PASS':
+            require(r['stage'] == 'OBSERVE' and 'reason' not in r)
+        else:
+            require(r.get('reason') in NATIVE_FAILURES)
     for r, (scheme, mode) in zip(cases, CASES):
-        status('NATIVE_' + scheme.upper() + '_' + mode.upper(), r['status'] == 'PASS')
+        label = 'NATIVE_' + scheme.upper() + '_' + mode.upper()
+        status(label, r['status'] == 'PASS')
+        print(label + '_STAGE=' + r['stage'], flush=True)
+        if r['status'] == 'FAIL':
+            print(label + '_REASON=' + r['reason'], flush=True)
     return all(r['status'] == 'PASS' for r in cases)
 
 
@@ -229,8 +247,8 @@ def main():
             stage = 'RUST_TEST'
             test = command(['cargo', 'test', *common], native, env=env, timeout=1800)
             require(rust_result(test, stage))
-            require(re.search(rb'test result: ok\. 2 passed; 0 failed', test.stdout + test.stderr))
-            print('RUST_TESTS=2', flush=True)
+            require(re.search(rb'test result: ok\. 5 passed; 0 failed', test.stdout + test.stderr))
+            print('RUST_TESTS=5', flush=True)
             stage = 'RUST_BUILD'
             require(rust_result(command(['cargo', 'build', *common], native, env=env, timeout=1800), stage))
             exe = root/'target'/'debug'/'examples'/'privacy_webview_qualification.exe'
