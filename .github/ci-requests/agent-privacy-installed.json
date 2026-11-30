@@ -1,0 +1,10 @@
+{
+  "candidate": "b5a8048163f1ffbcc6904640af085326e21180a2",
+  "tree": "a96c95df5ef6b244e55dea92e7ff5fbde55c30ea",
+  "scope": "P03_INSTALLED_GUI_HTTP_AND_SOCKS5_FIXTURES",
+  "workflow": "agent-privacy-installed",
+  "workspace_knowledge": "b1a87b7be4c9a9fa70ae37bb82b61ab339085be8",
+  "stable_platform": "55bce290ae6ae46504ce3952112d9ec80792b2a3",
+  "product_accepted": false,
+  "prepared_sha": "a6cd1f21680fce35815d29926aecf730bd2cf1a2"
+}
