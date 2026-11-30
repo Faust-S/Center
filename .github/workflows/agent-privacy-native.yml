@@ -16,8 +16,8 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 85
     env:
-      PRIVATE_PIN: '2a439827c083b1fb7b344706309111d703eed17f'
-      PRIVATE_TREE: '93a60e444035d7a6079d759358a6f049dce60c39'
+      PRIVATE_PIN: '52f4c149439f5f38a1a147b3c7a793af8387beff'
+      PRIVATE_TREE: 'ad4a92981691891b3c0dd64f429851fae5f34b3f'
       PYTHONUTF8: '1'
       PYTHONDONTWRITEBYTECODE: '1'
     steps:
@@ -32,6 +32,9 @@ jobs:
       - name: Admit exact one-time request
         shell: bash
         run: python .ci/agent-privacy-native/admit.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Install fixture-only dependency
         shell: bash
         run: python -m pip install --disable-pip-version-check --no-cache-dir cryptography==46.0.4

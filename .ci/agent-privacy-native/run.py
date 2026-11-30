@@ -64,6 +64,27 @@ def checkout(root, token):
     return status('PRIVATE_PIN_TREE', True)
 
 
+def node_browser_summary(result, expected=96):
+    # Node TAP summary is fixed-count evidence. Never echo private test names,
+    # source code, stack traces or stdout from the application checkout.
+    counts = {}
+    for line in result.stdout.splitlines():
+        match = re.fullmatch(rb'# (tests|pass|fail|cancelled|skipped|todo) ([0-9]{1,7})', line.strip())
+        if match:
+            key = match[1].decode('ascii')
+            if key in counts:
+                return False
+            counts[key] = int(match[2])
+    if set(counts) != {'tests','pass','fail','cancelled','skipped','todo'}:
+        return False
+    print('NODE_BROWSER_TESTS=' + str(counts['tests']), flush=True)
+    print('NODE_BROWSER_PASSED=' + str(counts['pass']), flush=True)
+    print('NODE_BROWSER_FAILED=' + str(counts['fail']), flush=True)
+    print('NODE_BROWSER_NOT_EXECUTED=' + str(counts['cancelled']+counts['skipped']+counts['todo']), flush=True)
+    return (result.returncode == 0 and counts['tests'] == expected
+            and counts['pass'] == expected and all(counts[k] == 0 for k in ('fail','cancelled','skipped','todo')))
+
+
 def rust_result(result, label):
     # Only standard rustc E-numbers, never paths, source lines or arbitrary text.
     codes = set()
@@ -375,6 +396,13 @@ def main():
             env = dict(os.environ, PYTHONPATH=os.pathsep.join((str(src/'tests'), str(src))), PYTHONUTF8='1', PYTHONDONTWRITEBYTECODE='1')
             result = command([sys.executable, str(Path(__file__).resolve().with_name('python_gate.py'))], src, env=env, timeout=240)
             python_passed = status(stage, python_summary(result.stdout, result.returncode))
+            stage = 'NODE_BROWSER_REGRESSION'
+            node = command(['node','--test','--test-reporter=tap',
+                            'tests/browser-pane-model.test.mjs','tests/browser-policy.test.mjs',
+                            'tests/browser-privacy-transition.test.mjs','tests/browser-pane-queue-race.test.mjs',
+                            'tests/browser-privacy-controller.test.mjs','tests/browser-popup-bootstrap.test.mjs'],
+                           src/'desktop', env=env, timeout=120)
+            node_passed = status(stage, node_browser_summary(node))
             # This example never loads the product frontend. Supply a temporary
             # blank asset only in the disposable checkout to satisfy context generation.
             stage = 'FIXTURE_ASSETS'
@@ -404,6 +432,10 @@ def main():
             if not python_passed:
                 print('WINDOWS_FIXTURE=BLOCKED_BY_PYTHON', flush=True)
                 stage = 'PYTHON_REGRESSION'
+                require(False)
+            if not node_passed:
+                print('WINDOWS_FIXTURE=BLOCKED_BY_NODE', flush=True)
+                stage = 'NODE_BROWSER_REGRESSION'
                 require(False)
             stage = 'WINDOWS_FIXTURE'
             result_path = root/'fixture-result.json'
