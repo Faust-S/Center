@@ -9,9 +9,9 @@ type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>
  onOpenAnalysisFollowup:(source:ReturnType<typeof prepareManagementAnalysisFollowup>)=>void};
 type Filter='ALL'|'REVISION_REVIEW'|'TASK_MISSING'|'RESULT_PRESENT'|'TASK_PRESENT';
 type Query={filter:Filter;executorId:string|null;offset:number;executorOffset:number;
- taskId:string|null;recordOffset:number;expectedSourceDigest:string|null};
+ taskId:string|null;recordOffset:number;analysisOffset:number|null;expectedSourceDigest:string|null};
 const fresh:Query={filter:'ALL',executorId:null,offset:0,executorOffset:0,
- taskId:null,recordOffset:0,expectedSourceDigest:null};
+ taskId:null,recordOffset:0,analysisOffset:null,expectedSourceDigest:null};
 const labels:Record<Filter,string>={ALL:'Все работы',REVISION_REVIEW:'Уточнить редакции',
  TASK_MISSING:'Нет исходного поручения',RESULT_PRESENT:'Результат в Workspace',TASK_PRESENT:'Поручение без записи результата'};
 const issues:Record<string,string>={
@@ -59,7 +59,8 @@ export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspac
           result.executionStateVerified!==false||
           !(result.status==='CURRENT_LOCAL_READBACK'||Object.hasOwn(issues,result.status)))
          throw Error('CEN_MANAGEMENT_QUEUE_SCOPE_REQUIRED');
-       if(result.status==='CURRENT_LOCAL_READBACK'&&result.originalKernelReadback!==true)
+       if(result.status==='CURRENT_LOCAL_READBACK'&&(result.originalKernelReadback!==true||
+          (next.analysisOffset!==null&&result.managementAnalyses?.offset!==next.analysisOffset)))
          throw Error('CEN_MANAGEMENT_QUEUE_ORIGINAL_READBACK_REQUIRED');
        setData(result);
      }finally{if(active.current)setReading(false);}
@@ -166,7 +167,14 @@ export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspac
                onOpenAnalysisFollowup(prepareManagementAnalysisFollowup(view,data,row.objectId));
              })}>Подготовить поручение по документу</button>}
        </details>)}
-       {data.managementAnalyses.total>data.managementAnalyses.rows.length&&<p className="muted">Показано {data.managementAnalyses.rows.length} из {data.managementAnalyses.total} документов.</p>}
+       {data.managementAnalyses.total>12&&(typeof data.managementAnalyses.offset==='number'?
+         <div className="actions" aria-label="Страницы управленческих документов">
+           <button className="quiet" type="button" disabled={disabled||data.managementAnalyses.offset===0}
+             onClick={()=>next({analysisOffset:Math.max(0,data.managementAnalyses.offset-12)})}>Предыдущие документы</button>
+           <small>{data.managementAnalyses.offset+1}–{data.managementAnalyses.offset+data.managementAnalyses.rows.length} из {data.managementAnalyses.total}</small>
+           <button className="quiet" type="button" disabled={disabled||data.managementAnalyses.offset+12>=data.managementAnalyses.total}
+             onClick={()=>next({analysisOffset:data.managementAnalyses.offset+12})}>Следующие документы</button>
+         </div>:<p className="muted">Показаны первые {data.managementAnalyses.rows.length} из {data.managementAnalyses.total} документов. Полный список доступен в рабочей области.</p>)}
        <button className="secondary" type="button" disabled={busy||!view.workspaceAvailable} onClick={onOpenWorkspace}>Полные документы в Workspace</button>
        <p className="muted">Это документы собственной работы, а не поручения сотрудникам или принятые за них решения.</p>
      </section>}
