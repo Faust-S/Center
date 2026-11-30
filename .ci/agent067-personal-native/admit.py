@@ -2,7 +2,7 @@ import json,os,re,subprocess
 from pathlib import Path
 WORKFLOW="agent067-personal-native"
 REQUEST='.github/ci-requests/'+WORKFLOW+'.json'
-EXPECTED=json.loads("{\"t3\":\"f2631f562b44fd2871a8e192ef803e2338ea253b\",\"t3Tree\":\"05079746072131260ed84f2b1933c5337d670bc9\",\"core\":\"1d2fb32ee5545bc193918fd64221f210ac45f253\",\"coreTree\":\"01b758bbe046a7d8edb0efa5cabd4c531a9c21ee\",\"scope\":\"W08_17_TO_W08_19_EXACT_PUBLIC_CORE_AND_PRIVATE_NATIVE_DIAGNOSTIC\",\"product_accepted\":false}")
+EXPECTED=json.loads("{\"agent\":\"688479390d0139c9c4eeaf278dd3caab1cfbdadf\",\"agentTree\":\"8f2338a5a1164afb3fd3e3dc114d415bf68aa8c0\",\"t3\":\"f2631f562b44fd2871a8e192ef803e2338ea253b\",\"t3Tree\":\"05079746072131260ed84f2b1933c5337d670bc9\",\"core\":\"70b17618303ab1d35c920f45fcdfa3d6c2df6139\",\"coreTree\":\"1e9bbfa01f36d2bc412a0440e0e2ea3e6d988432\",\"scope\":\"W08_23_EXACT_AGENT_T3_INSTALL_SOURCE_CLOSURE\",\"product_accepted\":false}")
 def require(ok):
     if not ok: raise ValueError('ADMISSION_DENIED')
 def git(*args):

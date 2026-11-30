@@ -11,7 +11,7 @@ def main():
     q=Qualification(root)
     ok=False
     def checkout(folder,repo,pin,tree,auth=None):
-        label='PUBLIC_CORE' if repo=='knowledge' else 'PRIVATE_NATIVE'
+        label={'knowledge':'PUBLIC_CORE','T3':'PRIVATE_NATIVE','iwxa-personal-agent':'PRIVATE_AGENT'}[repo]
         remote='https://github.com/Faust-S/'+repo+'.git'
         def command(stage,args,env=None):
             code,data=q.run(label+'_'+stage,args,cwd=folder,env=env,timeout=300,report=False)
@@ -63,29 +63,74 @@ def main():
         auth.update({'GIT_CONFIG_COUNT':'1','GIT_CONFIG_KEY_0':'http.https://github.com/.extraheader',
          'GIT_CONFIG_VALUE_0':'AUTHORIZATION: basic '+base64.b64encode(('x-access-token:'+token).encode()).decode()})
         private=checkout(q.src,'T3',EXPECTED['t3'],EXPECTED['t3Tree'],auth)
+        agent=root/'agent';agent.mkdir()
+        product=checkout(agent,'iwxa-personal-agent',EXPECTED['agent'],EXPECTED['agentTree'],auth)
         del auth,token
         status('PRIVATE_T3_EXACT_READ','PASS' if private else 'FAIL')
-        if not private or not public:return False
-        q.env['IWXA_T3_ONE_CORE_ROOT']=str(core/'packages'/'t3-core')
-        suites=[
-          ('PERSONAL_OWNER','tests/t3-original-personal-workspace-owner.test.mjs'),
-          ('PERSONAL_HOST','tests/t3-native-personal-workflow-mount.test.mjs'),
-          ('CORPORATE_HISTORY','tests/t3-signed-workspace-history-owner.test.mjs'),
-          ('CORPORATE_EXCHANGE','tests/t3-signed-workspace-exchange-owner.test.mjs'),
-          ('CORPORATE_INTEROP','tests/control-admin-interop.test.mjs'),
-          ('MULTI_ORGANIZATION','tests/multi-organization-control.test.mjs')]
-        ok=True
-        for label,file in suites:
-            code,data=q.run(label,['node','--test','--test-reporter=tap',file],timeout=600,report=False)
-            counts={k:int(v) for k,v in re.findall(r'(?m)^# (pass|fail|skipped) ([0-9]+)$',data)}
-            good=code==0 and counts.get('pass',0)>0 and counts.get('fail')==0 and (label not in ('PERSONAL_OWNER','PERSONAL_HOST') or counts.get('skipped')==0)
-            for k in ('pass','fail','skipped'):status(label+'_'+k.upper(),counts.get(k,-1))
-            status(label,'PASS' if good else 'FAIL')
-            if not good:
-                for number in re.findall(r'(?m)^not ok ([0-9]+) ',data):status(label+'_FAILED_ORDINAL',number)
-                for fixed in ('ERR_ASSERTION','ERR_MODULE_NOT_FOUND','ERR_INVALID_ARG_TYPE','IWXA_STORE_RECOVERY_REQUIRED','IWXA_STORE_ANCHOR_MISSING','IWXA_STORE_ANCHOR_INVALID','PERSON_RECIPIENT_WINDOWS_REQUIRED','DPAPI_UNLOCK_OR_BINDING_FAILED','T3_PERSONAL_OWNER_TRUST_CHANGED','T3_PERSONAL_OWNER_STATUS_SCOPE_CHANGED','T3_PERSONAL_OWNER_GRANT_SCOPE_CHANGED','T3_PERSONAL_WORKSPACE_PROFILE_INVALID','T3_PERSONAL_OWNER_PROOF_TIME_DENIED','T3_PERSONAL_OWNER_PROOF_SCOPE_DENIED','T3_METHOD_ROUTE_OWNER_UNAVAILABLE','MALFORMED_INPUT','INVALID_IDENTIFIER','INVALID_PUBLIC_KEY','INVALID_ASSURANCE_LIMIT','INVALID_TTL','INVALID_GRANT','GRANT_LIMIT_EXCEEDED','UNSUPPORTED_PROFILE','RIGHT_CLASS_MISMATCH','IWXA_IMPORT_SAME_REVISION_DIVERGENCE','IWXA_ADMIN_REALM_REQUIRED'):
-                    if re.search(r'(?<![A-Za-z0-9_])'+fixed+r'(?![A-Za-z0-9_])',data):status(label+'_DIAGNOSTIC',fixed)
-            ok=ok and good
+        status('PRIVATE_AGENT_EXACT_READ','PASS' if product else 'FAIL')
+        if not private or not public or not product:return False
+        # Execute the original private Agent packaging code against the exact
+        # Git trees; stage only inside runner temp. No source output/artifacts.
+        script=r"""
+import json,sys,shutil
+from pathlib import Path
+from tools import t3_one_core_payload as owner
+from tools.t3_kernel_candidate import PROTECTED_HISTORY_CANDIDATE_ID
+core,native,stage=map(Path,sys.argv[1:])
+lock=json.loads(Path('config/public-module-sources.json').read_text(encoding='utf-8'))
+entry=next(row for row in lock['modules'] if row['id']=='t3')
+rows=owner._prepared_public_core_sources(core,entry)
+native_rows=owner.prepared_original_native_employee_owner_payload(native,qualification_kernel_candidate=PROTECTED_HISTORY_CANDIDATE_ID)
+assert owner._WORKFLOW_NATIVE_ENTRIES.issubset(dict(rows))
+assert owner._PERSONAL_NATIVE_OWNER_REQUIRED.issubset(dict(native_rows))
+for prefix,files in [('t3-one-core/',rows),('',native_rows)]:
+    for rel,source in files:
+        dest=stage/(prefix+rel)
+        dest.parent.mkdir(parents=True,exist_ok=True)
+        shutil.copyfile(source,dest)
+        assert dest.read_bytes()==source.read_bytes()
+print('PUBLIC_STAGED_FILES='+str(len(rows)))
+print('NATIVE_STAGED_FILES='+str(len(native_rows)))
+"""
+        stage=root/'stage'
+        code,data=q.run('STAGE_EXACT',['python','-c',script,str(core/'packages'/'t3-core'),str(q.src),str(stage)],cwd=agent,timeout=180,report=False)
+        for name,count in re.findall(r'(?m)^(PUBLIC_STAGED_FILES|NATIVE_STAGED_FILES)=([0-9]+)$',data):status(name,count)
+        status('EXACT_INSTALLED_SOURCE_CLOSURE','PASS' if code==0 else 'FAIL')
+        if code:
+            for fixed in ('public_original_core_pin_mismatch','public_original_workflow_module_missing_or_changed','public_original_workflow_entrypoints_missing','public_original_core_source_modified','public_original_t3_release_or_workflow_paths_changed','original_employee_owner_pin_changed','original_employee_owner_subtree_changed','original_employee_owner_source_dirty','original_employee_owner_imports_incomplete','original_employee_owner_payload_too_large','public_original_core_payload_too_large'):
+                if fixed in data:status('STAGE_DIAGNOSTIC',fixed.upper())
+        # Existing package regression and dependency imports, not an EXE or
+        # production authority activation.
+        code2,data2=q.run('PACKAGE_UNIT',['python','-m','unittest','discover','-s','tests','-p','test_agent06_t3_setup_payload.py'],cwd=agent,timeout=180,report=False)
+        for n in re.findall(r'(?m)^Ran ([0-9]+) tests? in ',data2):status('PACKAGE_UNIT_TESTS',n)
+        status('PACKAGE_UNIT','PASS' if code2==0 else 'FAIL')
+        if code2:
+            for n in ('AssertionError','ImportError','ModuleNotFoundError','SyntaxError','TypeError','ValueError','CalledProcessError','InstalledT3PayloadError'):
+                if n in data2:status('PACKAGE_UNIT_DIAGNOSTIC',n)
+        code3=-1
+        if code==0:
+            node=r"""
+import {pathToFileURL} from 'node:url';
+import {join} from 'node:path';
+const stage=process.argv[1];
+const required=[
+ ['t3-one-core/src/t3/workspace-method-stage-reader.mjs','mountTrustedNativePersonalWorkflow'],
+ ['t3-one-core/src/t3/access/original-personal-workspace-access.mjs','createOriginalPersonalWorkspaceAccess'],
+ ['t3-one-core/src/t3/workspace-method-route-port.mjs','deferWorkspaceMethodRoutePort'],
+ ['t3-original-owner/interop/native-employee-d3.mjs','openOriginalWindowsPersonalWorkspace'],
+ ['t3-original-owner/interop/server.mjs','startInteropServer'],
+];
+for(const [file,key] of required){
+ const module=await import(pathToFileURL(join(stage,file)).href);
+ if(typeof module[key]!=='function')throw Error('REQUIRED_EXPORT_MISSING');
+}
+"""
+            code3,out=q.run('STAGED_IMPORTS',['node','--input-type=module','-e',node,str(stage)],timeout=120,report=False)
+            if code3:
+                for fixed in ('ERR_MODULE_NOT_FOUND','REQUIRED_EXPORT_MISSING','SyntaxError','TypeError'):
+                    if fixed in out:status('STAGED_IMPORT_DIAGNOSTIC',fixed)
+        status('STAGED_NATIVE_IMPORTS','PASS' if code3==0 else 'FAIL')
+        ok=code==code2==code3==0
         status('NATIVE_PERSONAL_QUALIFICATION','PASS' if ok else 'FAIL')
         return ok
     finally:
