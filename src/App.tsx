@@ -695,7 +695,9 @@ export default function App() {
     try {
       const content=encodeDraft(state);
       const saved=await nativeInvoke('center_draft_save_local',{content});
-      if(!saved)throw Error('Не удалось сохранить черновик');
+      if(saved!==true)throw Error('Не удалось сохранить черновик');
+      const readback=await nativeInvoke('center_draft_read_local');
+      if(readback!==content)throw Error('Не удалось подтвердить сохранённую редакцию черновика');
       if(revisionRef.current===revision){
         setDirty(false);setError('');
         setMessage('Черновики и структура сохранены на этом компьютере. Подписанные полномочия не изменены.');
