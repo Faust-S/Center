@@ -3,8 +3,8 @@ type AnalysisSource=ReturnType<typeof prepareManagementAnalysisFollowup>;
 import React,{useEffect,useRef,useState} from 'react';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
 type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean;
- recoveryTaskId:string;initialNewTask?:boolean;initialAnalysis?:AnalysisSource|null;onRememberTaskId:(id:string)=>void};
-export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId,initialNewTask=false,initialAnalysis=null,onRememberTaskId}:Props){
+ recoveryTaskId:string;initialNewTask?:boolean;initialAnalysis?:AnalysisSource|null;onRememberTaskId:(id:string)=>void;onClearInitialAnalysis?:()=>void};
+export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId,initialNewTask=false,initialAnalysis=null,onRememberTaskId,onClearInitialAnalysis=()=>{}}:Props){
  const [analysis,setAnalysis]=useState<AnalysisSource|null>(initialAnalysis);
  const [targets,setTargets]=useState<any>(null),[recipient,setRecipient]=useState('');
  const [task,setTask]=useState(''),[taskId,setTaskId]=useState(()=>initialAnalysis?'task:'+crypto.randomUUID():recoveryTaskId||(initialNewTask?'task:'+crypto.randomUUID():''));
@@ -55,7 +55,7 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
  const newTask=()=>{
    // Explicitly start a different task. Never generate a replacement
    // automatically following an unconfirmed original write.
-   const id='task:'+crypto.randomUUID();setTaskId(id);setTask('');setAnalysis(null);
+   const id='task:'+crypto.randomUUID();setTaskId(id);setTask('');setAnalysis(null);onClearInitialAnalysis();
    setAttempted(false);setReceipt(null);setMode('NEW');setNotice('');
  };
  const issue=()=>void run(async()=>{
@@ -109,7 +109,7 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
      <section className="card padded">
        <div className="actions"><button className="primary" disabled={busy} onClick={newTask}>Новое поручение</button>
          {view.taskInventoryAvailable&&<button className="secondary" disabled={busy} onClick={()=>{setMode('LIST');setAnalysis(null);setReceipt(null);setNotice('');onRememberTaskId('');refreshInventory();}}>Выданные поручения</button>}
-         <button className="secondary" disabled={busy} onClick={()=>{setMode('READ');setAnalysis(null);setReceipt(null);setNotice('');}}>Поиск по идентификатору</button></div>
+         <button className="secondary" disabled={busy} onClick={()=>{setMode('READ');setAnalysis(null);onClearInitialAnalysis();setReceipt(null);setNotice('');}}>Поиск по идентификатору</button></div>
        {mode==='LIST'&&<div data-testid="management-outgoing-task-inventory">
          <div className="section-head"><h2>Выданные поручения {inventory?('· '+inventory.total):''}</h2>
            <button className="secondary" disabled={busy} onClick={()=>refreshInventory()}>Обновить</button></div>
