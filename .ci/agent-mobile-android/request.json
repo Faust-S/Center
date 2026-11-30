@@ -1,9 +1,9 @@
 {
-  "candidate": "7d697442a037db0b3def1cfde43d3fda2a672f73",
-  "tree": "aeb1b3dc150eb17ac4d3e7726cb457ac6cf2315b",
+  "candidate": "0e3150d46e86bdb2d21bdf06f86cb967e0b38a29",
+  "tree": "499f1be6eb274a5f00773a89f589cbd5380c87fa",
   "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
   "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
-  "scope": "M33_1_PHOTO_REPORT_SOURCE",
-  "reason": "QUALIFY_PHOTO_OBSERVATION_SOURCE_AND_FULL_ANDROID_REGRESSION",
+  "scope": "M33_2_INSTALLED_PHOTO_REPORT",
+  "reason": "QUALIFY_REAL_VISION_AND_QWEN_PHOTO_REPORT_AND_INDEPENDENT_NETWORK_REGRESSION",
   "physical": "NOT_RUN"
 }

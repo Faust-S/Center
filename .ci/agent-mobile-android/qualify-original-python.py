@@ -280,7 +280,7 @@ def main():
                 if match:counts[match[1]]=int(match[2])
             for key,value in sorted(counts.items()):
                 status("M30_DOCUMENT_JS_"+key.upper(),value)
-            check(js.returncode==0 and counts.get("tests")==96 and counts.get("pass")==96 and
+            check(js.returncode==0 and counts.get("tests")==97 and counts.get("pass")==97 and
                   counts.get("fail")==0 and counts.get("skipped")==0,"M30_DOCUMENT_JS")
             status("M30_DOCUMENT_JS","PASS")
             stage("BACKGROUND_WITNESS_SYNTAX",[sys.executable,"-m","py_compile",
@@ -330,7 +330,8 @@ def main():
             stage("LLAMA_NATIVE_INPUTS",["node","scripts/prepare-llama.mjs","--fetch"],mobile,2400)
             stage("SPEECH_NATIVE_INPUTS",["node","scripts/prepare-speech.mjs","--fetch"],mobile,600)
             stage("PUBLIC_QA_MODEL_INPUT",["node","scripts/prepare-qa-model.mjs","--fetch"],mobile,300)
-            stage("ANDROID_NATIVE_INPUTS",["node","scripts/prepare-android.mjs","--native-inputs-only","--device"],mobile,600)
+            stage("PUBLIC_QA_VISION_INPUT",["node","scripts/prepare-qa-vision.mjs","--fetch"],mobile,1300)
+            stage("ANDROID_NATIVE_INPUTS",["node","scripts/prepare-android.mjs","--native-inputs-only","--device","--local-vision"],mobile,600)
             # Only the diagnostic module changed. Do not rebuild the already qualified release variant.
             stage("PYTHON_PRODUCT_DEBUG_APK",[ "bash","./gradlew",":app:assembleDebug",":app:assembleDebugAndroidTest","--no-daemon","--console=plain"],mobile/"android",3000)
             status("RELEASE_ASSEMBLY","NOT_RUN")
@@ -341,13 +342,21 @@ def main():
                 qa_model=test_archive.read("assets/qa-model.gguf")
                 check(hashlib.sha256(qa_model).hexdigest()==native["fixture"]["sha256"],"QA_MODEL_APK_IDENTITY")
                 del qa_model
+                vision_pin=json.loads((mobile/"native/qa-vision.json").read_text(encoding="utf-8"))
+                check(json.loads(test_archive.read("assets/qa-vision.json"))==vision_pin,"QA_VISION_APK_PIN")
+                for role in ("model","projector"):
+                    name="assets/qa-vision-"+role+".gguf"
+                    check(test_archive.getinfo(name).file_size==vision_pin[role]["bytes"],"QA_VISION_APK_SIZE")
+                    with test_archive.open(name) as weights:
+                        check(hashlib.file_digest(weights,"sha256").hexdigest()==vision_pin[role]["sha256"],"QA_VISION_APK_DIGEST")
+            status("QA_VISION_APK_IDENTITY","PASS")
             status("QA_MODEL_APK_IDENTITY","PASS")
             for kind,package in (("DEBUG",apk),):
                 with zipfile.ZipFile(package) as archive:
                     names=set(archive.namelist())
                     expected={"assets/iwxa-original-python-core.zip","assets/iwxa-original-python-core-receipt.json",
                               "assets/public/app.js","lib/arm64-v8a/libpython3.13.so","lib/x86_64/libpython3.13.so"}
-                    check(expected<=names and "assets/qa-model.gguf" not in names,"PYTHON_PRODUCT_"+kind+"_CONTENTS")
+                    check(expected<=names and not {"assets/qa-model.gguf","assets/qa-vision-model.gguf","assets/qa-vision-projector.gguf","assets/qa-vision.json"}.intersection(names),"PYTHON_PRODUCT_"+kind+"_CONTENTS")
                     check(hashlib.sha256(archive.read("assets/iwxa-original-python-core.zip")).hexdigest()==receipt["archive_sha256"] and
                           json.loads(archive.read("assets/iwxa-original-python-core-receipt.json"))==build,
                           "PYTHON_PRODUCT_"+kind+"_IDENTITY")
@@ -551,22 +560,11 @@ def main():
                     for args in (("cmd","connectivity","airplane-mode","disable"),
                                  ("svc","wifi","enable"),("svc","data","enable")):
                         run([adb,"shell",*args],timeout=30)
-                public_watch_ok=native_source_case(adb,"public-github-watch","00000000000040008000000000000008","M31_PUBLIC_WATCH_NATIVE",
-                    {"NATIVE_PUBLIC_WATCH_LIVE_READ","NATIVE_PUBLIC_WATCH_CANCELLED_READ","NATIVE_PUBLIC_WATCH_SCHEDULED",
-                     "NATIVE_PUBLIC_WATCH_UNCHANGED","NATIVE_PUBLIC_WATCH_READBACK","NATIVE_PUBLIC_WATCH_INSTALLED"},
-                    fail_codes=("TASK_PUBLIC_WATCH_ARGUMENTS","TASK_PUBLIC_WATCH_NETWORK","TASK_PUBLIC_WATCH_READ_MOBILE_WATCH_INVALID",
-                                "TASK_PUBLIC_WATCH_READ_MOBILE_WATCH_UNAVAILABLE","TASK_PUBLIC_WATCH_READ_MOBILE_WATCH_NETWORK_UNAVAILABLE",
-                                "TASK_PUBLIC_WATCH_COMMIT","TASK_PUBLIC_WATCH_BLOB","TASK_PUBLIC_WATCH_BYTES","TASK_PUBLIC_WATCH_DIGEST",
-                                "TASK_PUBLIC_WATCH_CANCELLED_READ","TASK_PUBLIC_WATCH_SCHEDULE_MOBILE_WATCH_SOURCE_CHANGED",
-                                "TASK_PUBLIC_WATCH_SCHEDULE_MOBILE_WATCH_NETWORK_UNAVAILABLE","TASK_PUBLIC_WATCH_JOB",
-                                "TASK_PUBLIC_WATCH_EXECUTION_MOBILE_WATCH_NETWORK_UNAVAILABLE","TASK_PUBLIC_WATCH_UNCHANGED",
-                                "TASK_PUBLIC_WATCH_NO_COPY","TASK_PUBLIC_WATCH_NO_MODEL","TASK_PUBLIC_WATCH_CANCEL",
-                                "TASK_PUBLIC_WATCH_READBACK","TASK_PUBLIC_WATCH_CLEANUP"))
-                check(watch_ok and comparison_ok and public_watch_ok and reply_ok,"M32_NATIVE_SCENARIOS")
+                check(watch_ok and comparison_ok and reply_ok,"M32_OFFLINE_NATIVE_SCENARIOS")
 
                 # Product-model witnesses are additional; never substitute them
                 # for TinyStories or the existing installed regression.
-                status("QWEN_NATIVE_REGRESSION_PREREQUISITE","PASS")
+                status("QWEN_OFFLINE_REGRESSION_PREREQUISITE","PASS")
                 check(run([adb,"shell","getprop","ro.kernel.qemu"],timeout=30).stdout.strip()==b"1" and
                       run([adb,"emu","avd","name"],timeout=30).stdout.splitlines()[0].strip()==b"iwxa_mobile_ci",
                       "QWEN_DISPOSABLE_EMULATOR")
@@ -645,8 +643,84 @@ def main():
                             qwen_expected,fail_codes=qwen_fail,stages=qwen_stages))
                 finally:
                     reset_reply()
-                check(len(qwen_results)==4 and all(qwen_results),"M32_QWEN_NATIVE")
-                status("M32_QWEN_NATIVE","PASS")
+                qwen_ok=len(qwen_results)==4 and all(qwen_results)
+                status("M32_QWEN_NATIVE","PASS" if qwen_ok else "FAIL")
+                # Keep the exact original vision receipt verifier. MA-07 adds
+                # six ordered stages and a separate process-restart witness.
+                vision_gate=runpy.run_path(str(mobile/"qualification/native_vision_receipt.py"))
+                vision_base=vision_gate["EXPECTED_NATIVE_VISION"]
+                photo_expected=(*vision_base[:-1],"MA07_REPORT_MODEL_PIN","MA07_SELECTED_SOURCE",
+                    "MA07_ORIGINAL_JOB","MA07_ORIGINAL_RESULT","MA07_REPORT_FACTS",
+                    "MA07_HUMAN_REVIEW",vision_base[-1])
+                cold_expected=("MA07_COLD_READBACK",)
+                def photo_receipt(stages):
+                    return "".join("INSTRUMENTATION_STATUS: iwxa_native_vision_stage="+s+"\n" for s in stages)+"\nOK (1 test)\nINSTRUMENTATION_CODE: -1\n"
+                verify=vision_gate["_verify"]
+                for expected in (photo_expected,cold_expected):
+                    check(verify(photo_receipt(expected),0,"vision",expected),"MA07_RECEIPT_PREFLIGHT")
+                    check(not verify(photo_receipt(expected),1,"vision",expected),"MA07_RECEIPT_PREFLIGHT")
+                    check(not verify(photo_receipt(expected+expected[:1]),0,"vision",expected),"MA07_RECEIPT_PREFLIGHT")
+                    for i in range(len(expected)):
+                        check(not verify(photo_receipt(expected[:i]+expected[i+1:]),0,"vision",expected),"MA07_RECEIPT_PREFLIGHT")
+                check(not verify(photo_receipt(vision_base),0,"vision",photo_expected),"MA07_RECEIPT_PREFLIGHT")
+                status("MA07_RECEIPT_PREFLIGHT","PASS")
+                def vision_case(method,label,expected):
+                    status("STAGE_STARTED",label)
+                    try:
+                        result=run([adb,"shell","am","instrument","-w","-r","-e","class",
+                            "ru.iwxa.agent.mobile.OriginalNativeVisionInstalledTest#"+method,
+                            "ru.iwxa.agent.mobile.test/androidx.test.runner.AndroidJUnitRunner"],timeout=1200)
+                    except subprocess.TimeoutExpired:
+                        status(label,"TIMEOUT")
+                        return False
+                    raw=result.stdout.decode("utf-8","replace")
+                    for value in re.findall(r"(?m)^INSTRUMENTATION_STATUS: iwxa_native_vision_stage=([^\r\n]*)\r?$",raw):
+                        if value in expected:status(label+"_CHECK",value)
+                    passed=verify(raw,result.returncode,"vision",expected)
+                    if not passed:
+                        diagnose(label,result.stdout)
+                        # Strict allowlist: never emit private text or arbitrary errors.
+                        for code in ("MA07_SINGLE_JOB","MA07_REPORT_MODEL","MA07_REPORT_PANEL","MA07_EDITOR",
+                            "MA07_NO_IMPLICIT_JOB","MA07_PREVIEW_IDENTITY","MA07_EDITOR_SOURCE","MA07_MODEL_SELECTION",
+                            "MA07_DIALOG_TITLE","MA07_DIALOG_BUTTON","MA07_DIALOG_LABEL","MA07_DIALOG_SOURCE",
+                            "MA07_JOB","MA07_RELEASE_NAV","MA07_RELEASE_CONTROL","MA07_RELEASE","MA07_WORK_NAV","MA07_RUN",
+                            "MA07_RESULT","MA07_SOURCE_BINDING","MA07_IMAGE_IDENTITY","MA07_OBSERVATION_IDENTITY",
+                            "MA07_REVIEWED_TEXT","MA07_VISION_MODEL","MA07_VISION_CONVERSATION","MA07_VISION_FINISH",
+                            "MA07_REPORT_FORMAT","MA07_REPORT_SUBJECT","MA07_REPORT_COLOR","MA07_REPORT_OTHER_COLOR",
+                            "MA07_REPORT_TRUNCATED","MA07_ACCEPTED","MA07_IMMUTABLE","MA07_COLD_JOB","MA07_COLD_SOURCE",
+                            "MA07_COLD_REVIEW","MA07_COLD_HOME","MA07_COLD_OPEN","MA07_COLD_RESULT",
+                            "NATIVE_VISION_UI_SELECT","NATIVE_VISION_UI_ACTIVATE","NATIVE_VISION_ANSWER_MISMATCH",
+                            "NATIVE_VISION_WEBVIEW_TIMEOUT","NATIVE_VISION_BUNDLE_INSTALL","NATIVE_VISION_UI_HASH"):
+                            if code in raw:status(label+"_FAILURE_CHECK",code)
+                    status(label,"PASS" if passed else "FAIL")
+                    return passed
+                provision_reply()
+                try:
+                    photo_ok=vision_case("photoReportThroughOriginalTask","M33_PHOTO_NATIVE",photo_expected)
+                    # Stop the app process, not its data. The second test
+                    # must reopen the accepted original work, not a UI cache.
+                    stage("M33_PHOTO_FORCE_STOP",[adb,"shell","am","force-stop",qwen.PACKAGE],timeout=30)
+                    cold_ok=vision_case("photoReportColdReadback","M33_PHOTO_COLD",cold_expected) if photo_ok else False
+                    if not photo_ok:status("M33_PHOTO_COLD","NOT_RUN_PREREQUISITE")
+                finally:
+                    reset_reply()
+                    for args in (("cmd","connectivity","airplane-mode","disable"),("svc","wifi","enable"),("svc","data","enable")):
+                        stage("M31_PUBLIC_WATCH_ONLINE",[adb,"shell",*args],timeout=30)
+                public_watch_ok=native_source_case(adb,"public-github-watch","00000000000040008000000000000008","M31_PUBLIC_WATCH_NATIVE",
+                    {"NATIVE_PUBLIC_WATCH_LIVE_READ","NATIVE_PUBLIC_WATCH_CANCELLED_READ","NATIVE_PUBLIC_WATCH_SCHEDULED",
+                     "NATIVE_PUBLIC_WATCH_UNCHANGED","NATIVE_PUBLIC_WATCH_READBACK","NATIVE_PUBLIC_WATCH_INSTALLED"},
+                    fail_codes=("TASK_PUBLIC_WATCH_ARGUMENTS","TASK_PUBLIC_WATCH_NETWORK","TASK_PUBLIC_WATCH_READ_MOBILE_WATCH_INVALID",
+                                "TASK_PUBLIC_WATCH_READ_MOBILE_WATCH_UNAVAILABLE","TASK_PUBLIC_WATCH_READ_MOBILE_WATCH_NETWORK_UNAVAILABLE",
+                                "TASK_PUBLIC_WATCH_COMMIT","TASK_PUBLIC_WATCH_BLOB","TASK_PUBLIC_WATCH_BYTES","TASK_PUBLIC_WATCH_DIGEST",
+                                "TASK_PUBLIC_WATCH_CANCELLED_READ","TASK_PUBLIC_WATCH_SCHEDULE_MOBILE_WATCH_SOURCE_CHANGED",
+                                "TASK_PUBLIC_WATCH_SCHEDULE_MOBILE_WATCH_NETWORK_UNAVAILABLE","TASK_PUBLIC_WATCH_JOB",
+                                "TASK_PUBLIC_WATCH_EXECUTION_MOBILE_WATCH_NETWORK_UNAVAILABLE","TASK_PUBLIC_WATCH_UNCHANGED",
+                                "TASK_PUBLIC_WATCH_NO_COPY","TASK_PUBLIC_WATCH_NO_MODEL","TASK_PUBLIC_WATCH_CANCEL",
+                                "TASK_PUBLIC_WATCH_READBACK","TASK_PUBLIC_WATCH_CLEANUP","TASK_PUBLIC_WATCH_NETWORK_INTERNET"),
+                    stages=("PUBLIC_NETWORK_VALIDATED","PUBLIC_NETWORK_UNVALIDATED","PUBLIC_WATCH_DNS",
+                            "PUBLIC_WATCH_TIMEOUT","PUBLIC_WATCH_TLS","PUBLIC_WATCH_CONNECT",
+                            "PUBLIC_WATCH_HTTP_403","PUBLIC_WATCH_HTTP_429","PUBLIC_WATCH_HTTP_5XX","PUBLIC_WATCH_TRANSPORT_OTHER"))
+                check(watch_ok and comparison_ok and public_watch_ok and reply_ok and qwen_ok and photo_ok and cold_ok,"M33_NATIVE_SCENARIOS")
             status("PHYSICAL_ARM64","NOT_RUN")
             return 0
         except StageFailure as e:
