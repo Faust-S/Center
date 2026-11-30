@@ -1,0 +1,12 @@
+{
+  "candidate": "a9ff19f4953943c7dc411040a52f5e4ff4a46ca6",
+  "tree": "67e9db9702dfdf97dc0dcaf8b695fa0edf6515fa",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "recipient_sha256": "b9f6f34b406311981ccf68184c1eb7ca958d2893357879f201739195f0e22b60",
+  "scope": "ENCRYPTED_ARM64_OWNER_TEST_CANDIDATE",
+  "format": "IWXAENC1",
+  "release_status": "CANDIDATE_NOT_ACCEPTED",
+  "workflow": "agent-mobile-owner-delivery",
+  "prepared_sha": "7c9ecfd8c26cff584ca64e0fae35557fb12f3804"
+}
