@@ -88,7 +88,7 @@ def main():
                             "PYTHON_SOURCE_REVISION_MISMATCH","PYTHON_DEPENDENCIES_CHANGED","PYTHON_SCHEMA_INVALID"}:
                     status(label+"_CODE",code)
             for line in text.splitlines():
-                m=re.search(r"(OriginalMemoryProductInstalledTest\.java|OriginalTaskProductInstalledTest\.java|OriginalMemoryPlugin\.java|OriginalPythonCoreRuntime\.java|OriginalTaskModel\.kt|OriginalCalendarReader\.java|KnowledgeVaultPlugin\.java|DocumentsUiWitness\.java|OriginalWorkPlugin\.java|OriginalWorkWake\.java|OriginalWorkJobService\.java|OriginalWorkBackgroundInstalledTest\.java|NativeModelAdmission\.kt|ModelFileIntegrity\.kt|LocalModelPlugin\.kt)(?::|\s*:)\(?(\d{1,4})(?:[:,]\s*(\d{1,3}))?",line)
+                m=re.search(r"(OriginalNativeVisionInstalledTest\.java|OriginalMemoryProductInstalledTest\.java|OriginalTaskProductInstalledTest\.java|OriginalMemoryPlugin\.java|OriginalPythonCoreRuntime\.java|OriginalTaskModel\.kt|OriginalCalendarReader\.java|KnowledgeVaultPlugin\.java|DocumentsUiWitness\.java|OriginalWorkPlugin\.java|OriginalWorkWake\.java|OriginalWorkJobService\.java|OriginalWorkBackgroundInstalledTest\.java|NativeModelAdmission\.kt|ModelFileIntegrity\.kt|LocalModelPlugin\.kt)(?::|\s*:)\(?(\d{1,4})(?:[:,]\s*(\d{1,3}))?",line)
                 if m and ("error:" in line or line.startswith("e:")):
                     status(label+"_LOCATION",m[1]+":"+m[2]+":"+(m[3] or "0"))
                     if "keySet" in line:status(label+"_CODE","ANDROID_JSON_KEYSET")
@@ -389,6 +389,151 @@ def main():
                 status("ANDROID_EMULATOR","PASS")
                 stage("PYTHON_QA_INSTALL_APP",[adb,"install",str(apk)],timeout=180)
                 stage("PYTHON_QA_INSTALL_TEST",[adb,"install",str(testapk)],timeout=180)
+                # Product-model witnesses are additional; never substitute them
+                # for TinyStories or the existing installed regression.
+                status("M33_PRODUCT_WITNESSES_FIRST","PASS")
+                check(run([adb,"shell","getprop","ro.kernel.qemu"],timeout=30).stdout.strip()==b"1" and
+                      run([adb,"emu","avd","name"],timeout=30).stdout.splitlines()[0].strip()==b"iwxa_mobile_ci",
+                      "QWEN_DISPOSABLE_EMULATOR")
+                for args in (("cmd","connectivity","airplane-mode","enable"),
+                             ("svc","wifi","disable"),("svc","data","disable")):
+                    stage("QWEN_OFFLINE",[adb,"shell",*args],timeout=30)
+                try:
+                    model_id=qwen.profile(json.loads((mobile/"native/recommended-models.json").read_text(encoding="utf-8")))
+                except (ValueError,KeyError,TypeError):
+                    raise StageFailure("QWEN_CATALOG_PIN")
+                status("QWEN_CATALOG_PIN","PASS")
+                weight=root/"qwen-public.gguf"
+                stage("QWEN_PUBLIC_DOWNLOAD",qwen.download_args(weight),timeout=630)
+                check(qwen.verify_file(weight,qwen.PUBLIC["bytes"],qwen.PUBLIC["sha256"]),"QWEN_HOST_BYTES")
+                status("QWEN_HOST_BYTES","PASS")
+                commands=qwen.remote_commands(model_id)
+                def reset_reply():
+                    cleared=stage("QWEN_DISPOSABLE_RESET",[adb,"shell","pm","clear",qwen.PACKAGE],timeout=60)
+                    check(cleared.strip()==b"Success","QWEN_DISPOSABLE_RESET")
+                def provision_reply():
+                    status("STAGE_STARTED","QWEN_DEVICE_TRANSFER")
+                    # Stream through the debug app UID, never via world-readable
+                    # files, product APK assets, or an uploaded artifact.
+                    with weight.open("rb") as inp:
+                        copied=subprocess.run([adb,"shell","-T",commands["receive"]],cwd=source,env=env,
+                            stdin=inp,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=300)
+                    check(copied.returncode==0,"QWEN_DEVICE_TRANSFER")
+                    h=stage("QWEN_DEVICE_HASH",[adb,"shell","-T",commands["hash"]],timeout=120).split()
+                    n=stage("QWEN_DEVICE_SIZE",[adb,"shell","-T",commands["size"]],timeout=60).split()
+                    check(bool(h) and h[0]==qwen.PUBLIC["sha256"].encode("ascii") and
+                          bool(n) and n[0]==str(qwen.PUBLIC["bytes"]).encode("ascii"),"QWEN_DEVICE_BYTES")
+                    stage("QWEN_DEVICE_PUBLISH",[adb,"shell","-T",commands["publish"]],timeout=30)
+                    status("QWEN_DEVICE_BYTES","PASS")
+                # Keep the exact original vision receipt verifier. MA-07 adds
+                # six ordered stages and a separate process-restart witness.
+                vision_gate=runpy.run_path(str(mobile/"qualification/native_vision_receipt.py"))
+                vision_base=vision_gate["EXPECTED_NATIVE_VISION"]
+                photo_expected=(*vision_base[:-1],"MA07_REPORT_MODEL_PIN","MA07_SELECTED_SOURCE",
+                    "MA07_ORIGINAL_JOB","MA07_ORIGINAL_RESULT","MA07_REPORT_FACTS",
+                    "MA07_HUMAN_REVIEW",vision_base[-1])
+                cold_expected=("MA07_COLD_READBACK",)
+                def photo_receipt(stages):
+                    return "".join("INSTRUMENTATION_STATUS: iwxa_native_vision_stage="+s+"\n" for s in stages)+"\nOK (1 test)\nINSTRUMENTATION_CODE: -1\n"
+                verify=vision_gate["_verify"]
+                for expected in (photo_expected,cold_expected):
+                    check(verify(photo_receipt(expected),0,"vision",expected),"MA07_RECEIPT_PREFLIGHT")
+                    check(not verify(photo_receipt(expected),1,"vision",expected),"MA07_RECEIPT_PREFLIGHT")
+                    check(not verify(photo_receipt(expected+expected[:1]),0,"vision",expected),"MA07_RECEIPT_PREFLIGHT")
+                    for i in range(len(expected)):
+                        check(not verify(photo_receipt(expected[:i]+expected[i+1:]),0,"vision",expected),"MA07_RECEIPT_PREFLIGHT")
+                check(not verify(photo_receipt(vision_base),0,"vision",photo_expected),"MA07_RECEIPT_PREFLIGHT")
+                status("MA07_RECEIPT_PREFLIGHT","PASS")
+                def vision_case(method,label,expected):
+                    status("STAGE_STARTED",label)
+                    try:
+                        result=run([adb,"shell","am","instrument","-w","-r","-e","class",
+                            "ru.iwxa.agent.mobile.OriginalNativeVisionInstalledTest#"+method,
+                            "ru.iwxa.agent.mobile.test/androidx.test.runner.AndroidJUnitRunner"],timeout=1200)
+                    except subprocess.TimeoutExpired:
+                        status(label,"TIMEOUT")
+                        return False
+                    raw=result.stdout.decode("utf-8","replace")
+                    for value in re.findall(r"(?m)^INSTRUMENTATION_STATUS: iwxa_native_vision_stage=([^\r\n]*)\r?$",raw):
+                        if value in expected:status(label+"_CHECK",value)
+                    passed=verify(raw,result.returncode,"vision",expected)
+                    if not passed:
+                        diagnose(label,result.stdout)
+                        # Strict allowlist: never emit private text or arbitrary errors.
+                        for code in ("MA07_SINGLE_JOB","MA07_REPORT_MODEL","MA07_REPORT_PANEL","MA07_EDITOR",
+                            "MA07_NO_IMPLICIT_JOB","MA07_PREVIEW_IDENTITY","MA07_EDITOR_SOURCE","MA07_MODEL_SELECTION",
+                            "MA07_DIALOG_TITLE","MA07_DIALOG_BUTTON","MA07_DIALOG_LABEL","MA07_DIALOG_SOURCE",
+                            "MA07_JOB","MA07_RELEASE_NAV","MA07_RELEASE_CONTROL","MA07_RELEASE","MA07_WORK_NAV","MA07_RUN",
+                            "MA07_RESULT","MA07_SOURCE_BINDING","MA07_IMAGE_IDENTITY","MA07_OBSERVATION_IDENTITY",
+                            "MA07_REVIEWED_TEXT","MA07_VISION_MODEL","MA07_VISION_CONVERSATION","MA07_VISION_FINISH",
+                            "MA07_REPORT_FORMAT","MA07_REPORT_SUBJECT","MA07_REPORT_COLOR","MA07_REPORT_OTHER_COLOR",
+                            "MA07_REPORT_TRUNCATED","MA07_ACCEPTED","MA07_IMMUTABLE","MA07_COLD_JOB","MA07_COLD_SOURCE",
+                            "MA07_COLD_REVIEW","MA07_COLD_HOME","MA07_COLD_OPEN","MA07_COLD_RESULT",
+                            "NATIVE_VISION_UI_SELECT","NATIVE_VISION_UI_ACTIVATE","NATIVE_VISION_ANSWER_MISMATCH",
+                            "NATIVE_VISION_WEBVIEW_TIMEOUT","NATIVE_VISION_BUNDLE_INSTALL","NATIVE_VISION_UI_HASH"):
+                            if code in raw:status(label+"_FAILURE_CHECK",code)
+                    status(label,"PASS" if passed else "FAIL")
+                    return passed
+                reset_reply()
+                provision_reply()
+                try:
+                    photo_ok=vision_case("photoReportThroughOriginalTask","M33_PHOTO_NATIVE",photo_expected)
+                    # Stop the app process, not its data. The second test
+                    # must reopen the accepted original work, not a UI cache.
+                    stage("M33_PHOTO_FORCE_STOP",[adb,"shell","am","force-stop",qwen.PACKAGE],timeout=30)
+                    cold_ok=vision_case("photoReportColdReadback","M33_PHOTO_COLD",cold_expected) if photo_ok else False
+                    if not photo_ok:status("M33_PHOTO_COLD","NOT_RUN_PREREQUISITE")
+                finally:
+                    reset_reply()
+                filter_ok=native_source_case(adb,"message-reply-filter",
+                    "0000000000004000800000000000000c","M32_REPLY_FILTER",
+                    {"NATIVE_REPLY_FILTER_KNOWN","NATIVE_REPLY_FILTER_UNKNOWN","NATIVE_REPLY_FILTER_FORMAT","NATIVE_REPLY_FILTER_DIAGNOSTICS"},
+                    fail_codes=("TASK_REPLY_FILTER_FORMAT","TASK_REPLY_FILTER_KNOWN","TASK_REPLY_FILTER_DATE",
+                                "TASK_REPLY_FILTER_TIME","TASK_REPLY_FILTER_NUMBERS","TASK_REPLY_FILTER_UNKNOWN",
+                                "TASK_REPLY_FILTER_UNICODE_BOUNDARY","TASK_REPLY_FILTER_RELATIVE_DATE",
+                                "TASK_REPLY_FILTER_UNCERTAINTY","TASK_REPLY_FILTER_DIAGNOSTICS","TASK_PRODUCT_OFFLINE"))
+                status("M32_REPLY_FILTER_PREREQUISITE","PASS" if filter_ok else "FAIL")
+                qwen_expected={"NATIVE_REPLY_COLD_SHARE","NATIVE_REPLY_SELECTED_SOURCE","NATIVE_REPLY_ORIGINAL_JOB",
+                               "NATIVE_REPLY_MODEL_RESULT","NATIVE_REPLY_REVIEW","NATIVE_REPLY_COPY","NATIVE_REPLY_RETAINED_EDIT",
+                               "NATIVE_REPLY_ANDROID_CHOOSER","NATIVE_REPLY_INSTALLED","NATIVE_REPLY_EDITOR_MODEL_DRAFT",
+                               "NATIVE_REPLY_QWEN_PIN","NATIVE_REPLY_QWEN_FORMAT","NATIVE_REPLY_QWEN_FACTS"}
+                qwen_fail=("TASK_REPLY_QWEN_PROFILE","TASK_REPLY_QWEN_FILE","TASK_REPLY_QWEN_PIN",
+                           "TASK_REPLY_QWEN_BINDING","TASK_REPLY_QWEN_RESULT_MODEL","TASK_REPLY_QWEN_DRAFT_REQUIRED",
+                           "TASK_REPLY_QWEN_DRAFT_FORMAT","TASK_REPLY_QWEN_DRAFT_FACTS","TASK_REPLY_QWEN_TRUNCATED",
+                           "TASK_PRODUCT_REPLY_RESULT","TASK_REPLY_SCHEDULE_SOURCE","TASK_REPLY_SCHEDULE_DIALOG",
+                           "TASK_REPLY_REVIEW_DIALOG","TASK_REPLY_CHOOSER_RETURN","TASK_PRODUCT_REPLY_RETURN_SCREEN",
+                           "TASK_REPLY_IMMUTABLE","TASK_REPLY_CLEANUP","TASK_PRODUCT_OFFLINE",
+                           "LOCAL_TASK_TIMEOUT","LOCAL_TASK_INFERENCE_FAILED","LOCAL_CONTEXT_LIMIT")
+                qwen_stages=("OFFLINE","MANIFEST","MODEL_FIXTURE","ACTIVITY_LAUNCH","ACTIVITY_RESUMED","BRIDGE_READY",
+                             "INBOX","WORK_NAVIGATION","MODEL_SELECTION","SCHEDULE","RUN","REVIEW","EDITOR","COPY",
+                             "EDITOR_REOPEN","CHOOSER","CHOOSER_CANCEL_REQUEST","CHOOSER_BACK_REPORTED_TRUE",
+                             "CHOOSER_BACK_REPORTED_FALSE","CHOOSER_RETURNED","READBACK","DIALOG_TITLE_FOUND",
+                             "DIALOG_BUTTON_FOUND","DIALOG_LABEL_DIFFERENT","DIALOG_LABEL_CASE_TRANSFORMED",
+                             "UI_NATIVE_UNAVAILABLE","UI_NATIVE_BUSY","UI_PAGE_CHANGED","UI_REPLY_INVALID",
+                             "UI_REPLY_CHANGED","UI_MODEL_REQUIRED","UI_DOCUMENT_INVALID","UI_BACKGROUND_RUNNING",
+                             "UI_UNCONFIRMED","UI_RESPONSE_INVALID","UI_BUSY","UI_OTHER_STATUS","UI_NO_STATUS","UI_UI_UNAVAILABLE",
+                             "QWEN_RESPONSE_FORMAT_INVALID","QWEN_RESPONSE_DRAFT_MISSING","QWEN_RESPONSE_DRAFT_INVALID",
+                             "QWEN_RESPONSE_TOKEN_LIMIT","QWEN_DRAFT_PRESENT","QWEN_DRAFT_ABSENT",
+                             "QWEN_FORMAT_SHORT","QWEN_FORMAT_LONG","QWEN_FORMAT_SCHEMA","QWEN_FORMAT_LANGUAGE",
+                             "QWEN_FACT_DATE_MISSING","QWEN_FACT_TIME_MISSING","QWEN_FACT_EXTRA_NUMBERS",
+                             "QWEN_FACT_UNKNOWN_MISSING","QWEN_FACT_RELATIVE_DATE")
+                qwen_results=[]
+                try:
+                    for mode,case_id,label in (
+                        ("known","0000000000004000800000000000000a","M32_QWEN_KNOWN"),
+                        ("unknown","0000000000004000800000000000000b","M32_QWEN_UNKNOWN"),
+                        ("known","0000000000004000800000000000000d","M32_QWEN_KNOWN_REPEAT"),
+                        ("unknown","0000000000004000800000000000000e","M32_QWEN_UNKNOWN_REPEAT")) if filter_ok else ():
+                        reset_reply()
+                        provision_reply()
+                        qwen_results.append(native_source_case(adb,"message-reply-qwen-"+mode,case_id,label,
+                            qwen_expected,fail_codes=qwen_fail,stages=qwen_stages))
+                finally:
+                    reset_reply()
+                qwen_ok=filter_ok and len(qwen_results)==4 and all(qwen_results)
+                status("M32_QWEN_NATIVE","PASS" if qwen_ok else "FAIL")
+                for args in (("cmd","connectivity","airplane-mode","disable"),("svc","wifi","enable"),("svc","data","enable")):
+                    stage("PRODUCT_WITNESSES_ONLINE",[adb,"shell",*args],timeout=30)
                 # Reply uses a fresh disposable Android installation. Run it
                 # independently before the background witness, then reset only
                 # this synthetic emulator app so that DEFAULT_OFF and all
@@ -560,152 +705,7 @@ def main():
                     for args in (("cmd","connectivity","airplane-mode","disable"),
                                  ("svc","wifi","enable"),("svc","data","enable")):
                         run([adb,"shell",*args],timeout=30)
-                check(watch_ok and comparison_ok and reply_ok,"M32_OFFLINE_NATIVE_SCENARIOS")
-
-                # Product-model witnesses are additional; never substitute them
-                # for TinyStories or the existing installed regression.
-                status("QWEN_OFFLINE_REGRESSION_PREREQUISITE","PASS")
-                check(run([adb,"shell","getprop","ro.kernel.qemu"],timeout=30).stdout.strip()==b"1" and
-                      run([adb,"emu","avd","name"],timeout=30).stdout.splitlines()[0].strip()==b"iwxa_mobile_ci",
-                      "QWEN_DISPOSABLE_EMULATOR")
-                for args in (("cmd","connectivity","airplane-mode","enable"),
-                             ("svc","wifi","disable"),("svc","data","disable")):
-                    stage("QWEN_OFFLINE",[adb,"shell",*args],timeout=30)
-                filter_ok=native_source_case(adb,"message-reply-filter",
-                    "0000000000004000800000000000000c","M32_REPLY_FILTER",
-                    {"NATIVE_REPLY_FILTER_KNOWN","NATIVE_REPLY_FILTER_UNKNOWN","NATIVE_REPLY_FILTER_FORMAT","NATIVE_REPLY_FILTER_DIAGNOSTICS"},
-                    fail_codes=("TASK_REPLY_FILTER_FORMAT","TASK_REPLY_FILTER_KNOWN","TASK_REPLY_FILTER_DATE",
-                                "TASK_REPLY_FILTER_TIME","TASK_REPLY_FILTER_NUMBERS","TASK_REPLY_FILTER_UNKNOWN",
-                                "TASK_REPLY_FILTER_UNICODE_BOUNDARY","TASK_REPLY_FILTER_RELATIVE_DATE",
-                                "TASK_REPLY_FILTER_UNCERTAINTY","TASK_REPLY_FILTER_DIAGNOSTICS","TASK_PRODUCT_OFFLINE"))
-                check(filter_ok,"M32_REPLY_FILTER_PREREQUISITE")
-                try:
-                    model_id=qwen.profile(json.loads((mobile/"native/recommended-models.json").read_text(encoding="utf-8")))
-                except (ValueError,KeyError,TypeError):
-                    raise StageFailure("QWEN_CATALOG_PIN")
-                status("QWEN_CATALOG_PIN","PASS")
-                weight=root/"qwen-public.gguf"
-                stage("QWEN_PUBLIC_DOWNLOAD",qwen.download_args(weight),timeout=630)
-                check(qwen.verify_file(weight,qwen.PUBLIC["bytes"],qwen.PUBLIC["sha256"]),"QWEN_HOST_BYTES")
-                status("QWEN_HOST_BYTES","PASS")
-                commands=qwen.remote_commands(model_id)
-                def reset_reply():
-                    cleared=stage("QWEN_DISPOSABLE_RESET",[adb,"shell","pm","clear",qwen.PACKAGE],timeout=60)
-                    check(cleared.strip()==b"Success","QWEN_DISPOSABLE_RESET")
-                def provision_reply():
-                    status("STAGE_STARTED","QWEN_DEVICE_TRANSFER")
-                    # Stream through the debug app UID, never via world-readable
-                    # files, product APK assets, or an uploaded artifact.
-                    with weight.open("rb") as inp:
-                        copied=subprocess.run([adb,"shell","-T",commands["receive"]],cwd=source,env=env,
-                            stdin=inp,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=300)
-                    check(copied.returncode==0,"QWEN_DEVICE_TRANSFER")
-                    h=stage("QWEN_DEVICE_HASH",[adb,"shell","-T",commands["hash"]],timeout=120).split()
-                    n=stage("QWEN_DEVICE_SIZE",[adb,"shell","-T",commands["size"]],timeout=60).split()
-                    check(bool(h) and h[0]==qwen.PUBLIC["sha256"].encode("ascii") and
-                          bool(n) and n[0]==str(qwen.PUBLIC["bytes"]).encode("ascii"),"QWEN_DEVICE_BYTES")
-                    stage("QWEN_DEVICE_PUBLISH",[adb,"shell","-T",commands["publish"]],timeout=30)
-                    status("QWEN_DEVICE_BYTES","PASS")
-                qwen_expected={"NATIVE_REPLY_COLD_SHARE","NATIVE_REPLY_SELECTED_SOURCE","NATIVE_REPLY_ORIGINAL_JOB",
-                               "NATIVE_REPLY_MODEL_RESULT","NATIVE_REPLY_REVIEW","NATIVE_REPLY_COPY","NATIVE_REPLY_RETAINED_EDIT",
-                               "NATIVE_REPLY_ANDROID_CHOOSER","NATIVE_REPLY_INSTALLED","NATIVE_REPLY_EDITOR_MODEL_DRAFT",
-                               "NATIVE_REPLY_QWEN_PIN","NATIVE_REPLY_QWEN_FORMAT","NATIVE_REPLY_QWEN_FACTS"}
-                qwen_fail=("TASK_REPLY_QWEN_PROFILE","TASK_REPLY_QWEN_FILE","TASK_REPLY_QWEN_PIN",
-                           "TASK_REPLY_QWEN_BINDING","TASK_REPLY_QWEN_RESULT_MODEL","TASK_REPLY_QWEN_DRAFT_REQUIRED",
-                           "TASK_REPLY_QWEN_DRAFT_FORMAT","TASK_REPLY_QWEN_DRAFT_FACTS","TASK_REPLY_QWEN_TRUNCATED",
-                           "TASK_PRODUCT_REPLY_RESULT","TASK_REPLY_SCHEDULE_SOURCE","TASK_REPLY_SCHEDULE_DIALOG",
-                           "TASK_REPLY_REVIEW_DIALOG","TASK_REPLY_CHOOSER_RETURN","TASK_PRODUCT_REPLY_RETURN_SCREEN",
-                           "TASK_REPLY_IMMUTABLE","TASK_REPLY_CLEANUP","TASK_PRODUCT_OFFLINE",
-                           "LOCAL_TASK_TIMEOUT","LOCAL_TASK_INFERENCE_FAILED","LOCAL_CONTEXT_LIMIT")
-                qwen_stages=("OFFLINE","MANIFEST","MODEL_FIXTURE","ACTIVITY_LAUNCH","ACTIVITY_RESUMED","BRIDGE_READY",
-                             "INBOX","WORK_NAVIGATION","MODEL_SELECTION","SCHEDULE","RUN","REVIEW","EDITOR","COPY",
-                             "EDITOR_REOPEN","CHOOSER","CHOOSER_CANCEL_REQUEST","CHOOSER_BACK_REPORTED_TRUE",
-                             "CHOOSER_BACK_REPORTED_FALSE","CHOOSER_RETURNED","READBACK","DIALOG_TITLE_FOUND",
-                             "DIALOG_BUTTON_FOUND","DIALOG_LABEL_DIFFERENT","DIALOG_LABEL_CASE_TRANSFORMED",
-                             "UI_NATIVE_UNAVAILABLE","UI_NATIVE_BUSY","UI_PAGE_CHANGED","UI_REPLY_INVALID",
-                             "UI_REPLY_CHANGED","UI_MODEL_REQUIRED","UI_DOCUMENT_INVALID","UI_BACKGROUND_RUNNING",
-                             "UI_UNCONFIRMED","UI_RESPONSE_INVALID","UI_BUSY","UI_OTHER_STATUS","UI_NO_STATUS","UI_UI_UNAVAILABLE",
-                             "QWEN_RESPONSE_FORMAT_INVALID","QWEN_RESPONSE_DRAFT_MISSING","QWEN_RESPONSE_DRAFT_INVALID",
-                             "QWEN_RESPONSE_TOKEN_LIMIT","QWEN_DRAFT_PRESENT","QWEN_DRAFT_ABSENT",
-                             "QWEN_FORMAT_SHORT","QWEN_FORMAT_LONG","QWEN_FORMAT_SCHEMA","QWEN_FORMAT_LANGUAGE",
-                             "QWEN_FACT_DATE_MISSING","QWEN_FACT_TIME_MISSING","QWEN_FACT_EXTRA_NUMBERS",
-                             "QWEN_FACT_UNKNOWN_MISSING","QWEN_FACT_RELATIVE_DATE")
-                qwen_results=[]
-                try:
-                    for mode,case_id,label in (
-                        ("known","0000000000004000800000000000000a","M32_QWEN_KNOWN"),
-                        ("unknown","0000000000004000800000000000000b","M32_QWEN_UNKNOWN"),
-                        ("known","0000000000004000800000000000000d","M32_QWEN_KNOWN_REPEAT"),
-                        ("unknown","0000000000004000800000000000000e","M32_QWEN_UNKNOWN_REPEAT")):
-                        reset_reply()
-                        provision_reply()
-                        qwen_results.append(native_source_case(adb,"message-reply-qwen-"+mode,case_id,label,
-                            qwen_expected,fail_codes=qwen_fail,stages=qwen_stages))
-                finally:
-                    reset_reply()
-                qwen_ok=len(qwen_results)==4 and all(qwen_results)
-                status("M32_QWEN_NATIVE","PASS" if qwen_ok else "FAIL")
-                # Keep the exact original vision receipt verifier. MA-07 adds
-                # six ordered stages and a separate process-restart witness.
-                vision_gate=runpy.run_path(str(mobile/"qualification/native_vision_receipt.py"))
-                vision_base=vision_gate["EXPECTED_NATIVE_VISION"]
-                photo_expected=(*vision_base[:-1],"MA07_REPORT_MODEL_PIN","MA07_SELECTED_SOURCE",
-                    "MA07_ORIGINAL_JOB","MA07_ORIGINAL_RESULT","MA07_REPORT_FACTS",
-                    "MA07_HUMAN_REVIEW",vision_base[-1])
-                cold_expected=("MA07_COLD_READBACK",)
-                def photo_receipt(stages):
-                    return "".join("INSTRUMENTATION_STATUS: iwxa_native_vision_stage="+s+"\n" for s in stages)+"\nOK (1 test)\nINSTRUMENTATION_CODE: -1\n"
-                verify=vision_gate["_verify"]
-                for expected in (photo_expected,cold_expected):
-                    check(verify(photo_receipt(expected),0,"vision",expected),"MA07_RECEIPT_PREFLIGHT")
-                    check(not verify(photo_receipt(expected),1,"vision",expected),"MA07_RECEIPT_PREFLIGHT")
-                    check(not verify(photo_receipt(expected+expected[:1]),0,"vision",expected),"MA07_RECEIPT_PREFLIGHT")
-                    for i in range(len(expected)):
-                        check(not verify(photo_receipt(expected[:i]+expected[i+1:]),0,"vision",expected),"MA07_RECEIPT_PREFLIGHT")
-                check(not verify(photo_receipt(vision_base),0,"vision",photo_expected),"MA07_RECEIPT_PREFLIGHT")
-                status("MA07_RECEIPT_PREFLIGHT","PASS")
-                def vision_case(method,label,expected):
-                    status("STAGE_STARTED",label)
-                    try:
-                        result=run([adb,"shell","am","instrument","-w","-r","-e","class",
-                            "ru.iwxa.agent.mobile.OriginalNativeVisionInstalledTest#"+method,
-                            "ru.iwxa.agent.mobile.test/androidx.test.runner.AndroidJUnitRunner"],timeout=1200)
-                    except subprocess.TimeoutExpired:
-                        status(label,"TIMEOUT")
-                        return False
-                    raw=result.stdout.decode("utf-8","replace")
-                    for value in re.findall(r"(?m)^INSTRUMENTATION_STATUS: iwxa_native_vision_stage=([^\r\n]*)\r?$",raw):
-                        if value in expected:status(label+"_CHECK",value)
-                    passed=verify(raw,result.returncode,"vision",expected)
-                    if not passed:
-                        diagnose(label,result.stdout)
-                        # Strict allowlist: never emit private text or arbitrary errors.
-                        for code in ("MA07_SINGLE_JOB","MA07_REPORT_MODEL","MA07_REPORT_PANEL","MA07_EDITOR",
-                            "MA07_NO_IMPLICIT_JOB","MA07_PREVIEW_IDENTITY","MA07_EDITOR_SOURCE","MA07_MODEL_SELECTION",
-                            "MA07_DIALOG_TITLE","MA07_DIALOG_BUTTON","MA07_DIALOG_LABEL","MA07_DIALOG_SOURCE",
-                            "MA07_JOB","MA07_RELEASE_NAV","MA07_RELEASE_CONTROL","MA07_RELEASE","MA07_WORK_NAV","MA07_RUN",
-                            "MA07_RESULT","MA07_SOURCE_BINDING","MA07_IMAGE_IDENTITY","MA07_OBSERVATION_IDENTITY",
-                            "MA07_REVIEWED_TEXT","MA07_VISION_MODEL","MA07_VISION_CONVERSATION","MA07_VISION_FINISH",
-                            "MA07_REPORT_FORMAT","MA07_REPORT_SUBJECT","MA07_REPORT_COLOR","MA07_REPORT_OTHER_COLOR",
-                            "MA07_REPORT_TRUNCATED","MA07_ACCEPTED","MA07_IMMUTABLE","MA07_COLD_JOB","MA07_COLD_SOURCE",
-                            "MA07_COLD_REVIEW","MA07_COLD_HOME","MA07_COLD_OPEN","MA07_COLD_RESULT",
-                            "NATIVE_VISION_UI_SELECT","NATIVE_VISION_UI_ACTIVATE","NATIVE_VISION_ANSWER_MISMATCH",
-                            "NATIVE_VISION_WEBVIEW_TIMEOUT","NATIVE_VISION_BUNDLE_INSTALL","NATIVE_VISION_UI_HASH"):
-                            if code in raw:status(label+"_FAILURE_CHECK",code)
-                    status(label,"PASS" if passed else "FAIL")
-                    return passed
-                provision_reply()
-                try:
-                    photo_ok=vision_case("photoReportThroughOriginalTask","M33_PHOTO_NATIVE",photo_expected)
-                    # Stop the app process, not its data. The second test
-                    # must reopen the accepted original work, not a UI cache.
-                    stage("M33_PHOTO_FORCE_STOP",[adb,"shell","am","force-stop",qwen.PACKAGE],timeout=30)
-                    cold_ok=vision_case("photoReportColdReadback","M33_PHOTO_COLD",cold_expected) if photo_ok else False
-                    if not photo_ok:status("M33_PHOTO_COLD","NOT_RUN_PREREQUISITE")
-                finally:
-                    reset_reply()
-                    for args in (("cmd","connectivity","airplane-mode","disable"),("svc","wifi","enable"),("svc","data","enable")):
-                        stage("M31_PUBLIC_WATCH_ONLINE",[adb,"shell",*args],timeout=30)
+                status("M32_OFFLINE_NATIVE_SCENARIOS","PASS" if watch_ok and comparison_ok and reply_ok else "FAIL")
                 public_watch_ok=native_source_case(adb,"public-github-watch","00000000000040008000000000000008","M31_PUBLIC_WATCH_NATIVE",
                     {"NATIVE_PUBLIC_WATCH_LIVE_READ","NATIVE_PUBLIC_WATCH_CANCELLED_READ","NATIVE_PUBLIC_WATCH_SCHEDULED",
                      "NATIVE_PUBLIC_WATCH_UNCHANGED","NATIVE_PUBLIC_WATCH_READBACK","NATIVE_PUBLIC_WATCH_INSTALLED"},
@@ -720,7 +720,7 @@ def main():
                     stages=("PUBLIC_NETWORK_VALIDATED","PUBLIC_NETWORK_UNVALIDATED","PUBLIC_WATCH_DNS",
                             "PUBLIC_WATCH_TIMEOUT","PUBLIC_WATCH_TLS","PUBLIC_WATCH_CONNECT",
                             "PUBLIC_WATCH_HTTP_403","PUBLIC_WATCH_HTTP_429","PUBLIC_WATCH_HTTP_5XX","PUBLIC_WATCH_TRANSPORT_OTHER"))
-                check(watch_ok and comparison_ok and public_watch_ok and reply_ok and qwen_ok and photo_ok and cold_ok,"M33_NATIVE_SCENARIOS")
+                check(watch_ok and comparison_ok and public_watch_ok and reply_ok and filter_ok and qwen_ok and photo_ok and cold_ok,"M33_NATIVE_SCENARIOS")
             status("PHYSICAL_ARM64","NOT_RUN")
             return 0
         except StageFailure as e:
