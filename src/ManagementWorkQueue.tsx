@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {readManagementOverview} from './management-overview.mjs';
+import {prepareWorkspaceResultReview,readWorkspaceResultReview} from './workspace-result-review.mjs';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
 type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean;
  onOpenWorkspace:()=>void;onRefreshAccess:()=>void;onOpenTasks:()=>void;
@@ -26,6 +27,7 @@ export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspac
  const [query,setQuery]=useState<Query>(fresh);
  const [reading,setReading]=useState(false);
  const [overview,setOverview]=useState<any>(null);
+ const [resultNotice,setResultNotice]=useState('');
  const active=useRef(true),started=useRef({overview:false,queue:false});
  const overviewAvailable=(view.taskAvailable===true&&view.taskInventoryAvailable===true)||view.resultAvailable===true;
  const h=view.holder;
@@ -35,7 +37,7 @@ export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspac
    void run(async()=>{
      if(!active.current)return;
      setReading(true);
-     if(readQueue){setData(null);setQuery(next);}
+     if(readQueue){setData(null);setQuery(next);setResultNotice('');}
      try{
        if(refreshOverview){
          setOverview(null);
@@ -61,6 +63,17 @@ export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspac
      }finally{if(active.current)setReading(false);}
    });
  };
+
+ const openWorkspaceResult=(record:any)=>void run(async()=>{
+   if(!active.current||busy||reading)return;
+   setResultNotice('');
+   const args=prepareWorkspaceResultReview(view,data,record);
+   const result=await invoke('center_management_holder_result',args);
+   if(!active.current)return;
+   const hash=readWorkspaceResultReview(result,args);
+   if(hash===null){setResultNotice('Исходный подписанный Result не подтверждён. Запись Workspace доступна для чтения; решение пока невозможно.');return;}
+   onOpenResult(hash);
+ });
 
  // The two signed catalogues do not need the child Workspace. Use the same
  // serialized native run as the queue; no polling or repeat of a failed read.
@@ -165,6 +178,7 @@ export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspac
          <div className="section-head"><h3>Записи выбранной работы</h3><button type="button" className="quiet" disabled={disabled}
            onClick={()=>next({taskId:null,recordOffset:0})}>Закрыть</button></div>
          <small style={{overflowWrap:'anywhere'}}>{data.selected.taskId}</small>
+         {resultNotice&&<p role="status">{resultNotice}</p>}
          {data.selected.records.map((r:any)=><details key={r.objectId} className="inspector-card">
            <summary>{kindLabels[r.kind]||r.kind} · {r.artifactId}</summary>
            <p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{r.excerpt}{r.textTruncated?'…':''}</p>
@@ -172,6 +186,9 @@ export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspac
            <small style={{overflowWrap:'anywhere',display:'block'}}>Редакция: {r.taskRevisionId}</small>
            <small style={{overflowWrap:'anywhere',display:'block'}}>Object: {r.objectId}</small>
            <small style={{overflowWrap:'anywhere',display:'block'}}>Event: {r.eventId}</small>
+           {r.kind==='RESULT'&&view.workspaceResultAvailable===true&&<div className="actions">
+             <button className="secondary" type="button" disabled={disabled} onClick={()=>openWorkspaceResult(r)}>Открыть подписанный Result на проверку</button>
+           </div>}
          </details>)}
          {data.selected.totalRecords>12&&<div className="actions">
            <button className="quiet" disabled={disabled||data.selected.recordOffset===0}

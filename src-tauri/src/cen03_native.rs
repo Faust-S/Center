@@ -1506,6 +1506,10 @@ fn management_holder_view(result:&Value,organization_id:&str)->Result<Value,Stri
        (s["managementDecisionExportAvailable"]==true&&s["managementResultAvailable"]!=true)||
        (!s["managementResultAvailable"].is_null()&&!s["managementResultAvailable"].is_boolean())||
        (s["managementResultAvailable"]==true&&h["groupStates"]["review"]!="SIGNED_ACTIVE")||
+       (!s["managementWorkspaceResultAvailable"].is_null()&&!s["managementWorkspaceResultAvailable"].is_boolean())||
+       (s["managementWorkspaceResultAvailable"]==true&&
+          (s["originalKernelAttached"]!=true||h["groupStates"]["observe"]!="SIGNED_ACTIVE"||
+           h["groupStates"]["review"]!="SIGNED_ACTIVE"||s["managementResultAvailable"]!=true))||
        (!s["managementTaskInventoryAvailable"].is_null()&&!s["managementTaskInventoryAvailable"].is_boolean())||
        (s["managementTaskInventoryAvailable"]==true&&s["managementTaskAvailable"]!=true)||
        (!s["managementTaskAvailable"].is_null()&&!s["managementTaskAvailable"].is_boolean())||
@@ -1591,6 +1595,7 @@ fn public_management_holder_state(view:Value,visible:bool)->Value{
         "taskAvailable":projected["snapshot"]["managementTaskAvailable"]==true,
         "taskInventoryAvailable":projected["snapshot"]["managementTaskInventoryAvailable"]==true,
         "resultAvailable":projected["snapshot"]["managementResultAvailable"]==true,
+        "workspaceResultAvailable":projected["snapshot"]["managementWorkspaceResultAvailable"]==true,
         "decisionExportAvailable":projected["snapshot"]["managementDecisionExportAvailable"]==true,
         "applicationAvailable":projected["snapshot"]["managementApplicationAvailable"]==true,
         "provisionConnectAvailable":projected["snapshot"]["originalSignedWorkspaceAvailable"]==true&&
@@ -1994,6 +1999,7 @@ fn management_result_input(operation:&str,input:&Value)->bool{
         "d3ManagementResultInbox"=>&["offset"],
         "d3ManagementResultReceive"|"d3ManagementResultWorkspaceReadback"=>&[],
         "d3ManagementResultWorkspaceInitialize"=>&["confirmed"],
+        "d3ManagementResultWorkspaceReceive"=>&["taskId","taskRevisionId","taskPackageSha256","executorId","objectId","artifactSha256"],
         "d3ManagementResultReadback"=>&["packageSha256","offset"],
         "d3ManagementResultDecisionExport"=>&["packageSha256","acceptanceId","resultRevisionId","decisionState","confirmed"],
         "d3ManagementResultApplicationReadback"|"d3ManagementResultRecover"=>&["packageSha256","acceptanceId","resultRevisionId"],
@@ -2007,6 +2013,11 @@ fn management_result_input(operation:&str,input:&Value)->bool{
     if !input.as_object().is_some_and(|m|m.len()==fields.len()&&fields.iter().all(|k|m.contains_key(*k))){return false;}
     if matches!(operation,"d3ManagementResultReceive"|"d3ManagementResultWorkspaceReadback"){return true;}
     if operation=="d3ManagementResultWorkspaceInitialize"{return input["confirmed"]==true;}
+    if operation=="d3ManagementResultWorkspaceReceive"{
+        return management_task_id(&input["taskId"])&&input["executorId"].as_str().is_some_and(t3::valid_identifier)&&
+          ["taskRevisionId","taskPackageSha256","artifactSha256"].iter().all(|k|validate_hex(input[*k].as_str()))&&
+          validate_hex(input["objectId"].as_str().and_then(|v|v.strip_prefix("company:work:")));
+    }
     if operation=="d3ManagementResultDecisionExport"{
         return input["confirmed"]==true&&matches!(input["decisionState"].as_str(),Some("ACCEPTED"|"REJECTED"))&&
           ["packageSha256","acceptanceId","resultRevisionId"].iter().all(|k|validate_hex(input[*k].as_str()));
@@ -2186,7 +2197,9 @@ fn management_result_readback(reply:&Value,binding:&Value,operation:&str,input:&
        (decided&&(!validate_hex(r["acceptanceId"].as_str())||
           !r["operationId"].as_str().is_some_and(t3::valid_identifier)||r["canAccept"]!=false||r["canReject"]!=false))||
        (!decided&&(!r["acceptanceId"].is_null()||!r["operationId"].is_null()))||
-       (operation!="d3ManagementResultReceive"&&r["packageSha256"]!=input["packageSha256"])||
+       (!matches!(operation,"d3ManagementResultReceive"|"d3ManagementResultWorkspaceReceive")&&r["packageSha256"]!=input["packageSha256"])||
+       (operation=="d3ManagementResultWorkspaceReceive"&&
+         !["taskId","taskRevisionId","executorId"].iter().all(|k|r[*k]==input[*k]))||
        (operation=="d3ManagementResultReadback"&&r["offset"]!=input["offset"])||
        (operation!="d3ManagementResultReadback"&&offset!=0)||
        (operation=="d3ManagementResultDecide"&&
@@ -2207,6 +2220,7 @@ pub async fn center_management_holder_result(app:AppHandle,binding:Value,operati
               (if matches!(operation.as_str(),"d3ManagementResultWorkspaceReadback"|"d3ManagementResultWorkspaceInitialize"){
                   s["managementProvisionAvailable"]==true
                }else{s["managementResultAvailable"]==true&&
+                  (operation!="d3ManagementResultWorkspaceReceive"||s["managementWorkspaceResultAvailable"]==true)&&
                   (operation!="d3ManagementResultDecisionExport"||s["managementDecisionExportAvailable"]==true)&&
                   (!matches!(operation.as_str(),"d3ManagementResultApply"|"d3ManagementResultRecover")||
                     s["managementApplicationAvailable"]==true)})
@@ -3923,5 +3937,25 @@ mod management_receipt_workspace_tests{
         unknown["result"]["originalKernelReadback"]=json!(false);
         assert!(management_result_readback(&unknown,&binding,write,&json!({"confirmed":true})).is_ok());
         assert!(management_result_readback(&unknown,&binding,read,&json!({})).is_err());
+    }
+}
+
+#[cfg(test)]
+mod management_workspace_result_receive_tests{
+    use super::*;
+    #[test]
+    fn original_workspace_result_receive_requires_exact_selected_artifact(){
+        let op="d3ManagementResultWorkspaceReceive";
+        let input=json!({"taskId":"task:one","taskRevisionId":"a".repeat(64),
+          "taskPackageSha256":"b".repeat(64),"executorId":"person:employee",
+          "objectId":format!("company:work:{}","c".repeat(64)),"artifactSha256":"d".repeat(64)});
+        assert!(management_result_input(op,&input));
+        for (key,value) in [("taskId",json!("other")),("taskRevisionId",json!("bad")),
+            ("taskPackageSha256",json!("bad")),("objectId",json!("foreign")),("artifactSha256",json!("bad"))]{
+            let mut bad=input.clone();bad[key]=value;
+            assert!(!management_result_input(op,&bad));
+        }
+        let mut bad=input.clone();bad["confirmed"]=json!(true);
+        assert!(!management_result_input(op,&bad));
     }
 }
