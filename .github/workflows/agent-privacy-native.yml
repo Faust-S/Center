@@ -16,8 +16,8 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 85
     env:
-      PRIVATE_PIN: 'f2982f8f9fdee69012b73f025aea74cf542857af'
-      PRIVATE_TREE: '9a1a4e9c4adcac905c5a085192c848aa2ee69d1d'
+      PRIVATE_PIN: 'd5652f864d1b68631615ea3dfd4225f0309cbfa7'
+      PRIVATE_TREE: 'd4106d997b53775c46840e520cd53929a41582b5'
       PYTHONUTF8: '1'
       PYTHONDONTWRITEBYTECODE: '1'
     steps:

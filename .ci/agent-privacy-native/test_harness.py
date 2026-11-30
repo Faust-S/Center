@@ -131,6 +131,64 @@ class ReceiptTests(unittest.TestCase):
             self.assertEqual(run.cargo_runtime_paths(raw,target),
                              [str(debug.resolve()),str(deps.resolve()),str(lib.resolve())])
 
+    def test_receipt_error_category_is_fixed(self):
+        with tempfile.TemporaryDirectory() as d:
+            path=Path(d)/'receipt.json'
+            row=self.row()
+            invalid=self.row()
+            invalid['cases'][1]['stage']='private path'
+            for data, label in (('', 'EMPTY'),('private invalid JSON','JSON'),
+                                ('{}','ENVELOPE'),(json.dumps(row|{'startup':{}}),'STARTUP_SCHEMA'),
+                                (json.dumps(row|{'cases':[]}),'CASE_COUNT'),
+                                (json.dumps(invalid),'CASE_02_SCHEMA'),
+                                ('{"qualification":"x","qualification":"y"}','JSON')):
+                path.write_text(data,encoding='utf-8-sig')
+                out=io.StringIO()
+                with self.subTest(label=label),contextlib.redirect_stdout(out):
+                    self.assertFalse(run.summarize_native_receipt(path))
+                self.assertEqual(out.getvalue(),'NATIVE_RECEIPT_'+label+'=FAIL\n')
+            path.unlink()
+            out=io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertFalse(run.summarize_native_receipt(path))
+            self.assertEqual(out.getvalue(),'NATIVE_RECEIPT_READ=FAIL\n')
+
+    def test_failed_cleanup_blocks_later_cases(self):
+        row=self.row()
+        row['cases'][1].update(status='FAIL',reason='PROFILE_CLEANUP_FAILED')
+        for case in row['cases'][2:]:
+            case.update(status='FAIL',reason='PRIOR_FIXTURE_FAILED',stage='UNKNOWN',exit_code='UNAVAILABLE')
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertFalse(run.receipt_summary(json.dumps(row)))
+        self.assertIn('NATIVE_SOCKS5_PAGE_REASON=PROFILE_CLEANUP_FAILED',out.getvalue())
+        self.assertIn('NATIVE_HTTP_SITE_AUTH=NOT_RUN',out.getvalue())
+        row['cases'][3].update(status='PASS',stage='OBSERVE',exit_code='00000000')
+        row['cases'][3].pop('reason')
+        with contextlib.redirect_stdout(io.StringIO()),self.assertRaises(ValueError):
+            run.receipt_summary(json.dumps(row))
+
+    def test_unconfirmed_stage_is_explicit_failure_not_invalid_schema(self):
+        row=self.row()
+        row['cases'][0].update(status='FAIL',reason='STAGE_UNCONFIRMED',stage='UNKNOWN')
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertFalse(run.receipt_summary(json.dumps(row)))
+        self.assertIn('NATIVE_HTTP_PAGE_REASON=STAGE_UNCONFIRMED',out.getvalue())
+
+    def test_startup_directory_failure_is_not_retried(self):
+        row=self.row()
+        row['startup']['direct'].update(status='FAIL',reason='STARTUP_DIRECTORY_FAILED',exit_code='UNAVAILABLE')
+        row['startup']['selected']='NONE'
+        for case in row['cases']:
+            case.update(status='FAIL',reason='STARTUP_BLOCKED',stage='UNKNOWN',exit_code='UNAVAILABLE')
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertFalse(run.receipt_summary(json.dumps(row)))
+        row['startup']['cargo'].update(status='PASS',reason='OK',exit_code='00000000')
+        row['startup']['selected']='CARGO'
+        with contextlib.redirect_stdout(io.StringIO()),self.assertRaises(ValueError):
+            run.receipt_summary(json.dumps(row))
+
     def test_certificate_is_fixture_only(self):
         from cryptography import x509
         from cryptography.hazmat.primitives import hashes, serialization
@@ -168,7 +226,7 @@ class PythonGateTests(unittest.TestCase):
             row['groups'][6]['issues']=[[3,'RESET']]
             self.assertFalse(run.python_summary(json.dumps(row),1))
         self.assertIn('PYTHON_GROUP_07_CASE_003=RESET',out.getvalue())
-        self.assertIn('PYTHON_TESTS=102',out.getvalue())
+        self.assertIn('PYTHON_TESTS=108',out.getvalue())
 
     def test_invalid_private_text_not_printed(self):
         row=self.row();row['groups'][0]['issues']=[[1,'secret']]

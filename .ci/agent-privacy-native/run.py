@@ -24,9 +24,13 @@ NATIVE_FAILURES = ('NATIVE_EXIT', 'NATIVE_TIMEOUT', 'NATIVE_START', 'NATIVE_INPU
                    'SITE_CREDENTIAL_OBSERVED', 'PROXY_CHALLENGE_UNOBSERVED',
                    'WRONG_TOKEN_REACHED_ORIGIN', 'UPSTREAM_UNOBSERVED',
                    'PAGE_UNOBSERVED', 'SITE_DENIAL_UNOBSERVED', 'EVALUATION_FAILED',
-                   'STARTUP_BLOCKED')
+                   'STARTUP_BLOCKED', 'STAGE_UNCONFIRMED', 'FIXTURE_CLOSE_FAILED',
+                   'PROFILE_CLEANUP_FAILED', 'FIXTURE_SETUP_FAILED', 'FIXTURE_EXECUTION_FAILED',
+                   'PRIOR_FIXTURE_FAILED')
+CLEANUP_FAILURES = ('FIXTURE_CLOSE_FAILED', 'PROFILE_CLEANUP_FAILED', 'FIXTURE_SETUP_FAILED',
+                    'FIXTURE_EXECUTION_FAILED')
 DLL_PATHS = 'IWXA_FIXTURE_CARGO_DLL_PATHS'
-STARTUP_REASONS = ('EXIT', 'RECEIPT', 'TIMEOUT', 'START', 'PATHS_INVALID')
+STARTUP_REASONS = ('EXIT', 'RECEIPT', 'TIMEOUT', 'START', 'PATHS_INVALID', 'STARTUP_DIRECTORY_FAILED')
 
 
 def status(label, passed):
@@ -238,29 +242,64 @@ def validate_startup(row):
     selected = 'DIRECT' if direct['status'] == 'PASS' else 'CARGO' if cargo['status'] == 'PASS' else 'NONE'
     require(row['selected'] == selected)
     require(selected != 'DIRECT' or cargo['status'] == 'NOT_RUN')
+    require(direct['reason'] != 'STARTUP_DIRECTORY_FAILED' or cargo['status'] == 'NOT_RUN')
     return selected
 
 
+class NativeReceiptError(ValueError):
+    def __init__(self, label):
+        super().__init__('native_receipt_invalid')
+        self.label = label
+
+
+def validate_native_case(r, expected, blocked):
+    require(type(r) is dict and (r.get('scheme'), r.get('mode')) == expected
+            and r.get('status') in ('PASS', 'FAIL') and r.get('stage') in NATIVE_STAGES
+            and valid_exit_code(r.get('exit_code')))
+    if blocked is not None:
+        require(r['status'] == 'FAIL' and r.get('reason') == blocked
+                and r['stage'] == 'UNKNOWN' and r['exit_code'] == 'UNAVAILABLE')
+    elif r['status'] == 'PASS':
+        require(r['stage'] == 'OBSERVE' and 'reason' not in r and r['exit_code'] == '00000000')
+    else:
+        require(r.get('reason') in NATIVE_FAILURES
+                and r['reason'] not in ('STARTUP_BLOCKED','PRIOR_FIXTURE_FAILED'))
+        if r['reason'] in CLEANUP_FAILURES:
+            return 'PRIOR_FIXTURE_FAILED'
+    return blocked
+
+
 def receipt_summary(raw):
-    # Validate every row before emitting any fixed labels. Never publish
-    # native receipt details, private exception strings, paths or credentials.
-    row = json.loads(raw)
-    require(type(row) is dict and row.get('qualification') == 'FIXTURE_ONLY_NOT_FULL_NETWORK_COVERAGE')
-    selected = validate_startup(row.get('startup'))
+    # Validate all records before publishing any qualification status.
+    # Failure labels are constants, not arbitrary exception messages.
+    if not raw.strip():
+        raise NativeReceiptError('EMPTY')
+    try:
+        def unique(pairs):
+            row = {}
+            for key, value in pairs:
+                if key in row:
+                    raise ValueError('duplicate')
+                row[key] = value
+            return row
+        row = json.loads(raw, object_pairs_hook=unique)
+    except (ValueError, TypeError, RecursionError):
+        raise NativeReceiptError('JSON') from None
+    if type(row) is not dict or row.get('qualification') != 'FIXTURE_ONLY_NOT_FULL_NETWORK_COVERAGE':
+        raise NativeReceiptError('ENVELOPE')
+    try:
+        selected = validate_startup(row.get('startup'))
+    except (ValueError, TypeError, KeyError):
+        raise NativeReceiptError('STARTUP_SCHEMA') from None
     cases = row.get('cases')
-    require(type(cases) is list and len(cases) == len(CASES))
-    for r, expected in zip(cases, CASES):
-        require(type(r) is dict and (r.get('scheme'), r.get('mode')) == expected
-                and r.get('status') in ('PASS', 'FAIL') and r.get('stage') in NATIVE_STAGES
-                and valid_exit_code(r.get('exit_code')))
-        if r['status'] == 'PASS':
-            require(selected != 'NONE' and r['stage'] == 'OBSERVE' and 'reason' not in r
-                    and r['exit_code'] == '00000000')
-        else:
-            require(r.get('reason') in NATIVE_FAILURES)
-            require((r['reason'] == 'STARTUP_BLOCKED') == (selected == 'NONE'))
-            if selected == 'NONE':
-                require(r['stage'] == 'UNKNOWN' and r['exit_code'] == 'UNAVAILABLE')
+    if type(cases) is not list or len(cases) != len(CASES):
+        raise NativeReceiptError('CASE_COUNT')
+    blocked = 'STARTUP_BLOCKED' if selected == 'NONE' else None
+    for number, (r, expected) in enumerate(zip(cases, CASES), 1):
+        try:
+            blocked = validate_native_case(r, expected, blocked)
+        except (ValueError, TypeError, KeyError):
+            raise NativeReceiptError(f'CASE_{number:02d}_SCHEMA') from None
     print('NATIVE_STARTUP_SELECTED=' + selected, flush=True)
     for label in ('direct','cargo'):
         item = row['startup'][label]
@@ -270,7 +309,7 @@ def receipt_summary(raw):
         print(prefix + '_EXIT_CODE=' + item['exit_code'], flush=True)
     for r, (scheme, mode) in zip(cases, CASES):
         label = 'NATIVE_' + scheme.upper() + '_' + mode.upper()
-        if selected == 'NONE':
+        if r.get('reason') in ('STARTUP_BLOCKED','PRIOR_FIXTURE_FAILED'):
             print(label + '=NOT_RUN', flush=True)
         else:
             status(label, r['status'] == 'PASS')
@@ -279,6 +318,21 @@ def receipt_summary(raw):
         if r['status'] == 'FAIL':
             print(label + '_REASON=' + r['reason'], flush=True)
     return selected != 'NONE' and all(r['status'] == 'PASS' for r in cases)
+
+
+def summarize_native_receipt(path):
+    try:
+        raw = path.read_text(encoding='utf-8-sig')
+    except (OSError, UnicodeError):
+        status('NATIVE_RECEIPT_READ', False)
+        return False
+    try:
+        result = receipt_summary(raw)
+    except NativeReceiptError as error:
+        status('NATIVE_RECEIPT_' + error.label, False)
+        return False
+    status('NATIVE_RECEIPT_SCHEMA', True)
+    return result
 
 
 def python_summary(raw, returncode):
@@ -357,7 +411,8 @@ def main():
             ready = preparation_summary(result.stdout)
             if not result_path.is_file():
                 require(status('WINDOWS_FIXTURE_PREPARATION', False))
-            passed = receipt_summary(result_path.read_text(encoding='utf-8-sig'))
+            print('NATIVE_RUNNER_EXIT=' + ('ZERO' if result.returncode == 0 else 'NONZERO'), flush=True)
+            passed = summarize_native_receipt(result_path)
             require(status(stage, ready and passed and result.returncode == 0))
         status('PRIVATE_CLEANUP', True)
         print('FIXTURE_QUALIFICATION=PASS', flush=True)
