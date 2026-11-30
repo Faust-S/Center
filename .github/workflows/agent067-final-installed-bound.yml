@@ -1,0 +1,36 @@
+name: Agent 0.6.7 W08.61 owner-approved bound installed method route and history
+on:
+  push:
+    branches: ['ci/once/agent067-protected-history/**']
+    paths: ['.github/ci-requests/agent067-final-installed-bound.json']
+permissions:
+  contents: read
+jobs:
+  windows-installed:
+    runs-on: windows-2022
+    timeout-minutes: 230
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - run: python .ci/agent067-final-installed-bound/admit.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Qualify exact bound gate, build native Setup, save revise and cold reopen
+        shell: bash
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python .ci/agent067-final-installed-bound/windows-installed.py
