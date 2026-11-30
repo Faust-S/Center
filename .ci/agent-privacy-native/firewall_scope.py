@@ -39,25 +39,44 @@ def intervals(values):
     return tuple(merged)
 
 
+FULL = {4: (4, 0, 2**32-1), 6: (6, 0, 2**128-1)}
+LOCAL = {'LOCAL_IPV4': 4, 'LOCAL_IPV6': 6}
+
+
+def covers(family, values):
+    if family in LOCAL:
+        # An explicit unrestricted token is valid only alone.
+        if (type(values) is list and len(values) == 1 and
+                type(values[0]) is str and values[0].casefold() == 'any'):
+            return True
+        actual = intervals(values)
+        version = LOCAL[family]
+        # The remote filter restricts the rule to this family. Require the
+        # entire local address space of that family, not merely loopback.
+        return FULL[version] in actual and all(row == FULL[row[0]] for row in actual)
+    return intervals(values) == EXPECTED[family]
+
+
 def verified(family, values):
     try:
-        return intervals(values) == EXPECTED[family]
+        return covers(family, values)
     except (ValueError, TypeError, KeyError):
         return False
 
 
 def check_input(family, raw):
-    if family not in EXPECTED or type(raw) is not str or len(raw) > 32768:
+    if family not in EXPECTED and family not in LOCAL:
+        return 4
+    if type(raw) is not str or len(raw) > 32768:
         return 4
     try:
         rows = json.loads(raw)
     except (ValueError, TypeError):
         return 4
     try:
-        actual = intervals(rows)
-    except (ValueError, TypeError):
+        return 0 if covers(family, rows) else 3
+    except (ValueError, TypeError, KeyError):
         return 2
-    return 0 if actual == EXPECTED[family] else 3
 
 
 def main():

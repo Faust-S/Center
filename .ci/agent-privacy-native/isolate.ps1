@@ -42,7 +42,7 @@ try {
             $stage='FIREWALL_CREATE_'+$family
             $name='IWXA-fixture-'+[guid]::NewGuid().ToString('N')
             $rules+= $name
-            $null=New-NetFirewallRule -PolicyStore PersistentStore -Name $name -DisplayName $name -Enabled True -Direction Outbound -Action Block -Program $app -Profile Any -Protocol Any -RemoteAddress $scopes[$family]
+            $null=New-NetFirewallRule -PolicyStore PersistentStore -Name $name -DisplayName $name -Enabled True -Direction Outbound -Action Block -Program $app -Profile Any -Protocol Any -LocalAddress Any -RemoteAddress $scopes[$family]
             $stage='FIREWALL_ACTIVE_'+$family
             $active=@(Get-NetFirewallRule -PolicyStore ActiveStore -Name $name)
             if ($active.Count -ne 1 -or $active[0].Enabled -ne 'True' -or $active[0].Action -ne 'Block' -or $active[0].Direction -ne 'Outbound') {throw 'isolation_unverified'}
@@ -56,23 +56,34 @@ try {
             $stage='FIREWALL_ADDRESS_QUERY_'+$family
             $addresses=@(Get-NetFirewallAddressFilter -AssociatedNetFirewallRule $active[0] -PolicyStore ActiveStore)
             if ($addresses.Count -ne 1) {throw 'address_filter_count'}
-            $stage='FIREWALL_ADDRESS_LOCAL_'+$family
-            if (@($addresses[0].LocalAddress).Count -ne 1 -or [string]$addresses[0].LocalAddress[0] -ne 'Any') {throw 'local_address_filter_unverified'}
+            # Read both address properties as arrays before indexing or serialization.
+            # The provider may normalize an unrestricted local scope to numeric ranges.
             $stage='FIREWALL_ADDRESS_SERIALIZE_'+$family
+            $local=[string[]]@($addresses[0].LocalAddress)
             $remote=[string[]]@($addresses[0].RemoteAddress)
-            if ($remote.Count -lt 1 -or $remote.Count -gt 128) {throw 'address_filter_count'}
-            $json=ConvertTo-Json -InputObject $remote -Compress
             $scopeFile=Join-Path (Split-Path -Parent $Receipt) ('scope-'+[guid]::NewGuid().ToString('N')+'.json')
             try {
-                [IO.File]::WriteAllText($scopeFile,$json,[Text.UTF8Encoding]::new($false))
-                $stage='FIREWALL_ADDRESS_VERIFY_'+$family
-                $null=& $Python $scopeVerifier $family --file $scopeFile
-                switch ($LASTEXITCODE) {
-                    0 {}
-                    2 {$stage='FIREWALL_ADDRESS_FORMAT_'+$family;throw 'address_format'}
-                    3 {$stage='FIREWALL_ADDRESS_COVERAGE_'+$family;throw 'address_coverage'}
-                    4 {$stage='FIREWALL_ADDRESS_INPUT_'+$family;throw 'address_input'}
-                    default {throw 'address_scope_unverified'}
+                foreach ($side in @('LOCAL','REMOTE')) {
+                    if ($side -eq 'LOCAL') {
+                        $values=$local
+                        $check='LOCAL_'+$family
+                    } else {
+                        $values=$remote
+                        $check=$family
+                    }
+                    $stage='FIREWALL_'+$side+'_SERIALIZE_'+$family
+                    if ($values.Count -lt 1 -or $values.Count -gt 128) {throw 'address_filter_count'}
+                    $json=ConvertTo-Json -InputObject ([string[]]$values) -Compress
+                    [IO.File]::WriteAllText($scopeFile,$json,[Text.UTF8Encoding]::new($false))
+                    $stage='FIREWALL_'+$side+'_VERIFY_'+$family
+                    $null=& $Python $scopeVerifier $check --file $scopeFile
+                    switch ($LASTEXITCODE) {
+                        0 {}
+                        2 {$stage='FIREWALL_'+$side+'_FORMAT_'+$family;throw 'address_format'}
+                        3 {$stage='FIREWALL_'+$side+'_COVERAGE_'+$family;throw 'address_coverage'}
+                        4 {$stage='FIREWALL_'+$side+'_INPUT_'+$family;throw 'address_input'}
+                        default {throw 'address_scope_unverified'}
+                    }
                 }
             } finally {
                 if (Test-Path -LiteralPath $scopeFile) {Remove-Item -LiteralPath $scopeFile -Force -ErrorAction Stop}

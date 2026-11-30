@@ -88,9 +88,11 @@ PREP_FAILURES = ('ENVIRONMENT', 'DESKTOP_SESSION', 'FIREWALL_PROFILES', 'CERTIFI
                  'RUNTIME_DISCOVERY', 'RUNTIME_PROCESSES', 'FIREWALL_ADMIN', 'FIREWALL_POLICY',
                  'FIREWALL_CREATE_IPV4', 'FIREWALL_CREATE_IPV6', 'FIREWALL_ACTIVE_IPV4', 'FIREWALL_ACTIVE_IPV6',
                  *(f'FIREWALL_{phase}_{family}' for phase in (
-                     'APPLICATION_QUERY', 'APPLICATION_PATH', 'ADDRESS_QUERY', 'ADDRESS_LOCAL',
-                     'ADDRESS_SERIALIZE', 'ADDRESS_VERIFY', 'ADDRESS_FORMAT', 'ADDRESS_COVERAGE',
-                     'ADDRESS_INPUT') for family in ('IPV4', 'IPV6')),
+                     'APPLICATION_QUERY', 'APPLICATION_PATH', 'ADDRESS_QUERY', 'ADDRESS_SERIALIZE')
+                   for family in ('IPV4', 'IPV6')),
+                 *(f'FIREWALL_{side}_{phase}_{family}' for side in ('LOCAL', 'REMOTE')
+                   for phase in ('SERIALIZE', 'VERIFY', 'FORMAT', 'COVERAGE', 'INPUT')
+                   for family in ('IPV4', 'IPV6')),
                  'CERTIFICATE_IMPORT',
                  'RUNNER', 'RECEIPT')
 

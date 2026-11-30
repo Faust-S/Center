@@ -33,6 +33,42 @@ class ScopeTests(unittest.TestCase):
         self.assertEqual(check_input('IPV4', 'not-json'), 4)
         self.assertEqual(check_input('IPV4', ' '*32769), 4)
 
+    def test_local_any_is_valid_only_alone(self):
+        for family in ('LOCAL_IPV4', 'LOCAL_IPV6'):
+            self.assertTrue(verified(family, ['Any']))
+            self.assertTrue(verified(family, ['any']))
+            self.assertFalse(verified(family, 'Any'))
+            self.assertFalse(verified(family, ['Any', '127.0.0.1']))
+            self.assertFalse(verified(family, ['LocalSubnet']))
+            self.assertFalse(verified(family, []))
+
+    def test_local_numeric_full_coverage(self):
+        for family, values in (
+                ('LOCAL_IPV4', ['0.0.0.0/0']),
+                ('LOCAL_IPV4', ['0.0.0.0-255.255.255.255']),
+                ('LOCAL_IPV4', ['0.0.0.0/1', '128.0.0.0/1']),
+                ('LOCAL_IPV6', ['::/0']),
+                ('LOCAL_IPV6', ['::/1', '8000::/1']),
+                ('LOCAL_IPV6', ['::/0', '0.0.0.0/0'])):
+            with self.subTest(family=family, values=values):
+                self.assertTrue(verified(family, values))
+
+    def test_local_narrow_or_wrong_family_rejected(self):
+        for family, values in (
+                ('LOCAL_IPV4', ['127.0.0.0/8']),
+                ('LOCAL_IPV4', ['::/0']),
+                ('LOCAL_IPV4', ['0.0.0.0/1']),
+                ('LOCAL_IPV6', ['::1']),
+                ('LOCAL_IPV6', ['0.0.0.0/0']),
+                ('LOCAL_IPV6', ['::/1']),
+                ('LOCAL_IPV4', ['0.0.0.0/0', '::1'])):
+            with self.subTest(family=family, values=values):
+                self.assertEqual(check_input(family, json.dumps(values)), 3)
+        self.assertEqual(check_input('LOCAL_IPV4', json.dumps(['Any', '127.0.0.1'])), 2)
+        # The unrestricted token must never validate as a remote block scope.
+        self.assertFalse(verified('IPV4', ['Any']))
+        self.assertFalse(verified('IPV6', ['Any']))
+
     def test_file_transport_with_spaces_and_bom(self):
         script = Path(__file__).with_name('firewall_scope.py')
         with tempfile.TemporaryDirectory(prefix='scope test ') as d:
