@@ -74,7 +74,12 @@ if([IO.Path]::GetFullPath($env:IWXA_PRIVACY_FIXTURE_SOURCE) -ine $expectedSource
 }
 $ps=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $exe=Join-Path $ProgramRoot 'desktop\bin\IWXA Personal.exe'
-foreach($scheme in @('http','socks5')){
+$scheme=$env:IWXA_PRIVACY_FIXTURE_SCHEME
+if($scheme -cnotin @('http','socks5') -or
+   (Split-Path -Leaf $root) -cne ('installed-fixture-'+$scheme)){
+    throw 'PRIVACY_INSTALLED_PROTOCOL_SCOPE'
+}
+& {
     $resultFile=Join-Path $root ('proxy-gui-'+$scheme+'-result.json')
     $stageFile=Join-Path $root ('proxy-gui-'+$scheme+'-stage.txt')
     $statusFile=Join-Path $root ('proxy-isolation-'+$scheme+'-status.txt')
@@ -100,4 +105,5 @@ foreach($scheme in @('http','socks5')){
 }
 $result.native_gui='PASS'
 $result.proxy_gui='PASS'
+$result['scheme']=$scheme
 [IO.File]::WriteAllText($ResultPath,($result|ConvertTo-Json -Compress),[Text.UTF8Encoding]::new($false))
