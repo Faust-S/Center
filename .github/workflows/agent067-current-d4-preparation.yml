@@ -1,0 +1,40 @@
+name: Agent 0.6.7 W08.58 exact current D4 preparation
+on:
+  push:
+    branches: ['ci/once/agent067-protected-history/**']
+    paths: ['.github/ci-requests/agent067-current-d4-preparation.json']
+permissions:
+  contents: read
+jobs:
+  exact-observations:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - run: python .ci/agent067-current-d4-preparation/admit.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/knowledge
+          ref: 6b0cb70d21138227b1dac13db8e76cdbf360717a
+          path: exact-core
+          persist-credentials: false
+      - name: Validate exact current pre-D4 input and unchanged binding
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C exact-core rev-parse HEAD)" = '6b0cb70d21138227b1dac13db8e76cdbf360717a'
+          test "$(git -C exact-core rev-parse 'HEAD^{tree}')" = '5859b6bc852ea403e300407030a6237085fb8cd2'
+          cd exact-core/packages/t3-core
+          node --test tests/c3-current-t3-readiness-review.test.mjs tests/t3-current-activation-binding-plan.test.mjs
+          node scripts/review-c3-current-t3-readiness.mjs docs/C3_T3_040_K036_CURRENT_SUBJECT_TECHNICAL_REVIEW.json docs/C3_T3_040_K036_CURRENT_RUN_OBSERVATIONS.json "$RUNNER_TEMP/c3-current-readiness.json"
+          node --input-type=module -e 'import assert from "node:assert/strict";import {readFileSync} from "node:fs";const r=JSON.parse(readFileSync(process.argv[1]));assert.equal(r.joinedRecovery.checks,55);assert.equal(r.joinedRecovery.signedProofs,358);assert.equal(r.joinedRecovery.installedGuiRoute,false);assert.equal(r.completedTechnicalChecks,6);assert.equal(r.partialChecks,2);assert.equal(r.productionWriteActivation,false);console.log("JOINED_RECOVERY_OBSERVATIONS=PASS");console.log("PRODUCT_ACCEPTED=false");' "$RUNNER_TEMP/c3-current-readiness.json"
+      - name: Remove temporary review
+        if: always()
+        run: rm -f "$RUNNER_TEMP/c3-current-readiness.json"
