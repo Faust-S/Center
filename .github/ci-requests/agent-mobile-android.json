@@ -1,0 +1,11 @@
+{
+  "candidate": "f737cb4cd9a5a1690f3e46e6b818c85ba709e67e",
+  "tree": "5b177f56b340afc5120ae0df43d939c237800b77",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M33_7_BALANCED_MODEL_COMPARISON",
+  "reason": "COMPARE_EXISTING_1_5B_PROFILE_WITH_LIGHT_0_5B_ON_IDENTICAL_INPUTS_AND_SEEDS",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "d54e675d662d6acb2200d56dd92c465d2b28e510"
+}
