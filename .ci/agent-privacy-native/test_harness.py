@@ -46,12 +46,17 @@ class AdmissionTests(unittest.TestCase):
 
 class ReceiptTests(unittest.TestCase):
     def row(self):
-        return {'qualification':'FIXTURE_ONLY_NOT_FULL_NETWORK_COVERAGE','cases':[{'scheme':scheme,'mode':mode,'status':'PASS','stage':'OBSERVE','private':'never_print'} for scheme,mode in run.CASES]}
+        return {'qualification':'FIXTURE_ONLY_NOT_FULL_NETWORK_COVERAGE',
+                'startup':{'direct':{'status':'PASS','reason':'OK','exit_code':'00000000'},
+                           'cargo':{'status':'NOT_RUN','reason':'NOT_RUN','exit_code':'UNAVAILABLE'},
+                           'selected':'DIRECT'},
+                'cases':[{'scheme':scheme,'mode':mode,'status':'PASS','stage':'OBSERVE',
+                          'exit_code':'00000000','private':'never_print'} for scheme,mode in run.CASES]}
     def test_only_fixed_labels(self):
         out=io.StringIO()
         with contextlib.redirect_stdout(out):self.assertTrue(run.receipt_summary(json.dumps(self.row())))
         self.assertNotIn('never_print',out.getvalue())
-        self.assertEqual(out.getvalue().count('=PASS'),4)
+        self.assertEqual(out.getvalue().count('=PASS'),5)
     def test_incomplete_or_wrong_result_rejected(self):
         for rows in ([], self.row()['cases'][::-1], self.row()['cases']+[{}]):
             with self.subTest(rows=rows),self.assertRaises(ValueError):run.receipt_summary(json.dumps(self.row()|{'cases':rows}))
@@ -61,12 +66,13 @@ class ReceiptTests(unittest.TestCase):
 
     def test_native_diagnostics_are_fixed_and_complete(self):
         row=self.row()
-        row['cases'][0].update(status='FAIL',stage='WEBVIEW_CREATE',reason='NATIVE_EXIT')
+        row['cases'][0].update(status='FAIL',stage='WEBVIEW_CREATE',reason='NATIVE_EXIT',exit_code='C0000135')
         out=io.StringIO()
         with contextlib.redirect_stdout(out):
             self.assertFalse(run.receipt_summary(json.dumps(row)))
         self.assertIn('NATIVE_HTTP_PAGE_STAGE=WEBVIEW_CREATE',out.getvalue())
         self.assertIn('NATIVE_HTTP_PAGE_REASON=NATIVE_EXIT',out.getvalue())
+        self.assertIn('NATIVE_HTTP_PAGE_EXIT_CODE=C0000135',out.getvalue())
         self.assertNotIn('never_print',out.getvalue())
 
     def test_native_diagnostic_unknown_or_unconfirmed_pass_rejected(self):
@@ -77,6 +83,53 @@ class ReceiptTests(unittest.TestCase):
             with self.subTest(changed=changed),contextlib.redirect_stdout(out),self.assertRaises(ValueError):
                 run.receipt_summary(json.dumps(row))
             self.assertEqual(out.getvalue(),'')
+    def test_cargo_startup_retry_preserves_both_results(self):
+        row=self.row()
+        row['startup']={'direct':{'status':'FAIL','reason':'EXIT','exit_code':'C0000135'},
+                        'cargo':{'status':'PASS','reason':'OK','exit_code':'00000000'},
+                        'selected':'CARGO'}
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out):self.assertTrue(run.receipt_summary(json.dumps(row)))
+        self.assertIn('NATIVE_STARTUP_SELECTED=CARGO',out.getvalue())
+        self.assertIn('NATIVE_STARTUP_DIRECT_EXIT_CODE=C0000135',out.getvalue())
+
+    def test_failed_startup_blocks_every_native_case(self):
+        row=self.row()
+        row['startup']['direct'].update(status='FAIL',reason='EXIT',exit_code='C0000135')
+        row['startup']['selected']='NONE'
+        for case in row['cases']:
+            case.update(status='FAIL',reason='STARTUP_BLOCKED',stage='UNKNOWN',exit_code='UNAVAILABLE')
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out):self.assertFalse(run.receipt_summary(json.dumps(row)))
+        for scheme,mode in run.CASES:
+            self.assertIn('NATIVE_'+scheme.upper()+'_'+mode.upper()+'=NOT_RUN',out.getvalue())
+        row['cases'][0].update(status='PASS')
+        with contextlib.redirect_stdout(io.StringIO()),self.assertRaises(ValueError):
+            run.receipt_summary(json.dumps(row))
+
+    def test_invalid_startup_and_exit_codes_rejected_before_output(self):
+        for changes in ({'status':'PASS','exit_code':'DEADBEEF'}, {'reason':'secret'},
+                        {'exit_code':'private path'}, {'status':'NOT_RUN'}):
+            row=self.row();row['startup']['direct'].update(changes)
+            out=io.StringIO()
+            with self.subTest(changes=changes),contextlib.redirect_stdout(out),self.assertRaises(ValueError):
+                run.receipt_summary(json.dumps(row))
+            self.assertEqual(out.getvalue(),'')
+        row=self.row();row['cases'][0]['exit_code']='private'
+        with contextlib.redirect_stdout(io.StringIO()),self.assertRaises(ValueError):
+            run.receipt_summary(json.dumps(row))
+
+    def test_cargo_paths_stay_inside_build_target(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);target=root/'target';debug=target/'debug';deps=debug/'deps';lib=debug/'build'/'out'
+            deps.mkdir(parents=True);lib.mkdir(parents=True)
+            outside=root/'outside';outside.mkdir()
+            raw=json.dumps({'reason':'build-script-executed','linked_paths':[
+                'native='+str(lib),str(lib),'native='+str(outside),'relative',
+                str(target/'missing'),None]}).encode()
+            self.assertEqual(run.cargo_runtime_paths(raw,target),
+                             [str(debug.resolve()),str(deps.resolve()),str(lib.resolve())])
+
     def test_certificate_is_fixture_only(self):
         from cryptography import x509
         from cryptography.hazmat.primitives import hashes, serialization
@@ -114,7 +167,7 @@ class PythonGateTests(unittest.TestCase):
             row['groups'][6]['issues']=[[3,'RESET']]
             self.assertFalse(run.python_summary(json.dumps(row),1))
         self.assertIn('PYTHON_GROUP_07_CASE_003=RESET',out.getvalue())
-        self.assertIn('PYTHON_TESTS=97',out.getvalue())
+        self.assertIn('PYTHON_TESTS=102',out.getvalue())
 
     def test_invalid_private_text_not_printed(self):
         row=self.row();row['groups'][0]['issues']=[[1,'secret']]

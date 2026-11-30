@@ -22,7 +22,10 @@ NATIVE_FAILURES = ('NATIVE_EXIT', 'NATIVE_TIMEOUT', 'NATIVE_START', 'NATIVE_INPU
                    'RECEIPT_INVALID', 'AUTH_NOT_INSTALLED', 'AUTH_HANDLER_FAILED',
                    'SITE_CREDENTIAL_OBSERVED', 'PROXY_CHALLENGE_UNOBSERVED',
                    'WRONG_TOKEN_REACHED_ORIGIN', 'UPSTREAM_UNOBSERVED',
-                   'PAGE_UNOBSERVED', 'SITE_DENIAL_UNOBSERVED', 'EVALUATION_FAILED')
+                   'PAGE_UNOBSERVED', 'SITE_DENIAL_UNOBSERVED', 'EVALUATION_FAILED',
+                   'STARTUP_BLOCKED')
+DLL_PATHS = 'IWXA_FIXTURE_CARGO_DLL_PATHS'
+STARTUP_REASONS = ('EXIT', 'RECEIPT', 'TIMEOUT', 'START', 'PATHS_INVALID')
 
 
 def status(label, passed):
@@ -71,6 +74,41 @@ def rust_result(result, label):
     if codes:
         print(label + '_ERROR_CODES=' + ','.join(sorted(codes)[:20]), flush=True)
     return status(label, result.returncode == 0)
+
+
+def cargo_runtime_paths(raw, target):
+    # Cargo's documented runtime search paths: target/debug, deps and
+    # build-script link paths inside target. Do not add external directories
+    # or publish dependency paths to the public log.
+    target = target.resolve(strict=True)
+    paths = []
+    def add(path):
+        try:
+            resolved = path.resolve(strict=True)
+            if resolved.is_relative_to(target) and resolved.is_dir() and str(resolved) not in paths:
+                paths.append(str(resolved))
+        except (ValueError, OSError, RuntimeError):
+            pass
+    add(target/'debug')
+    add(target/'debug'/'deps')
+    for line in raw.splitlines():
+        try:
+            row = json.loads(line)
+            if type(row) is not dict or row.get('reason') != 'build-script-executed':
+                continue
+            for item in row.get('linked_paths', []):
+                if type(item) is not str:
+                    continue
+                kind, sep, value = item.partition('=')
+                if sep and kind in ('dependency','crate','native','framework','all'):
+                    item = value
+                path = Path(item)
+                if path.is_absolute():
+                    add(path)
+        except (ValueError, TypeError, AttributeError):
+            continue
+    require(1 <= len(paths) <= 128)
+    return paths
 
 
 def make_cert(root):
@@ -172,27 +210,74 @@ def environment_preflight():
         return 1
 
 
+def valid_exit_code(code):
+    return type(code) is str and (code == 'UNAVAILABLE' or re.fullmatch(r'[0-9A-F]{8}', code) is not None)
+
+
+def validate_startup(row):
+    require(type(row) is dict and set(row) == {'direct','cargo','selected'})
+    direct, cargo = row['direct'], row['cargo']
+    for label, item in (('direct',direct),('cargo',cargo)):
+        require(type(item) is dict and set(item) == {'status','reason','exit_code'}
+                and valid_exit_code(item['exit_code']))
+        state, reason, code = item['status'], item['reason'], item['exit_code']
+        if state == 'PASS':
+            require(reason == 'OK' and code == '00000000')
+        elif state == 'NOT_RUN':
+            require(label == 'cargo' and reason == 'NOT_RUN' and code == 'UNAVAILABLE')
+        else:
+            require(state == 'FAIL' and reason in STARTUP_REASONS)
+            require(reason != 'PATHS_INVALID' or label == 'cargo')
+            if reason == 'EXIT':
+                require(code not in ('00000000','UNAVAILABLE'))
+            elif reason == 'RECEIPT':
+                require(code == '00000000')
+            else:
+                require(code == 'UNAVAILABLE')
+    selected = 'DIRECT' if direct['status'] == 'PASS' else 'CARGO' if cargo['status'] == 'PASS' else 'NONE'
+    require(row['selected'] == selected)
+    require(selected != 'DIRECT' or cargo['status'] == 'NOT_RUN')
+    return selected
+
+
 def receipt_summary(raw):
     # Validate every row before emitting any fixed labels. Never publish
     # native receipt details, private exception strings, paths or credentials.
     row = json.loads(raw)
     require(type(row) is dict and row.get('qualification') == 'FIXTURE_ONLY_NOT_FULL_NETWORK_COVERAGE')
+    selected = validate_startup(row.get('startup'))
     cases = row.get('cases')
     require(type(cases) is list and len(cases) == len(CASES))
     for r, expected in zip(cases, CASES):
         require(type(r) is dict and (r.get('scheme'), r.get('mode')) == expected
-                and r.get('status') in ('PASS', 'FAIL') and r.get('stage') in NATIVE_STAGES)
+                and r.get('status') in ('PASS', 'FAIL') and r.get('stage') in NATIVE_STAGES
+                and valid_exit_code(r.get('exit_code')))
         if r['status'] == 'PASS':
-            require(r['stage'] == 'OBSERVE' and 'reason' not in r)
+            require(selected != 'NONE' and r['stage'] == 'OBSERVE' and 'reason' not in r
+                    and r['exit_code'] == '00000000')
         else:
             require(r.get('reason') in NATIVE_FAILURES)
+            require((r['reason'] == 'STARTUP_BLOCKED') == (selected == 'NONE'))
+            if selected == 'NONE':
+                require(r['stage'] == 'UNKNOWN' and r['exit_code'] == 'UNAVAILABLE')
+    print('NATIVE_STARTUP_SELECTED=' + selected, flush=True)
+    for label in ('direct','cargo'):
+        item = row['startup'][label]
+        prefix = 'NATIVE_STARTUP_' + label.upper()
+        print(prefix + '=' + item['status'], flush=True)
+        print(prefix + '_REASON=' + item['reason'], flush=True)
+        print(prefix + '_EXIT_CODE=' + item['exit_code'], flush=True)
     for r, (scheme, mode) in zip(cases, CASES):
         label = 'NATIVE_' + scheme.upper() + '_' + mode.upper()
-        status(label, r['status'] == 'PASS')
+        if selected == 'NONE':
+            print(label + '=NOT_RUN', flush=True)
+        else:
+            status(label, r['status'] == 'PASS')
         print(label + '_STAGE=' + r['stage'], flush=True)
+        print(label + '_EXIT_CODE=' + r['exit_code'], flush=True)
         if r['status'] == 'FAIL':
             print(label + '_REASON=' + r['reason'], flush=True)
-    return all(r['status'] == 'PASS' for r in cases)
+    return selected != 'NONE' and all(r['status'] == 'PASS' for r in cases)
 
 
 def python_summary(raw, returncode):
@@ -250,9 +335,13 @@ def main():
             require(re.search(rb'test result: ok\. 5 passed; 0 failed', test.stdout + test.stderr))
             print('RUST_TESTS=5', flush=True)
             stage = 'RUST_BUILD'
-            require(rust_result(command(['cargo', 'build', *common], native, env=env, timeout=1800), stage))
+            build = command(['cargo', 'build', *common], native, env=env, timeout=1800)
+            require(rust_result(build, stage))
             exe = root/'target'/'debug'/'examples'/'privacy_webview_qualification.exe'
             require(exe.is_file())
+            stage = 'CARGO_RUNTIME_PATHS'
+            env[DLL_PATHS] = json.dumps(cargo_runtime_paths(build.stdout, root/'target'))
+            status(stage, True)
             # Rust compilation is independent diagnostic evidence. A failed
             # Python gate still blocks actual native execution and acceptance.
             if not python_passed:
