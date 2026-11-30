@@ -199,8 +199,8 @@ fn check_bound_request(input:&Value,operation:&str)->Result<(),String>{
              !input["ttlSeconds"].as_u64().is_some_and(|n|n>0&&n<=9_007_199_254_740_991)||
              !input["groups"].as_array().is_some_and(|items|{
                  let mut seen=std::collections::HashSet::new();
-                 !items.is_empty()&&items.len()<=5&&items.iter().all(|row|
-                     row.as_str().is_some_and(|g|matches!(g,"observe"|"issue"|"review"|"apply"|"provision")&&seen.insert(g)))
+                 !items.is_empty()&&items.len()<=6&&items.iter().all(|row|
+                     row.as_str().is_some_and(|g|matches!(g,"observe"|"issue"|"review"|"apply"|"provision"|"receive")&&seen.insert(g)))
              }){
               return Err("CEN_D3_MANAGEMENT_GRANT_SET_INTENT_INVALID".into());
           }
@@ -559,8 +559,8 @@ fn verify_management_set_readback(result:&Value,input:&Value,observed:&Value,wri
         return Err(invalid());
     }
     let groups=result["groupStates"].as_object().ok_or_else(invalid)?;
-    let group_sizes=[("observe",2usize),("issue",1),("review",1),("apply",1),("provision",1)];
-    let present=group_sizes.iter().filter(|(name,_)|*name!="provision"||groups.contains_key(*name));
+    let group_sizes=[("observe",2usize),("issue",1),("review",1),("apply",1),("provision",1),("receive",2)];
+    let present=group_sizes.iter().filter(|(name,_)|!matches!(*name,"provision"|"receive")||groups.contains_key(*name));
     if groups.len()!=present.clone().count()||!present.clone().all(|(name,_)|groups.get(*name)
         .and_then(Value::as_str).is_some_and(|s|matches!(s,"NOT_ISSUED"|"POLICY_UNAVAILABLE"|"HOLD"|"SIGNED_ACTIVE"))){
         return Err(invalid());
@@ -1506,6 +1506,9 @@ fn management_holder_view(result:&Value,organization_id:&str)->Result<Value,Stri
        (s["managementDecisionExportAvailable"]==true&&s["managementResultAvailable"]!=true)||
        (!s["managementResultAvailable"].is_null()&&!s["managementResultAvailable"].is_boolean())||
        (s["managementResultAvailable"]==true&&h["groupStates"]["review"]!="SIGNED_ACTIVE")||
+       (!s["managementBusinessReceiveAvailable"].is_null()&&
+          s["managementBusinessReceiveAvailable"]!=json!(h["groupStates"]["observe"]=="SIGNED_ACTIVE"&&
+            h["groupStates"]["receive"]=="SIGNED_ACTIVE"))||
        (!s["managementWorkspaceResultAvailable"].is_null()&&!s["managementWorkspaceResultAvailable"].is_boolean())||
        (s["managementWorkspaceResultAvailable"]==true&&
           (s["originalKernelAttached"]!=true||h["groupStates"]["observe"]!="SIGNED_ACTIVE"||
@@ -1532,8 +1535,8 @@ fn management_holder_view(result:&Value,organization_id:&str)->Result<Value,Stri
         return Err(invalid());
     }
     let groups=h["groupStates"].as_object().ok_or_else(invalid)?;
-    let sizes=[("observe",2usize),("issue",1),("review",1),("apply",1),("provision",1)];
-    let present=sizes.iter().filter(|(name,_)|*name!="provision"||groups.contains_key(*name));
+    let sizes=[("observe",2usize),("issue",1),("review",1),("apply",1),("provision",1),("receive",2)];
+    let present=sizes.iter().filter(|(name,_)|!matches!(*name,"provision"|"receive")||groups.contains_key(*name));
     if groups.len()!=present.clone().count()||!present.clone().all(|(k,_)|groups.get(*k).and_then(Value::as_str)
        .is_some_and(|v|matches!(v,"NOT_RECEIVED"|"SIGNED_ACTIVE"|"HOLD")))||
        s["managementWorkspaceAvailable"]!=json!(groups["observe"]=="SIGNED_ACTIVE"){
@@ -1555,6 +1558,8 @@ fn management_holder_view(result:&Value,organization_id:&str)->Result<Value,Stri
               json!(format!("workspace:{}",h["workspaceId"].as_str().unwrap_or("")))),
             "management-apply"=>("apply",json!(["application.apply"]),"application",h["workspaceId"].clone()),
             "management-provision"=>("provision",json!(["workspace.create"]),"workspace.onboarding",h["workspaceId"].clone()),
+            "management-business-create"=>("receive",json!(["workspace.create"]),"workspace.onboarding",h["workspaceId"].clone()),
+            "management-workspace-import"=>("receive",json!(["workspace.exchange.import"]),"workspace.exchange.import",h["workspaceId"].clone()),
             _=>return Err(invalid())
         };
         if !row.as_object().is_some_and(|m|m.len()==fields.len()&&fields.iter().all(|k|m.contains_key(*k)))||
@@ -1586,6 +1591,8 @@ fn public_management_holder_state(view:Value,visible:bool)->Value{
     json!({"status":"D3_HOLDER_READY","holder":projected["snapshot"]["managementHolder"],
         "workspaceAvailable":projected["snapshot"]["originalSignedWorkspaceAvailable"]==true&&
             projected["snapshot"]["managementWorkspaceAvailable"]==true,
+        "businessReceiveAvailable":projected["snapshot"]["originalSignedWorkspaceAvailable"]==true&&
+            projected["snapshot"]["managementBusinessReceiveAvailable"]==true,
         "applicationConnectAvailable":projected["snapshot"]["originalSignedWorkspaceAvailable"]==true&&
             projected["snapshot"]["managementApplicationConnectAvailable"]==true,
         "workspaceVisible":visible,"kernelAttached":projected["snapshot"]["originalKernelAttached"],

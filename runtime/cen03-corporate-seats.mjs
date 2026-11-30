@@ -324,7 +324,7 @@ export function readOriginalManagementGrantView(value,args){
  return v;
 }
 
-const managementGroupSizes=Object.freeze({observe:2,issue:1,review:1,apply:1,provision:1});
+const managementGroupSizes=Object.freeze({observe:2,issue:1,review:1,apply:1,provision:1,receive:2});
 const managementGroupKeys=Object.keys(managementGroupSizes);
 const managementSetSchema='IWXA_T3_ORIGINAL_MANAGEMENT_GRANT_SET_VIEW/1';
 /** @param {any} owner @param {any} observation @param {string} employeePersonId */
@@ -336,7 +336,7 @@ export function prepareOriginalManagementRightsRead(owner,observation,employeePe
 /** @param {any} value @param {any} args */
 export function readOriginalManagementRightsView(value,args){
  const code='CEN_D3_MANAGEMENT_GRANT_SET_READBACK_INVALID',write=args?.operation==='d3EmployeeManagementRightsIssue';
- const observedGroups=managementGroupKeys.filter(k=>k!=='provision'||Object.hasOwn(value?.groupStates??{},k));
+ const observedGroups=managementGroupKeys.filter(k=>!['provision','receive'].includes(k)||Object.hasOwn(value?.groupStates??{},k));
  check((write||args?.operation==='d3EmployeeManagementRightsReadback')&&
    exactManagement(value,[...managementKeys,'groupStates','managementGrantIds','maxTtlSeconds'])&&
    value.schema===managementSetSchema&&value.grantIssued===write&&

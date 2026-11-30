@@ -10,7 +10,8 @@ const groups=[
  {id:'issue',title:'Назначение поручений',available:true},
  {id:'review',title:'Приёмка результатов',available:true},
  {id:'apply',title:'Применение результатов',available:true},
- {id:'provision',title:'Подготовка служебной области',available:true}
+ {id:'provision',title:'Подготовка служебной области',available:true},
+ {id:'receive',title:'Получение рабочих областей',available:true}
 ];
 const states:Record<string,string>={SIGNED_ACTIVE:'Подписано',NOT_RECEIVED:'Не получено',HOLD:'Требует обновления'};
 export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}:Props){
@@ -82,6 +83,11 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
  const sectionKey=h?JSON.stringify([scope,h.contextId,h.contextEpoch,connectionGeneration]):'';
  const openTasks=(newTask=false)=>{setInitialNewTask(newTask);setSection('tasks');};
  const openResults=(hash='')=>{setInitialResultHash(hash);setSection('results');};
+ const openBusinessIntake=()=>void run(async()=>{
+   const current=await read();
+   if(current.businessReceiveAvailable!==true)return;
+   await invoke('center_management_holder_workspace');setShown(true);
+ });
  return <div className="app v8-app">
    <header className="v8-titlebar" aria-label="IWXA Admin Center">
      <img className="v8-logo" src={brandMark} alt="IWXA Admin Center"/>
@@ -152,6 +158,11 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
          {view.taskAvailable===true&&<button className="primary" type="button" disabled={busy} onClick={()=>openTasks(true)}>{recoveryTaskId?'Открыть поручение':'Новое поручение'}</button>}
          {view.resultAvailable===true&&<button className="secondary" type="button" disabled={busy} onClick={()=>openResults()}>Результаты на приёмку</button>}
        </div>}
+       {!shown&&section==='work'&&view.businessReceiveAvailable===true&&<section className="card padded" data-testid="management-business-intake">
+         <div className="section-head"><h2>Получение рабочей области</h2></div>
+         <p>Получите файл .iwxa от сотрудника. Откройте рабочую область и выберите «Обмен», затем импорт полного пакета. После подтверждения и чтения записей вернитесь к рабочему столу для приёмки результата.</p>
+         <button type="button" className="secondary" disabled={busy} onClick={openBusinessIntake}>Получить Workspace .iwxa</button>
+       </section>}
        {!shown&&section==='results'&&<ManagementResultPanel key={sectionKey}
          view={view} invoke={invoke} run={run} busy={busy} initialResultHash={initialResultHash}
          onConnectApplication={connectApplication} onConnectProvision={connectProvision}/>}
@@ -186,6 +197,7 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
                group.id==='issue'?(view.taskAvailable===true?'Назначение и передача только разрешённым получателям':'Необходим действующий подписанный маршрут назначения'):
                group.id==='review'?(view.resultAvailable===true?'Приёмка результатов собственных поручений':'Необходим действующий подписанный маршрут приёмки'):
                group.id==='provision'?'Отдельное право подготовки области для исходных записей применения':
+               group.id==='receive'?(view.businessReceiveAvailable===true?'Импорт полной рабочей области через исходный Exchange':'Для получения также требуется действующее право просмотра'):
                (view.applicationAvailable===true?'Отдельное применение принятых результатов и проверка исходной записи':h.groupStates?.apply==='SIGNED_ACTIVE'?'Подключите рабочую систему для применения и проверьте право приёмки':'Необходимо отдельное подписанное право применения')}</small></div>
            <span className="status neutral">{states[h.groupStates?.[group.id]]??'Не подтверждено'}</span>
          </div>)}

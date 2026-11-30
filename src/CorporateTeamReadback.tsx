@@ -11,7 +11,8 @@ const managementGroups=[
  {id:'issue',name:'Назначать поручения',description:'Назначение, без автоматического права передачи Task'},
  {id:'review',name:'Принимать результаты',description:'Приёмка или отклонение результата'},
  {id:'apply',name:'Применять результаты',description:'Отдельное действие после приёмки'},
- {id:'provision',name:'Подготавливать служебную область',description:'Отдельное создание области для записей применения'}
+ {id:'provision',name:'Подготавливать служебную область',description:'Отдельное создание области для записей применения'},
+ {id:'receive',name:'Получать рабочие области',description:'Подготовка выбранной бизнес-Workspace и получение полного пакета через Exchange. Используется вместе с правом просмотра.'}
 ];
 const groupLabels:Record<string,string>={NOT_ISSUED:'Не выдано',POLICY_UNAVAILABLE:'Не предусмотрено исходной политикой',HOLD:'Требует проверки реестра',SIGNED_ACTIVE:'Подписано'};
 function durationChoices(max:number){
