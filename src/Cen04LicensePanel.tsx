@@ -171,6 +171,9 @@ export default function Cen04LicensePanel({organizationId,organizationName,organ
  }
  return <section className="card padded" data-testid="cen04-test-license-panel">
    <h3>Лицензии Admin Center от Publisher</h3>
+   <Cen04CorporateIntakePanel key={organizationId} organizationId={organizationId}
+     participants={participants} invoke={invoke} onManageSeats={onManageSeats}/>
+   <h4>Пробные лицензии (TEST)</h4>
    <p className="muted">Подписанные TEST-лицензии передаются в едином формате .iwxa.
       Подлинность и статус независимо проверяет T3 по ранее установленному доверию.
       Для защищённой доставки используется .iwxa.age: T3 расшифровывает пакет,
@@ -256,10 +259,8 @@ export default function Cen04LicensePanel({organizationId,organizationName,organ
        <span className="status neutral">Подпись T3 проверена</span>
      </div>)}
    </div>}
-   <Cen04CorporateIntakePanel key={organizationId} organizationId={organizationId}
-     participants={participants} invoke={invoke} onManageSeats={onManageSeats}/>
     <div className="notice subdued">
-     TEST-лицензии не дают права назначать места Personal Agent. По TEST-лицензиям места не выдаются.
+     Для назначения мест Personal Agent нужна корпоративная лицензия. Пробная лицензия такого права не даёт.
    </div>
  </section>;
 }
