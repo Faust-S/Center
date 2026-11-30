@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+set -euo pipefail
+CORE="$GITHUB_WORKSPACE/exact-core/packages/t3-core"
+AGENT="$GITHUB_WORKSPACE/exact-agent"
+NATIVE="$GITHUB_WORKSPACE/exact-native"
+WORK="$RUNNER_TEMP/agent067-one-dist-proof"
+LOG="$WORK/private.log"
+test "$(git -C "$AGENT" rev-parse HEAD)" = "ac8cbe9d45900991c574ddd63014ff77545276fc"
+test "$(git -C "$AGENT" rev-parse 'HEAD^{tree}')" = "5798a5c592439082bd55ef3d5d8c4b6093537eac"
+test "$(git -C "$NATIVE" rev-parse HEAD)" = "c80df61ca0970b638898e099d45bc74c469d984e"
+test "$(git -C "$NATIVE" rev-parse 'HEAD^{tree}')" = "1e70e1301f9583dbd184d31f340843d9dc73228d"
+test "$(git -C "$CORE" rev-parse HEAD)" = "d34b0866ebdb9f033d0879576902b1dff6ae9a00"
+test "$(git -C "$CORE" rev-parse 'HEAD^{tree}')" = "3ce2e8fbb878de63c78b7530a443a0d0e3f82dbb"
+mkdir "$WORK"
+echo EXACT_PRODUCT_INPUTS=PASS
+python - "$RUNNER_TEMP/personal-protected-candidate" "$WORK/kernel" <<'PY'
+import hashlib,sys,zipfile
+from pathlib import Path
+src,out=map(Path,sys.argv[1:])
+archive=src/'iwxa-kernel-k036-protected-history-20261129-candidate.1.zip'
+assert hashlib.sha256(archive.read_bytes()).hexdigest()=='97e59135e6cc692107ef3082c89ef23c79b48b454f3885f7a3d7014f81ac38e3'
+out.mkdir()
+with zipfile.ZipFile(archive) as z:
+    z.extractall(out) # exact pinned, previously validated deterministic archive
+print('ACTUAL_PROTECTED_ARCHIVE=PASS')
+PY
+(
+ cd "$CORE"
+ npm ci --ignore-scripts --no-audit --no-fund >>"$LOG" 2>&1 || { echo CORE_DEPENDENCIES_FAIL; exit 1; }
+ npm run build >>"$LOG" 2>&1 || { echo CORE_BUILD_FAIL; exit 1; }
+)
+echo T3_040_COMPILED_WORKSPACE=PASS
+node "$CORE/scripts/build-original-agent-one-dist.mjs" \
+ --qualified-kernel-dist "$WORK/kernel" \
+ --agent-profile "$AGENT/config/original-t2-agent-product.json" \
+ --t3-build "$CORE/dist" --output "$WORK/dist" --receipt "$WORK/receipt.json" \
+ --desktop-agent-control --qualification-kernel-candidate iwxa-kernel-k036-protected-history-20261129-candidate.1 \
+ >>"$LOG" 2>&1 || { echo ACTUAL_ONE_DIST_ASSEMBLY_FAIL; exit 1; }
+echo ACTUAL_ONE_DIST_ASSEMBLY=PASS
+(
+ cd "$AGENT"
+ python - "$CORE" "$NATIVE" "$WORK" >>"$LOG" 2>&1 <<'PY'
+import hashlib,json,sys,shutil
+from pathlib import Path
+from tools.t3_one_core_payload import prepared_original_one_core_payload,prepared_original_native_employee_owner_payload,PROTECTED_ACTIVATION_PATH
+from tools.t3_kernel_candidate import PROTECTED_HISTORY_CANDIDATE_ID
+from runtime.t3_candidate_identity import _PROTECTED_SCHEMA_IDS,PROTECTED_HISTORY_FILES
+core,native,work=map(Path,sys.argv[1:])
+dist=work/'dist'
+receipt=work/'receipt.json'
+r=json.loads(receipt.read_text())
+assert r['original_kernel_release_accepted'] is False
+assert r['original_protected_history_read_registered'] is True
+assert r['original_protected_history_write_activated'] is False
+assert not (dist/PROTECTED_ACTIVATION_PATH).exists()
+assert r['original_runtime_unchanged'] is True
+for name,digest in PROTECTED_HISTORY_FILES.items():
+    assert hashlib.sha256((dist/name).read_bytes()).hexdigest()==digest
+passport=json.loads((dist/'_iwxa/services/iwxa.personal-agent.workspace.json').read_text())
+assert _PROTECTED_SCHEMA_IDS.issubset(passport['permissions']['objects']['read'])
+assert not _PROTECTED_SCHEMA_IDS.intersection(passport['permissions']['objects']['write'])
+assert not _PROTECTED_SCHEMA_IDS.intersection(passport['output_object_types'])
+assert passport['permissions']['objects']['delete']==[]
+rows=prepared_original_one_core_payload(core,dist,Path('config/public-module-sources.json'),receipt,qualification_kernel_candidate=PROTECTED_HISTORY_CANDIDATE_ID)
+rows+=prepared_original_native_employee_owner_payload(native,qualification_kernel_candidate=PROTECTED_HISTORY_CANDIDATE_ID)
+assert len({name for name,_ in rows})==len(rows)
+stage=work/'stage'
+for name,source in rows:
+    target=stage/name
+    target.parent.mkdir(parents=True,exist_ok=True)
+    shutil.copyfile(source,target)
+    assert target.read_bytes()==source.read_bytes()
+print('EXACT_QUALIFICATION_PAYLOAD_FILES='+str(len(rows)))
+print('EXACT_QUALIFICATION_PAYLOAD_BYTES='+str(sum(p.stat().st_size for _,p in rows)))
+print('ACTUAL_PROTECTED_READ_ONLY_PASSPORT=PASS')
+print('ACTUAL_PROTECTED_SETUP_PAYLOAD=PASS')
+PY
+) || { echo ACTUAL_PROTECTED_SETUP_PAYLOAD_FAIL; exit 1; }
+grep -E '^(EXACT_QUALIFICATION_PAYLOAD_(FILES|BYTES)=[0-9]+|ACTUAL_PROTECTED_(READ_ONLY_PASSPORT|SETUP_PAYLOAD)=PASS)$' "$LOG"
+node --input-type=module - "$WORK/stage" <<'JS'
+import {pathToFileURL} from 'node:url';
+import {join} from 'node:path';
+import assert from 'node:assert/strict';
+const stage=process.argv[2];
+const host=await import(pathToFileURL(join(stage,'t3-one-core/src/t3/workspace-method-stage-reader.mjs')).href);
+assert.equal(host.readInstalledProtectedProjectProcessActivation(join(stage,'t3-one-dist')),null);
+const native=await import(pathToFileURL(join(stage,'t3-original-owner/interop/server.mjs')).href);
+assert.equal(typeof native.startInteropServer,'function');
+console.log('STAGED_ORIGINAL_READ_ONLY_HOST=PASS');
+JS
+echo PRODUCT_ACCEPTED=false
