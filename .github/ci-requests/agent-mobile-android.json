@@ -1,0 +1,11 @@
+{
+  "candidate": "254a897bc559a55e67961e67845ec655b869ef3e",
+  "tree": "457ec31e4955d6958226e11f573ac59f5f689080",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M33_5_REPEAT_NATIVE_DEPENDENCY",
+  "reason": "REQUALIFY_UNCHANGED_M33_5_AFTER_NATIVE_DEPENDENCY_FAILURE",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "9d40477986222716756ede1ab2d803c24e1a15db"
+}
