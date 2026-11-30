@@ -32,7 +32,7 @@ type AtlasCopyDelta={previousRevision:string;revision:string;sharedProjects:numb
 type Editor = {sourceResultRef:SourceResultRef|null;assignmentId?: string; expectedEditNumber?: number; title: string; workspaceId: string; assigneeId: string; reviewerId: string; description: string; criteria: string; dueDate: string; priority: string; atlasRef: AtlasRef|null};
 type Page = 'overview'|'context'|'work'|'results'|'resources'|'people'|'programs'|'data';
 type InspectorPreview = {key:string;kind:'assignment'|'person'|'workspace'|'atlas-project';id:string;organizationId:string;label:string};
-const pages: [Page, string, string][] = [['overview','Главная','⌂'],['context','Контекст организации','◎'],['work','Поручения','☷'],['results','Результаты','▤'],['people','Сотрудники и роли','♧'],['resources','Планы Atlas','◇'],['programs','Personal Agent и лицензии','▦'],['data','Профиль и данные','◈']];
+const pages: [Page, string][] = [['overview','Главная'],['context','Контекст организации'],['work','Поручения'],['results','Результаты'],['people','Сотрудники и роли'],['resources','Планы Atlas'],['programs','Personal Agent и лицензии'],['data','Профиль и данные']];
 const workStatusLabels:Record<string,string>={
   NOT_OBSERVED:'Источник Atlas не открыт - редакция не проверена.',
   WORK_NOT_LINKED:'В поручении пока не выбрана работа Atlas.',
@@ -173,7 +173,7 @@ export default function App() {
   const inspectorPointer=useRef<{x:number;width:number}|null>(null);
   const navigationHistory=useRef<Page[]>(['overview']);
   const navigationCursor=useRef(0);
-  const [navigationVersion,setNavigationVersion]=useState(0);
+  const [,setNavigationVersion]=useState(0);
   const [dirty,setDirty] = useState(false);
   const [saving,setSaving] = useState(false);
   const revisionRef = useRef(0);
@@ -709,9 +709,14 @@ export default function App() {
     finally{savingRef.current=false;setSaving(false);}
   }
   async function readDraft(raw: string) {
+    if(savingRef.current){setError('Дождитесь завершения сохранения, затем откройте файл.');return;}
     try {
       const next = decodeDraft(raw) as Draft;
       if(pendingCloseRef.current&&!window.confirm('Заменить открытые черновики выбранным файлом? Несохранённые изменения будут потеряны.'))return;
+      if(nativeHost&&signedWorkspaceOrg)await closeSignedWorkspace();
+      navigationHistory.current=['overview'];navigationCursor.current=0;setNavigationVersion(value=>value+1);
+      setManagerOriginal(null);setSeatRouteOrganization(null);setManagementUnitFocus(null);
+      setInspectorPreviews([]);setActivePreviewKey('');setInspectorTab('context');setNavQuery('');setMenuOpen(false);setV8Menu('');
       revisionRef.current++;
       editorBaselineRef.current=null;
       setState(next);setFocusedEmployeeContact(null);setAtlasResultFocus(null);setAtlasResultReturn(null);setDirty(nativeHost);atlasFileRequest.current++;setAtlasFile(null);setNativeAtlas(null);setAtlasObservationMode('file');setAtlasSelected('');setAtlasWorkspace('');setEditor(null);setPage('overview');setCreatingOrg(false);setError('');setMessage('Черновики открыты. Полномочия и корпоративные решения из этого файла не выдаются.');
@@ -822,7 +827,10 @@ export default function App() {
         {draftMatches.map(hit=><button key={hit.key} className="nav-link" type="button"
           onClick={()=>{setNavQuery('');if(hit.key.startsWith('a:')){
             const task=org?.assignments.find(a=>a.id===hit.key.slice(2));if(task)startAssignment(task);
-          }else if(hit.key.startsWith('d:'))openManagementUnit(hit.key.slice(2));else go(hit.page);}}>
+          }else if(hit.key.startsWith('d:'))openManagementUnit(hit.key.slice(2));
+          else if(hit.key.startsWith('p:'))openContextEntry({kind:'person',id:hit.key.slice(2)});
+          else if(hit.key.startsWith('w:'))openContextEntry({kind:'workspace',id:hit.key.slice(2)});
+          else go(hit.page);}}>
           <span className="nav-icon" aria-hidden="true">·</span><span>{hit.name}<small className="v8-nav-kind">{hit.label}</small></span>
         </button>)}
         {!contextualPages.length&&!draftMatches.length&&<p className="v8-nav-caption">Совпадений нет</p>}
@@ -982,7 +990,7 @@ export default function App() {
           <label>Имя<input name="name" required maxLength={160} data-testid="person-name"/></label><label>Функция в команде<input name="role" maxLength={160} placeholder="Например, руководитель"/></label><button className="primary" data-testid="add-person">Добавить участника</button>
         </form>
         {org.participants.map(person=><div className="simple-row" key={person.id}><span className="avatar">{person.name.slice(0,1)}</span><div><strong>{person.name}</strong><small>{person.roleLabel||'Функция не указана'} · {person.personalAgentPlan==='PLANNED'?'Доступ к Personal Agent запланирован':'Место Personal Agent не запланировано'}</small></div><span className="status neutral">Нет подтверждённого допуска</span><button type="button" className="secondary" onClick={()=>openInspectorPreview('person',person.id,person.name)}>Карточка</button></div>)}
-        {!org.participants.length && <Empty title="Добавьте первого участника" text="Организация может начинать работу с одного человека. Тестовые участники автоматически не создаются."/>}
+        {!org.participants.length && <Empty title="Добавьте первого участника" text="Начать работу можно с одного человека. Добавьте его имя и рабочую роль."/>}
       </section></>}
 
       {org && page==='work' && <>
@@ -1035,7 +1043,7 @@ export default function App() {
            Сохраните черновик, затем откройте «Результаты» и выпустите подписанную Task через установленный T3.
            Черновик не является подписанным поручением.
           </span><button className="primary" data-testid="save-assignment">Сохранить черновик</button></div>
-        </form> : <section className="card padded">{org.assignments.map(a=><AssignmentRow key={a.id} item={a} org={org} atlasView={observedAtlas} onClick={()=>startAssignment(a)}/>)}{!org.assignments.length && <Empty title="Начните с первого поручения" text={org.workspaces.length?'Укажите цель, ожидаемый результат и срок.':'Сначала добавьте рабочую область в разделе «Проекты и ресурсы».'}/>}</section>}
+        </form> : <section className="card padded">{org.assignments.map(a=><AssignmentRow key={a.id} item={a} org={org} atlasView={observedAtlas} onClick={()=>startAssignment(a)}/>)}{!org.assignments.length && <Empty title="Начните с первого поручения" text={org.workspaces.length?'Укажите цель, ожидаемый результат и срок.':'Сначала добавьте рабочую область в разделе «Планы Atlas».'}/>}</section>}
       </>}
 
        {org && page==='results' && <AdminResultRoute organizationName={org.name} nativeHost={nativeHost}
@@ -1061,18 +1069,18 @@ export default function App() {
           organizationKind={org.kind==='ORGANIZATION'?'ORGANIZATION':'GROUP'}
           participants={org.participants} invoke={nativeHost?nativeInvoke:null} onManageSeats={openCorporateSeats}/>
       </section>}
-      {org && page==='data' && <section className="card padded"><h2>Черновики и защищённый обмен</h2><p>Сохраните рабочие черновики перед закрытием. Для поручений и результатов в полном выпуске используется существующий подписанный обмен IWXA с шифрованием age для выбранных получателей.</p><div className="actions"><button className="primary" disabled={saving} onClick={saveFile}>{nativeHost?'Сохранить локально':'Сохранить файл черновиков'}</button><button className="secondary" onClick={openFile}>Открыть файл черновиков</button>{nativeHost&&<button className="secondary" onClick={exportFile}>Экспортировать JSON</button>}</div><div className="notice subdued">Локальное сохранение и экспорт содержат только подготовительные черновики. Это не .iwxa и не .iwxa.age, в них нет ключей или принятых решений. Защищённый файловый обмен доступен ниже при установленном компоненте T3. Расшифровка не означает корпоративного принятия; оригинальный T3 отдельно проверяет и применяет полученный пакет.</div></section>}
+      {org && page==='data' && <section className="card padded"><h2>Черновики и защищённый обмен</h2><p>Сохраните рабочие черновики перед закрытием. Подписанные поручения и результаты передаются отдельно. Для защищённого обмена файлами можно использовать шифрование age.</p><div className="actions"><button className="primary" disabled={saving} onClick={saveFile}>{nativeHost?'Сохранить локально':'Сохранить файл черновиков'}</button><button className="secondary" onClick={openFile}>Открыть файл черновиков</button>{nativeHost&&<button className="secondary" onClick={exportFile}>Экспортировать JSON</button>}</div><div className="notice subdued">Локальное сохранение и экспорт содержат только подготовительные черновики. Это не .iwxa и не .iwxa.age, в них нет ключей или принятых решений. Защищённый файловый обмен доступен ниже при установленном компоненте T3. Расшифровка не означает корпоративного принятия; оригинальный T3 отдельно проверяет и применяет полученный пакет.</div></section>}
       {page==='data'&&<>
         <section className="card padded" data-testid="admin-profile-settings">
           <h2>Профиль, настройки и сведения о программе</h2>
           <div className="v8-profile-details"><strong>IWXA Admin Center</strong>
             <p>Версия программы: {CENTER_PRODUCT_VERSION}</p>
-            <p>Источник: действующая ветка Center. Управленческие данные и подписанные права остаются в оригинальных T2/T3 и связанных приложениях.</p>
+            <p>Здесь вы можете сохранить черновики организации и обмениваться подписанными поручениями и результатами. Права доступа проверяются отдельно.</p>
           </div>
         </section>
         <AgeExchangePanel invoke={nativeHost?nativeInvoke:null} prefix="center"/>
       </>}
-      {!org && <div className="landing-actions"><button className="secondary" onClick={openFile}>Открыть файл черновиков</button><p className="muted">Работа руководителя связана с Atlas и Personal Agent сотрудников. Сейчас доступна подготовка структуры, без реальной отправки поручений.</p></div>}
+      {!org && <div className="landing-actions"><button className="secondary" onClick={openFile}>Открыть файл черновиков</button><p className="muted">Создайте организацию и добавьте сотрудников. Для выдачи поручений потребуется подписанное корпоративное подключение.</p></div>}
       <input ref={fileInput} type="file" accept=".json,application/json" hidden data-testid="open-draft" onChange={async e=>{const file=e.target.files?.[0];if(file)await readDraft(await file.text());e.target.value='';}}/>
       <footer className="footer"><span>IWXA Admin Center</span><span>{saving?'Сохранение выполняется':dirty||editorChanged?'Есть несохранённые изменения':nativeHost?'Локальный черновик открыт':'Черновик в текущем окне'}</span></footer>
     </main>
