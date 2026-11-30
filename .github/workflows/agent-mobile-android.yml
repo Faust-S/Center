@@ -1,4 +1,4 @@
-name: IWXA M34.6 actual Qwen3 token boundary and Task projection
+name: IWXA M34.7 real template mode and resident continuation
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -6,16 +6,16 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: iwxa-mobile-reasoning-addressed
+  group: iwxa-mobile-thinking-mode-addressed
   cancel-in-progress: false
 jobs:
-  witness:
+  modes:
     if: ${{ github.event.created == false && github.event.deleted == false && github.event.forced == false }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      PRIVATE_PIN: 'd51d577a60699cf38009304264777910a1570b1d'
-      PRIVATE_TREE: '0a626a7a723219edd15fd1e3b14ce6868a21c9bb'
+      PRIVATE_PIN: '52a2f039bd8d41ad645672005c709aa773cf2956'
+      PRIVATE_TREE: '1ff338376eca20f6eeff947f793fe83fa38f50ee'
       T3_PIN: 'ff27d248d224d04d8d06142842bad9087d9ab277'
       T3_TREE: '02ce7263c3122d5f9fa1580ff9948996a4e4c9eb'
     steps:
@@ -26,9 +26,12 @@ jobs:
           persist-credentials: false
       - name: Admit exact candidate
         run: python3 .ci/agent-mobile-android/admit-once.py
-      - name: Test public harness syntax
-        run: python3 -m py_compile .ci/agent-mobile-android/model-contract/reasoning-addressed.py
-      - name: Verify exact native witness and actual hybrid output
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Check public harness
+        run: python3 -m py_compile .ci/agent-mobile-android/model-contract/thinking-mode-addressed.py
+      - name: Check real template modes on exact source and original Qwen3 4B weights
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
-        run: python3 .ci/agent-mobile-android/model-contract/reasoning-addressed.py
+        run: python3 .ci/agent-mobile-android/model-contract/thinking-mode-addressed.py
