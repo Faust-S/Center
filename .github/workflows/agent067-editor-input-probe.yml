@@ -1,4 +1,4 @@
-name: Agent 0.6.7 W08.41 original editor WebView2 input diagnosis
+name: Agent 0.6.7 W08.42 exact keyboard argument and independent OS input diagnosis
 on:
   push:
     branches: ['ci/once/agent067-editor-input-probe/**']

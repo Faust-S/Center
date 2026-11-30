@@ -10,6 +10,35 @@ using System.Runtime.InteropServices;
 public static class ProbeWindow {
  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+ // Independent OS keyboard path, only for synthetic probe fields.
+ [StructLayout(LayoutKind.Sequential)] struct Mouse {public int dx,dy;public uint data,flags,time;public UIntPtr extra;}
+ [StructLayout(LayoutKind.Sequential)] struct Key {public ushort vk,scan;public uint flags,time;public UIntPtr extra;}
+ [StructLayout(LayoutKind.Sequential)] struct Hardware {public uint message;public ushort low,high;}
+ [StructLayout(LayoutKind.Explicit)] struct Union {
+  [FieldOffset(0)] public Mouse mouse;
+  [FieldOffset(0)] public Key key;
+  [FieldOffset(0)] public Hardware hardware;
+ }
+ [StructLayout(LayoutKind.Sequential)] struct Input {public uint type;public Union data;}
+ [DllImport("user32.dll",SetLastError=true)] static extern uint SendInput(uint count,Input[] data,int size);
+ static Input Event(ushort vk,ushort scan,uint flags) {
+  var i=new Input();i.type=1;i.data.key.vk=vk;i.data.key.scan=scan;i.data.key.flags=flags;return i;
+ }
+ static void Send(params Input[] data) {
+  if(SendInput((uint)data.Length,data,Marshal.SizeOf(typeof(Input)))!=(uint)data.Length)
+   throw new InvalidOperationException("FIXTURE_SENDINPUT_REJECTED");
+ }
+ public static void ClearSelection() {
+  Send(Event(0x11,0,0),Event(0x41,0,0),Event(0x41,0,2),Event(0x11,0,2),Event(0x08,0,0),Event(0x08,0,2));
+ }
+ public static void TypeLiteral(string value) {
+  foreach(char ch in value) {
+   if(ch=='\n') Send(Event(0x0D,0,0),Event(0x0D,0,2));
+   else Send(Event(0,(ushort)ch,4),Event(0,(ushort)ch,6));
+   System.Threading.Thread.Sleep(12);
+  }
+ }
+
 }
 '@
 $python=(Get-Command python.exe -ErrorAction Stop).Source
@@ -78,12 +107,14 @@ function Read-Controlled([string]$key){
  }
  return 'UNAVAILABLE'
 }
-function Exercise([string]$key,[string]$label,[string]$input,[string]$expected){
+function Exercise([string]$key,[string]$label,[string]$keys,[string]$expected){
+ if([string]::IsNullOrWhiteSpace($keys) -or $keys -cne $expected.Replace("`n",'{ENTER}')){throw 'FIXTURE_ARGUMENT_BINDING_INVALID'}
+ Write-Host ($key+'_ARGUMENT_BINDING=PASS')
  $node=Find-Node $label -Edit
  if(!$node){Write-Host ($key+'_FIELD=NOT_FOUND');return $false}
  Focus-Field $node
  [System.Windows.Forms.SendKeys]::SendWait('^a')
- [System.Windows.Forms.SendKeys]::SendWait($input)
+ [System.Windows.Forms.SendKeys]::SendWait($keys)
  $state=Read-Controlled $key
  $node=Find-Node $label -Edit
  if(!$node){throw 'FIXTURE_FIELD_DISAPPEARED'}
@@ -99,9 +130,39 @@ function Exercise([string]$key,[string]$label,[string]$input,[string]$expected){
  Write-Host ($key+'_AFTER_BLUR_REACT='+$after)
  Write-Host ($key+'_AFTER_BLUR_VALUE='+$patterns.value)
  Write-Host ($key+'_AFTER_BLUR_TEXT='+$patterns.text)
- return ($state -eq 'EXACT' -and $after -eq 'EXACT')
+ $keyboardOk=($state -eq 'EXACT' -and $after -eq 'EXACT')
+ if($keyboardOk){Write-Host ($key+'_SENDKEYS=PASS');return $true}
+ Write-Host ($key+'_SENDKEYS=FAIL')
+ # Independent diagnostic, not a replacement for the failed assertion.
+ # Verify empty controlled state before attempting new keyboard input.
+ $node=Find-Node $label -Edit
+ Focus-Field $node
+ [ProbeWindow]::ClearSelection()
+ $empty=Find-Node ("QA_STATE_"+$key+"_EMPTY") -attempts 20
+ if(!$empty){Write-Host ($key+'_SENDINPUT=NOT_RUN_CLEAR_UNCONFIRMED');return $false}
+ $node=Find-Node $label -Edit
+ Focus-Field $node
+ [ProbeWindow]::TypeLiteral($expected)
+ $alternate=Read-Controlled $key
+ $node=Find-Node $label -Edit
+ $patterns=Read-Patterns $node $expected
+ Write-Host ($key+'_SENDINPUT_REACT='+$alternate)
+ Write-Host ($key+'_SENDINPUT_VALUE='+$patterns.value)
+ Write-Host ($key+'_SENDINPUT_TEXT='+$patterns.text)
+ Focus-Field $node
+ [System.Windows.Forms.SendKeys]::SendWait('{TAB}')
+ $alternateAfter=Read-Controlled $key
+ Write-Host ($key+'_SENDINPUT_AFTER_BLUR_REACT='+$alternateAfter)
+ Write-Host ($key+'_SENDINPUT='+$(if($alternate -eq 'EXACT' -and $alternateAfter -eq 'EXACT'){'PASS'}else{'FAIL'}))
+ return $false
 }
 function RU([int[]]$chars){return (-join ([char[]]$chars))}
+# Check actual PowerShell binding before opening the native window.
+function Test-ReservedInput([string]$input){return ($input -is [string] -and $input -ceq 'QA sentinel')}
+function Test-OrdinaryKeys([string]$keys){return ($keys -is [string] -and $keys -ceq 'QA sentinel')}
+Write-Host ('RESERVED_INPUT_BINDING='+$(if(Test-ReservedInput 'QA sentinel'){'EXACT'}else{'MISMATCH'}))
+if(!(Test-OrdinaryKeys 'QA sentinel')){throw 'FIXTURE_ARGUMENT_SELFTEST_FAILED'}
+Write-Host 'ORDINARY_KEYS_BINDING=PASS'
 try{
  $server1=Start-Process -FilePath $python -ArgumentList @('-m','http.server','4173','--bind','127.0.0.1') -WorkingDirectory (Join-Path $CoreRoot 'native-input-probe-dist') -RedirectStandardOutput (Join-Path $scratch 'server1.out') -RedirectStandardError (Join-Path $scratch 'server1.err') -PassThru -WindowStyle Hidden
  $server2=Start-Process -FilePath $python -ArgumentList @('-m','http.server','4174','--bind','127.0.0.1') -WorkingDirectory $HarnessRoot -RedirectStandardOutput (Join-Path $scratch 'server2.out') -RedirectStandardError (Join-Path $scratch 'server2.err') -PassThru -WindowStyle Hidden
