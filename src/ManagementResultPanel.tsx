@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import ManagementReceiptWorkspace from './ManagementReceiptWorkspace';
-import {managementResultDecisionProgress,managementResultInboxLabel,presentManagementResultDocument,readManagementResultPage} from './management-result-document.mjs';
+import {managementResultRejectionReason,managementResultDecisionProgress,managementResultInboxLabel,presentManagementResultDocument,readManagementResultPage} from './management-result-document.mjs';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
 type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean;onConnectApplication:()=>void;onConnectProvision:()=>void;initialResultHash?:string};
 const labels:Record<string,string>={PENDING:'Ожидает решения',ACCEPTED:'Принят',REJECTED:'Отклонён',HOLD:'Требует уточнения'};
@@ -231,11 +231,16 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
            <button type="button" className="primary" disabled={busy||attempted||!reason.trim()}
              onClick={()=>decide('REJECT')}>Подтвердить отклонение</button></div>}
        </>}
+       {selected.decisionState==='REJECTED'&&<div className="nested-form" data-testid="management-result-rejection-reason">
+         <h3>Причина отклонения</h3>
+         <p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{managementResultRejectionReason(selected)??'Причина не получена из исходного журнала.'}</p>
+         <p className="muted">Это запись вашего решения. В подписанный файл для исполнителя текст причины не включается.</p>
+       </div>}
        {['ACCEPTED','REJECTED'].includes(selected.decisionState)&&view.decisionExportAvailable===true&&
        <div className="nested-form" data-testid="management-result-decision-export">
          <h3>Сообщить исполнителю</h3>
          <p>Передайте подписанное решение именно по этой редакции результата. Это не изменяет рабочие документы и не применяет результат.</p>
-         {selected.decisionState==='REJECTED'&&<p className="muted">Файл подтверждает отклонение. Причина остаётся в исходном журнале и в этот пакет не включена.</p>}
+         {selected.decisionState==='REJECTED'&&<p className="muted">Файл подтверждает отклонение. Для пояснения необходимых доработок отдельно сообщите исполнителю причину.</p>}
          <button type="button" className="primary" disabled={busy||!selected.acceptanceId}
            onClick={exportDecision}>{decisionProgress?.[1]?.tone==='known'?'Сохранить решение повторно':'Сохранить решение .iwxa'}</button>
        </div>}

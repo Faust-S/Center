@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {managementResultDecisionProgress,managementResultInboxLabel,readManagementResultPage,presentManagementResultDocument} from '../src/management-result-document.mjs';
+import {managementResultRejectionReason,managementResultDecisionProgress,managementResultInboxLabel,readManagementResultPage,presentManagementResultDocument} from '../src/management-result-document.mjs';
 const H='a'.repeat(64);
 function doc(){
  return {schema:'IWXA_T3_COMPANY_ACCEPTED_RESULT/1',
@@ -94,4 +94,13 @@ test('decision, export and application remain separate observable states',()=>{
  }
  assert.equal(states(review,{application:{...application,externalContextCoreApplied:false},canApply:true})[2],'Запись не подтверждена');
  assert.equal(managementResultDecisionProgress({review:{...review,acceptanceId:null}}),null);
+});
+
+test('local rejected decision shows exact original reason and does not invent a legacy reason',()=>{
+ const review=page('text',0,4,{decisionState:'REJECTED',acceptanceId:H,rejectionReason:'Уточните срок.\nСверьте остаток.'});
+ assert.equal(managementResultRejectionReason(review),'Уточните срок.\nСверьте остаток.');
+ for(const patch of [{rejectionReason:undefined},{rejectionReason:' '},{rejectionReason:'x'.repeat(1001)},
+    {decisionState:'ACCEPTED'},{decisionState:'PENDING'},{acceptanceId:null},{originalReadback:false},
+    {signatureVerified:false},{organizationRecipient:false},{externalContextCoreApplied:true}])
+   assert.equal(managementResultRejectionReason({...review,...patch}),null);
 });

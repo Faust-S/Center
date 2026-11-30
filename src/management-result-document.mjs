@@ -110,3 +110,15 @@ export function managementResultDecisionProgress({review,exported,application,ca
      'Запись не подтверждена',tone:applied?'known':'unknown'}
  ];
 }
+
+/** The original local decision reason is never inferred from the result.
+ * Older review projections may not expose it. @param {any} review */
+export function managementResultRejectionReason(review){
+ if(review?.schema!=='IWXA_T3_MANAGEMENT_RESULT_REVIEW/1'||review.originalReadback!==true||
+    review.signatureVerified!==true||review.organizationRecipient!==true||
+    review.companyWideDecisionVerified!==false||review.externalContextCoreApplied!==false||
+    review.decisionState!=='REJECTED'||!hash(review.packageSha256)||!hash(review.acceptanceId)||
+    !hash(review.resultRevisionId)||typeof review.rejectionReason!=='string'||
+    !review.rejectionReason.trim()||review.rejectionReason.length>1000)return null;
+ return review.rejectionReason;
+}
