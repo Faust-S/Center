@@ -7,7 +7,7 @@ const count=x=>Number.isSafeInteger(x)&&x>=0;
 const check=(ok,code)=>{if(!ok)throw Error(code);};
 /** @typedef {{organizationId:string,workspaceId:string,actorId:string,contextId:string,contextEpoch:number}} Binding */
 /** @typedef {{objectId:string,eventId:string,personId:string,agentTaskId:string,resultId:string,contentSha256:string,sourceCount:number,title:string,titleTruncated:boolean}} AnalysisRow */
-/** @typedef {{binding:Binding,row:AnalysisRow}} AnalysisSource */
+/** @typedef {{binding:Binding,row:AnalysisRow,analysisOffset:number}} AnalysisSource */
 const fields=['objectId','eventId','personId','agentTaskId','resultId','contentSha256','sourceCount','title','titleTruncated'];
 /** @param {any} view @returns {Binding} */
 function bindingFor(view){
@@ -26,14 +26,17 @@ const validRow=r=>r&&/^company:analysis:[a-f0-9]{64}$/.test(r.objectId??'')&&
  /^TASK-CHAT-[a-f0-9]{24}$/.test(r.agentTaskId)&&/^RES-[A-Za-z0-9_-]+$/.test(r.resultId)&&
  hex(r.contentSha256)&&count(r.sourceCount)&&r.sourceCount<=8&&
  typeof r.title==='string'&&r.title.trim().length>0&&r.title.length<=240&&typeof r.titleTruncated==='boolean';
-function rowsFrom(data,binding){
+function rowsFrom(data,binding,expectedOffset=null){
  check(data?.schema==='IWXA_T3_COMPANY_MANAGEMENT_QUEUE/1'&&same(data,binding,Object.keys(binding))&&
    data.signedReceiptVerified===false&&data.completeOrganizationInventory===false&&data.executionStateVerified===false,
    'CEN_ANALYSIS_FOLLOWUP_READBACK_REQUIRED');
  if(['ACCESS_REQUIRED','WORKSPACE_NOT_CONNECTED','WORKSPACE_NOT_PRESENT','SOURCE_READ_HOLD','SOURCE_CHANGED'].includes(data.status))return null;
  const p=data.managementAnalyses;
  check(data.status==='CURRENT_LOCAL_READBACK'&&data.originalKernelReadback===true&&hex(data.sourceDigest)&&
-   count(p?.total)&&Array.isArray(p.rows)&&p.rows.length===Math.min(p.total,12)&&p.rows.every(validRow)&&
+   count(p?.total)&&count(p.offset??0)&&(p.offset??0)%12===0&&
+   ((p.offset??0)===0||p.offset<p.total)&&
+   (expectedOffset===null||(p.offset??0)===expectedOffset)&&
+   Array.isArray(p.rows)&&p.rows.length===Math.min(p.total-(p.offset??0),12)&&p.rows.every(validRow)&&
    new Set(p.rows.map(r=>r.objectId)).size===p.rows.length,'CEN_ANALYSIS_FOLLOWUP_READBACK_REQUIRED');
  return p.rows;
 }
@@ -42,19 +45,21 @@ export function prepareManagementAnalysisFollowup(view,data,objectId){
  const binding=bindingFor(view),rows=rowsFrom(data,binding);
  const r=rows?.find(r=>r.objectId===objectId);
  check(r,'CEN_ANALYSIS_FOLLOWUP_SELECTION_REQUIRED');
- return Object.freeze({binding:Object.freeze(binding),row:Object.freeze(Object.fromEntries(fields.map(k=>[k,r[k]])))});
+ return Object.freeze({binding:Object.freeze(binding),analysisOffset:data.managementAnalyses.offset??0,row:Object.freeze(Object.fromEntries(fields.map(k=>[k,r[k]])))});
 }
 /** @param {{view:any,source:AnalysisSource,invoke:(command:string,args:Record<string,unknown>)=>Promise<any>,isCurrent?:()=>boolean}} options */
 export async function recheckManagementAnalysisFollowup({view,source,invoke,isCurrent=()=>true}){
  if(!isCurrent())return false;
  let binding;
  try{binding=bindingFor(view);}catch{return false;}
- if(!same(source?.binding,binding,Object.keys(binding))||!validRow(source?.row))return false;
+ if(!same(source?.binding,binding,Object.keys(binding))||!validRow(source?.row)||
+   !count(source?.analysisOffset)||source.analysisOffset%12!==0)return false;
  // Read a current original page: unrelated changes in Workspace do not
  // invalidate an unchanged immutable document.
- const data=await invoke('center_management_holder_queue',{binding,query:{}});
+ const query=source.analysisOffset===0?{}:{analysisOffset:source.analysisOffset};
+ const data=await invoke('center_management_holder_queue',{binding,query});
  if(!isCurrent())return false;
- const rows=rowsFrom(data,binding);
+ const rows=rowsFrom(data,binding,source.analysisOffset);
  return !!rows?.some(r=>same(r,source.row,fields));
 }
 /** @param {AnalysisSource} source */
