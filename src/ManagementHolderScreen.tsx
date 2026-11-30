@@ -1,3 +1,4 @@
+import {prepareManagementAnalysisFollowup} from './management-analysis-followup.mjs';
 import ManagementResultPanel from './ManagementResultPanel';
 import ManagementReceiptWorkspace from './ManagementReceiptWorkspace';
 import ManagementTaskPanel from './ManagementTaskPanel';
@@ -22,6 +23,7 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
  const [section,setSection]=useState<'work'|'access'|'tasks'|'results'>('work');
  const [recoveryByScope,setRecoveryByScope]=useState<Record<string,string>>({});
  const [initialNewTask,setInitialNewTask]=useState(false);
+ const [initialAnalysis,setInitialAnalysis]=useState<{scopeKey:string;source:ReturnType<typeof prepareManagementAnalysisFollowup>}|null>(null);
  const [initialResultHash,setInitialResultHash]=useState('');
  const [connectionGeneration,setConnectionGeneration]=useState(0);
  const locked=useRef(false),live=useRef(true);
@@ -57,7 +59,7 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
  const connect=async(receiveInvitation:boolean)=>{
    const value=await invoke('center_management_holder_open',{receiveInvitation});
    if(value?.status==='CANCELLED')return;
-   accept(value);setConnectionGeneration(n=>n+1);setInitialNewTask(false);setInitialResultHash('');setSection('work');
+   accept(value);setConnectionGeneration(n=>n+1);setInitialNewTask(false);setInitialAnalysis(null);setInitialResultHash('');setSection('work');
  };
  const read=async()=>{
    const value=await invoke('center_management_holder_state');
@@ -81,7 +83,10 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
  const recoveryTaskId=recoveryByScope[scope]??'';
  const rememberTaskId=(id:string)=>setRecoveryByScope(previous=>({...previous,[scope]:id}));
  const sectionKey=h?JSON.stringify([scope,h.contextId,h.contextEpoch,connectionGeneration]):'';
- const openTasks=(newTask=false)=>{setInitialNewTask(newTask);setSection('tasks');};
+ const openTasks=(newTask=false)=>{setInitialAnalysis(null);setInitialNewTask(newTask);setSection('tasks');};
+ const openAnalysisFollowup=(source:ReturnType<typeof prepareManagementAnalysisFollowup>)=>{
+   setInitialAnalysis({scopeKey:sectionKey,source});setInitialNewTask(true);setSection('tasks');
+ };
  const openResults=(hash='')=>{setInitialResultHash(hash);setSection('results');};
  const openBusinessIntake=()=>void run(async()=>{
    const current=await read();
@@ -168,12 +173,13 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
          onConnectApplication={connectApplication} onConnectProvision={connectProvision}/>}
        {!shown&&section==='tasks'&&<ManagementTaskPanel key={sectionKey}
          view={view} invoke={invoke} run={run} busy={busy} recoveryTaskId={recoveryTaskId}
-         initialNewTask={initialNewTask} onRememberTaskId={rememberTaskId}/>}
+         initialNewTask={initialNewTask} initialAnalysis={initialAnalysis?.scopeKey===sectionKey?initialAnalysis.source:null}
+         onRememberTaskId={rememberTaskId}/>}
        {!shown&&section==='work'&&<ManagementWorkQueue key={sectionKey}
          view={view} invoke={invoke} run={run} busy={busy}
          onOpenWorkspace={()=>void run(async()=>{await invoke('center_management_holder_workspace');setShown(true);})}
          onRefreshAccess={()=>void run(read)} onOpenTasks={()=>openTasks()} onOpenResults={()=>openResults()}
-         onOpenResult={openResults}/>}
+         onOpenResult={openResults} onOpenAnalysisFollowup={openAnalysisFollowup}/>}
        {!shown&&section==='access'&&<>
        <section className="card padded" data-testid="management-holder-profile">
          <div className="section-head"><h2>{h.personName}</h2><span className="status neutral">Собственное подключение</span></div>
