@@ -8,6 +8,7 @@ from qualify import Qualification,cleanup_private,status,git_blob
 from release_gate import SETUP_PIN,checkout_setup_owner,verify_receipt_preflight,verify_setup_build,read_json
 from protected_inputs import checkout_inputs,prepare_inputs
 from protected_gate import verify_assembly,verify_manifest
+from native_open_gate import read_native_open_failure
 
 LOCK='desktop/modeling-native/package-lock.json'
 LOCK_BLOB='9da7e581c3bd6041b45499a11deb1571e73d77d0'
@@ -122,8 +123,8 @@ def build_install(q,python,core,t2,native_owner):
     code,data=q.run('BROWSER_OPEN_RUST',['cargo','test','--locked','--quiet','--features',
         'privacy-qualification','--bin','iwxa-personal','browser_pane::tests'],
         cwd=native,env=env,timeout=1800,report=False)
-    check('BROWSER_OPEN_RUST',code==0 and re.search(r'test result: ok\. 10 passed; 0 failed; 0 ignored;',data))
-    status('BROWSER_OPEN_RUST_TESTS',10)
+    check('BROWSER_OPEN_RUST',code==0 and re.search(r'test result: ok\. 12 passed; 0 failed; 0 ignored;',data))
+    status('BROWSER_OPEN_RUST_TESTS',12)
     assembly=read_json(out/'build/original-agent-one-dist-receipt.json')
     check('EXACT_BOUND_ONE_DIST',verify_assembly(assembly,EXPECTED['activationReceiptSha256'],EXPECTED['activationGateSha256']))
     proof=read_json(out/'logs/privacy-native-build.json')
@@ -176,6 +177,9 @@ def build_install(q,python,core,t2,native_owner):
         stage,detail=diagnostic(gui)
         status('INSTALLED_PROXY_'+label+'_STAGE',stage)
         status('INSTALLED_PROXY_'+label+'_DETAIL',detail)
+        native=read_native_open_failure(sandbox/'native-open-observation.json',stage,detail)
+        for key,value in native.items():
+            status('WEBVIEW_OPEN_FAILURE_'+key.upper(),value)
         ok=bytes_ok and prep=='READY' and cleanup=='PASS' and verify_flow(gui,scheme)
         status('INSTALLED_PROXY_'+label,'PASS' if ok else 'FAIL')
         install_ok=code==0 and all(marker in data for marker in (

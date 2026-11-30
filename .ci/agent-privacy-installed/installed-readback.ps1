@@ -150,6 +150,23 @@ try{
         }
         [IO.File]::WriteAllText((Join-Path $root 'webview-observation.json'),
             ($data|ConvertTo-Json -Compress),[Text.UTF8Encoding]::new($false))
+        # The error was written at the native failure boundary, before
+        # close/abort. Read at most one regular bounded file from an owned
+        # disposable guest directory. Never print its contents here.
+        $observed=@($guests|ForEach-Object {
+            $candidate=Join-Path $_.FullName 'iwxa-native-open-failure.json'
+            if(Test-Path -LiteralPath $candidate -PathType Leaf){
+                Get-Item -LiteralPath $candidate -ErrorAction Stop
+            }
+        })
+        if($observed.Count -eq 1 -and
+           !(($observed[0].Attributes -band [IO.FileAttributes]::ReparsePoint)) -and
+           $observed[0].Length -gt 0 -and $observed[0].Length -le 1024){
+            $raw=[IO.File]::ReadAllBytes($observed[0].FullName)
+            if($raw.Length -le 1024){
+                [IO.File]::WriteAllBytes((Join-Path $root 'native-open-observation.json'),$raw)
+            }
+        }
     }catch{}
 }
 $result.native_gui='PASS'

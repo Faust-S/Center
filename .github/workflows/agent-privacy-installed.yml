@@ -46,6 +46,7 @@ jobs:
           python -B -m unittest discover -s .ci/agent-privacy-native -p test_firewall_scope.py
           python -B -m unittest discover -s .ci/agent-privacy-installed -p test_gui_gate.py
           python -B -m unittest discover -s .ci/agent-privacy-installed -p test_protected_gate.py
+          python -B -m unittest discover -s .ci/agent-privacy-installed -p test_native_open_gate.py
           python -B -c "from pathlib import Path; [compile(p.read_bytes(), str(p), 'exec') for p in Path('.ci/agent-privacy-installed').glob('*.py')]"
       - name: Parse public Windows witness before private checkout
         shell: powershell
