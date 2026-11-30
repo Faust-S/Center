@@ -166,6 +166,8 @@ def run(q,token):
     with zipfile.ZipFile(archive) as z:z.extractall(dist)
     status('EXACT_PROTECTED_KERNEL_WINDOWS','PASS')
     if not do('T3_CORE_DEPENDENCIES',['node',npm_cli,'ci','--ignore-scripts','--no-audit','--no-fund'],cwd=core):return False
+    if not do('T3_CORE_TYPECHECK',['node',npm_cli,'run','typecheck'],cwd=core):return False
+    if not do('PERSONAL_SIGNED_ROUTE_DOM',['node',npm_cli,'run','test:product:workspace','--','tests/t3-d1-signed-selected-workspace.dom.test.tsx','tests/workspace-method-route-selection.dom.test.tsx'],cwd=core):return False
     if not do('T3_CORE_BUILD',['node',npm_cli,'run','build'],cwd=core):return False
     out=q.root/'setup-output'
     env=dict(q.env)
