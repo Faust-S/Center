@@ -1,4 +1,4 @@
-name: IWXA M34.12 combined installed model catalog and original T3 shared context
+name: IWXA M34.13 installed economy loading, context and shared T3
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     env:
-      PRIVATE_PIN: '3169c034baf9e9dd9ad6c7659c0e6092339184f0'
-      PRIVATE_TREE: '3420de5c08348c983a5c453dca68f4c062be4f42'
+      PRIVATE_PIN: 'ad369d614bbe687ef8ebc7bc76d086fb28d431c7'
+      PRIVATE_TREE: '00807b4f8e0b9569185ab51e7252d54bb0fcc9b8'
       T3_PIN: 'ff27d248d224d04d8d06142842bad9087d9ab277'
       T3_TREE: '02ce7263c3122d5f9fa1580ff9948996a4e4c9eb'
     steps:
@@ -60,7 +60,7 @@ jobs:
           echo PUBLIC_WHEELHOUSE=PASS
       - name: Verify bounded public Gradle rate-limit retry policy
         run: python3 .ci/agent-mobile-android/test_gradle_retry.py
-      - name: Qualify exact original Core, catalog and T3 shared context
+      - name: Qualify exact original Core, catalog, native economy mode and shared T3
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
         run: python3 .ci/agent-mobile-android/qualify-model-catalog-installed.py
