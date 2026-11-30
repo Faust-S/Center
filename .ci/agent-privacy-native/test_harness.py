@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 import admit
 import run
+from test_firewall_scope import ScopeTests
 
 
 class AdmissionTests(unittest.TestCase):

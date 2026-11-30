@@ -24,14 +24,36 @@ try {
     foreach ($process in @(Get-Process msedgewebview2 -ErrorAction SilentlyContinue)) {
         if (-not $process.Path -or $runtime -notcontains $process.Path) { throw 'unknown_runtime' }
     }
-    $stage='FIREWALL_RULES'
+    $stage='FIREWALL_ADMIN'
+    $principal=New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+    if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {throw 'firewall_admin_required'}
+    $stage='FIREWALL_POLICY'
+    if (@($profiles | Where-Object { $_.AllowLocalFirewallRules -eq 'False' }).Count) {throw 'local_rules_not_applied'}
     $apps=@($Exe)+$runtime
+    # Separate address families; exactly the original non-loopback IPv4
+    # complement and all IPv6, without a mixed range and zero-length prefix.
+    $scopes=@{
+        IPV4=@('0.0.0.0/2','64.0.0.0/3','96.0.0.0/4','112.0.0.0/5','120.0.0.0/6','124.0.0.0/7','126.0.0.0/8','128.0.0.0/1')
+        IPV6=@('::/1','8000::/1')
+    }
+    $scopeVerifier=Join-Path $PSScriptRoot 'firewall_scope.py'
     foreach ($app in $apps) {
-        $name='IWXA-fixture-'+[guid]::NewGuid().ToString('N')
-        $rules+= $name
-        $null=New-NetFirewallRule -Name $name -DisplayName $name -Direction Outbound -Action Block -Program $app -Profile Any -RemoteAddress @('0.0.0.0-126.255.255.255','128.0.0.0-255.255.255.255','::/0')
-        $active=Get-NetFirewallRule -PolicyStore ActiveStore -Name $name
-        if ($active.Enabled -ne 'True' -or $active.Action -ne 'Block' -or $active.Direction -ne 'Outbound') {throw 'isolation_unverified'}
+        foreach ($family in @('IPV4','IPV6')) {
+            $stage='FIREWALL_CREATE_'+$family
+            $name='IWXA-fixture-'+[guid]::NewGuid().ToString('N')
+            $rules+= $name
+            $null=New-NetFirewallRule -PolicyStore PersistentStore -Name $name -DisplayName $name -Enabled True -Direction Outbound -Action Block -Program $app -Profile Any -Protocol Any -RemoteAddress $scopes[$family]
+            $stage='FIREWALL_ACTIVE_'+$family
+            $active=@(Get-NetFirewallRule -PolicyStore ActiveStore -Name $name)
+            if ($active.Count -ne 1 -or $active[0].Enabled -ne 'True' -or $active[0].Action -ne 'Block' -or $active[0].Direction -ne 'Outbound') {throw 'isolation_unverified'}
+            $stage='FIREWALL_FILTER_'+$family
+            $application=@($active[0] | Get-NetFirewallApplicationFilter)
+            $addresses=@($active[0] | Get-NetFirewallAddressFilter)
+            if ($application.Count -ne 1 -or $addresses.Count -ne 1 -or [Environment]::ExpandEnvironmentVariables([string]$application[0].Program) -ne $app) {throw 'application_filter_unverified'}
+            $json=ConvertTo-Json -InputObject @($addresses[0].RemoteAddress) -Compress
+            $null=$json | & $Python $scopeVerifier $family
+            if ($LASTEXITCODE -ne 0) {throw 'address_scope_unverified'}
+        }
     }
     $stage='CERTIFICATE_IMPORT'
     $canRemoveCert=$true
