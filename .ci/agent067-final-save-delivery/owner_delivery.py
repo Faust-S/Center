@@ -10,8 +10,11 @@ RECIPIENT='f8b6d504a924215dfc0b7f166c9369a4621ebb8cc6ab5f574b6eb4d137c66d98'
 NAME='IWXA-Personal-Agent-0.6.7-'+P['agent'][:8]+'.iwxae'
 
 def read_delivery_recipient():
-    pem=(existing/'delivery-recipient.pem').read_bytes()
-    if hashlib.sha256(pem).hexdigest()!=RECIPIENT:
+    # Git for Windows can check out PEM with CRLF before the later native
+    # build configures autocrlf. The exact original ASCII PEM is LF.
+    pem=(existing/'delivery-recipient.pem').read_bytes().replace(b'\r\n',b'\n')
+    blob=hashlib.sha1(b'blob '+str(len(pem)).encode('ascii')+b'\0'+pem).hexdigest()
+    if blob!='f1aabf29c0fc8e0a6eac73beedddcf9553fd1acc' or hashlib.sha256(pem).hexdigest()!=RECIPIENT:
         raise ValueError('OWNER_DELIVERY_RECIPIENT_CHANGED')
     return pem
 
