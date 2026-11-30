@@ -17,8 +17,8 @@ EXPECTED={
   "tree": "67e9db9702dfdf97dc0dcaf8b695fa0edf6515fa",
   "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
   "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
-  "recipient_sha256": "b9f6f34b406311981ccf68184c1eb7ca958d2893357879f201739195f0e22b60",
-  "scope": "ENCRYPTED_ARM64_OWNER_TEST_CANDIDATE",
+  "recipient_sha256": "2c03dba88732c592f587ece21f4cec3f63054acb09ca5cf210fb20d0cd3d7ee9",
+  "scope": "ENCRYPTED_ARM64_ONE_TIME_PRIVATE_CHAT_TRANSFER",
   "format": "IWXAENC1",
   "release_status": "CANDIDATE_NOT_ACCEPTED"
 }

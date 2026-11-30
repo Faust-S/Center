@@ -1,4 +1,4 @@
-name: IWXA Mobile Agent M35.4 ARM64 encrypted owner candidate
+name: IWXA Mobile Agent M35.4 ARM64 one-time private transfer
 on:
   push:
     branches:
@@ -118,8 +118,8 @@ jobs:
       - name: Upload only encrypted APK
         uses: actions/upload-artifact@v4
         with:
-          name: IWXA-Mobile-Agent-ARM64-owner-a9ff19f4-encrypted
-          path: ${{ runner.temp }}/iwxa-mobile-owner-cipher/IWXA-Mobile-Agent-ARM64-owner-a9ff19f4.apk.iwxae
+          name: IWXA-Mobile-Agent-ARM64-chat-a9ff19f4-2c03dba8-encrypted
+          path: ${{ runner.temp }}/iwxa-mobile-owner-cipher/IWXA-Mobile-Agent-ARM64-chat-a9ff19f4-2c03dba8.apk.iwxae
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
