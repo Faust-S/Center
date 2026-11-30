@@ -1,0 +1,36 @@
+name: Agent 0.6.7 W08.56 joined native journal and original protected owner
+on:
+  push:
+    branches: ['ci/once/agent067-protected-history/**']
+    paths: ['.github/ci-requests/agent067-joined-method.json']
+permissions:
+  contents: read
+jobs:
+  physical-recovery:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - run: python .ci/agent067-joined-method/admit.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Original protected Kernel and original native journal joined recovery
+        shell: bash
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python .ci/agent067-joined-method/run.py

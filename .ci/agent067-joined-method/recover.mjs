@@ -1,0 +1,183 @@
+// Physical original Kernel substrate for the joined qualification-only fixture.
+// Each phase creates and terminates its own browser and journal child.
+// No installed Core, production write gate, or accepted release.
+import assert from 'node:assert/strict';
+import {createHash,randomBytes} from 'node:crypto';
+import {spawn,execFileSync} from 'node:child_process';
+import {createServer} from 'node:http';
+import {readFileSync,writeFileSync,existsSync,mkdirSync} from 'node:fs';
+import {join,resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+const [coreArg,distArg,launcherArg,rootArg,mode,agentArg,python]=process.argv.slice(2);
+assert(['checkpoint','resume','verify'].includes(mode),'QA_MODE_INVALID');
+const agent=resolve(agentArg);
+const core=resolve(coreArg),dist=resolve(distArg),launcher=resolve(launcherArg),root=resolve(rootArg);
+const fixture=resolve(import.meta.dirname);
+const {qualifyJoinedNativeMethod}=await import(pathToFileURL(join(agent,'qualification/agent067/joined-native-method-recovery.mjs')));
+const {PROJECT_PROCESS_PROTECTED_DECLARATIONS,PROJECT_PROCESS_PROTECTED_SCHEMA_IDS}=await import(pathToFileURL(join(core,'src/modules/base/owners/project-process-protected-declarations.mjs')));
+const hash=b=>createHash('sha256').update(b).digest('hex');
+const runtimeBytes=readFileSync(join(dist,'_iwxa/runtime/0.3.6/runtime.js'));
+assert.equal(hash(runtimeBytes),'3753c891d7712f7c47dda79696dccb427b0ec8245b034bf77f0e62ebc58bbbaa');
+const origin='http://127.0.0.1:4174',serviceId='iwxa.personal-agent.workspace',anchorSchema='qualification.c3.anchor',schemaVersion='1.0.0';
+const ids=[anchorSchema,...PROJECT_PROCESS_PROTECTED_SCHEMA_IDS];
+const passport={service_id:serviceId,service_version:schemaVersion,base_path:'/writer/',supported_levels:['T0','T1','T2'],
+ input_object_types:ids,output_object_types:ids,
+ schemas:{[anchorSchema]:{schema_version:schemaVersion,preserve_unknown:true,json_schema:{type:'object'},embedded:{}},...PROJECT_PROCESS_PROTECTED_DECLARATIONS},
+ permissions:{operations:['t1.commitObjectGraph','t1.getObjectRevision'],
+ workspace:{list:true,read:true,create:true,soft_delete:false,restore:false,purge:false},
+ objects:{read:ids,write:ids,delete:[]},events:{read_scope:'workspace'},
+ packages:{export:true,import:true,export_scope:'readable_objects',import_scope:'writable_objects'}}};
+const domain={config_schema_version:'1.0.0',config_version:'1.1.0',status:'active',domain_id:'qualification.iwxa.test',
+ origin,local_store_name:'iwxa-local',workspace_profile:'personal',brand:{name:'Qualification'},runtime:{engine:'iwxa-kernel'},
+ modules:[{service_id:serviceId,base_path:'/writer/'}],enabled_profiles:['production'],enabled_capabilities:['T0','T1','T2'],
+ handoff:{enabled:false,receive_path:'/iwxa/handoff/receive',allowed_origins:[],require_preview:true,default_expiry_seconds:3600},
+ service_worker:{mode:'disabled',future_path:'/iwxa-sw.js',future_scope:'/'},diagnostics:{enabled:true},security:{},release:{}};
+const plane={schema_version:'0.3.1',snapshot_id:'qualification-c3-mapping',resolver_id:'iwxa.test.control-plane',
+ trusted_issuers:[],issuance_policies:[],services:[{schema_version:'0.3.1',service_id:serviceId,
+ capability_control:'NONE',capability_ceiling:[],activation_any_of:[],operation_guards:[]}]};
+const current={runtime_version:'0.3.6',contract_version:'1.3.0',status:'active'};
+const pageIds=new Set(),browserIds=new Set(),windowIds=new Set(),checks=[];
+const profile=join(root,'physical-profile');
+const checkpointPath=join(root,'native-method-evidence.json');
+if(mode==='checkpoint'){
+ assert(!existsSync(profile)&&!existsSync(checkpointPath),'QA_PROFILE_OR_CHECKPOINT_ALREADY_EXISTS');
+ mkdirSync(profile,{recursive:true});
+}else{
+ assert(existsSync(profile)&&existsSync(checkpointPath),'QA_EXISTING_PROFILE_REQUIRED');
+}
+let session=null,seq=0,activeChild=null,activeBrowser=0,phase='SERVER',coldRestarts=0,closed=0;
+const delay=ms=>new Promise(r=>setTimeout(r,ms));
+const wait=async(fn,ms,code)=>{
+ const deadline=Date.now()+ms;
+ while(Date.now()<deadline){const value=fn();if(value)return value;await delay(50);}
+ throw Object.assign(Error(code),{code});
+};
+const send=(res,statusCode,body,type='application/json')=>{
+ res.writeHead(statusCode,{'content-type':type,'cache-control':'no-store','x-content-type-options':'nosniff'});
+ res.end(type==='application/json'?JSON.stringify(body):body);
+};
+const body=async req=>{
+ const chunks=[];let n=0;for await(const b of req){n+=b.length;if(n>2_000_000)throw Error('QA_BODY_LIMIT');chunks.push(b);}
+ return JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}');
+};
+const server=createServer(async(req,res)=>{
+ try{
+  if(req.headers.host!=='127.0.0.1:4174')return send(res,403,{});
+  const path=new URL(req.url,origin).pathname;
+  if(req.method==='GET'){
+   if(path==='/outer.html')return send(res,200,readFileSync(join(fixture,'outer.html')),'text/html; charset=utf-8');
+   if(path==='/browser.mjs')return send(res,200,readFileSync(join(fixture,'browser.mjs')),'text/javascript; charset=utf-8');
+   if(path==='/_iwxa/runtime/0.3.6/runtime.js')return send(res,200,runtimeBytes,'text/javascript; charset=utf-8');
+   if(path==='/_iwxa/security/capability-control-plane.json')return send(res,200,plane);
+   if(path==='/_iwxa/services/'+serviceId+'.json')return send(res,200,passport);
+   return send(res,404,{});
+  }
+  const s=session;
+  if(req.method!=='POST'||!s||req.headers['x-qa-session']!==s.token)return send(res,403,{});
+  const x=await body(req);
+  if(s!==session)return send(res,409,{});
+  if(path==='/qa/config')return send(res,200,{domain,current,origin});
+  if(path==='/qa/ready'){
+   if(s.ready||x.substrate!=='WEBVIEW2_NATIVE_INDEXEDDB'||x.secureContext!==true||
+    typeof x.pageId!=='string'||pageIds.has(x.pageId)||x.runtime_version!=='0.3.6'||x.contract_version!=='1.3.0'||
+    x.mode!=='full'||x.service?.service_id!==serviceId||!Array.isArray(x.granted_operations)||
+    !x.granted_operations.includes('t1.commitObjectGraph')||!x.granted_operations.includes('t1.getObjectRevision')){
+      s.fault='QA_CONNECTION_IDENTITY';return send(res,409,{});
+   }
+   pageIds.add(x.pageId);s.ready=x;return send(res,200,{});
+  }
+  if(path==='/qa/poll'){
+   if(!s.ready)return send(res,409,{});
+   const next=s.queue.shift();
+   if(next){s.pending.set(next.id,next);return send(res,200,{command:{id:next.id,method:next.method,args:next.args}});}
+   return send(res,200,{command:null});
+  }
+  if(path==='/qa/result'){
+   const p=s.pending.get(x.id);if(!p)return send(res,409,{});
+   s.pending.delete(x.id);clearTimeout(p.timer);
+   if(x.ok===true)p.resolve(x.value);
+   else p.reject(Object.assign(Error('QA_ORIGINAL_OPERATION_REJECTED'),{code:typeof x.code==='string'?x.code:'QA_BROWSER_OPERATION_FAILED'}));
+   return send(res,200,{});
+  }
+  if(path==='/qa/fault'){s.fault='QA_BROWSER_CONNECT_OR_TRANSPORT';return send(res,200,{});}
+  return send(res,404,{});
+ }catch{if(!res.headersSent)send(res,500,{});else res.end();}
+});
+function rpc(method,...args){
+ const s=session;
+ assert(s?.ready&&!s.fault,'QA_RPC_SESSION');
+ return new Promise((resolve,reject)=>{
+  const id=++seq;
+  const p={id,method,args,resolve,reject,timer:setTimeout(()=>{
+   s.pending.delete(id);s.queue=s.queue.filter(x=>x.id!==id);reject(Object.assign(Error('QA_RPC_TIMEOUT'),{code:'QA_RPC_TIMEOUT'}));
+  },60000)};
+  s.queue.push(p);
+ });
+}
+function isAlive(pid){try{process.kill(pid,0);return true;}catch(e){return e.code!=='ESRCH';}}
+async function launch(){
+ phase='WEBVIEW2_LAUNCH';
+ assert(!activeChild,'QA_OLD_WINDOW_PRESENT');
+ session={token:randomBytes(32).toString('hex'),ready:null,fault:null,queue:[],pending:new Map()};
+ const marker=join(root,mode+'-browser-'+(pageIds.size+1)+'.pid');
+ assert(!existsSync(marker),'QA_STALE_BROWSER_MARKER');
+ const child=spawn(launcher,[profile,origin+'/outer.html#'+session.token,marker],{stdio:'ignore',windowsHide:false});
+ activeChild=child;
+ let childError=null;child.on('error',()=>{childError='QA_WINDOW_SPAWN';});
+ await wait(()=>{
+  if(childError||child.exitCode!==null)throw Error('QA_WINDOW_EXITED_BEFORE_READY');
+  if(session.fault)throw Error(session.fault);
+  return session.ready&&existsSync(marker);
+ },90000,'QA_BROWSER_READY_TIMEOUT');
+ const pid=Number(readFileSync(marker,'utf8'));
+ assert(Number.isSafeInteger(pid)&&pid>0&&isAlive(pid)&&!browserIds.has(pid),'QA_BROWSER_PROCESS_IDENTITY');
+ assert(Number.isSafeInteger(child.pid)&&!windowIds.has(child.pid),'QA_WINDOW_PROCESS_IDENTITY');
+ browserIds.add(pid);windowIds.add(child.pid);activeBrowser=pid;
+ const metadata=session.ready;
+ return {...metadata,t1:Object.fromEntries(['createWorkspace','getWorkspace','commitObjectGraph','getObject','listObjects','listEventsSince','getObjectRevision']
+  .map(method=>[method,(...args)=>rpc(method,...args)]))};
+}
+async function close(){
+ phase='WEBVIEW2_CLOSE';
+ const child=activeChild,pid=activeBrowser;
+ assert(child&&pid&&session?.ready,'QA_CLOSE_MISSING');
+ assert.equal(await rpc('qa.close'),true);
+ await wait(()=>child.exitCode!==null,30000,'QA_WINDOW_EXIT_TIMEOUT');
+ assert.equal(child.exitCode,0,'QA_WINDOW_EXIT_CODE');
+ await wait(()=>!isAlive(pid),30000,'QA_BROWSER_EXIT_TIMEOUT');
+ assert.equal(session.pending.size,0,'QA_PENDING_AFTER_CLOSE');
+ assert.equal(session.queue.length,0,'QA_QUEUED_AFTER_CLOSE');
+ activeChild=null;activeBrowser=0;session=null;closed++;
+}
+try{
+ await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(4174,'127.0.0.1',resolve);});
+ const writer=await launch();
+ const result=await qualifyJoinedNativeMethod({core,agent,root,python,mode,writer,listDatabases:()=>rpc('qa.databases')});
+ await close();
+ assert.equal(closed,1);
+ console.log('JOINED_CHECKS='+result.checks);
+ console.log('JOINED_GRAPH_COMMITS='+result.dispatches);
+ console.log('JOINED_SIGNED_PROOFS='+result.proofs);
+ console.log('JOINED_JOURNAL_CHILD_EXIT=PASS');
+ console.log('JOINED_BROWSER_EXIT=PASS');
+ console.log('JOINED_PHASE_COMPLETE='+mode);
+}catch(e){
+ const safe=['QA_JOURNAL_START_FAILED','QA_JOURNAL_READY_TIMEOUT','QA_JOURNAL_EXIT_TIMEOUT','QA_BROWSER_READY_TIMEOUT',
+  'QA_RPC_TIMEOUT','QA_BROWSER_EXIT_TIMEOUT','QA_WINDOW_EXIT_TIMEOUT','QA_CONNECTION_IDENTITY','ERR_ASSERTION',
+  'T3_METHOD_ROUTE_CONTEXT_CHANGED','T3_AGENT_PERSONAL_WORKFLOW_CORE_UNAVAILABLE','T3_PROTECTED_OWNER_PRECONDITION_DENIED'];
+ const reason=e?.code??e?.message;
+ if(safe.includes(reason))console.log('JOINED_REASON='+reason);
+ console.log('JOINED_PHASE_FAILED='+mode);
+ process.exitCode=1;
+}finally{
+ if(activeChild){
+  try{execFileSync('taskkill.exe',['/PID',String(activeChild.pid),'/T','/F'],{stdio:'ignore'});}catch{}
+ }
+ if(activeBrowser&&isAlive(activeBrowser)){
+  try{execFileSync('taskkill.exe',['/PID',String(activeBrowser),'/T','/F'],{stdio:'ignore'});}catch{}
+ }
+ for(const p of session?.pending?.values()??[])clearTimeout(p.timer);
+ for(const p of session?.queue??[])clearTimeout(p.timer);
+ server.closeAllConnections();
+ await new Promise(r=>server.close(r));
+}
