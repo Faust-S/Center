@@ -1,0 +1,39 @@
+name: Agent 0.6.7 W08.53 exact readiness review
+on:
+  push:
+    branches: ['ci/once/agent067-protected-history/**']
+    paths: ['.github/ci-requests/agent067-readiness-review.json']
+permissions:
+  contents: read
+jobs:
+  readiness:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - run: python .ci/agent067-readiness-review/admit.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/knowledge
+          ref: 969e4d0c3cd614d0bade9def498a05ada5916750
+          path: exact-core
+          persist-credentials: false
+      - name: Verify actual observations and original activation boundary
+        shell: bash
+        run: |
+          test "$(git -C exact-core rev-parse HEAD)" = '969e4d0c3cd614d0bade9def498a05ada5916750'
+          test "$(git -C exact-core rev-parse 'HEAD^{tree}')" = '8abec81a203b888a10d28dce5f55322514dc3002'
+          cd exact-core/packages/t3-core
+          node --test tests/c3-current-t3-readiness-review.test.mjs tests/t3-current-activation-binding-plan.test.mjs
+          node scripts/review-c3-current-t3-readiness.mjs docs/C3_T3_040_K036_CURRENT_SUBJECT_TECHNICAL_REVIEW.json docs/C3_T3_040_K036_CURRENT_RUN_OBSERVATIONS.json "$RUNNER_TEMP/c3-current-readiness.json"
+          echo PRODUCT_ACCEPTED=false
+      - name: Discard temporary review
+        if: always()
+        run: rm -f "$RUNNER_TEMP/c3-current-readiness.json"
