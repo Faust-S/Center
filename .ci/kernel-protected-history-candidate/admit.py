@@ -2,7 +2,7 @@ import json,os,re,subprocess
 from pathlib import Path
 WORKFLOW="kernel-protected-history-candidate"
 REQUEST='.github/ci-requests/'+WORKFLOW+'.json'
-EXPECTED=json.loads("{\"core\":\"06f7e521047e5fade4721c20ca64b73a8d2ab57f\",\"coreTree\":\"a0bb984eb6bc55cceb5b2a1953649579c18ddb56\",\"t2\":\"0ef367272ce58d9f72d1126ed291590a0a3e45e2\",\"t2Tree\":\"2163af2af15b8c1a0bb49e1516bd0c5f39c6fa10\",\"scope\":\"W08_33_SIGNED_LIFECYCLE_WIRE_IDENTITY_RETRY\",\"product_accepted\":false}")
+EXPECTED=json.loads("{\"core\":\"c4194a9a73b20325158624a78910680f98193158\",\"coreTree\":\"881d4485540e07767231d4e1cea6f929b71b3308\",\"t2\":\"0ef367272ce58d9f72d1126ed291590a0a3e45e2\",\"t2Tree\":\"2163af2af15b8c1a0bb49e1516bd0c5f39c6fa10\",\"scope\":\"W08_39_CURRENT_T3_SIGNED_LIFECYCLE_EVIDENCE\",\"product_accepted\":false}")
 def require(ok):
     if not ok: raise ValueError('ADMISSION_DENIED')
 def git(*args):

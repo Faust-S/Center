@@ -8,8 +8,8 @@ LOG="$RUNNER_TEMP/personal-protected-private.log"
 REPORT="$RUNNER_TEMP/personal-protected-report.json"
 test "$(git -C "$ROOT" rev-parse HEAD)" = "0ef367272ce58d9f72d1126ed291590a0a3e45e2"
 test "$(git -C "$ROOT" rev-parse 'HEAD^{tree}')" = "2163af2af15b8c1a0bb49e1516bd0c5f39c6fa10"
-test "$(git -C "$GITHUB_WORKSPACE/exact-core" rev-parse HEAD)" = "06f7e521047e5fade4721c20ca64b73a8d2ab57f"
-test "$(git -C "$GITHUB_WORKSPACE/exact-core" rev-parse 'HEAD^{tree}')" = "a0bb984eb6bc55cceb5b2a1953649579c18ddb56"
+test "$(git -C "$GITHUB_WORKSPACE/exact-core" rev-parse HEAD)" = "c4194a9a73b20325158624a78910680f98193158"
+test "$(git -C "$GITHUB_WORKSPACE/exact-core" rev-parse 'HEAD^{tree}')" = "881d4485540e07767231d4e1cea6f929b71b3308"
 echo EXACT_SOURCE_PINS=PASS
 mkdir "$TARGET"
 node "$BASE/canonical-source/scripts/materialize-k035-atomic-graph-successor.mjs" "$BASE/canonical-source-inputs/k035-rc20/SOURCE_AUTHORITY.json" "$ROOT" "$TARGET/k035" >> "$LOG" 2>&1 || { echo K035_MATERIALIZE_FAIL; exit 1; }
