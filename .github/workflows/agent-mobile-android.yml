@@ -1,4 +1,4 @@
-name: IWXA M34.9 exact context allocation and 14B memory comparison
+name: IWXA M34.11 original T3 module closure and 14B allocation study
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -6,24 +6,24 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: iwxa-mobile-context-allocation-addressed
+  group: iwxa-mobile-m3411-addressed
   cancel-in-progress: false
 jobs:
-  check:
-    name: context-${{ matrix.phase }}
+  qualify:
+    name: ${{ matrix.phase }}
     if: ${{ github.event.created == false && github.event.deleted == false && github.event.forced == false }}
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     strategy:
       fail-fast: false
       matrix:
-        phase: [source, memory]
+        phase: [t3-closure, memory-causal]
     env:
-      PRIVATE_PIN: '9b1411f8f49bc784a08016a2566da0b066f3b640'
-      PRIVATE_TREE: 'd4ee4aac0965e7c55f904fe82bffa900b3b6edae'
+      PRIVATE_PIN: 'ccd1a5fbacf705baa6aa704f4f917e1918212920'
+      PRIVATE_TREE: 'f4821bc7cc688ddb12757955a11e607c4abc0400'
       T3_PIN: 'ff27d248d224d04d8d06142842bad9087d9ab277'
       T3_TREE: '02ce7263c3122d5f9fa1580ff9948996a4e4c9eb'
-      CONTEXT_PHASE: ${{ matrix.phase }}
+      QUALIFICATION_PHASE: ${{ matrix.phase }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,12 +33,12 @@ jobs:
       - name: Admit exact one-shot candidate
         run: python3 .ci/agent-mobile-android/admit-once.py
       - uses: actions/setup-node@v4
-        if: matrix.phase == 'source'
+        if: matrix.phase == 't3-closure'
         with:
           node-version: '22.16.0'
-      - name: Check harness syntax
-        run: python3 -m py_compile .ci/agent-mobile-android/model-contract/context-addressed.py
-      - name: Verify exact source or measure real pinned Qwen3 14B
+      - name: Verify public harness syntax
+        run: python3 -m py_compile .ci/agent-mobile-android/model-contract/closure-memory-addressed.py
+      - name: Verify exact original module or causal allocation controls
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
-        run: python3 .ci/agent-mobile-android/model-contract/context-addressed.py
+        run: python3 .ci/agent-mobile-android/model-contract/closure-memory-addressed.py
