@@ -1,0 +1,41 @@
+name: T5 original Agent source pilot
+on:
+  push:
+    branches:
+      - 'ci/once/t5-agent-pilot/*'
+    paths:
+      - '.github/ci-requests/t5-agent-pilot.json'
+permissions:
+  contents: read
+concurrency:
+  group: iwxa-t5-agent-pilot
+  cancel-in-progress: false
+jobs:
+  pilot:
+    if: ${{ github.event_name == 'push' && github.event.created == false && github.event.deleted == false && github.event.forced == false }}
+    runs-on: windows-2022
+    timeout-minutes: 35
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Admit exact one-time request
+        shell: bash
+        run: python .ci/t5-agent-pilot/admit.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Execute private source pilot, status only
+        shell: bash
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python .ci/t5-agent-pilot/run.py
