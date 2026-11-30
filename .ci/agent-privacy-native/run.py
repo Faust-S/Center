@@ -387,8 +387,8 @@ def main():
             stage = 'RUST_TEST'
             test = command(['cargo', 'test', *common], native, env=env, timeout=1800)
             require(rust_result(test, stage))
-            require(re.search(rb'test result: ok\. 5 passed; 0 failed', test.stdout + test.stderr))
-            print('RUST_TESTS=5', flush=True)
+            require(re.search(rb'test result: ok\. 10 passed; 0 failed', test.stdout + test.stderr))
+            print('RUST_TESTS=10', flush=True)
             stage = 'RUST_BUILD'
             build = command(['cargo', 'build', *common], native, env=env, timeout=1800)
             require(rust_result(build, stage))
@@ -414,6 +414,11 @@ def main():
             print('NATIVE_RUNNER_EXIT=' + ('ZERO' if result.returncode == 0 else 'NONZERO'), flush=True)
             passed = summarize_native_receipt(result_path)
             require(status(stage, ready and passed and result.returncode == 0))
+            # Compile the original application target as a distinct diagnostic.
+            # The dummy frontend is not a product build or installed GUI test.
+            stage = 'RUST_APPLICATION_CHECK'
+            require(rust_result(command(['cargo', 'check', '--locked', '--bin', 'iwxa-personal',
+                                         '--message-format=json'], native, env=env, timeout=1800), stage))
         status('PRIVATE_CLEANUP', True)
         print('FIXTURE_QUALIFICATION=PASS', flush=True)
         print('FULL_NETWORK_COVERAGE=NOT_RUN\nPRODUCT_ACCEPTED=false', flush=True)
