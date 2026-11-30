@@ -1,0 +1,16 @@
+{
+  "candidate": "7492e0dfcf91372f92b735c05ffaafa08b16f8ee",
+  "tree": "91e3c5956713ada489aed236b0b5f2fadbdd238f",
+  "t5": [
+    "e77d59ef91abaa0f3437b6cf791decf42e13fd14",
+    "2bf4849db242d62cac289d9da0a3b114adc87314"
+  ],
+  "t6": [
+    "32ba7f51b7706e9074152410acf251bff3f4c9ae",
+    "97b7412710874e7f429651fdf7733eaf84e87314"
+  ],
+  "scope": "T6_NATIVE_AGENT_NETWORK_SOURCE_PILOT",
+  "installed_gui": false,
+  "product_accepted": false,
+  "prepared_sha": "28b25fd0f2bf61f52a2f67dcbaf8071e130b93ee"
+}
