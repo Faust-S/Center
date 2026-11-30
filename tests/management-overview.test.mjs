@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readManagementOverview} from '../src/management-overview.mjs';
+import {managementEvidenceBreakdown,readManagementOverview} from '../src/management-overview.mjs';
 const hash=n=>n.toString(16).padStart(64,'0');
 function fixture(){
   const holder={organizationId:'org:one',workspaceId:'workspace:one',personId:'person:manager',
@@ -92,4 +92,42 @@ test('empty verified catalogue is distinct from an unavailable source',async()=>
   const v=await f.read();
   assert.equal(v.tasks.verified,0);assert.equal(v.tasks.complete,true);
   assert.deepEqual(v.results.counts,{PENDING:0,ACCEPTED:0,REJECTED:0,HOLD:0});assert.equal(v.results.complete,true);
+});
+
+test('visualize signed Task and Result catalogues using separate exact denominators',async()=>{
+  const f=fixture(),v=await f.read();
+  assert.deepEqual(managementEvidenceBreakdown('tasks',v.tasks).segments.map(s=>[s.key,s.count]),[['SIGNED',1],['HOLD',1]]);
+  assert.deepEqual(managementEvidenceBreakdown('results',v.results).segments.map(s=>[s.key,s.count]),[['PENDING',1],['ACCEPTED',1],['REJECTED',1],['HOLD',1]]);
+});
+test('bounded page exposes unread portion as unknown, never as work in progress',async()=>{
+  const f=fixture();f.task.rows=Array.from({length:16},(_,i)=>f.signed(i+1));f.task.total=19;f.task.nextOffset=16;
+  f.result.rows=Array.from({length:16},(_,i)=>f.row(i+1,'ACCEPTED'));f.result.total=40;
+  const v=await f.read();
+  for(const [kind,total,unread] of [['tasks',19,3],['results',40,24]]){
+    const b=managementEvidenceBreakdown(kind,v[kind]);
+    assert.equal(b.total,total);assert.equal(b.examined,16);
+    assert.deepEqual(b.segments.at(-1),{key:'UNREAD',label:'Вне прочитанной страницы',tone:'unknown',count:unread});
+    assert.equal(b.segments.reduce((n,s)=>n+s.count,0),total);
+  }
+});
+test('unavailable, stale and inconsistent evidence never becomes a zero or complete chart',()=>{
+  for(const kind of ['tasks','results','workspace']){
+    for(const source of [null,{state:'UNAVAILABLE'},{status:'SOURCE_CHANGED'},{state:'READ',total:2,examined:1,complete:true}])
+      assert.equal(managementEvidenceBreakdown(kind,source),null);
+  }
+  assert.equal(managementEvidenceBreakdown('tasks',{state:'READ',total:5,examined:2,complete:false,verified:2,hold:1}),null);
+  assert.equal(managementEvidenceBreakdown('results',{state:'READ',total:2,examined:2,complete:true,counts:{PENDING:1,ACCEPTED:-1,REJECTED:2,HOLD:0}}),null);
+  assert.equal(managementEvidenceBreakdown('constructor',{}),null);
+});
+test('empty catalogue is verified zero; Workspace distribution uses only local original readback',()=>{
+  assert.deepEqual(managementEvidenceBreakdown('tasks',{state:'READ',total:0,examined:0,complete:true,verified:0,hold:0}).segments.map(s=>s.count),[0,0]);
+  const source={status:'CURRENT_LOCAL_READBACK',originalKernelReadback:true,
+    completeOrganizationInventory:false,executionStateVerified:false,signedReceiptVerified:false,
+    counts:{tasks:8,TASK_PRESENT:3,RESULT_PRESENT:2,REVISION_REVIEW:2,TASK_MISSING:1}};
+  const b=managementEvidenceBreakdown('workspace',source);
+  assert.equal(b.total,8);assert.equal(b.examined,8);
+  assert.deepEqual(b.segments.map(s=>[s.key,s.count]),[['TASK_PRESENT',3],['RESULT_PRESENT',2],['REVISION_REVIEW',2],['TASK_MISSING',1]]);
+  for(const flag of ['completeOrganizationInventory','executionStateVerified','signedReceiptVerified'])
+    assert.equal(managementEvidenceBreakdown('workspace',{...source,[flag]:true}),null);
+  assert.equal(managementEvidenceBreakdown('workspace',{...source,counts:{...source.counts,tasks:9}}),null);
 });

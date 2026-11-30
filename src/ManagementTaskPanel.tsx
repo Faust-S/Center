@@ -155,6 +155,8 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
          <button type="button" className="secondary" disabled={busy||!/^task:[A-Za-z0-9-]{1,100}$/.test(taskId)} onClick={()=>read()}>Прочитать исходное поручение</button></div>}
        {attempted&&!receipt&&mode==='NEW'&&<button className="secondary" disabled={busy} onClick={()=>{setMode('READ');}}>Прочитать состояние вместо повторной выдачи</button>}
        {receipt&&<div className="nested-form"><h3>Подписанное поручение</h3>
+         <div className="v8-evidence-next"><div><strong>Передача исполнителю</strong>
+           <p>Сохраните подписанный .iwxa и передайте его указанному получателю. Получение и исполнение не подтверждены.</p></div></div>
          <p>Получатель: {receipt.recipientId}</p>
          {(receipt.taskText||(mode==='NEW'&&task))&&<p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{receipt.taskText||(analysis?managementFollowupTaskText(task,analysis):task)}</p>}
          <small style={{overflowWrap:'anywhere',display:'block'}}>{receipt.taskId}</small>

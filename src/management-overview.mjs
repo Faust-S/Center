@@ -72,3 +72,34 @@ export async function readManagementOverview({view,invoke,isCurrent=()=>true}={}
   }
   return {tasks,results};
 }
+
+// Presentation only: three independent denominators. The original signed
+// catalogues report bounded pages, while the Workspace queue reports the
+// verified local records. Never combine them into a company-wide funnel,
+// a live execution percentage or a count of completed employee Tasks.
+const evidenceLabels=Object.freeze({
+  tasks:[['SIGNED','Подписано','known'],['HOLD','Требует уточнения','hold']],
+  results:[['PENDING','На приёмку','attention'],['ACCEPTED','Принято','accepted'],
+    ['REJECTED','Отклонено','hold'],['HOLD','Требует уточнения','hold']],
+  workspace:[['TASK_PRESENT','Только поручение','known'],['RESULT_PRESENT','Есть запись результата','accepted'],
+    ['REVISION_REVIEW','Уточнить редакции','hold'],['TASK_MISSING','Нет исходного поручения','hold']]
+});
+/** @param {'tasks'|'results'|'workspace'} kind @param {any} source */
+export function managementEvidenceBreakdown(kind,source){
+  if(!Object.hasOwn(evidenceLabels,kind)||!source)return null;
+  const workspace=kind==='workspace';
+  if(workspace){
+    if(source.status!=='CURRENT_LOCAL_READBACK'||source.originalKernelReadback!==true||
+       source.completeOrganizationInventory!==false||source.executionStateVerified!==false||
+       source.signedReceiptVerified!==false)return null;
+  }else if(source.state!=='READ')return null;
+  const total=workspace?source.counts?.tasks:source.total;
+  const examined=workspace?total:source.examined;
+  if(!count(total)||!count(examined)||examined>total||
+     (!workspace&&source.complete!==(examined===total)))return null;
+  const values=kind==='tasks'?{SIGNED:source.verified,HOLD:source.hold}:source.counts;
+  const segments=evidenceLabels[kind].map(([key,label,tone])=>({key,label,tone,count:values?.[key]}));
+  if(segments.some(s=>!count(s.count))||segments.reduce((sum,s)=>sum+s.count,0)!==examined)return null;
+  if(total>examined)segments.push({key:'UNREAD',label:'Вне прочитанной страницы',tone:'unknown',count:total-examined});
+  return {total,examined,segments};
+}

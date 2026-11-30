@@ -174,6 +174,10 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
          </div>}
        </div>
        {selected.decisionState==='PENDING'&&<>
+         <div className="v8-evidence-next"><div>
+           <strong>{!selected.allTextRead?'Следующее действие: дочитать результат':selected.canAccept?'Следующее действие: принять решение':'Следующее действие: уточнить сведения'}</strong>
+           <p>{!selected.allTextRead?'Прочитайте полный исходный текст перед приёмкой.':selected.canAccept?'Приёмка фиксирует отдельное решение руководителя.':'Исходная редакция или журнал пока не допускают приёмку.'}</p>
+         </div></div>
          {!selected.allTextRead&&<p className="muted">Прочитайте оставшуюся часть результата перед приёмкой.</p>}
          {!selected.canAccept&&<p className="muted">Приёмка недоступна по состоянию исходной редакции или журнала. Уточните исходные данные.</p>}
          <div className="actions">

@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {prepareManagementAnalysisFollowup} from './management-analysis-followup.mjs';
-import {readManagementOverview} from './management-overview.mjs';
+import {managementEvidenceBreakdown,readManagementOverview} from './management-overview.mjs';
 import {prepareWorkspaceResultReview,readWorkspaceResultReview} from './workspace-result-review.mjs';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
 type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean;
@@ -23,6 +23,29 @@ const issues:Record<string,string>={
 };
 const kindLabels:Record<string,string>={TASK:'Поручение',RESULT:'Результат',DRAFT:'Черновик',DOCUMENT:'Документ',HISTORY:'История'};
 const cleanQuery=(q:Query)=>Object.fromEntries(Object.entries(q).filter(([,v])=>v!==null));
+type Evidence=NonNullable<ReturnType<typeof managementEvidenceBreakdown>>;
+function EvidenceBar({value,label,filter,onFilter,disabled=false}:{value:Evidence;label:string;
+ filter?:Filter;onFilter?:(filter:Filter)=>void;disabled?:boolean}){
+ return <div className="v8-evidence" aria-label={label}>
+   {value.total>0&&<div className="v8-evidence-bar" aria-hidden="true">
+     {value.segments.filter(s=>s.count>0).map(s=><span key={s.key}
+       className={'v8-evidence-'+s.tone} style={{flexGrow:s.count}}/>)}
+   </div>}
+   <ul className="v8-evidence-legend">
+     {value.segments.map(s=><li key={s.key}>
+       {onFilter&&Object.hasOwn(labels,s.key)?<button type="button" disabled={disabled}
+         className="v8-evidence-filter" aria-pressed={filter===s.key}
+         onClick={()=>onFilter(s.key as Filter)}>
+         <i className={'v8-evidence-dot v8-evidence-'+s.tone} aria-hidden="true"/>
+         <span>{s.label}</span><strong>{s.count}</strong>
+       </button>:<div className="v8-evidence-label">
+         <i className={'v8-evidence-dot v8-evidence-'+s.tone} aria-hidden="true"/>
+         <span>{s.label}</span><strong>{s.count}</strong>
+       </div>}
+     </li>)}
+   </ul>
+ </div>;
+}
 export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspace,onRefreshAccess,
  onOpenTasks,onOpenResults,onOpenResult,onOpenAnalysisFollowup}:Props){
  const [data,setData]=useState<any>(null);
@@ -98,6 +121,9 @@ export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspac
  const chooseFilter=(filter:Filter)=>next({filter,offset:0,taskId:null,recordOffset:0});
  const chooseExecutor=(executorId:string|null)=>next({executorId,offset:0,taskId:null,recordOffset:0});
  const disabled=busy||reading||view.queueSupported!==true;
+ const taskEvidence=managementEvidenceBreakdown('tasks',tasks);
+ const resultEvidence=managementEvidenceBreakdown('results',results);
+ const workEvidence=ready?managementEvidenceBreakdown('workspace',data):null;
  return <section className="v8-dashboard" data-testid="management-work-queue">
    <div className="v8-dashboard-heading"><div>
      <div className="v8-eyebrow">УПРАВЛЕНИЕ ДЕЯТЕЛЬНОСТЬЮ</div><h1>Рабочий стол</h1>
@@ -114,30 +140,36 @@ export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspac
    </div>
    {overviewAvailable&&<section className="card padded" data-testid="management-original-overview">
      <div className="section-head"><h2>Поручения и решения</h2></div>
-     {view.taskAvailable===true&&view.taskInventoryAvailable===true&&<div className="simple-row">
-       <div><strong>Каталог моих поручений: {tasks?.state==='READ'?tasks.total:'—'}</strong>
-         <small>{tasks?.state==='READ'?pageLabel(tasks)+': подписано '+tasks.verified+', уточнить '+tasks.hold:
-           tasks?.state==='SOURCE_CHANGED'?'Каталог изменился. Обновите сведения.':'Каталог ещё не прочитан.'}</small></div>
-       <button type="button" className="secondary" disabled={busy||reading} onClick={onOpenTasks}>Поручения</button>
-     </div>}
-     {view.resultAvailable===true&&<div className="simple-row">
-       <div><strong>Полученные пакеты результатов: {results?.state==='READ'?results.total:'—'}</strong>
-         <small>{results?.state==='READ'?pageLabel(results)+': ожидают решения '+results.counts.PENDING+
-           ', принято '+results.counts.ACCEPTED+', отклонено '+results.counts.REJECTED+
-           ', уточнить '+results.counts.HOLD:'Журнал ещё не прочитан.'}</small></div>
-       <button type="button" className="secondary" disabled={busy||reading} onClick={onOpenResults}>Результаты</button>
-     </div>}
-     {results?.state==='READ'&&results.firstPending&&<div className="actions">
+     {results?.state==='READ'&&results.firstPending&&<div className="v8-evidence-next">
+       <div><strong>Следующее действие: проверить результат</strong>
+         <p>{results.counts.PENDING} {results.complete?'в этом журнале':'на прочитанной странице'} ожидают решения.</p></div>
        <button type="button" className="primary" disabled={busy||reading}
          onClick={()=>onOpenResult(results.firstPending)}>Открыть результат на проверку</button>
      </div>}
-     <p className="muted">Каталоги читаются отдельно от Workspace. Передача поручения, получение решения исполнителем и применение результата здесь не подтверждаются.</p>
+     <div className="v8-evidence-catalogues">
+       {view.taskAvailable===true&&view.taskInventoryAvailable===true&&<div className="v8-evidence-catalogue">
+         <div className="section-head"><h3>Мои поручения</h3><strong className="v8-evidence-total">{taskEvidence?.total??'·'}</strong></div>
+         <p className="muted">{taskEvidence?pageLabel(tasks):tasks?.state==='SOURCE_CHANGED'?'Каталог изменился. Обновите сведения.':'Каталог ещё не прочитан.'}</p>
+         {taskEvidence&&<EvidenceBar value={taskEvidence} label="Состояния подписанных поручений"/>}
+         <button type="button" className="secondary" disabled={busy||reading} onClick={onOpenTasks}>Поручения</button>
+       </div>}
+       {view.resultAvailable===true&&<div className="v8-evidence-catalogue">
+         <div className="section-head"><h3>Полученные пакеты результатов</h3><strong className="v8-evidence-total">{resultEvidence?.total??'·'}</strong></div>
+         <p className="muted">{resultEvidence?pageLabel(results):'Журнал ещё не прочитан.'}</p>
+         {resultEvidence&&<EvidenceBar value={resultEvidence} label="Решения по полученным пакетам"/>}
+         <button type="button" className="secondary" disabled={busy||reading} onClick={onOpenResults}>Результаты</button>
+       </div>}
+     </div>
+     <p className="muted">Это разные исходные каталоги. Подписание поручения не подтверждает доставку, а приёмка результата не означает его применение.</p>
    </section>}
    {view.queueSupported!==true&&<section className="card padded"><p>Установленный оригинальный T3 пока не предоставляет рабочую очередь. Доступ к прежней Workspace сохранён.</p></section>}
    {view.queueSupported===true&&!view.queueAvailable&&!ready&&!reading&&<section className="card padded">
      <h2>Подключите данные организации</h2>
-     <p>Откройте доступную рабочую область и вернитесь к рабочему столу. Будут прочитаны только её исходные рабочие записи.</p>
-     <button type="button" className="secondary" disabled={busy} onClick={onRefreshAccess}>Проверить подключение</button>
+     <p>Откройте рабочую область, затем вернитесь на рабочий стол. Будут прочитаны только доступные исходные записи.</p>
+     <div className="actions">
+       {view.workspaceAvailable===true&&<button type="button" className="primary" disabled={busy} onClick={onOpenWorkspace}>Открыть рабочую область</button>}
+       <button type="button" className="secondary" disabled={busy} onClick={onRefreshAccess}>Проверить подключение</button>
+     </div>
    </section>}
    {reading&&<p className="notice" role="status">Читаем исходные поручения, результаты и их события. Повторный запрос не нужен.</p>}
    {view.queueAvailable===true&&data&&!ready&&<section className="card padded" role="status">
@@ -145,38 +177,14 @@ export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspac
      <button type="button" className="secondary" disabled={disabled} onClick={()=>load(fresh)}>Прочитать заново</button>
    </section>}
    {ready&&<>
-     <div className="v8-summary-grid">
-       {[['Работы',data.counts.tasks,'В доступной Workspace'],['Результаты',data.counts.RESULT_PRESENT,'Работы с результатом'],
-         ['Уточнить',data.counts.REVISION_REVIEW+data.counts.TASK_MISSING,'Недостающие сведения и редакции'],
-         ['Исполнители',data.counts.executors,'По прочитанным записям']].map(([label,n,sub])=>
-           <div className="v8-summary-stat" key={String(label)}><span>{label}</span><strong>{n}</strong><small>{sub}</small></div>)}
-     </div>
-     {data.managementAnalyses&&<section className="card padded" data-testid="management-own-analysis">
-       <div className="section-head"><h2>Собственная работа руководителей</h2>
-         <small className="muted">Документов: {data.managementAnalyses.total}</small></div>
-       {data.managementAnalyses.rows.length===0&&<p className="muted">В прочитанной рабочей области пока нет самостоятельных управленческих документов.</p>}
-       {data.managementAnalyses.rows.map((row:any)=><details className="inspector-card" key={row.objectId}>
-         <summary style={{overflowWrap:'anywhere'}}>{row.title}{row.titleTruncated?'…':''}</summary>
-         <small style={{overflowWrap:'anywhere',display:'block'}}>Автор: {row.personId} · источников: {row.sourceCount}</small>
-         <small style={{overflowWrap:'anywhere',display:'block'}}>Object: {row.objectId}</small>
-         <small style={{overflowWrap:'anywhere',display:'block'}}>Result: {row.resultId}</small>
-         {view.taskAvailable===true&&h.groupStates?.observe==='SIGNED_ACTIVE'&&h.groupStates?.issue==='SIGNED_ACTIVE'&&
-           <button type="button" className="secondary" disabled={busy||reading}
-             onClick={()=>void run(async()=>{
-               if(!active.current)return;
-               onOpenAnalysisFollowup(prepareManagementAnalysisFollowup(view,data,row.objectId));
-             })}>Подготовить поручение по документу</button>}
-       </details>)}
-       {data.managementAnalyses.total>12&&(typeof data.managementAnalyses.offset==='number'?
-         <div className="actions" aria-label="Страницы управленческих документов">
-           <button className="quiet" type="button" disabled={disabled||data.managementAnalyses.offset===0}
-             onClick={()=>next({analysisOffset:Math.max(0,data.managementAnalyses.offset-12)})}>Предыдущие документы</button>
-           <small>{data.managementAnalyses.offset+1}–{data.managementAnalyses.offset+data.managementAnalyses.rows.length} из {data.managementAnalyses.total}</small>
-           <button className="quiet" type="button" disabled={disabled||data.managementAnalyses.offset+12>=data.managementAnalyses.total}
-             onClick={()=>next({analysisOffset:data.managementAnalyses.offset+12})}>Следующие документы</button>
-         </div>:<p className="muted">Показаны первые {data.managementAnalyses.rows.length} из {data.managementAnalyses.total} документов. Полный список доступен в рабочей области.</p>)}
-       <button className="secondary" type="button" disabled={busy||!view.workspaceAvailable} onClick={onOpenWorkspace}>Полные документы в Workspace</button>
-       <p className="muted">Это документы собственной работы, а не поручения сотрудникам или принятые за них решения.</p>
+     {workEvidence&&<section className="card padded" data-testid="management-work-evidence">
+       <div className="section-head"><h2>Работы в прочитанной Workspace</h2>
+         <strong className="v8-evidence-total">{workEvidence.total}</strong></div>
+       <p className="muted">Исполнителей: {data.counts.executors}. Выберите состояние, чтобы открыть соответствующие работы.</p>
+       <EvidenceBar value={workEvidence} label="Состояния исходных рабочих записей"
+         filter={query.filter} onFilter={chooseFilter} disabled={disabled}/>
+       {query.filter!=='ALL'&&<button type="button" className="quiet" disabled={disabled} onClick={()=>chooseFilter('ALL')}>Все состояния</button>}
+       <p className="muted">Это наличие подтверждённых записей, а не текущая стадия исполнения.</p>
      </section>}
      <section className="card padded">
        <div className="section-head"><h2>Работы</h2>
@@ -230,6 +238,33 @@ export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspac
          <button className="secondary" disabled={busy||!view.workspaceAvailable} onClick={onOpenWorkspace}>Полные записи в Workspace</button>
        </div>}
      </section>
+     {data.managementAnalyses&&<section className="card padded" data-testid="management-own-analysis">
+       <div className="section-head"><h2>Собственная работа руководителей</h2>
+         <small className="muted">Документов: {data.managementAnalyses.total}</small></div>
+       {data.managementAnalyses.rows.length===0&&<p className="muted">В прочитанной рабочей области пока нет самостоятельных управленческих документов.</p>}
+       {data.managementAnalyses.rows.map((row:any)=><details className="inspector-card" key={row.objectId}>
+         <summary style={{overflowWrap:'anywhere'}}>{row.title}{row.titleTruncated?'…':''}</summary>
+         <small style={{overflowWrap:'anywhere',display:'block'}}>Автор: {row.personId} · источников: {row.sourceCount}</small>
+         <small style={{overflowWrap:'anywhere',display:'block'}}>Object: {row.objectId}</small>
+         <small style={{overflowWrap:'anywhere',display:'block'}}>Result: {row.resultId}</small>
+         {view.taskAvailable===true&&h.groupStates?.observe==='SIGNED_ACTIVE'&&h.groupStates?.issue==='SIGNED_ACTIVE'&&
+           <button type="button" className="secondary" disabled={busy||reading}
+             onClick={()=>void run(async()=>{
+               if(!active.current)return;
+               onOpenAnalysisFollowup(prepareManagementAnalysisFollowup(view,data,row.objectId));
+             })}>Подготовить поручение по документу</button>}
+       </details>)}
+       {data.managementAnalyses.total>12&&(typeof data.managementAnalyses.offset==='number'?
+         <div className="actions" aria-label="Страницы управленческих документов">
+           <button className="quiet" type="button" disabled={disabled||data.managementAnalyses.offset===0}
+             onClick={()=>next({analysisOffset:Math.max(0,data.managementAnalyses.offset-12)})}>Предыдущие документы</button>
+           <small>{data.managementAnalyses.offset+1}–{data.managementAnalyses.offset+data.managementAnalyses.rows.length} из {data.managementAnalyses.total}</small>
+           <button className="quiet" type="button" disabled={disabled||data.managementAnalyses.offset+12>=data.managementAnalyses.total}
+             onClick={()=>next({analysisOffset:data.managementAnalyses.offset+12})}>Следующие документы</button>
+         </div>:<p className="muted">Показаны первые {data.managementAnalyses.rows.length} из {data.managementAnalyses.total} документов. Полный список доступен в рабочей области.</p>)}
+       <button className="secondary" type="button" disabled={busy||!view.workspaceAvailable} onClick={onOpenWorkspace}>Полные документы в Workspace</button>
+       <p className="muted">Это документы собственной работы, а не поручения сотрудникам или принятые за них решения.</p>
+     </section>}
      <section className="card padded">
        <h2>Работы по исполнителям</h2>
        <p className="muted">Количество работ, связанных с сотрудником в прочитанных данных, не текущая загрузка Agent и не оценка производительности.</p>

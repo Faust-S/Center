@@ -165,7 +165,7 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
        </div>}
        {!shown&&section==='work'&&view.businessReceiveAvailable===true&&<section className="card padded" data-testid="management-business-intake">
          <div className="section-head"><h2>Получение рабочей области</h2></div>
-         <p>Получите файл .iwxa от сотрудника. Откройте рабочую область и выберите «Перенос данных», затем «Импортировать». После подтверждения и чтения записей вернитесь к рабочему столу для приёмки результата.</p>
+         <p>Если сотрудник передал рабочую область в файле .iwxa, откройте её через «Перенос данных» → «Импортировать». Затем вернитесь к рабочему столу. Приёмка подписанного результата выполняется отдельно.</p>
          <button type="button" className="secondary" disabled={busy} onClick={openBusinessIntake}>Получить Workspace .iwxa</button>
        </section>}
        {!shown&&section==='results'&&<ManagementResultPanel key={sectionKey}
