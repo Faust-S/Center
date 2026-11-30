@@ -1,4 +1,4 @@
-param([string]$Exe,[string]$Python,[string]$Source,[string]$Pem,[string]$Key,[string]$Der,[string]$Thumb,[string]$Receipt,[string]$StageFile,[switch]$Installed,[string]$SandboxRoot)
+param([string]$Exe,[string]$Python,[string]$Source,[string]$Pem,[string]$Key,[string]$Der,[string]$Thumb,[string]$Receipt,[string]$StageFile,[switch]$Installed,[string]$SandboxRoot,[ValidateSet('','http','socks5')][string]$FixtureScheme='')
 $ErrorActionPreference='Stop'
 $rules=@()
 $canRemoveCert=$false
@@ -42,7 +42,9 @@ try {
     Set-Stage ('FIREWALL_POLICY')
     if (@($profiles | Where-Object { $_.AllowLocalFirewallRules -eq 'False' }).Count) {throw 'local_rules_not_applied'}
     $apps=@($Exe)+$runtime
+    if(!$Installed -and $FixtureScheme){throw 'fixture_scheme_invalid'}
     if($Installed){
+        if($FixtureScheme -cnotin @('http','socks5')){throw 'installed_fixture_scheme_invalid'}
         $sandbox=[IO.Path]::GetFullPath($SandboxRoot)
         $temp=[IO.Path]::GetFullPath($env:RUNNER_TEMP).TrimEnd('\')+'\'
         $installedRoot=Join-Path $sandbox 'application'
@@ -50,8 +52,8 @@ try {
         if(!$sandbox.StartsWith($temp,[StringComparison]::OrdinalIgnoreCase) -or
            [IO.Path]::GetFullPath($Exe) -ine (Join-Path $installedRoot 'desktop\bin\IWXA Personal.exe') -or
            !(Test-Path -LiteralPath $otherExe -PathType Leaf) -or
-           [IO.Path]::GetFullPath($Receipt) -ine (Join-Path $sandbox 'proxy-gui-result.json') -or
-           [IO.Path]::GetFullPath($StageFile) -ine (Join-Path $sandbox 'proxy-gui-stage.txt')){
+           [IO.Path]::GetFullPath($Receipt) -ine (Join-Path $sandbox ('proxy-gui-'+$FixtureScheme+'-result.json')) -or
+           [IO.Path]::GetFullPath($StageFile) -ine (Join-Path $sandbox ('proxy-gui-'+$FixtureScheme+'-stage.txt'))){
             throw 'installed_fixture_scope'
         }
         $apps+= $otherExe
@@ -156,7 +158,7 @@ try {
     Set-Stage ('RUNNER')
     if($Installed){
         $runner=Join-Path $Source 'tools\qualify_setup_core_proxy_gui.py'
-        & $Python $runner --install-root $installedRoot --sandbox $sandbox --cert $Pem --key $Key | Out-File -FilePath $Receipt -Encoding utf8
+        & $Python $runner --install-root $installedRoot --sandbox $sandbox --cert $Pem --key $Key --scheme $FixtureScheme | Out-File -FilePath $Receipt -Encoding utf8
     }else{
         $runner=Join-Path $Source 'tools\qualify_browser_proxy_native.py'
         & $Python $runner --exe $Exe --cert $Pem --key $Key --disposable-windows-user | Out-File -FilePath $Receipt -Encoding utf8

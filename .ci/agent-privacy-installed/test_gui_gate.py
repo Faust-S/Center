@@ -2,19 +2,25 @@ import unittest,tempfile
 from pathlib import Path
 from gui_gate import verify_flow,isolation_result,diagnostic
 
-def sample():
-    return {'schema':'IWXA_INSTALLED_PROXY_GUI/1','status':'PASS','stage':'CLEANUP','detail':'OK',
+def sample(scheme='http'):
+    return {'schema':'IWXA_INSTALLED_PROXY_GUI/2','scheme':scheme,'status':'PASS','stage':'CLEANUP','detail':'OK',
         'app_closed':True,'core_stopped':True,'phases':{k:{'connects':c,'a':a,'b':b,'credential_seen':False}
         for k,c,a,b in [('configure',0,0,0),('open',2,1,0),('tabs',5,2,1),('close',5,2,1),('reopen',7,3,1)]}}
 class Gate(unittest.TestCase):
     def test_exact(self):
-        self.assertTrue(verify_flow(sample()))
+        self.assertTrue(verify_flow(sample(),'http'))
+    def test_exact_protocol_and_schema(self):
+        self.assertTrue(verify_flow(sample('socks5'),'socks5'))
+        self.assertFalse(verify_flow(sample('socks5'),'http'))
+        self.assertFalse(verify_flow(sample('http'),'socks5'))
+        self.assertFalse(verify_flow(sample('direct'),'direct'))
+        self.assertFalse(verify_flow(sample()|{'schema':'IWXA_INSTALLED_PROXY_GUI/1'},'http'))
     def test_no_false_pass(self):
         for key,val in [('status','FAIL'),('stage','OPEN'),('core_stopped',False),('app_closed',False)]:
-            self.assertFalse(verify_flow(sample()|{key:val}))
+            self.assertFalse(verify_flow(sample()|{key:val},'http'))
         for phase,key,val in [('open','a',0),('tabs','b',0),('tabs','a',1),('reopen','a',2),('close','a',3),('open','credential_seen',True),('open','connects',True)]:
             row=sample();row['phases'][phase][key]=val
-            self.assertFalse(verify_flow(row))
+            self.assertFalse(verify_flow(row,'http'))
     def test_fixed_isolation(self):
         with tempfile.TemporaryDirectory() as temp:
             file=Path(temp)/'status'

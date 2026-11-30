@@ -67,13 +67,13 @@ def source_checks(q):
         if match:
             require(match[1] not in counts)
             counts[match[1]]=int(match[2])
-    check('SETUP_PRIVACY_SOURCE',code==0 and counts=={'tests':10,'pass':10,'fail':0,'cancelled':0,'skipped':0,'todo':0})
-    status('SETUP_PRIVACY_TESTS',10)
+    check('SETUP_PRIVACY_SOURCE',code==0 and counts=={'tests':11,'pass':11,'fail':0,'cancelled':0,'skipped':0,'todo':0})
+    status('SETUP_PRIVACY_TESTS',11)
     code,data=q.run('INSTALLED_PROXY_EVIDENCE_SOURCE',[sys.executable,'-B','-m','unittest','discover',
         '-s','tests','-p','test_installed_proxy_gui_evidence.py'],timeout=90,report=False)
-    check('INSTALLED_PROXY_EVIDENCE_SOURCE',code==0 and re.search(r'(?m)^Ran 4 tests in [0-9.]+s\s*$',data)
+    check('INSTALLED_PROXY_EVIDENCE_SOURCE',code==0 and re.search(r'(?m)^Ran 5 tests in [0-9.]+s\s*$',data)
           and re.search(r'(?m)^OK\s*$',data) and 'skipped=' not in data)
-    status('INSTALLED_PROXY_EVIDENCE_TESTS',4)
+    status('INSTALLED_PROXY_EVIDENCE_TESTS',5)
     for label,path in (('OUTER','tools/build_setup_core_windows_candidate.ps1'),('INNER','qualification/phase1/build_native_windows_setup_candidate.ps1'),('GUI','tools/qualify_setup_core_browser_gui.ps1')):
         # PowerShell parses source but never executes the script in this gate.
         env=dict(q.env);env['IWXA_PS_PARSE_PATH']=str(q.src/path)
@@ -129,21 +129,26 @@ def build_install(q,python):
     code,data=q.run('PRIVACY_CLEAN_INSTALL',['powershell.exe','-NoLogo','-NoProfile','-NonInteractive',
         '-ExecutionPolicy','Bypass','-File',owner/'installer/windows/qualify-local-bundle.ps1',
         '-Setup',setup,'-ProductId','iwxa.personal-agent','-SandboxRoot',sandbox,
-        '-SourceCommit',PIN,'-WitnessScript',witness,'-WitnessTimeoutSeconds','2400'],env=env,timeout=3000,report=False)
-    prep,cleanup=isolation_result(sandbox/'proxy-isolation-status.txt')
-    status('WINDOWS_PREP_RESULT',prep)
-    status('WINDOWS_PREP_CLEANUP',cleanup)
-    gui=read_small(sandbox/'proxy-gui-result.json')
-    stage,detail=diagnostic(gui)
-    status('INSTALLED_PROXY_GUI_STAGE',stage);status('INSTALLED_PROXY_GUI_DETAIL',detail)
+        '-SourceCommit',PIN,'-WitnessScript',witness,'-WitnessTimeoutSeconds','3600'],env=env,timeout=4200,report=False)
     bytes_ok=read_small(sandbox/'installed-bytes.json')=={'schema':'IWXA_PRIVACY_INSTALLED_BYTES/1',
         'status':'PASS','source_commit':PIN,'source_tree':TREE,'native_sha256':digest,
         'both_launchers_verified':True,'browser_mcp_included':True,'original_one_dist_included':True,
         'native_gui':'NOT_RUN','proxy_gui':'NOT_RUN'}
     status('INSTALLED_FEATURE_BYTES','PASS' if bytes_ok else 'FAIL')
-    gui_ok=bytes_ok and prep=='READY' and cleanup=='PASS' and verify_flow(gui)
+    outcomes=[]
+    for scheme,label in (('http','HTTP_CONNECT'),('socks5','SOCKS5')):
+        prep,cleanup=isolation_result(sandbox/('proxy-isolation-'+scheme+'-status.txt'))
+        status('WINDOWS_PREP_'+label+'_RESULT',prep)
+        status('WINDOWS_PREP_'+label+'_CLEANUP',cleanup)
+        gui=read_small(sandbox/('proxy-gui-'+scheme+'-result.json'))
+        stage,detail=diagnostic(gui)
+        status('INSTALLED_PROXY_'+label+'_STAGE',stage)
+        status('INSTALLED_PROXY_'+label+'_DETAIL',detail)
+        ok=bytes_ok and prep=='READY' and cleanup=='PASS' and verify_flow(gui,scheme)
+        status('INSTALLED_PROXY_'+label,'PASS' if ok else 'NOT_RUN' if gui is None and prep=='UNKNOWN' else 'FAIL')
+        outcomes.append(ok)
+    gui_ok=all(outcomes)
     status('INSTALLED_PROXY_GUI','PASS' if gui_ok else 'FAIL')
-    status('INSTALLED_PROXY_HTTP_CONNECT','PASS' if gui_ok else 'FAIL')
     require(gui_ok)
     check('PRIVACY_CLEAN_INSTALL',code==0 and all(label in data for label in (
         'IWXA_SETUP_LOCAL_RUNTIME_WITNESS_PASS','IWXA_SETUP_LOCAL_REPAIR_AND_CONFIRM_PASS',

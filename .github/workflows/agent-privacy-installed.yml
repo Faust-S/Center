@@ -1,4 +1,4 @@
-name: Agent P03 installed proxy HTTP CONNECT GUI
+name: Agent P03 installed HTTP CONNECT and SOCKS5 GUI
 on:
   push:
     branches:

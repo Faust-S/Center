@@ -74,17 +74,29 @@ if([IO.Path]::GetFullPath($env:IWXA_PRIVACY_FIXTURE_SOURCE) -ine $expectedSource
 }
 $ps=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $exe=Join-Path $ProgramRoot 'desktop\bin\IWXA Personal.exe'
-$prior=$ErrorActionPreference
-try{
-    $ErrorActionPreference='Continue'
-    & $ps -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $isolate -Installed -SandboxRoot $root -Exe $exe -Python $env:IWXA_PRIVACY_FIXTURE_PYTHON -Source $env:IWXA_PRIVACY_FIXTURE_SOURCE -Pem $env:IWXA_PRIVACY_FIXTURE_PEM -Key $env:IWXA_PRIVACY_FIXTURE_KEY -Der $env:IWXA_PRIVACY_FIXTURE_DER -Thumb $env:IWXA_PRIVACY_FIXTURE_THUMB -Receipt (Join-Path $root 'proxy-gui-result.json') -StageFile (Join-Path $root 'proxy-gui-stage.txt') > (Join-Path $root 'proxy-isolation-status.txt') 2> (Join-Path $root 'proxy-isolation-private.stderr')
-    $code=$LASTEXITCODE
-}finally{$ErrorActionPreference=$prior}
-if($code -ne 0){throw 'PRIVACY_INSTALLED_GUI_FAILED'}
-$proxyResult=Get-Content -LiteralPath (Join-Path $root 'proxy-gui-result.json') -Raw -Encoding UTF8|ConvertFrom-Json
-if($proxyResult.schema -cne 'IWXA_INSTALLED_PROXY_GUI/1' -or $proxyResult.status -cne 'PASS' -or
-   $proxyResult.app_closed -ne $true -or $proxyResult.core_stopped -ne $true){
-    throw 'PRIVACY_INSTALLED_GUI_RECEIPT_INVALID'
+foreach($scheme in @('http','socks5')){
+    $resultFile=Join-Path $root ('proxy-gui-'+$scheme+'-result.json')
+    $stageFile=Join-Path $root ('proxy-gui-'+$scheme+'-stage.txt')
+    $statusFile=Join-Path $root ('proxy-isolation-'+$scheme+'-status.txt')
+    $stderrFile=Join-Path $root ('proxy-isolation-'+$scheme+'-private.stderr')
+    $prior=$ErrorActionPreference
+    try{
+        $ErrorActionPreference='Continue'
+        & $ps -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $isolate -Installed -SandboxRoot $root -FixtureScheme $scheme -Exe $exe -Python $env:IWXA_PRIVACY_FIXTURE_PYTHON -Source $env:IWXA_PRIVACY_FIXTURE_SOURCE -Pem $env:IWXA_PRIVACY_FIXTURE_PEM -Key $env:IWXA_PRIVACY_FIXTURE_KEY -Der $env:IWXA_PRIVACY_FIXTURE_DER -Thumb $env:IWXA_PRIVACY_FIXTURE_THUMB -Receipt $resultFile -StageFile $stageFile > $statusFile 2> $stderrFile
+        $code=$LASTEXITCODE
+    }finally{$ErrorActionPreference=$prior}
+    if($code -ne 0){throw 'PRIVACY_INSTALLED_GUI_FAILED'}
+    $proxyResult=Get-Content -LiteralPath $resultFile -Raw -Encoding UTF8|ConvertFrom-Json
+    if($proxyResult.schema -cne 'IWXA_INSTALLED_PROXY_GUI/2' -or $proxyResult.scheme -cne $scheme -or
+       $proxyResult.status -cne 'PASS' -or $proxyResult.app_closed -ne $true -or $proxyResult.core_stopped -ne $true){
+        throw 'PRIVACY_INSTALLED_GUI_RECEIPT_INVALID'
+    }
+    # Never proceed to the second protocol if isolation or cleanup failed.
+    $lines=@(Get-Content -LiteralPath $statusFile)
+    if(@($lines|Where-Object {$_ -ceq 'IWXA_PREP_RESULT=READY'}).Count -ne 1 -or
+       @($lines|Where-Object {$_ -ceq 'IWXA_PREP_CLEANUP=PASS'}).Count -ne 1){
+        throw 'PRIVACY_INSTALLED_GUI_ISOLATION_UNVERIFIED'
+    }
 }
 $result.native_gui='PASS'
 $result.proxy_gui='PASS'

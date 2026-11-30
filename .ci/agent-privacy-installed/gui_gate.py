@@ -37,7 +37,7 @@ PREP_FAILURES = ('ENVIRONMENT', 'DESKTOP_SESSION', 'FIREWALL_PROFILES', 'CERTIFI
 PHASES=('configure','open','tabs','close','reopen')
 STAGES=('ADMISSION','PROFILE','START','CORE_READY','MODE','CONFIGURE','OPEN',
         'TABS','CLOSE','REOPEN','EVIDENCE','APP_CLOSE','CORE_STOP','CLEANUP')
-DETAILS=('PROXY_PROFILE','PROXY_PROFILE_SAVED','PROXY_CREDENTIALS','PROXY_CREDENTIALS_SAVED',
+DETAILS=('PROXY_PROFILE','PROXY_PROFILE_SAVED','PROXY_SCHEME','PROXY_CREDENTIALS','PROXY_CREDENTIALS_SAVED',
          'PROXY_ROUTE','PROXY_FIRST_PAGE','PROXY_SECOND_TAB','PROXY_FIRST_TAB',
          'PROXY_CLOSE','PROXY_REOPEN','PREVIEW','FRESH_BROWSER','OPEN_CONTROL',
          'OPEN_NATIVE','NAVIGATION','PAGE_MARKER','PAGE_ADDRESS','ADDRESS_CONTROL',
@@ -51,9 +51,11 @@ def read_small(path):
         return json.loads(raw.decode('utf-8-sig'))
     except (OSError,UnicodeError,ValueError):return None
 
-def verify_flow(result):
-    if (type(result) is not dict or set(result)!={'schema','status','stage','detail','phases','app_closed','core_stopped'}
-            or result['schema']!='IWXA_INSTALLED_PROXY_GUI/1' or result['status']!='PASS'
+def verify_flow(result, expected_scheme):
+    if (type(expected_scheme) is not str or expected_scheme not in ('http','socks5')
+            or type(result) is not dict or set(result)!={'schema','scheme','status','stage','detail','phases','app_closed','core_stopped'}
+            or result['schema']!='IWXA_INSTALLED_PROXY_GUI/2' or result['scheme']!=expected_scheme
+            or result['status']!='PASS'
             or result['stage']!='CLEANUP' or result['detail']!='OK'
             or result['app_closed'] is not True or result['core_stopped'] is not True):return False
     rows=result['phases']

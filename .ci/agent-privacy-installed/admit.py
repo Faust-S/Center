@@ -1,11 +1,11 @@
 """One exact disposable private installed browser build; no delivery."""
 import json,os,re,subprocess
 from pathlib import Path
-PIN='495babc68be6cdb3eee1e0c0432e9e23246475be'
-TREE='9c3c7bc9575a8f5835197ded63016aad8b802fb8'
+PIN='b5a8048163f1ffbcc6904640af085326e21180a2'
+TREE='a96c95df5ef6b244e55dea92e7ff5fbde55c30ea'
 KNOWLEDGE='b1a87b7be4c9a9fa70ae37bb82b61ab339085be8'
 PLATFORM='55bce290ae6ae46504ce3952112d9ec80792b2a3'
-EXPECTED={"candidate":"495babc68be6cdb3eee1e0c0432e9e23246475be","tree":"9c3c7bc9575a8f5835197ded63016aad8b802fb8","scope":"P03_INSTALLED_GUI_HTTP_CONNECT_FIXTURE","workflow":"agent-privacy-installed","workspace_knowledge":"b1a87b7be4c9a9fa70ae37bb82b61ab339085be8","stable_platform":"55bce290ae6ae46504ce3952112d9ec80792b2a3","product_accepted":False}
+EXPECTED={"candidate":"b5a8048163f1ffbcc6904640af085326e21180a2","tree":"a96c95df5ef6b244e55dea92e7ff5fbde55c30ea","scope":"P03_INSTALLED_GUI_HTTP_AND_SOCKS5_FIXTURES","workflow":"agent-privacy-installed","workspace_knowledge":"b1a87b7be4c9a9fa70ae37bb82b61ab339085be8","stable_platform":"55bce290ae6ae46504ce3952112d9ec80792b2a3","product_accepted":False}
 REQUEST='.github/ci-requests/agent-privacy-installed.json'
 def require(ok):
     if not ok:raise ValueError('ADMISSION_DENIED')
