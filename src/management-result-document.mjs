@@ -32,7 +32,9 @@ export function readManagementResultPage(previous,page){
  return {key,total:page.totalTextLength,text,complete:text.length===page.totalTextLength};
 }
 const strings=x=>Array.isArray(x)&&x.every(s=>typeof s==='string');
-/** @param {any} pages */
+/** @param {any} pages
+ * @returns {{summary:string,claims:{text:string,basis:'evidence'|'assumption',assumption:string}[],uncertainties:string[],drafts:string[],actionCount:number,originalText:string}|null}
+ */
 export function presentManagementResultDocument(pages){
  if(pages?.complete!==true||typeof pages.text!=='string'||pages.text.length!==pages.total)return null;
  let d;
