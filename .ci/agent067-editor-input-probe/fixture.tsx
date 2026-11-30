@@ -1,26 +1,38 @@
-// Disposable public-component diagnostic. No original Host, signer, Kernel,
-// storage or product permission is supplied. Never included in product dist.
+// Exact public editor, disposable synthetic inputs. This fixture deliberately
+// exposes a constrained cross-origin viewport like installed Agent. It is not
+// a Host, Kernel, persistence owner, signer or product release.
 import {useState} from "react";
 import {createRoot} from "react-dom/client";
 import {WorkspaceMethodEditor} from "../../src/modules/base/features/workspace/WorkspaceMethodEditor";
-import {createWorkspaceMethodDraft} from "../../src/modules/base/features/workspace/workspace-project-method.mjs";
+import {createWorkspaceMethodDraft,prepareWorkspaceMethodPreview} from "../../src/modules/base/features/workspace/workspace-project-method.mjs";
 import "../../src/styles.css";
 import "../../src/styles/a11y.css";
-
-const fixture={name:"IWXA QA Method",objective:"Compare two supplier offers",stageName:"Collect offers",instruction:"Collect two offers",multiline:"First line\nSecond line"};
-const classify=(value:string,expected:string)=>value===expected?"EXACT":value===""?"EMPTY":expected.startsWith(value)?"PREFIX":"OTHER";
+const match=(value:string|undefined,expected:string)=>value===expected?"EXACT":!value?"EMPTY":expected.startsWith(value)?"PREFIX":"OTHER";
 function App(){
  const [draft,setDraft]=useState(()=>createWorkspaceMethodDraft({allocate:p=>p+"nativeprobe"}));
- const current=draft.steps[0];
- const facts=[["NAME",draft.name,fixture.name],["OBJECTIVE",draft.objective,fixture.objective],
-  ["STAGE_NAME",current.name,fixture.stageName],["INSTRUCTION",current.instruction,fixture.instruction],
-  ["MULTILINE",draft.objective,fixture.multiline]];
- return <main className="p-3 max-w-5xl mx-auto">
-  <aside aria-label="Synthetic controlled state"><h1>QA_CONTROLLED_STATE</h1>
-   {facts.map(([key,value,expected])=><p key={key}>{`QA_STATE_${key}_${classify(value,expected)}`}</p>)}
+ const [open,setOpen]=useState(false);
+ const one=draft.steps[0],two=draft.steps[1];
+ const checks=[["NAME",draft.name,"IWXA QA Method"],["OBJECTIVE",draft.objective,"Compare two supplier offers"],
+ ["FIRST_NAME",one?.name,"Collect offers"],["FIRST_INSTRUCTION",one?.instruction,"Collect two offers"],
+ ["SECOND_NAME",two?.name,"Compare offers"],["SECOND_INSTRUCTION",two?.instruction,"Compare cost and lead time"]];
+ let valid=false;
+ try{
+  const model=prepareWorkspaceMethodPreview({workspaceId:"workspace:synthetic",objects:[],draft});
+  valid=model.waves.length===2&&model.waves[0].length===1&&model.waves[1].length===1&&
+    model.waves[0][0]===one.id&&model.waves[1][0]===two?.id&&
+    checks.every(([,value,expected])=>value===expected);
+ }catch{}
+ return <main className="p-3 min-w-0">
+  <header className="p-3 border border-slate-700 rounded"><h1>QA original Workspace</h1>
+    <div className="h-20" aria-hidden="true"/>
+    <button type="button" className="min-h-[44px] px-3 border rounded" onClick={()=>setOpen(v=>!v)}>{open?"Скрыть методику":"Методика"}</button>
+  </header>
+  {open&&<WorkspaceMethodEditor workspaceId="workspace:synthetic" draft={draft} objects={[]} selectedObjectIds={[]}
+   selectionNeedsReview={false} onChange={setDraft}/>}
+  <aside aria-label="Synthetic controlled state" className="p-2">
+   {checks.map(([key,value,expected])=><p key={key}>{`QA_STATE_${key}_${match(value,expected!)}`}</p>)}
+   <p>{valid?"QA_MODEL_EXACT":"QA_MODEL_INCOMPLETE"}</p>
   </aside>
-  <WorkspaceMethodEditor workspaceId="workspace:synthetic" draft={draft} objects={[]} selectedObjectIds={[]}
-   selectionNeedsReview={false} onChange={setDraft}/>
  </main>;
 }
 createRoot(document.getElementById("root")!).render(<App/>);

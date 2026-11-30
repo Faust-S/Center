@@ -1,4 +1,4 @@
-name: Agent 0.6.7 W08.42 exact keyboard argument and independent OS input diagnosis
+name: Agent 0.6.7 W08.43 exact installed witness in constrained WebView2
 on:
   push:
     branches: ['ci/once/agent067-editor-input-probe/**']
@@ -31,6 +31,19 @@ jobs:
           ref: 105738cdba6c4ed6c412e989577ee01b709d50ba
           path: exact-core
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: c4fad7bd0ea99c5df89a12c9fa085e87f5355ceb
+          path: exact-agent
+          persist-credentials: false
+          show-progress: false
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+      - name: Verify exact private witness source without printing it
+        shell: pwsh
+        run: |
+          if ((git -C exact-agent rev-parse HEAD) -cne 'c4fad7bd0ea99c5df89a12c9fa085e87f5355ceb' -or (git -C exact-agent rev-parse 'HEAD^{tree}') -cne '6d719833fe95009122b18a8d25b3a4315d69cceb') {throw 'AGENT_PIN_MISMATCH'}
+          Write-Host 'EXACT_AGENT_WITNESS_SOURCE=PASS'
       - name: Compile the exact original public editor in an isolated fixture
         shell: pwsh
         run: |
@@ -48,7 +61,13 @@ jobs:
           } finally {Pop-Location}
       - name: Compile lightweight real WebView2 diagnostic window
         run: dotnet build .ci/agent067-editor-input-probe/NativeInputProbe.csproj -c Release --nologo
-      - name: Distinguish controlled editor state from UI Automation pattern values
+      - name: Run exact Agent UIA functions and compare the original controlled methodology
         shell: powershell
         run: |
-          & .ci/agent067-editor-input-probe/probe.ps1 -CoreRoot (Join-Path $PWD 'exact-core/packages/t3-core') -HarnessRoot (Join-Path $PWD '.ci/agent067-editor-input-probe')
+          & .ci/agent067-editor-input-probe/probe.ps1 -CoreRoot (Join-Path $PWD 'exact-core/packages/t3-core') -HarnessRoot (Join-Path $PWD '.ci/agent067-editor-input-probe') -AgentRoot (Join-Path $PWD 'exact-agent')
+      - name: Remove private witness source
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path exact-agent) {Remove-Item -LiteralPath exact-agent -Recurse -Force}
+          Write-Host 'PRIVATE_SOURCE_CLEANUP=PASS'
