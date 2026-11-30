@@ -28,3 +28,12 @@ const live=rows.map(p=>p===heavy?{...p,canCancel:true,state:'DOWNLOADING'}:p);
 assert(filterRecommendedProfiles(live,'vision').some(p=>p.key==='qwenfourteen'));
 assert(filterRecommendedProfiles(live,'device').some(p=>p.key==='qwenfourteen'));
 console.log('CATALOG_PROJECTION=PASS');
+
+// Use the exact native-manifest projection, not another catalog.
+assert.equal(filterRecommendedProfiles(rows,'ready').length,8);
+const noSpace=rows.map(p=>({...p,guide:{...p.guide,storageReady:false}}));
+assert.equal(filterRecommendedProfiles(noSpace,'ready').length,0);
+const installed=noSpace.map(p=>p.key==='balanced'?{...p,state:'INSTALLED'}:p);
+assert.deepEqual(filterRecommendedProfiles(installed,'ready').map(p=>p.key),['balanced']);
+assert(filterRecommendedProfiles(live,'ready').some(p=>p.key==='qwenfourteen'));
+console.log('CATALOG_READINESS=PASS');

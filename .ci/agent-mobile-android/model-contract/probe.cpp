@@ -57,6 +57,11 @@ static void probe(char **argv) {
     auto sys = common_chat_format_single(templates.get(), history, system, false, false);
     history.push_back(system);
     auto prompt = common_chat_format_single(templates.get(), history, user, true, false);
+    const auto opening = prompt.rfind("<think>");
+    const auto closing = prompt.rfind("</think>");
+    std::cout << "IWXA_TEMPLATE_THINK_PREFILL="
+              << ((opening != std::string::npos && (closing == std::string::npos || opening > closing)) ? 1 : 0)
+              << std::endl;
     auto sys_tokens = common_tokenize(ctx.get(), sys, true, true);
     auto user_tokens = common_tokenize(ctx.get(), prompt, true, true);
     if (sys_tokens.size() + user_tokens.size() + 512 + 4 > llama_n_ctx(ctx.get()))
