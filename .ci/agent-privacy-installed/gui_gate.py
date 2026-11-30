@@ -87,3 +87,12 @@ def diagnostic(row):
     if type(row) is not dict:return 'NOT_RUN','UNKNOWN'
     return (row.get('stage') if row.get('stage') in STAGES else 'UNKNOWN',
             row.get('detail') if row.get('detail') in DETAILS else 'UNKNOWN')
+
+OBSERVATION_FIELDS=('expected_profile_chars','before_processes','after_processes','guest_directories','endpoint_files')
+def observation(value):
+    if (type(value) is not dict or set(value)!={'schema',*OBSERVATION_FIELDS}
+            or value['schema']!='IWXA_WEBVIEW_OBSERVATION/1'
+            or any(type(value[k]) is not int or not 0<=value[k]<=32767 for k in OBSERVATION_FIELDS)
+            or value['endpoint_files']>value['guest_directories']):
+        return {'observation':'NOT_CONFIRMED'}
+    return {k:value[k] for k in OBSERVATION_FIELDS}

@@ -1,4 +1,4 @@
-name: Agent P03 installed HTTP CONNECT and SOCKS5 GUI
+name: Agent P03 isolated SOCKS5 on the same qualified source
 on:
   push:
     branches:

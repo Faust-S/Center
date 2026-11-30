@@ -2,7 +2,7 @@
 import hashlib,json,os,re,sys,tempfile
 from pathlib import Path
 from admit import admit,PIN,TREE,KNOWLEDGE,PLATFORM
-from gui_gate import make_cert,read_small,verify_flow,isolation_result,diagnostic
+from gui_gate import make_cert,read_small,verify_flow,isolation_result,diagnostic,observation
 sys.path.insert(1,str(Path(__file__).resolve().parents[1]/'agent065-modeling'))
 from qualify import Qualification,cleanup_private,status,git_blob
 from release_gate import SETUP_PIN,checkout_setup_owner,verify_receipt_preflight,verify_setup_build,read_json
@@ -144,13 +144,13 @@ def build_install(q,python):
     setup=out/'IWXA-Private-SetupCore-Candidate.exe'
     witness=Path(__file__).with_name('installed-readback.ps1').resolve()
     outcomes=[]
-    for scheme,label in (('http','HTTP_CONNECT'),('socks5','SOCKS5')):
-        # One exact binary and two clean Setup-owned data locations. A fresh
-        # LOCALAPPDATA alone would not isolate the Setup-selected data root.
-        if outcomes and not all(outcomes):
-            status('INSTALLED_PROXY_'+label,'BLOCKED_BY_FIRST_INSTALL')
-            outcomes.append(False)
-            continue
+    # HTTP already passed on this exact source/tree in Center 46408408801.
+    # Do not replay that case before SOCKS5. Preserve all original build,
+    # installation, firewall, TLS, UIA and evidence checks, and the same path
+    # naming as the failed second case. This is a controlled order change.
+    status('PRIOR_HTTP_RUN',46408408801)
+    status('INSTALLED_PROXY_HTTP_CONNECT','NOT_RUN_THIS_JOB')
+    for scheme,label in (('socks5','SOCKS5'),):
         sandbox=out/('installed-fixture-'+scheme)
         case_env=dict(env,IWXA_PRIVACY_FIXTURE_SCHEME=scheme)
         code,data=q.run('PRIVACY_CLEAN_INSTALL_'+label,['powershell.exe','-NoLogo','-NoProfile','-NonInteractive',
@@ -166,6 +166,8 @@ def build_install(q,python):
         prep,cleanup=isolation_result(sandbox/('proxy-isolation-'+scheme+'-status.txt'))
         status('WINDOWS_PREP_'+label+'_RESULT',prep)
         status('WINDOWS_PREP_'+label+'_CLEANUP',cleanup)
+        for key,value in observation(read_small(sandbox/'webview-observation.json')).items():
+            status('WEBVIEW_'+key.upper(),value)
         gui=read_small(sandbox/('proxy-gui-'+scheme+'-result.json'))
         stage,detail=diagnostic(gui)
         status('INSTALLED_PROXY_'+label+'_STAGE',stage)
@@ -185,8 +187,8 @@ def build_install(q,python):
         removed=not (sandbox/'application').exists() and (sandbox/'data/uninstall-preservation.fixture').is_file()
         status('CLEAN_UNINSTALL_'+label,'PASS' if removed else 'FAIL')
         outcomes.append(ok and install_ok and receipt_ok and removed)
-    status('INSTALLED_PROXY_GUI','PASS' if all(outcomes) else 'FAIL')
-    require(len(outcomes)==2 and all(outcomes))
+    status('INSTALLED_PROXY_GUI_SOCKS5_ONLY','PASS' if all(outcomes) else 'FAIL')
+    require(len(outcomes)==1 and all(outcomes))
     check('COMMITTED_LOCK_AFTER',git_blob((q.src/LOCK).read_bytes())==LOCK_BLOB)
     return True
 
@@ -211,7 +213,8 @@ def main():
         token=''
         if root is not None:
             clean=cleanup_private(root);status('PRIVATE_CLEANUP','PASS' if clean else 'FAIL');good=good and clean
-    status('NATIVE_GUI','PASS' if good else 'NOT_ACCEPTED');status('PROXY_GUI','PASS' if good else 'NOT_ACCEPTED')
+    status('NATIVE_GUI_SOCKS5_ONLY','PASS' if good else 'NOT_ACCEPTED')
+    status('PROXY_GUI','NOT_COMBINED_IN_THIS_JOB')
     status('FULL_NETWORK_COVERAGE','NOT_RUN');status('PRODUCT_ACCEPTED','false')
     status('PRIVATE_ARTIFACT_UPLOAD','NOT_RUN')
     status('PRIVACY_INSTALLED_BUILD_QUALIFICATION','PASS' if good else 'FAIL')

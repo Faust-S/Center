@@ -79,7 +79,14 @@ if($scheme -cnotin @('http','socks5') -or
    (Split-Path -Leaf $root) -cne ('installed-fixture-'+$scheme)){
     throw 'PRIVACY_INSTALLED_PROTOCOL_SCOPE'
 }
-& {
+# Observe only counts and the expected length of the disposable guest data
+# directory. No raw paths, process IDs, command lines or DevTools port values
+# are written. Do not terminate browser processes or change the fixture.
+if($scheme -cne 'socks5'){throw 'PRIVACY_INSTALLED_INDEPENDENT_SCHEME'}
+$local=Join-Path $root ('isolated-proxy-profile-'+$scheme+'\AppData\Local\IWXA\PersonalAgent')
+$expectedLength=(Join-Path $local ('browser-webview-'+('a'*64))).Length
+$before=@(Get-Process -Name msedgewebview2 -ErrorAction SilentlyContinue).Count
+try{
     $resultFile=Join-Path $root ('proxy-gui-'+$scheme+'-result.json')
     $stageFile=Join-Path $root ('proxy-gui-'+$scheme+'-stage.txt')
     $statusFile=Join-Path $root ('proxy-isolation-'+$scheme+'-status.txt')
@@ -102,6 +109,26 @@ if($scheme -cnotin @('http','socks5') -or
        @($lines|Where-Object {$_ -ceq 'IWXA_PREP_CLEANUP=PASS'}).Count -ne 1){
         throw 'PRIVACY_INSTALLED_GUI_ISOLATION_UNVERIFIED'
     }
+}finally{
+    # Diagnostic observations are not a substitute for GUI proof.
+    try{
+        $guests=@(Get-ChildItem -LiteralPath $local -Directory -ErrorAction SilentlyContinue |
+            Where-Object {$_.Name -cmatch '^browser-webview-[0-9a-f]{64}$' -and
+                          !(($_.Attributes -band [IO.FileAttributes]::ReparsePoint))})
+        $endpointCount=@($guests|Where-Object {
+            Test-Path -LiteralPath (Join-Path $_.FullName 'EBWebView\DevToolsActivePort') -PathType Leaf
+        }).Count
+        $data=[ordered]@{
+            schema='IWXA_WEBVIEW_OBSERVATION/1'
+            expected_profile_chars=$expectedLength
+            before_processes=$before
+            after_processes=@(Get-Process -Name msedgewebview2 -ErrorAction SilentlyContinue).Count
+            guest_directories=$guests.Count
+            endpoint_files=$endpointCount
+        }
+        [IO.File]::WriteAllText((Join-Path $root 'webview-observation.json'),
+            ($data|ConvertTo-Json -Compress),[Text.UTF8Encoding]::new($false))
+    }catch{}
 }
 $result.native_gui='PASS'
 $result.proxy_gui='PASS'

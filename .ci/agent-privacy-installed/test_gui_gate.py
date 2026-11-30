@@ -1,6 +1,6 @@
 import unittest,tempfile
 from pathlib import Path
-from gui_gate import verify_flow,isolation_result,diagnostic
+from gui_gate import verify_flow,isolation_result,diagnostic,observation
 
 def sample(scheme='http'):
     return {'schema':'IWXA_INSTALLED_PROXY_GUI/2','scheme':scheme,'status':'PASS','stage':'CLEANUP','detail':'OK',
@@ -38,3 +38,11 @@ class Gate(unittest.TestCase):
         self.assertEqual(diagnostic({'stage':'ADMISSION','detail':'C:/private'}),
                          ('ADMISSION','UNKNOWN'))
         self.assertEqual(diagnostic({'stage':'private','detail':'private'}),('UNKNOWN','UNKNOWN'))
+
+    def test_observation_only_bounded_integers(self):
+        row={'schema':'IWXA_WEBVIEW_OBSERVATION/1','expected_profile_chars':230,
+             'before_processes':2,'after_processes':3,'guest_directories':1,'endpoint_files':0}
+        self.assertEqual(observation(row),{k:v for k,v in row.items() if k!='schema'})
+        for changed in ({'guest_directories':False},{'before_processes':'private'},
+                        {'private_path':'C:/private'},{'endpoint_files':2},{'expected_profile_chars':32768}):
+            self.assertEqual(observation(row|changed),{'observation':'NOT_CONFIRMED'})

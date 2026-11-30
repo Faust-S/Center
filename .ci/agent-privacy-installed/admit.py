@@ -5,7 +5,7 @@ PIN='b132937b2f40a8f0d61331e257a5069bf7c900be'
 TREE='996b073fd372b7dd4a5c935fdb91fb76b2ec282e'
 KNOWLEDGE='b1a87b7be4c9a9fa70ae37bb82b61ab339085be8'
 PLATFORM='55bce290ae6ae46504ce3952112d9ec80792b2a3'
-EXPECTED={"candidate":"b132937b2f40a8f0d61331e257a5069bf7c900be","tree":"996b073fd372b7dd4a5c935fdb91fb76b2ec282e","scope":"P03_INSTALLED_GUI_TWO_COLD_INSTALLATIONS","workflow":"agent-privacy-installed","workspace_knowledge":"b1a87b7be4c9a9fa70ae37bb82b61ab339085be8","stable_platform":"55bce290ae6ae46504ce3952112d9ec80792b2a3","product_accepted":False}
+EXPECTED={"candidate":"b132937b2f40a8f0d61331e257a5069bf7c900be","tree":"996b073fd372b7dd4a5c935fdb91fb76b2ec282e","scope":"P03_INSTALLED_GUI_SOCKS5_INDEPENDENT","workflow":"agent-privacy-installed","workspace_knowledge":"b1a87b7be4c9a9fa70ae37bb82b61ab339085be8","stable_platform":"55bce290ae6ae46504ce3952112d9ec80792b2a3","product_accepted":False,"prior_http_run":46408408801}
 REQUEST='.github/ci-requests/agent-privacy-installed.json'
 def require(ok):
     if not ok:raise ValueError('ADMISSION_DENIED')

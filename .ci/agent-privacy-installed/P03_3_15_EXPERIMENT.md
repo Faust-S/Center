@@ -1,0 +1,5 @@
+# P03.3.15. Independent SOCKS5 installed qualification
+
+Previous Center run 46408408801, private candidate b132937b2f40a8f0d61331e257a5069bf7c900be, tree 996b073fd372b7dd4a5c935fdb91fb76b2ec282e: source gates Node 65, Python 27, Rust 10 PASS; HTTP CONNECT installed GUI, exact binary, clean install, original repair/uninstall PASS. SOCKS5 second installation failed OPEN / OPEN_NATIVE_PROXY_CREATE, TLS/firewall prepare and cleanup PASS. No conclusion that SOCKS5 upstream is defective: both protocols use the same native HTTP loopback gateway.
+
+Repeat only SOCKS5 as first and sole installed fixture on a fresh hosted Windows VM, unchanged private source/tree, same Setup Core, T3, path naming, native arguments, exact original UIA and TLS evidence requirements. Avoid another HTTP install in this experiment. Collect bounded process counts, expected profile path length and counts of guest folders/endpoint files; do not treat them as acceptance or expose paths. No automatic retry, process termination or policy bypass. No private artifact publication. Report protocol-specific result only; combined acceptance and FULL_NETWORK_COVERAGE are not asserted.
