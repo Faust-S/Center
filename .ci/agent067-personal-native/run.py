@@ -130,7 +130,49 @@ for(const [file,key] of required){
                 for fixed in ('ERR_MODULE_NOT_FOUND','REQUIRED_EXPORT_MISSING','SyntaxError','TypeError'):
                     if fixed in out:status('STAGED_IMPORT_DIAGNOSTIC',fixed)
         status('STAGED_NATIVE_IMPORTS','PASS' if code3==0 else 'FAIL')
-        ok=code==code2==code3==0
+        # Real existing SessionRuntime journal, independent reopened owner and
+        # original native callback transport; private diagnostics stay local.
+        dependency_code,dependency_data=q.run('EDITOR_TEST_DEPENDENCIES',
+            ['python','-m','pip','install','--disable-pip-version-check','-r','requirements-ci.txt'],
+            cwd=agent,timeout=360,report=False)
+        status('EDITOR_TEST_DEPENDENCIES','PASS' if dependency_code==0 else 'FAIL')
+        python_code=-1
+        if dependency_code==0:
+            python_code,python_data=q.run('EDITOR_PYTHON',
+                ['python','-m','pytest','-q','tests/test_original_personal_workflow_composer.py',
+                 'tests/test_original_personal_workflow_task_owner.py',
+                 'tests/test_session_runtime_state_transaction.py',
+                 'tests/test_workspace_composer_integration.py'],
+                cwd=agent,timeout=300,report=False)
+            for count,outcome in re.findall(r'([0-9]+) (passed|failed|skipped|errors?)',python_data):
+                status('EDITOR_PYTHON_'+outcome.upper(),count)
+            if python_code:
+                for diagnostic in ('method_attempt_storage_invalid','method_attempt_pending','method_attempt_changed',
+                    'method_attempt_invalid','method_attempt_identity_invalid','method_attempt_readback_failed',
+                    'session_state_recovery_failed','AssertionError','ImportError','ModuleNotFoundError','SyntaxError',
+                    'TypeError','ValueError','PermissionError'):
+                    if diagnostic in python_data:status('EDITOR_PYTHON_DIAGNOSTIC',diagnostic.upper())
+        status('EDITOR_SESSION_RUNTIME','PASS' if python_code==0 else 'FAIL')
+        node_code,node_data=q.run('EDITOR_NATIVE_ROUTE',
+            ['node','--test','tests/test_agent067_native_method_recovery.test.mjs'],
+            cwd=agent,timeout=120,report=False)
+        for metric,count in re.findall(r'(?m)^# (tests|pass|fail|skipped) ([0-9]+)        status('NATIVE_PERSONAL_QUALIFICATION','PASS' if ok else 'FAIL')
+        return ok
+    finally:
+        status('PRIVATE_CLEANUP','PASS' if cleanup_private(root) else 'FAIL')
+if __name__=='__main__':
+    try: result=main()
+    except Exception:
+        status('NATIVE_PERSONAL_QUALIFICATION','FAIL_INTERNAL');result=False
+    raise SystemExit(0 if result else 1)
+,node_data):
+            status('EDITOR_NATIVE_'+metric.upper(),count)
+        if node_code:
+            for diagnostic in ('T3_METHOD_ATTEMPT_READBACK_INVALID','T3_METHOD_ATTEMPT_NOT_CONFIRMED',
+                'T3_METHOD_ROUTE_CONTEXT_CHANGED','ERR_ASSERTION','SyntaxError','TypeError'):
+                if diagnostic in node_data:status('EDITOR_NATIVE_DIAGNOSTIC',diagnostic)
+        status('EDITOR_NATIVE_CALLBACK','PASS' if node_code==0 else 'FAIL')
+        ok=code==code2==code3==dependency_code==python_code==node_code==0
         status('NATIVE_PERSONAL_QUALIFICATION','PASS' if ok else 'FAIL')
         return ok
     finally:

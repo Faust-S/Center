@@ -1,4 +1,4 @@
-name: Agent 0.6.7 exact installed personal Workspace source closure
+name: Agent 0.6.7 exact native method editor recovery
 on:
   push:
     branches:
@@ -29,7 +29,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Original private T3 and public core Windows tests
+      - name: Original native method editor and exact package closure
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
         run: python .ci/agent067-personal-native/run.py
