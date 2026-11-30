@@ -11,15 +11,52 @@ def main():
     q=Qualification(root)
     ok=False
     def checkout(folder,repo,pin,tree,auth=None):
-        for args,env in (
-          (['git','init','-q'],None),
-          (['git','fetch','--no-tags','--depth','1','https://github.com/Faust-S/'+repo+'.git',pin],auth),
-          (['git','checkout','--detach','-q',pin],None)):
-            if q.run('SOURCE_READ',args,cwd=folder,env=env,timeout=300,report=False)[0]:return False
-        head=q.run('SOURCE_HEAD',['git','rev-parse','HEAD'],cwd=folder,report=False)
-        actual=q.run('SOURCE_TREE',['git','rev-parse','HEAD^{tree}'],cwd=folder,report=False)
-        return head[0]==actual[0]==0 and head[1].strip()==pin and actual[1].strip()==tree
+        label='PUBLIC_CORE' if repo=='knowledge' else 'PRIVATE_NATIVE'
+        remote='https://github.com/Faust-S/'+repo+'.git'
+        def command(stage,args,env=None):
+            code,data=q.run(label+'_'+stage,args,cwd=folder,env=env,timeout=300,report=False)
+            status(label+'_'+stage,'PASS' if code==0 else 'FAIL')
+            if code:
+                # Fixed diagnostic categories only. Never emit Git output,
+                # URLs containing credentials, token values or source text.
+                lower=data.lower()
+                for marker,category in (
+                    ('repository not found','REPOSITORY_NOT_FOUND'),
+                    ('authentication failed','AUTHENTICATION_FAILED'),
+                    ('could not read username','CREDENTIAL_UNAVAILABLE'),
+                    ('requested url returned error: 403','HTTP_403'),
+                    ('requested url returned error: 401','HTTP_401'),
+                    ('not our ref','COMMIT_NOT_REACHABLE'),
+                    ('couldn\'t find remote ref','REF_NOT_FOUND'),
+                    ('could not resolve host','DNS_FAILED'),
+                    ('failed to connect','CONNECTION_FAILED'),
+                    ('early eof','TRANSFER_INTERRUPTED'),
+                    ('index-pack failed','INDEX_PACK_FAILED'),
+                    ('filename too long','WINDOWS_PATH_TOO_LONG'),
+                    ('invalid path','WINDOWS_PATH_INVALID')):
+                    if marker in lower:status(label+'_'+stage+'_DIAGNOSTIC',category)
+                status(label+'_'+stage+'_EXIT_CODE',code)
+            return code,data
+        if command('INIT',['git','init','-q'])[0]:return False
+        # Windows checkout may include long historical paths. Set only
+        # local Git config; no change to machine or repository permissions.
+        if command('PATHS',['git','config','--local','core.longpaths','true'])[0]:return False
+        if command('REMOTE',['git','ls-remote','--exit-code',remote,'HEAD'],auth)[0]:return False
+        if command('FETCH',['git','fetch','--no-tags','--depth','1',remote,pin],auth)[0]:return False
+        if command('CHECKOUT',['git','checkout','--detach','-q',pin])[0]:return False
+        head=command('HEAD',['git','rev-parse','HEAD'])
+        actual=command('TREE',['git','rev-parse','HEAD^{tree}'])
+        head_ok=head[0]==0 and head[1].strip()==pin
+        tree_ok=actual[0]==0 and actual[1].strip()==tree
+        status(label+'_PIN_MATCH','PASS' if head_ok else 'FAIL')
+        status(label+'_TREE_MATCH','PASS' if tree_ok else 'FAIL')
+        return head_ok and tree_ok
     try:
+        # Public One Core is independently fetched and verified without
+        # a private token, even if the Windows native owner is unavailable.
+        core=root/'knowledge';core.mkdir()
+        public=checkout(core,'knowledge',EXPECTED['core'],EXPECTED['coreTree'])
+        status('PUBLIC_T3_EXACT_READ','PASS' if public else 'FAIL')
         if not token:
             status('PRIVATE_READ','TOKEN_UNAVAILABLE');return False
         auth=dict(q.env)
@@ -28,11 +65,7 @@ def main():
         private=checkout(q.src,'T3',EXPECTED['t3'],EXPECTED['t3Tree'],auth)
         del auth,token
         status('PRIVATE_T3_EXACT_READ','PASS' if private else 'FAIL')
-        if not private:return False
-        core=root/'knowledge';core.mkdir()
-        public=checkout(core,'knowledge',EXPECTED['core'],EXPECTED['coreTree'])
-        status('PUBLIC_T3_EXACT_READ','PASS' if public else 'FAIL')
-        if not public:return False
+        if not private or not public:return False
         q.env['IWXA_T3_ONE_CORE_ROOT']=str(core/'packages'/'t3-core')
         suites=[
           ('PERSONAL_OWNER','tests/t3-original-personal-workspace-owner.test.mjs'),
