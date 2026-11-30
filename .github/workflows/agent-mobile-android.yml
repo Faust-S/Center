@@ -1,4 +1,4 @@
-name: IWXA M33.7 balanced Qwen 1.5B comparison - no Android
+name: IWXA public model catalog metadata verification
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -12,7 +12,7 @@ jobs:
   diagnostic:
     if: ${{ github.event.created == false && github.event.deleted == false && github.event.forced == false }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 85
+    timeout-minutes: 10
     env:
       PRIVATE_PIN: 'f737cb4cd9a5a1690f3e46e6b818c85ba709e67e'
       PRIVATE_TREE: '5b177f56b340afc5120ae0df43d939c237800b77'
@@ -24,19 +24,7 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 2
           persist-credentials: false
-      - name: Admit exact one-shot diagnostic input
+      - name: Admit exact public metadata request
         run: python3 .ci/agent-mobile-android/admit-once.py
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.13'
-      - name: Verify diagnostic matrix and classifiers
-        run: |
-          python3 -m py_compile .ci/agent-mobile-android/model-contract/diagnose.py
-          python3 .ci/agent-mobile-android/model-contract/test_metrics.py
-          python3 .ci/agent-mobile-android/model-contract/test_resolved_cases.py
-          python3 .ci/agent-mobile-android/model-contract/test_balanced_input.py
-          python3 .ci/agent-mobile-android/test_qwen_reply_input.py
-      - name: Compare balanced Qwen 1.5B on the same 60 fixed cases
-        env:
-          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
-        run: python3 .ci/agent-mobile-android/model-contract/diagnose.py
+      - name: Verify public model file metadata (no weight download)
+        run: python3 .ci/agent-mobile-android/model-contract/catalog-probe.py
