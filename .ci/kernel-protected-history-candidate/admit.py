@@ -2,7 +2,7 @@ import json,os,re,subprocess
 from pathlib import Path
 WORKFLOW="kernel-protected-history-candidate"
 REQUEST='.github/ci-requests/'+WORKFLOW+'.json'
-EXPECTED=json.loads("{\"core\":\"62755450b1f4f1f88eef21c66c63c9beae95ced5\",\"coreTree\":\"82f653ace6e4ea7d38ebbc30d69cfecc9b539d9c\",\"t2\":\"0ef367272ce58d9f72d1126ed291590a0a3e45e2\",\"t2Tree\":\"2163af2af15b8c1a0bb49e1516bd0c5f39c6fa10\",\"scope\":\"W08_24_ORIGINAL_PERSONAL_SIGNED_PROTECTED_WRITE_QUALIFICATION_ONLY\",\"product_accepted\":false}")
+EXPECTED=json.loads("{\"core\":\"2382ef1b55251e90ad3f2462f1ac6ab956c7d39f\",\"coreTree\":\"93740889da8e8ffd3503fd5eaf090e4ef277fbff\",\"t2\":\"0ef367272ce58d9f72d1126ed291590a0a3e45e2\",\"t2Tree\":\"2163af2af15b8c1a0bb49e1516bd0c5f39c6fa10\",\"scope\":\"W08_28_T3_040_ORIGINAL_SIGNED_PARTIAL_REVISION_RECOVERY_QUALIFICATION_ONLY\",\"product_accepted\":false}")
 def require(ok):
     if not ok: raise ValueError('ADMISSION_DENIED')
 def git(*args):

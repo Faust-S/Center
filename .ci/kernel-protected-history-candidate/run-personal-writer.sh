@@ -8,8 +8,8 @@ LOG="$RUNNER_TEMP/personal-protected-private.log"
 REPORT="$RUNNER_TEMP/personal-protected-report.json"
 test "$(git -C "$ROOT" rev-parse HEAD)" = "0ef367272ce58d9f72d1126ed291590a0a3e45e2"
 test "$(git -C "$ROOT" rev-parse 'HEAD^{tree}')" = "2163af2af15b8c1a0bb49e1516bd0c5f39c6fa10"
-test "$(git -C "$GITHUB_WORKSPACE/exact-core" rev-parse HEAD)" = "62755450b1f4f1f88eef21c66c63c9beae95ced5"
-test "$(git -C "$GITHUB_WORKSPACE/exact-core" rev-parse 'HEAD^{tree}')" = "82f653ace6e4ea7d38ebbc30d69cfecc9b539d9c"
+test "$(git -C "$GITHUB_WORKSPACE/exact-core" rev-parse HEAD)" = "2382ef1b55251e90ad3f2462f1ac6ab956c7d39f"
+test "$(git -C "$GITHUB_WORKSPACE/exact-core" rev-parse 'HEAD^{tree}')" = "93740889da8e8ffd3503fd5eaf090e4ef277fbff"
 echo EXACT_SOURCE_PINS=PASS
 mkdir "$TARGET"
 node "$BASE/canonical-source/scripts/materialize-k035-atomic-graph-successor.mjs" "$BASE/canonical-source-inputs/k035-rc20/SOURCE_AUTHORITY.json" "$ROOT" "$TARGET/k035" >> "$LOG" 2>&1 || { echo K035_MATERIALIZE_FAIL; exit 1; }
@@ -47,7 +47,9 @@ if int(sys.argv[2]) or r.get('status')!='PASS_PERSONAL_SIGNED_PROTECTED_WRITE_QU
     raise SystemExit(1)
 o=r['observations']['personalSignedProtectedWrite']
 assert r['runtimeSha256']=='3753c891d7712f7c47dda79696dccb427b0ec8245b034bf77f0e62ebc58bbbaa'
-assert o['actualRuntime'] and o['originalRuntimeReconnect'] and o['graphDispatches']==4
+assert o['actualRuntime'] and o['originalRuntimeReconnect'] and o['graphDispatches']==7
+assert o['partialRevisionRecoveryAfterReconnect'] is True and o['retainedExactRequest'] is True
+print('ORIGINAL_PARTIAL_REVISION_RECOVERY=PASS')
 assert o['productionWriteActivation'] is False and o['productionGrant'] is False
 assert o['qualificationHarnessOnly'] is True
 print('ORIGINAL_GRAPH_DISPATCHES='+str(o['graphDispatches']))
