@@ -119,6 +119,14 @@ def run(q,token):
     if not checkout(q,t2,'T2',P['t2'],P['t2Tree'],auth):return False
     if not checkout(q,native,'T3',P['t3'],P['t3Tree'],auth):return False
     del auth,token
+    # Fail fast on the exact new read-only witness unit tests, before building.
+    code,test_out=q.run('PERSONAL_WORKSPACE_UNIT',[sys.executable,'-B','-m','unittest','discover','-s','tests','-p','test_agent067_installed_personal_workspace.py'],cwd=q.src,timeout=120,report=False)
+    import re
+    counts=re.findall(r'(?m)^Ran ([0-9]+) tests? in ',test_out)
+    test_ok=code==0 and counts==['3']
+    status('PERSONAL_WORKSPACE_UNIT','PASS' if test_ok else 'FAIL')
+    if test_ok:status('PERSONAL_WORKSPACE_UNIT_TESTS',3)
+    else:return False
     core=core/'packages'/'t3-core'
     owner=checkout_setup_owner(q)
     if owner is None:return False
@@ -187,20 +195,23 @@ def run(q,token):
     witness=None
     try:witness=read_json(out/'temporary-installed-fixture/installed-witness.json')
     except (OSError,ValueError):pass
+    personal_fields=('installed_original_personal_workspace_catalog_verified',
+        'installed_original_personal_workspace_cold_catalog_verified')
+    personal_ok=isinstance(witness,dict) and all(witness.get(field) is True for field in personal_fields)
     if isinstance(witness,dict) and witness.get('status')=='PASS':
         fields=('installed_native_cold_launch_verified','installed_native_gui_task_draft_saved',
             'installed_native_gui_task_draft_reopened','installed_real_qwen_task_review_verified',
             'installed_real_qwen_result_restart_verified','installed_real_qwen_independent_import_verified',
             'installed_real_qwen_native_gui_result_verified','installed_real_qwen_native_gui_submit_review_verified',
-            'installed_real_qwen_native_gui_cold_import_verified')
+            'installed_real_qwen_native_gui_cold_import_verified')+personal_fields
         for field in fields:status(field.upper(),'PASS' if witness.get(field) is True else 'FAIL')
-    if code or not built or not isinstance(witness,dict) or witness.get('status')!='PASS':
+    if code or not built or not isinstance(witness,dict) or witness.get('status')!='PASS' or not personal_ok:
         status('PROTECTED_AGENT_CLEAN_INSTALL','FAIL')
         status('PROTECTED_AGENT_SETUP_EXIT',code)
         for key,value in witness_diagnostics(out).items():status(key,value)
         for marker in ('original_t3_qualified_product_one_dist_build_failed','private_setup_core_package_build_failed',
             'private_setup_native_product_package_build_failed','private_setup_core_local_acceptance_failed',
-            'private_setup_core_rollback_failed','private_setup_core_installed_runtime_not_verified',
+            'private_setup_core_rollback_failed','private_setup_core_installed_runtime_not_verified','private_setup_core_installed_personal_workspace_not_verified',
             'private_setup_core_installed_modeling_not_verified','native_candidate_tauri_build_failed',
             'private_setup_core_expected_agent06_consistent_version'):
             if marker in data:status('PROTECTED_AGENT_SETUP_REASON',marker)

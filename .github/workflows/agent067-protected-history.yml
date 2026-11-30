@@ -1,4 +1,4 @@
-name: Agent 0.6.7 clean protected Windows qualification retry
+name: Agent 0.6.7 installed original PERSONAL Workspace and cold catalog
 on:
   push:
     branches: ['ci/once/agent067-protected-history/**']
