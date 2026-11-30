@@ -1,8 +1,9 @@
 param([string]$Exe,[string]$Python,[string]$Source,[string]$Pem,[string]$Key,[string]$Der,[string]$Thumb,[string]$Receipt)
 $ErrorActionPreference='Stop'
 $rules=@()
-$imported=$false
 $canRemoveCert=$false
+$fixtureCertificate=$null
+$certificateStore=$null
 $code=1
 $cleanupOk=$true
 $result='ENVIRONMENT'
@@ -90,11 +91,33 @@ try {
             }
         }
     }
-    $stage='CERTIFICATE_IMPORT'
+    $stage='CERTIFICATE_LOAD'
+    $fixtureCertificate=[Security.Cryptography.X509Certificates.X509Certificate2]::new([IO.File]::ReadAllBytes($Der))
+    if ($fixtureCertificate.HasPrivateKey -or $fixtureCertificate.Thumbprint -ne $Thumb -or
+        $fixtureCertificate.Subject -ne 'CN=service.example.test' -or
+        $fixtureCertificate.Issuer -ne $fixtureCertificate.Subject -or
+        $fixtureCertificate.NotBefore -gt [DateTime]::Now -or
+        $fixtureCertificate.NotAfter -le [DateTime]::Now) {throw 'certificate_fixture_invalid'}
+    $stage='CERTIFICATE_STORE_OPEN'
+    $certificateStore=[Security.Cryptography.X509Certificates.X509Store]::new(
+        [Security.Cryptography.X509Certificates.StoreName]::Root,
+        [Security.Cryptography.X509Certificates.StoreLocation]::CurrentUser)
+    $flags=[Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite -bor
+           [Security.Cryptography.X509Certificates.OpenFlags]::OpenExistingOnly
+    $certificateStore.Open($flags)
+    $findType=[Security.Cryptography.X509Certificates.X509FindType]::FindByThumbprint
+    $stage='CERTIFICATE_STORE_ABSENT'
+    if ($certificateStore.Certificates.Find($findType,$Thumb,$false).Count -ne 0) {throw 'certificate_already_present'}
     $canRemoveCert=$true
-    $cert=Import-Certificate -FilePath $Der -CertStoreLocation 'Cert:\CurrentUser\Root'
-    if ($cert.Thumbprint -ne $Thumb) {throw 'certificate_unverified'}
-    $imported=$true
+    $stage='CERTIFICATE_STORE_ADD'
+    $certificateStore.Add($fixtureCertificate)
+    $certificateStore.Close()
+    $stage='CERTIFICATE_STORE_READBACK'
+    $certificateStore.Open($flags)
+    $matched=$certificateStore.Certificates.Find($findType,$Thumb,$false)
+    if ($matched.Count -ne 1 -or $matched[0].HasPrivateKey -or
+        [Convert]::ToBase64String($matched[0].RawData) -cne [Convert]::ToBase64String($fixtureCertificate.RawData)) {throw 'certificate_readback_unverified'}
+    $certificateStore.Close()
     $stage='RUNNER'
     $runner=Join-Path $Source 'tools\qualify_browser_proxy_native.py'
     & $Python $runner --exe $Exe --cert $Pem --key $Key --disposable-windows-user | Out-File -FilePath $Receipt -Encoding utf8
@@ -107,11 +130,23 @@ try {
     $code=1
 } finally {
     try {
-        if ($canRemoveCert -and (Test-Path "Cert:\CurrentUser\Root\$Thumb")) {
-            Remove-Item -LiteralPath "Cert:\CurrentUser\Root\$Thumb" -Force -ErrorAction Stop
+        if ($canRemoveCert) {
+            $certificateStore.Close()
+            $certificateStore.Open($flags)
+            $matched=$certificateStore.Certificates.Find($findType,$Thumb,$false)
+            foreach ($certificate in $matched) {
+                if ([Convert]::ToBase64String($certificate.RawData) -cne [Convert]::ToBase64String($fixtureCertificate.RawData)) {throw 'certificate_cleanup_mismatch'}
+                $certificateStore.Remove($certificate)
+            }
+            $certificateStore.Close()
+            $certificateStore.Open($flags)
+            if ($certificateStore.Certificates.Find($findType,$Thumb,$false).Count -ne 0) {throw 'certificate_cleanup'}
         }
-        if ($canRemoveCert -and (Test-Path "Cert:\CurrentUser\Root\$Thumb")) {throw 'certificate_cleanup'}
     } catch {$code=1;$cleanupOk=$false}
+    finally {
+        if ($null -ne $certificateStore) {$certificateStore.Close()}
+        if ($null -ne $fixtureCertificate) {$fixtureCertificate.Reset()}
+    }
     foreach ($name in $rules) {
         try {
             $existing=@(Get-NetFirewallRule -Name $name -ErrorAction SilentlyContinue)

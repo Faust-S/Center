@@ -93,7 +93,8 @@ PREP_FAILURES = ('ENVIRONMENT', 'DESKTOP_SESSION', 'FIREWALL_PROFILES', 'CERTIFI
                  *(f'FIREWALL_{side}_{phase}_{family}' for side in ('LOCAL', 'REMOTE')
                    for phase in ('SERIALIZE', 'VERIFY', 'FORMAT', 'COVERAGE', 'INPUT')
                    for family in ('IPV4', 'IPV6')),
-                 'CERTIFICATE_IMPORT',
+                 'CERTIFICATE_LOAD', 'CERTIFICATE_STORE_OPEN', 'CERTIFICATE_STORE_ABSENT',
+                 'CERTIFICATE_STORE_ADD', 'CERTIFICATE_STORE_READBACK',
                  'RUNNER', 'RECEIPT')
 
 

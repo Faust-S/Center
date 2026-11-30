@@ -59,12 +59,27 @@ class ReceiptTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):self.assertFalse(run.receipt_summary(json.dumps(row)))
     def test_certificate_is_fixture_only(self):
         from cryptography import x509
+        from cryptography.hazmat.primitives import hashes, serialization
+        from datetime import datetime, timezone, timedelta
         with tempfile.TemporaryDirectory() as d:
             pem,key,der,thumb=run.make_cert(Path(d))
             cert=x509.load_pem_x509_certificate(pem.read_bytes())
             self.assertEqual(cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value.get_values_for_type(x509.DNSName),['service.example.test'])
-            self.assertEqual(len(thumb),40)
+            self.assertEqual(cert.subject,cert.issuer)
+            self.assertEqual(cert.fingerprint(hashes.SHA1()).hex().upper(),thumb)
+            self.assertEqual(cert.public_bytes(serialization.Encoding.DER),der.read_bytes())
             self.assertTrue(key.is_file() and der.is_file())
+            self.assertNotIn(b'PRIVATE KEY',pem.read_bytes())
+            self.assertLessEqual(cert.not_valid_before_utc,datetime.now(timezone.utc))
+            self.assertGreater(cert.not_valid_after_utc,datetime.now(timezone.utc))
+            self.assertLessEqual(cert.not_valid_after_utc-cert.not_valid_before_utc,timedelta(hours=4,minutes=5,seconds=1))
+
+    def test_certificate_independent_per_invocation(self):
+        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
+            first=run.make_cert(Path(a))
+            second=run.make_cert(Path(b))
+            self.assertNotEqual(first[3],second[3])
+            self.assertNotEqual(first[2].read_bytes(),second[2].read_bytes())
 
 
 class PythonGateTests(unittest.TestCase):
