@@ -10,7 +10,8 @@ const managementGroups=[
  {id:'observe',name:'Просматривать работу',description:'Чтение рабочей области и деятельности'},
  {id:'issue',name:'Назначать поручения',description:'Назначение, без автоматического права передачи Task'},
  {id:'review',name:'Принимать результаты',description:'Приёмка или отклонение результата'},
- {id:'apply',name:'Применять результаты',description:'Отдельное действие после приёмки'}
+ {id:'apply',name:'Применять результаты',description:'Отдельное действие после приёмки'},
+ {id:'provision',name:'Подготавливать служебную область',description:'Отдельное создание области для записей применения'}
 ];
 const groupLabels:Record<string,string>={NOT_ISSUED:'Не выдано',POLICY_UNAVAILABLE:'Не предусмотрено исходной политикой',HOLD:'Требует проверки реестра',SIGNED_ACTIVE:'Подписано'};
 function durationChoices(max:number){
@@ -226,7 +227,7 @@ export default function CorporateTeamReadback({organizationId,invoke,sourceGener
        {grantView.groupStates&&<div className="nested-form">
          <h3>Управленческие полномочия</h3>
          <p className="muted">Выберите только нужные функции в указанной рабочей области. Приёмка не включает применение результата.</p>
-         {managementGroups.map(group=><div key={group.id} className="simple-row">
+         {managementGroups.filter(group=>Object.hasOwn(grantView.groupStates,group.id)).map(group=><div key={group.id} className="simple-row">
            <label>
              <input type="checkbox" checked={groups.includes(group.id)}
                disabled={grantView.groupStates[group.id]!=='NOT_ISSUED'}

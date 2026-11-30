@@ -199,8 +199,8 @@ fn check_bound_request(input:&Value,operation:&str)->Result<(),String>{
              !input["ttlSeconds"].as_u64().is_some_and(|n|n>0&&n<=9_007_199_254_740_991)||
              !input["groups"].as_array().is_some_and(|items|{
                  let mut seen=std::collections::HashSet::new();
-                 !items.is_empty()&&items.len()<=4&&items.iter().all(|row|
-                     row.as_str().is_some_and(|g|matches!(g,"observe"|"issue"|"review"|"apply")&&seen.insert(g)))
+                 !items.is_empty()&&items.len()<=5&&items.iter().all(|row|
+                     row.as_str().is_some_and(|g|matches!(g,"observe"|"issue"|"review"|"apply"|"provision")&&seen.insert(g)))
              }){
               return Err("CEN_D3_MANAGEMENT_GRANT_SET_INTENT_INVALID".into());
           }
@@ -559,12 +559,13 @@ fn verify_management_set_readback(result:&Value,input:&Value,observed:&Value,wri
         return Err(invalid());
     }
     let groups=result["groupStates"].as_object().ok_or_else(invalid)?;
-    let group_sizes=[("observe",2usize),("issue",1),("review",1),("apply",1)];
-    if groups.len()!=4||!group_sizes.iter().all(|(name,_)|groups.get(*name)
+    let group_sizes=[("observe",2usize),("issue",1),("review",1),("apply",1),("provision",1)];
+    let present=group_sizes.iter().filter(|(name,_)|*name!="provision"||groups.contains_key(*name));
+    if groups.len()!=present.clone().count()||!present.clone().all(|(name,_)|groups.get(*name)
         .and_then(Value::as_str).is_some_and(|s|matches!(s,"NOT_ISSUED"|"POLICY_UNAVAILABLE"|"HOLD"|"SIGNED_ACTIVE"))){
         return Err(invalid());
     }
-    let expected:usize=group_sizes.iter().filter(|(name,_)|groups[*name]=="SIGNED_ACTIVE").map(|(_,n)|*n).sum();
+    let expected:usize=present.filter(|(name,_)|groups[*name]=="SIGNED_ACTIVE").map(|(_,n)|*n).sum();
     let ids=result["managementGrantIds"].as_array().ok_or_else(invalid)?;
     let mut seen=std::collections::HashSet::new();
     if ids.len()!=expected||!ids.iter().all(|row|row.as_str().is_some_and(|id|
@@ -1217,7 +1218,8 @@ fn original_signed_workspace_origins(view:&Value)
     ->Result<(tauri::Url,String,String),String>{
     let s=&view["snapshot"];
     let holder=view["status"]=="D3_HOLDER_READY"&&s["holderMode"]==true&&
-        (s["managementWorkspaceAvailable"]==true||s["managementApplicationConnectAvailable"]==true)&&
+        (s["managementWorkspaceAvailable"]==true||s["managementApplicationConnectAvailable"]==true||
+         s["managementProvisionConnectAvailable"]==true)&&
         s["d3RecipientAvailable"]==false;
     if s["product"]!="admin"||(!holder&&s["d3RecipientAvailable"]!=true)||
         s["T3_READY"]!=false||
@@ -1494,6 +1496,12 @@ fn management_holder_view(result:&Value,organization_id:&str)->Result<Value,Stri
        (s["managementApplicationAvailable"]==true&&
            (s["originalKernelAttached"]!=true||h["groupStates"]["apply"]!="SIGNED_ACTIVE"||
             h["groupStates"]["review"]!="SIGNED_ACTIVE"||s["managementResultAvailable"]!=true))||
+       (!s["managementProvisionConnectAvailable"].is_null()&&
+          s["managementProvisionConnectAvailable"]!=json!(h["groupStates"]["provision"]=="SIGNED_ACTIVE"))||
+       (!s["managementProvisionAvailable"].is_null()&&!s["managementProvisionAvailable"].is_boolean())||
+       (s["managementProvisionAvailable"]==true&&
+          (s["originalKernelAttached"]!=true||s["managementProvisionConnectAvailable"]!=true||
+           h["groupStates"]["provision"]!="SIGNED_ACTIVE"))||
        (!s["managementDecisionExportAvailable"].is_null()&&!s["managementDecisionExportAvailable"].is_boolean())||
        (s["managementDecisionExportAvailable"]==true&&s["managementResultAvailable"]!=true)||
        (!s["managementResultAvailable"].is_null()&&!s["managementResultAvailable"].is_boolean())||
@@ -1520,13 +1528,14 @@ fn management_holder_view(result:&Value,organization_id:&str)->Result<Value,Stri
         return Err(invalid());
     }
     let groups=h["groupStates"].as_object().ok_or_else(invalid)?;
-    let sizes=[("observe",2usize),("issue",1),("review",1),("apply",1)];
-    if groups.len()!=4||!sizes.iter().all(|(k,_)|groups.get(*k).and_then(Value::as_str)
+    let sizes=[("observe",2usize),("issue",1),("review",1),("apply",1),("provision",1)];
+    let present=sizes.iter().filter(|(name,_)|*name!="provision"||groups.contains_key(*name));
+    if groups.len()!=present.clone().count()||!present.clone().all(|(k,_)|groups.get(*k).and_then(Value::as_str)
        .is_some_and(|v|matches!(v,"NOT_RECEIVED"|"SIGNED_ACTIVE"|"HOLD")))||
        s["managementWorkspaceAvailable"]!=json!(groups["observe"]=="SIGNED_ACTIVE"){
         return Err(invalid());
     }
-    let expected:usize=sizes.iter().filter(|(key,_)|groups[*key]=="SIGNED_ACTIVE").map(|(_,n)|*n).sum();
+    let expected:usize=present.filter(|(key,_)|groups[*key]=="SIGNED_ACTIVE").map(|(_,n)|*n).sum();
     let rows=h["grants"].as_array().ok_or_else(invalid)?;
     let mut seen=std::collections::HashSet::new();
     let mut kinds=std::collections::HashSet::new();
@@ -1541,6 +1550,7 @@ fn management_holder_view(result:&Value,organization_id:&str)->Result<Value,Stri
             "management-review"=>("review",json!(["package.accept","package.reject"]),"package-reconciliation",
               json!(format!("workspace:{}",h["workspaceId"].as_str().unwrap_or("")))),
             "management-apply"=>("apply",json!(["application.apply"]),"application",h["workspaceId"].clone()),
+            "management-provision"=>("provision",json!(["workspace.create"]),"workspace.onboarding",h["workspaceId"].clone()),
             _=>return Err(invalid())
         };
         if !row.as_object().is_some_and(|m|m.len()==fields.len()&&fields.iter().all(|k|m.contains_key(*k)))||
@@ -1582,7 +1592,10 @@ fn public_management_holder_state(view:Value,visible:bool)->Value{
         "taskInventoryAvailable":projected["snapshot"]["managementTaskInventoryAvailable"]==true,
         "resultAvailable":projected["snapshot"]["managementResultAvailable"]==true,
         "decisionExportAvailable":projected["snapshot"]["managementDecisionExportAvailable"]==true,
-        "applicationAvailable":projected["snapshot"]["managementApplicationAvailable"]==true})
+        "applicationAvailable":projected["snapshot"]["managementApplicationAvailable"]==true,
+        "provisionConnectAvailable":projected["snapshot"]["originalSignedWorkspaceAvailable"]==true&&
+            projected["snapshot"]["managementProvisionConnectAvailable"]==true,
+        "provisionAvailable":projected["snapshot"]["managementProvisionAvailable"]==true})
 }
 
 #[tauri::command]
@@ -1652,7 +1665,8 @@ pub async fn center_management_holder_workspace(app:AppHandle,application_only:O
         };
         let application=application_only==Some(true);
         if application{
-            if view["snapshot"]["managementApplicationConnectAvailable"]!=true{
+            if view["snapshot"]["managementApplicationConnectAvailable"]!=true&&
+               view["snapshot"]["managementProvisionConnectAvailable"]!=true{
                 return Err("CEN_D3_MANAGEMENT_HOLDER_APPLICATION_REQUIRED".into());
             }
         }else if view["snapshot"]["managementWorkspaceAvailable"]!=true{
@@ -1978,7 +1992,8 @@ pub async fn center_management_holder_task(app:AppHandle,binding:Value,operation
 fn management_result_input(operation:&str,input:&Value)->bool{
     let fields:&[&str]=match operation{
         "d3ManagementResultInbox"=>&["offset"],
-        "d3ManagementResultReceive"=>&[],
+        "d3ManagementResultReceive"|"d3ManagementResultWorkspaceReadback"=>&[],
+        "d3ManagementResultWorkspaceInitialize"=>&["confirmed"],
         "d3ManagementResultReadback"=>&["packageSha256","offset"],
         "d3ManagementResultDecisionExport"=>&["packageSha256","acceptanceId","resultRevisionId","decisionState","confirmed"],
         "d3ManagementResultApplicationReadback"|"d3ManagementResultRecover"=>&["packageSha256","acceptanceId","resultRevisionId"],
@@ -1990,7 +2005,8 @@ fn management_result_input(operation:&str,input:&Value)->bool{
         _=>return false
     };
     if !input.as_object().is_some_and(|m|m.len()==fields.len()&&fields.iter().all(|k|m.contains_key(*k))){return false;}
-    if operation=="d3ManagementResultReceive"{return true;}
+    if matches!(operation,"d3ManagementResultReceive"|"d3ManagementResultWorkspaceReadback"){return true;}
+    if operation=="d3ManagementResultWorkspaceInitialize"{return input["confirmed"]==true;}
     if operation=="d3ManagementResultDecisionExport"{
         return input["confirmed"]==true&&matches!(input["decisionState"].as_str(),Some("ACCEPTED"|"REJECTED"))&&
           ["packageSha256","acceptanceId","resultRevisionId"].iter().all(|k|validate_hex(input[*k].as_str()));
@@ -2021,6 +2037,27 @@ fn management_result_readback(reply:&Value,binding:&Value,operation:&str,input:&
        (!matches!(operation,"d3ManagementResultApply"|"d3ManagementResultRecover")&&
           r["externalContextCoreApplied"]!=false)||
        r["companyWideDecisionVerified"]!=false{return Err(invalid());}
+    if matches!(operation,"d3ManagementResultWorkspaceReadback"|"d3ManagementResultWorkspaceInitialize"){
+        let write=operation=="d3ManagementResultWorkspaceInitialize";
+        let status=r["status"].as_str().unwrap_or("");
+        let unknown=status=="OUTCOME_UNKNOWN";
+        let storage=r["receiptWorkspaceId"].as_str().and_then(|v|v.strip_prefix("workspace:registry:"));
+        let fields=["schema","status","workspaceId","receiptWorkspaceId","originalKernelReadback",
+            "createDispatched","automaticRetryAllowed","registryInitialized","resultApplied",
+            "companyWideDecisionVerified","externalContextCoreApplied",
+            "organizationId","actorId","contextId","contextEpoch"];
+        if r["schema"]!="IWXA_T3_MANAGEMENT_PROVISION_READBACK/1"||
+           !validate_hex(storage)||r["receiptWorkspaceId"]==binding["workspaceId"]||
+           r["registryInitialized"]!=false||r["resultApplied"]!=false||r["automaticRetryAllowed"]!=false||
+           r["originalKernelReadback"]!=json!(!unknown)||!r["createDispatched"].is_boolean()||
+           (!write&&(r["createDispatched"]!=false||!matches!(status,"READY"|"NOT_CREATED")))||
+           (write&&(!matches!(status,"READY"|"OUTCOME_UNKNOWN")||
+             (unknown&&r["createDispatched"]!=true)))||
+           !r.as_object().is_some_and(|m|m.len()==fields.len()&&fields.iter().all(|k|m.contains_key(*k))){
+            return Err(invalid());
+        }
+        return Ok(r.clone());
+    }
     if r["schema"]=="IWXA_T3_MANAGEMENT_RESULT_HOLD/1"{
         let fields=["schema","status","originalReadback","companyWideDecisionVerified","externalContextCoreApplied",
             "organizationId","workspaceId","actorId","contextId","contextEpoch"];
@@ -2167,10 +2204,12 @@ pub async fn center_management_holder_result(app:AppHandle,binding:Value,operati
             let s=&view["snapshot"];
             binding==json!({"organizationId":s["organizationId"],"workspaceId":s["workspaceId"],
                 "actorId":s["actorId"],"contextId":s["contextId"],"contextEpoch":s["contextEpoch"]})&&
-              s["managementResultAvailable"]==true&&
-              (operation!="d3ManagementResultDecisionExport"||s["managementDecisionExportAvailable"]==true)&&
-              (!matches!(operation.as_str(),"d3ManagementResultApply"|"d3ManagementResultRecover")||
-                s["managementApplicationAvailable"]==true)
+              (if matches!(operation.as_str(),"d3ManagementResultWorkspaceReadback"|"d3ManagementResultWorkspaceInitialize"){
+                  s["managementProvisionAvailable"]==true
+               }else{s["managementResultAvailable"]==true&&
+                  (operation!="d3ManagementResultDecisionExport"||s["managementDecisionExportAvailable"]==true)&&
+                  (!matches!(operation.as_str(),"d3ManagementResultApply"|"d3ManagementResultRecover")||
+                    s["managementApplicationAvailable"]==true)})
         };
         {
             let mut guard=state.lock().map_err(|_|"CEN_D3_ORIGINAL_HOST_SESSION_UNAVAILABLE")?;
@@ -2194,6 +2233,12 @@ pub async fn center_management_holder_result(app:AppHandle,binding:Value,operati
                 .set_file_name("iwxa-result-decision.iwxa").add_filter("IWXA",&["iwxa"]).save_file()
                 else{return Ok(json!({"status":"CANCELLED"}));};
             Some(path)
+        }else if operation=="d3ManagementResultWorkspaceInitialize"{
+            let answer=rfd::MessageDialog::new().set_title("IWXA: подготовка служебной области")
+                .set_description("Подготовить служебную рабочую область этого корпоративного подключения? Будет создана только область для исходных записей применения. Поручения, результаты, рабочие документы и реестр полномочий не будут изменены.")
+                .set_buttons(rfd::MessageButtons::YesNo).set_level(rfd::MessageLevel::Info).show();
+            if answer!=rfd::MessageDialogResult::Yes{return Ok(json!({"status":"CANCELLED"}));}
+            None
         }else if operation=="d3ManagementResultApply"{
             let answer=rfd::MessageDialog::new().set_title("IWXA: применение результата")
                 .set_description("Применить ранее принятый результат под вашей корпоративной идентичностью? Будет сохранена исходная служебная запись применения. План Atlas, рабочие документы и данные других участников не изменяются автоматически.")
@@ -2925,7 +2970,7 @@ pub async fn center_corporate_action(
                !validate_hex(result["packageSha256"].as_str())||
                !result["bytes"].as_u64().is_some_and(|n|n>0&&n<=MAX_IWXA)||
                !result["statusSequence"].as_u64().is_some_and(|n|n>0)||
-               !result["managementGrantIds"].as_array().is_some_and(|ids|ids.len()<=5&&ids.iter().all(|v|
+               !result["managementGrantIds"].as_array().is_some_and(|ids|ids.len()<=6&&ids.iter().all(|v|
                    v.as_str().is_some_and(|id|t3::valid_identifier(id)&&seen.insert(id)))){
                 return Err("CEN_D3_MANAGEMENT_INVITATION_READBACK_INVALID".into());
             }
@@ -3842,5 +3887,41 @@ mod corporate_seat_boundary_tests{
         assert!(verify_corporate_seat_readback(&receipt,&command,"d3EmployeeSeatChange","org:one",&observed).is_ok());
         receipt["commandId"]=json!("seat:other");
         assert!(verify_corporate_seat_readback(&receipt,&command,"d3EmployeeSeatChange","org:one",&observed).is_err());
+    }
+}
+
+#[cfg(test)]
+mod management_receipt_workspace_tests{
+    use super::*;
+    #[test]
+    fn management_workspace_provision_is_exact_and_does_not_claim_apply(){
+        let read="d3ManagementResultWorkspaceReadback";
+        let write="d3ManagementResultWorkspaceInitialize";
+        assert!(management_result_input(read,&json!({})));
+        assert!(management_result_input(write,&json!({"confirmed":true})));
+        assert!(!management_result_input(write,&json!({"confirmed":false})));
+        assert!(!management_result_input(write,&json!({"confirmed":true,"workspaceId":"other"})));
+        let binding=json!({"organizationId":"org:one","workspaceId":"workspace:one",
+            "actorId":"person:manager","contextId":"context:one","contextEpoch":1});
+        let result=json!({"schema":"IWXA_T3_MANAGEMENT_PROVISION_READBACK/1","status":"READY",
+            "workspaceId":binding["workspaceId"],"receiptWorkspaceId":format!("workspace:registry:{}","a".repeat(64)),
+            "originalKernelReadback":true,"createDispatched":false,"automaticRetryAllowed":false,
+            "registryInitialized":false,"resultApplied":false,"companyWideDecisionVerified":false,
+            "externalContextCoreApplied":false,"organizationId":binding["organizationId"],
+            "actorId":binding["actorId"],"contextId":binding["contextId"],"contextEpoch":binding["contextEpoch"]});
+        let reply=json!({"schema":SCHEMA,"operation":"D3_ACTION","ownerMode":"ORIGINAL_SIGNED_CORPORATE_D3",
+            "organizationId":"org:one","productionActivation":false,"T3_READY":false,"activeSeats":0,"result":result});
+        assert!(management_result_readback(&reply,&binding,read,&json!({})).is_ok());
+        for (k,v) in [("registryInitialized",json!(true)),("resultApplied",json!(true)),
+          ("automaticRetryAllowed",json!(true)),("receiptWorkspaceId",json!("workspace:one")),
+          ("actorId",json!("person:other")),("createDispatched",json!(true))]{
+            let mut bad=reply.clone();bad["result"][k]=v;
+            assert!(management_result_readback(&bad,&binding,read,&json!({})).is_err());
+        }
+        let mut unknown=reply.clone();unknown["result"]["status"]=json!("OUTCOME_UNKNOWN");
+        unknown["result"]["createDispatched"]=json!(true);
+        unknown["result"]["originalKernelReadback"]=json!(false);
+        assert!(management_result_readback(&unknown,&binding,write,&json!({"confirmed":true})).is_ok());
+        assert!(management_result_readback(&unknown,&binding,read,&json!({})).is_err());
     }
 }

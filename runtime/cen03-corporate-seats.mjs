@@ -324,7 +324,7 @@ export function readOriginalManagementGrantView(value,args){
  return v;
 }
 
-const managementGroupSizes=Object.freeze({observe:2,issue:1,review:1,apply:1});
+const managementGroupSizes=Object.freeze({observe:2,issue:1,review:1,apply:1,provision:1});
 const managementGroupKeys=Object.keys(managementGroupSizes);
 const managementSetSchema='IWXA_T3_ORIGINAL_MANAGEMENT_GRANT_SET_VIEW/1';
 /** @param {any} owner @param {any} observation @param {string} employeePersonId */
@@ -336,13 +336,14 @@ export function prepareOriginalManagementRightsRead(owner,observation,employeePe
 /** @param {any} value @param {any} args */
 export function readOriginalManagementRightsView(value,args){
  const code='CEN_D3_MANAGEMENT_GRANT_SET_READBACK_INVALID',write=args?.operation==='d3EmployeeManagementRightsIssue';
+ const observedGroups=managementGroupKeys.filter(k=>k!=='provision'||Object.hasOwn(value?.groupStates??{},k));
  check((write||args?.operation==='d3EmployeeManagementRightsReadback')&&
    exactManagement(value,[...managementKeys,'groupStates','managementGrantIds','maxTtlSeconds'])&&
    value.schema===managementSetSchema&&value.grantIssued===write&&
-   exactManagement(value.groupStates,managementGroupKeys)&&managementGroupKeys.every(k=>
+   exactManagement(value.groupStates,observedGroups)&&observedGroups.every(k=>
      ['NOT_ISSUED','POLICY_UNAVAILABLE','HOLD','SIGNED_ACTIVE'].includes(value.groupStates[k]))&&
    count(value.maxTtlSeconds)&&Array.isArray(value.managementGrantIds)&&
-   value.managementGrantIds.length===managementGroupKeys.reduce((sum,k)=>
+   value.managementGrantIds.length===observedGroups.reduce((sum,k)=>
      sum+(value.groupStates[k]==='SIGNED_ACTIVE'?managementGroupSizes[k]:0),0)&&
    value.managementGrantIds.every(id)&&new Set(value.managementGrantIds).size===value.managementGrantIds.length,code);
  const {groupStates,managementGrantIds,maxTtlSeconds,...base}=value;
@@ -368,7 +369,7 @@ function currentManagementRights(owner,observation,view,now){
 export function prepareOriginalManagementRightsIssue(owner,observation,view,groups,ttlSeconds,now=Date.now()){
  const args=currentManagementRights(owner,observation,view,now);
  const elapsed=Math.max(0,Math.ceil((now-Date.parse(view.observedAt))/1000));
- check(Array.isArray(groups)&&groups.length>0&&groups.length<=4&&new Set(groups).size===groups.length&&
+ check(Array.isArray(groups)&&groups.length>0&&groups.length<=5&&new Set(groups).size===groups.length&&
    groups.every(k=>managementGroupKeys.includes(k)&&view.groupStates[k]==='NOT_ISSUED')&&
    Number.isSafeInteger(ttlSeconds)&&ttlSeconds>0&&ttlSeconds<=view.maxTtlSeconds-elapsed,
    'CEN_D3_MANAGEMENT_INTENT_INVALID');
