@@ -11,6 +11,7 @@ import sys
 import tempfile
 
 from admit import PIN, TREE
+from windows_manifest import executable_has_common_controls
 
 from python_gate import GROUPS, EXPECTED_COUNT, EXPECTED_COUNTS, KINDS
 
@@ -339,6 +340,8 @@ def main():
             require(rust_result(build, stage))
             exe = root/'target'/'debug'/'examples'/'privacy_webview_qualification.exe'
             require(exe.is_file())
+            stage = 'WINDOWS_EXE_MANIFEST'
+            require(status(stage, executable_has_common_controls(exe)))
             stage = 'CARGO_RUNTIME_PATHS'
             env[DLL_PATHS] = json.dumps(cargo_runtime_paths(build.stdout, root/'target'))
             status(stage, True)

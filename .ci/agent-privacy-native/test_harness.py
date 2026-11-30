@@ -11,6 +11,7 @@ from unittest.mock import patch
 import admit
 import run
 from test_firewall_scope import ScopeTests
+from test_windows_manifest import ManifestTests
 
 
 class AdmissionTests(unittest.TestCase):
