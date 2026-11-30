@@ -1,0 +1,72 @@
+name: AKIS S06.4 native finance qualification
+on:
+  push:
+    branches: ['ci/once/akis-s06-finance/c7adbbd0']
+    paths: ['.github/workflows/akis-s06-finance.yml']
+permissions:
+  contents: read
+concurrency:
+  group: akis-s06-finance-c7adbbd0
+  cancel-in-progress: false
+jobs:
+  native:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUTF8: '1'
+    steps:
+      - name: Check existing authorized scientific read scope
+        env:
+          GH_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        shell: bash
+        run: |
+          set -eu
+          test -n "$GH_TOKEN" || { echo 'SCIENCE_READ=UNAVAILABLE'; exit 1; }
+          if ! gh api repos/Faust-S/iwxa/commits/c7adbbd0cca87096999fc3c62c56b040bbc24ebe --jq '.sha' > "$RUNNER_TEMP/science-pin.txt" 2>/dev/null; then
+            echo 'SCIENCE_READ=UNAVAILABLE'; exit 1
+          fi
+          test "$(cat "$RUNNER_TEMP/science-pin.txt")" = 'c7adbbd0cca87096999fc3c62c56b040bbc24ebe'
+          echo 'SCIENCE_READ=PASS'
+      - name: Checkout exact revision
+        uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa
+          ref: c7adbbd0cca87096999fc3c62c56b040bbc24ebe
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+          path: private-science
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install existing model dependencies
+        working-directory: private-science
+        run: |
+          test "$(git rev-parse HEAD)" = 'c7adbbd0cca87096999fc3c62c56b040bbc24ebe'
+          python -m pip install -r research/akis/qualitative_mesa/requirements.txt pytest > "$RUNNER_TEMP/akis-install.log" 2>&1 || { echo 'INSTALL=FAIL'; exit 1; }
+          python -c 'from importlib.metadata import version; assert version("mesa")=="3.5.2"; print("MESA_3_5_2=PASS")'
+      - name: Native finance and complete existing model regression
+        working-directory: private-science
+        shell: bash
+        run: |
+          set +e
+          python -m pytest -q --tb=no -rN research/akis/qualitative_mesa/tests/test_own_development_finance_mesa.py > "$RUNNER_TEMP/akis-finance.log" 2>&1
+          status=$?
+          set -e
+          grep -E '^[0-9]+ (failed|passed|skipped|errors?)(, [0-9]+ (failed|passed|skipped|errors?))* in [0-9.]+s' "$RUNNER_TEMP/akis-finance.log" | tail -1 || true
+          if [ "$status" != 0 ]; then echo 'S06_FINANCE_NATIVE=FAIL'; exit 1; fi
+          if grep -Eq '[0-9]+ skipped' "$RUNNER_TEMP/akis-finance.log"; then echo 'S06_FINANCE_NATIVE=SKIPPED'; exit 1; fi
+          echo 'S06_FINANCE_NATIVE=PASS'
+          set +e
+          python -m pytest -q --tb=no -rN research/akis/qualitative_mesa/tests > "$RUNNER_TEMP/akis-regression.log" 2>&1
+          status=$?
+          set -e
+          grep -E '^[0-9]+ (failed|passed|skipped|errors?)(, [0-9]+ (failed|passed|skipped|errors?))* in [0-9.]+s' "$RUNNER_TEMP/akis-regression.log" | tail -1 || true
+          if [ "$status" != 0 ]; then echo 'MESA_REGRESSION=FAIL'; exit 1; fi
+          if grep -Eq '[0-9]+ skipped' "$RUNNER_TEMP/akis-regression.log"; then echo 'MESA_REGRESSION=SKIPPED'; exit 1; fi
+          echo 'MESA_REGRESSION=PASS'
+      - name: Remove private source and temporary logs
+        if: always()
+        shell: bash
+        run: rm -rf -- private-science "$RUNNER_TEMP/science-pin.txt" "$RUNNER_TEMP/akis-install.log" "$RUNNER_TEMP/akis-finance.log" "$RUNNER_TEMP/akis-regression.log"
