@@ -1,0 +1,37 @@
+name: IWXA public ARM64 memory comparison
+on:
+  push:
+    branches: ['ci/once/agent-arm-memory/*']
+    paths: ['.github/ci-requests/agent-arm-memory.json']
+permissions:
+  contents: read
+jobs:
+  compare:
+    name: ARM64 ${{ matrix.model }}
+    if: ${{ github.event.created == false && github.event.deleted == false && github.event.forced == false }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [qwenfour, qweneight, qwenfourteen]
+    env:
+      MODEL_KEY: ${{ matrix.model }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify public one-shot request and runner architecture
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = aarch64
+          parent="${GITHUB_REF##*/}"
+          test "$(git rev-parse HEAD^)" = "$parent"
+          test "$(git diff-tree --no-commit-id --name-status -r "$parent" HEAD)" = "$(printf 'A\t.github/ci-requests/agent-arm-memory.json')"
+          python3 -c 'import json,os; p=json.load(open(".github/ci-requests/agent-arm-memory.json")); assert p == {"scope":"PUBLIC_ARM64_MEMORY","prepared_sha":os.environ["GITHUB_REF"].rsplit("/",1)[-1]}'
+          python3 -m py_compile .ci/agent-mobile-android/model-contract/arm-memory.py
+          echo PUBLIC_ARM64_ADMISSION=PASS
+      - name: Compare exact public model with and without extra weight buffers
+        run: python3 .ci/agent-mobile-android/model-contract/arm-memory.py
