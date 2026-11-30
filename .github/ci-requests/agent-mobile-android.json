@@ -1,0 +1,11 @@
+{
+  "candidate": "676e54460d1156a78834529aac6d3bc441101a95",
+  "tree": "1025dce59a9c5a1c79e0c95334952dec3ee447d4",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M34_10_CONSOLIDATED_INSTALLED_MODEL_ROUTE",
+  "reason": "QUALIFY_ONE_EXACT_ORIGINAL_CORE_ANDROID_APK_AND_INSTALLED_CATALOG_CONTEXT_CONVERSATION",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "934fd9aa25d881228b25a1f2e325e36ec577a4cd"
+}
