@@ -1,0 +1,11 @@
+{
+  "candidate": "f737cb4cd9a5a1690f3e46e6b818c85ba709e67e",
+  "tree": "5b177f56b340afc5120ae0df43d939c237800b77",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "M34_PUBLIC_CATALOG_METADATA",
+  "reason": "VERIFY_PUBLIC_MODEL_REVISIONS_EXACT_BYTES_AND_DIGESTS_WITHOUT_WEIGHTS_OR_ANDROID",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "f799160e19b337f15c4d9ab633912ded6d9f8278"
+}
