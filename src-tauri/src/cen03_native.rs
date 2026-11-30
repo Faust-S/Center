@@ -4104,3 +4104,56 @@ mod management_full_rights_tests{
         assert!(verify_management_invitation_readback(&bad,&input,&observed).is_err());
     }
 }
+
+#[cfg(test)]
+mod management_analysis_page_boundary_tests{
+    use super::*;
+    fn fixture()->(Value,Value,Value){
+        let binding=json!({"organizationId":"org:one","workspaceId":"workspace:one",
+            "actorId":"person:manager","contextId":"context:one","contextEpoch":1});
+        let query=json!({"analysisOffset":24});
+        let result=json!({"schema":"IWXA_T3_COMPANY_MANAGEMENT_QUEUE/1","status":"CURRENT_LOCAL_READBACK",
+            "organizationId":binding["organizationId"],"workspaceId":binding["workspaceId"],
+            "actorId":binding["actorId"],"contextId":binding["contextId"],"contextEpoch":binding["contextEpoch"],
+            "sourceDigest":"a".repeat(64),"originalKernelReadback":true,"signedReceiptVerified":false,
+            "completeOrganizationInventory":false,"executionStateVerified":false,"observedAt":"2026-11-30T10:00:00.000Z",
+            "filter":"ALL","executorId":null,"offset":0,"pageSize":16,"matchingTasks":0,
+            "rows":[],"executorOffset":0,"executorTotal":0,"executors":[],"selected":null,
+            "counts":{"tasks":0,"records":0,"executors":0,"ambiguousExecutorTasks":0,
+              "REVISION_REVIEW":0,"TASK_MISSING":0,"RESULT_PRESENT":0,"TASK_PRESENT":0},
+            "managementAnalyses":{"total":25,"offset":24,"rows":[{
+                "objectId":format!("company:analysis:{}","b".repeat(64)),"eventId":"event:analysis",
+                "personId":"person:director","agentTaskId":format!("TASK-CHAT-{}","c".repeat(24)),
+                "resultId":"RES-analysis","contentSha256":"d".repeat(64),"sourceCount":2,
+                "title":"План снабжения","titleTruncated":false
+            }]}});
+        let reply=json!({"schema":SCHEMA,"operation":"D3_ACTION","ownerMode":"ORIGINAL_SIGNED_CORPORATE_D3",
+            "organizationId":"org:one","productionActivation":false,"T3_READY":false,"activeSeats":0,"result":result});
+        (reply,binding,query)
+    }
+    #[test]
+    fn management_analysis_page_exact_native_boundary(){
+        let (reply,binding,query)=fixture();
+        assert!(management_queue_query_valid(&query));
+        assert!(management_queue_result(&reply,&binding,&query).is_ok());
+        for bad in [json!({"analysisOffset":-12}),json!({"analysisOffset":13}),json!({"analysisOffset":"24"}),
+            json!({"analysisOffset":24,"unknown":true})]{
+            assert!(!management_queue_query_valid(&bad));
+        }
+        for (key,value) in [("offset",json!(0)),("total",json!(24)),("total",json!(26)),("rows",json!([]))]{
+            let mut bad=reply.clone();bad["result"]["managementAnalyses"][key]=value;
+            assert!(management_queue_result(&bad,&binding,&query).is_err());
+        }
+        for (key,value) in [("objectId",json!("company:work:foreign")),("sourceCount",json!(9)),
+            ("contentSha256",json!("foreign")),("text",json!("Full document must not enter this page"))]{
+            let mut bad=reply.clone();bad["result"]["managementAnalyses"]["rows"][0][key]=value;
+            assert!(management_queue_result(&bad,&binding,&query).is_err());
+        }
+        let mut missing=reply.clone();
+        missing["result"].as_object_mut().unwrap().remove("managementAnalyses");
+        assert!(management_queue_result(&missing,&binding,&query).is_err());
+        assert!(management_queue_result(&missing,&binding,&json!({})).is_ok());
+        let mut changed=reply.clone();changed["result"]["status"]=json!("SOURCE_CHANGED");
+        assert!(management_queue_result(&changed,&binding,&json!({"analysisOffset":24,"expectedSourceDigest":"e".repeat(64)})).is_err());
+    }
+}
