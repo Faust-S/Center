@@ -1,0 +1,46 @@
+name: Agent 0.6.7 W08.62 installed Agent and encrypted owner delivery
+on:
+  push:
+    branches: ['ci/once/agent067-protected-history/**']
+    paths: ['.github/ci-requests/agent067-owner-delivery.json']
+permissions:
+  contents: read
+jobs:
+  windows-installed:
+    runs-on: windows-2022
+    timeout-minutes: 230
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - run: python .ci/agent067-owner-delivery/admit.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Prepare existing owner encryption
+        run: python -m pip install --disable-pip-version-check --no-cache-dir cryptography==46.0.4
+      - name: Build, qualify and retain the exact owner installer
+        shell: bash
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python .ci/agent067-owner-delivery/windows-installed.py
+      - name: Deliver ciphertext only after successful installed qualification and cleanup
+        uses: actions/upload-artifact@v4
+        with:
+          name: IWXA-Agent-0.6.7-be91c16d-owner-encrypted
+          path: ${{ runner.temp }}/iwxa-agent067-owner-delivery/
+          retention-days: 7
+          if-no-files-found: error
+          compression-level: 0
