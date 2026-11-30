@@ -15,6 +15,9 @@ if($env:GITHUB_ACTIONS -cne 'true' -or $env:GITHUB_REPOSITORY -cne 'Faust-S/Cent
    $env:IWXA_PRIVACY_BUILD_SHA256 -cnotmatch '^[0-9a-f]{64}$' -or
    $env:IWXA_PRIVACY_BUILD_PIN -cnotmatch '^[0-9a-f]{40}$' -or
    $env:IWXA_PRIVACY_BUILD_TREE -cnotmatch '^[0-9a-f]{40}$' -or
+   $env:IWXA_PRIVACY_ACTIVATION_RECEIPT_SHA256 -cnotmatch '^[0-9a-f]{64}$' -or
+   $env:IWXA_PRIVACY_ACTIVATION_GATE_SHA256 -cnotmatch '^[0-9a-f]{64}$' -or
+   $env:IWXA_PRIVACY_ACTIVATION_FILE_SHA256 -cnotmatch '^[0-9a-f]{64}$' -or
    [IO.Path]::GetFullPath($ProgramRoot) -ine (Join-Path $root 'application') -or
    [IO.Path]::GetFullPath($DataRoot) -ine (Join-Path $root 'data') -or
    [IO.Path]::GetFullPath($ResultPath) -ine (Join-Path $root 'installed-witness.json') -or
@@ -31,7 +34,7 @@ $manifest=Get-Content -LiteralPath (Join-Path $ProgramRoot 'package-manifest.jso
 if($manifest.source_commit -cne $env:IWXA_PRIVACY_BUILD_PIN -or
    $manifest.source_tree -cne $env:IWXA_PRIVACY_BUILD_TREE -or
    $manifest.desktop_native_included -ne $true -or $manifest.browser_mcp_included -ne $true -or
-   $manifest.t3_original_one_dist_included -ne $true -or $manifest.t3_original_signer_included -ne $false){
+   $manifest.t3_original_one_dist_included -ne $true -or $manifest.t3_original_signer_included -ne $true){
     throw 'PRIVACY_INSTALLED_MANIFEST'
 }
 foreach($name in @('IWXA Personal Agent.exe','desktop/bin/IWXA Personal.exe')){
@@ -44,12 +47,26 @@ foreach($name in @('IWXA Personal Agent.exe','desktop/bin/IWXA Personal.exe')){
         throw 'PRIVACY_INSTALLED_BINARY'
     }
 }
-foreach($name in @('tools/iwxa_browser_host.py','runtime/browser_native_bridge.py','runtime/browser_proxy_gateway.py')){
+foreach($name in @('tools/iwxa_browser_host.py','runtime/browser_native_bridge.py','runtime/browser_proxy_gateway.py',
+    't3-one-dist/_iwxa/protected-project-process-activation.json','t3-one-dist/_iwxa/runtime/0.3.6/runtime.js',
+    't3-one-core/one-dist-receipt.json','t3-original-owner/access-control/original-personal-workspace-owner.mjs')){
     $rows=@($manifest.files|Where-Object {$_.path -ceq $name})
     $path=Join-Path $ProgramRoot $name
     if($rows.Count -ne 1 -or !(Test-Path -LiteralPath $path -PathType Leaf) -or (Hash $path) -cne $rows[0].sha256){
         throw 'PRIVACY_INSTALLED_COMPONENT'
     }
+}
+$bound=Get-Content -LiteralPath (Join-Path $ProgramRoot 't3-one-core/one-dist-receipt.json') -Raw -Encoding UTF8|ConvertFrom-Json
+if($bound.original_qualified_artifact -cne 'iwxa-kernel-k036-protected-history-20261129-candidate.1' -or
+   $bound.original_protected_history_read_registered -isnot [bool] -or $bound.original_protected_history_read_registered -ne $true -or
+   $bound.original_protected_history_write_activated -isnot [bool] -or $bound.original_protected_history_write_activated -ne $true -or
+   $bound.original_protected_activation_receipt_sha256 -cne $env:IWXA_PRIVACY_ACTIVATION_RECEIPT_SHA256 -or
+   $bound.original_protected_activation_gate_sha256 -cne $env:IWXA_PRIVACY_ACTIVATION_GATE_SHA256 -or
+   $bound.original_protected_activation_file_sha256 -cne $env:IWXA_PRIVACY_ACTIVATION_FILE_SHA256 -or
+   (Hash (Join-Path $ProgramRoot 't3-one-dist/_iwxa/protected-project-process-activation.json')) -cne $env:IWXA_PRIVACY_ACTIVATION_FILE_SHA256 -or
+   $bound.original_runtime_sha256 -cne '3753c891d7712f7c47dda79696dccb427b0ec8245b034bf77f0e62ebc58bbbaa' -or
+   (Hash (Join-Path $ProgramRoot 't3-one-dist/_iwxa/runtime/0.3.6/runtime.js')) -cne $bound.original_runtime_sha256){
+    throw 'PRIVACY_INSTALLED_BOUND_T3'
 }
 $result=[ordered]@{
     schema='IWXA_PRIVACY_INSTALLED_BYTES/1'
@@ -60,6 +77,8 @@ $result=[ordered]@{
     both_launchers_verified=$true
     browser_mcp_included=$true
     original_one_dist_included=$true
+    original_protected_activation_verified=$true
+    activation_receipt_sha256=$env:IWXA_PRIVACY_ACTIVATION_RECEIPT_SHA256
     native_gui='NOT_RUN'
     proxy_gui='NOT_RUN'
 }
@@ -82,7 +101,6 @@ if($scheme -cnotin @('http','socks5') -or
 # Observe only counts and the expected length of the disposable guest data
 # directory. No raw paths, process IDs, command lines or DevTools port values
 # are written. Do not terminate browser processes or change the fixture.
-if($scheme -cne 'socks5'){throw 'PRIVACY_INSTALLED_INDEPENDENT_SCHEME'}
 $local=Join-Path $root ('isolated-proxy-profile-'+$scheme+'\AppData\Local\IWXA\PersonalAgent')
 $expectedLength=(Join-Path $local ('browser-webview-'+('a'*64))).Length
 $before=@(Get-Process -Name msedgewebview2 -ErrorAction SilentlyContinue).Count

@@ -1,4 +1,4 @@
-name: Agent P03 isolated SOCKS5 on the same qualified source
+name: Agent 0.6.8 P03 on the original activated T3
 on:
   push:
     branches:
@@ -43,6 +43,7 @@ jobs:
         run: |
           python -B -m unittest discover -s .ci/agent-privacy-native -p test_firewall_scope.py
           python -B -m unittest discover -s .ci/agent-privacy-installed -p test_gui_gate.py
+          python -B -m unittest discover -s .ci/agent-privacy-installed -p test_protected_gate.py
       - name: Build and verify original disposable installation
         shell: bash
         env:

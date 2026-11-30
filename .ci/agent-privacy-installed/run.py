@@ -1,17 +1,19 @@
 """Reuse original Setup Core and original T3 builder; no private artifacts leave runner."""
 import hashlib,json,os,re,sys,tempfile
 from pathlib import Path
-from admit import admit,PIN,TREE,KNOWLEDGE,PLATFORM
+from admit import admit,PIN,TREE,EXPECTED
 from gui_gate import make_cert,read_small,verify_flow,isolation_result,diagnostic,observation
 sys.path.insert(1,str(Path(__file__).resolve().parents[1]/'agent065-modeling'))
 from qualify import Qualification,cleanup_private,status,git_blob
 from release_gate import SETUP_PIN,checkout_setup_owner,verify_receipt_preflight,verify_setup_build,read_json
+from protected_inputs import checkout_inputs,prepare_inputs
+from protected_gate import verify_assembly,verify_manifest
 
 LOCK='desktop/modeling-native/package-lock.json'
 LOCK_BLOB='9da7e581c3bd6041b45499a11deb1571e73d77d0'
 FEATURE='privacy-qualification'
 EXES=('IWXA Personal Agent.exe','desktop/bin/IWXA Personal.exe')
-BUILD_LABEL='AGENT067_PRIVACY_CANDIDATE_BUILT_UNQUALIFIED'
+BUILD_LABEL='AGENT068_PRIVACY_CANDIDATE_BUILT_UNQUALIFIED'
 
 def require(ok):
     if not ok:raise ValueError('qualification_failed')
@@ -26,28 +28,13 @@ def sha256_file(path):
         for data in iter(lambda:f.read(1024*1024),b''):digest.update(data)
     return digest.hexdigest()
 
-def checkout_knowledge(q):
-    owner=q.root/'knowledge';owner.mkdir()
-    for label,args in (
-        ('WORKSPACE_HOST_INIT',['git','init','-q']),
-        ('WORKSPACE_HOST_FETCH',['git','fetch','--no-tags','--depth','1','https://github.com/Faust-S/knowledge.git',KNOWLEDGE]),
-        ('WORKSPACE_HOST_CHECKOUT',['git','checkout','--detach','-q',KNOWLEDGE])):
-        code,_=q.run(label,args,cwd=owner,timeout=480,report=False)
-        check(label,code==0)
-    code,head=q.run('WORKSPACE_HOST_HEAD',['git','rev-parse','HEAD'],cwd=owner,report=False)
-    lock=json.loads((q.src/'config/public-module-sources.json').read_text(encoding='utf-8'))
-    modules=[row for row in lock['modules'] if row['id']=='t3']
-    check('WORKSPACE_HOST_PIN',code==0 and head.strip()==KNOWLEDGE and len(modules)==1
-          and modules[0]['revision']==KNOWLEDGE and modules[0]['platformRelease']['version']=='0.4.0'
-          and modules[0]['platformRelease']['sourceCommit']==PLATFORM)
-    return owner/'packages/t3-core'
-
-def verify_native_manifest(manifest,digest):
+def verify_native_manifest(manifest,digest,assembly):
     if (type(manifest) is not dict or manifest.get('source_commit')!=PIN or manifest.get('source_tree')!=TREE
             or manifest.get('desktop_native_included') is not True
             or manifest.get('browser_mcp_included') is not True
             or manifest.get('t3_original_one_dist_included') is not True
-            or manifest.get('t3_original_signer_included') is not False
+            or manifest.get('t3_original_signer_included') is not True
+            or not verify_manifest(manifest,assembly)
             or manifest.get('personal_credentials_embedded') is not False):
         return False
     rows=manifest.get('files')
@@ -83,6 +70,9 @@ def source_checks(q):
     python_source(q,'INSTALLED_PROXY_EVIDENCE_SOURCE','test_installed_proxy_gui_evidence.py',10)
     python_source(q,'WINDOWS_HELPER_SOURCE','test_browser_helper_lifetime.py',8)
     python_source(q,'BROWSER_NATIVE_REJECTION_SOURCE','test_browser_partition_transport.py',9)
+    python_source(q,'PERSONAL_WORKSPACE_UNIT','test_agent067_installed_personal_workspace.py',3)
+    code,data=q.run('NATIVE_PRODUCT_VERSION',[sys.executable,'-B','-c',"from pathlib import Path; from tools.build_setup_core_release import read_native_product_version; print(read_native_product_version(Path('.')))"],timeout=60,report=False)
+    check('NATIVE_PRODUCT_VERSION',code==0 and data.strip()=='0.6.8')
     for label,path in (('OUTER','tools/build_setup_core_windows_candidate.ps1'),('INNER','qualification/phase1/build_native_windows_setup_candidate.ps1'),('GUI','tools/qualify_setup_core_browser_gui.ps1')):
         # PowerShell parses source but never executes the script in this gate.
         env=dict(q.env);env['IWXA_PS_PARSE_PATH']=str(q.src/path)
@@ -92,11 +82,13 @@ def source_checks(q):
             env=env,timeout=60,report=False)
         check('SETUP_PS_PARSE_'+label,code==0)
 
-def build_install(q,python):
+def build_install(q,python,core,t2,native_owner):
     check('NATIVE_LOCK',git_blob((q.src/LOCK).read_bytes())==LOCK_BLOB)
     owner=checkout_setup_owner(q)
     require(owner is not None)
-    core=checkout_knowledge(q)
+    inputs=prepare_inputs(q,core,t2,native_owner)
+    require(inputs)
+    dist,activation=inputs
     out=q.root/'setup-output'
     env=dict(q.env)
     env['PATH']=str(Path(python).parent)+os.pathsep+env.get('PATH','')
@@ -104,16 +96,20 @@ def build_install(q,python):
     env['IWXA_AGENT06_QUALIFICATION_SCOPE']='PERSONAL_RELEASE'
     env['QUALIFICATION_GROUP']='privacy-installed'
     env.pop('CARGO_TARGET_DIR',None)
+    env.pop('PSModulePath',None)
     env.pop('IWXA_AGENT066_DIAGNOSTIC_CONTINUE',None)
     cmd=['powershell.exe','-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass',
          '-File',q.src/'tools/build_setup_core_windows_candidate.ps1','-CenterRoot',owner,
          '-CenterCommit',SETUP_PIN,'-ReleaseCacheRoot',q.root/'release-cache','-OutputRoot',out,
-         '-PublicT3CoreRoot',core,'-RequireOriginalT3','-QualificationBuildOnly','-QualificationPrivacyBrowser']
+         '-PublicT3CoreRoot',core,'-OriginalQualifiedKernelDist',dist,'-CompiledT3Ui',core/'dist',
+         '-OriginalT3OwnerRoot',native_owner,'-ProtectedProjectProcessActivationReceipt',activation,
+         '-RequireOriginalT3','-QualificationBuildOnly','-QualificationPrivacyBrowser']
     code,data=q.run('PRIVACY_SETUP_BUILD',cmd,env=env,report=False,timeout=9000)
     good=(code==0 and data.strip()==BUILD_LABEL and verify_receipt_preflight(out)
-          and verify_setup_build(out,PIN,TREE,'0.6.7'))
+          and verify_setup_build(out,PIN,TREE,'0.6.8'))
     if not good:
         for marker in ('private_setup_privacy_build_scope_denied','native_candidate_privacy_scope_denied',
+           'native_candidate_privacy_protected_t3_unverified','native_candidate_privacy_protected_t3_payload_unverified',
            'private_setup_privacy_native_build_unverified','private_setup_native_product_package_build_failed',
            'native_candidate_tauri_build_failed','native_candidate_desktop_dependencies_failed',
            'original_t3_g4_candidate_not_installed','private_setup_core_package_build_failed'):
@@ -128,14 +124,20 @@ def build_install(q,python):
         cwd=native,env=env,timeout=1800,report=False)
     check('BROWSER_OPEN_RUST',code==0 and re.search(r'test result: ok\. 10 passed; 0 failed; 0 ignored;',data))
     status('BROWSER_OPEN_RUST_TESTS',10)
+    assembly=read_json(out/'build/original-agent-one-dist-receipt.json')
+    check('EXACT_BOUND_ONE_DIST',verify_assembly(assembly,EXPECTED['activationReceiptSha256'],EXPECTED['activationGateSha256']))
     proof=read_json(out/'logs/privacy-native-build.json')
     binary=out/'build/native-desktop/src-tauri/target/release/iwxa-personal.exe'
     digest=sha256_file(binary)
     check('PRIVACY_FEATURE_BYTES',proof=={'schema':'IWXA_PRIVACY_NATIVE_BUILD/1','source_commit':PIN,
-            'source_tree':TREE,'feature':FEATURE,'native_sha256':digest})
+            'source_tree':TREE,'feature':FEATURE,'native_sha256':digest,
+            'activation_receipt_sha256':EXPECTED['activationReceiptSha256']})
     manifest=read_json(out/'build/package/bootstrap/package-manifest.json')
-    check('ORIGINAL_PACKAGE_READBACK',verify_native_manifest(manifest,digest))
-    env.update({'IWXA_PRIVACY_BUILD_SHA256':digest,'IWXA_PRIVACY_BUILD_PIN':PIN,'IWXA_PRIVACY_BUILD_TREE':TREE})
+    check('ORIGINAL_PACKAGE_READBACK',verify_native_manifest(manifest,digest,assembly))
+    env.update({'IWXA_PRIVACY_BUILD_SHA256':digest,'IWXA_PRIVACY_BUILD_PIN':PIN,'IWXA_PRIVACY_BUILD_TREE':TREE,
+        'IWXA_PRIVACY_ACTIVATION_RECEIPT_SHA256':EXPECTED['activationReceiptSha256'],
+        'IWXA_PRIVACY_ACTIVATION_GATE_SHA256':EXPECTED['activationGateSha256'],
+        'IWXA_PRIVACY_ACTIVATION_FILE_SHA256':assembly['original_protected_activation_file_sha256']})
     certdir=q.root/'gui-certificate';certdir.mkdir()
     pem,key,der,thumb=make_cert(certdir)
     env.update({'IWXA_PRIVACY_FIXTURE_SOURCE':str(q.src),'IWXA_PRIVACY_FIXTURE_PYTHON':sys.executable,
@@ -144,13 +146,14 @@ def build_install(q,python):
     setup=out/'IWXA-Private-SetupCore-Candidate.exe'
     witness=Path(__file__).with_name('installed-readback.ps1').resolve()
     outcomes=[]
-    # HTTP already passed on this exact source/tree in Center 46408408801.
-    # Do not replay that case before SOCKS5. Preserve all original build,
-    # installation, firewall, TLS, UIA and evidence checks, and the same path
-    # naming as the failed second case. This is a controlled order change.
-    status('PRIOR_HTTP_RUN',46408408801)
-    status('INSTALLED_PROXY_HTTP_CONNECT','NOT_RUN_THIS_JOB')
-    for scheme,label in (('socks5','SOCKS5'),):
+    # SOCKS5 first, then HTTP on the identical built candidate. Never count
+    # the old PASS as a new installed proof. No automatic retry.
+    status('PRIOR_HTTP_RUN',EXPECTED['prior_http_run'])
+    status('PRIOR_SOCKS5_RUN',EXPECTED['prior_socks5_run'])
+    for scheme,label in (('socks5','SOCKS5'),('http','HTTP_CONNECT')):
+        if outcomes and not all(outcomes):
+            status('INSTALLED_PROXY_'+label,'BLOCKED_BY_FIRST_INSTALL')
+            break
         sandbox=out/('installed-fixture-'+scheme)
         case_env=dict(env,IWXA_PRIVACY_FIXTURE_SCHEME=scheme)
         code,data=q.run('PRIVACY_CLEAN_INSTALL_'+label,['powershell.exe','-NoLogo','-NoProfile','-NonInteractive',
@@ -161,6 +164,7 @@ def build_install(q,python):
         bytes_ok=read_small(sandbox/'installed-bytes.json')=={'schema':'IWXA_PRIVACY_INSTALLED_BYTES/1',
             'status':'PASS','source_commit':PIN,'source_tree':TREE,'native_sha256':digest,
             'both_launchers_verified':True,'browser_mcp_included':True,'original_one_dist_included':True,
+            'original_protected_activation_verified':True,'activation_receipt_sha256':EXPECTED['activationReceiptSha256'],
             'native_gui':'NOT_RUN','proxy_gui':'NOT_RUN'}
         status('INSTALLED_FEATURE_BYTES_'+label,'PASS' if bytes_ok else 'FAIL')
         prep,cleanup=isolation_result(sandbox/('proxy-isolation-'+scheme+'-status.txt'))
@@ -182,13 +186,14 @@ def build_install(q,python):
         receipt_ok=result=={'schema':'IWXA_PRIVACY_INSTALLED_BYTES/1',
             'status':'PASS','source_commit':PIN,'source_tree':TREE,'native_sha256':digest,
             'both_launchers_verified':True,'browser_mcp_included':True,'original_one_dist_included':True,
+            'original_protected_activation_verified':True,'activation_receipt_sha256':EXPECTED['activationReceiptSha256'],
             'native_gui':'PASS','proxy_gui':'PASS','scheme':scheme}
         status('INSTALLED_GUI_RECEIPT_'+label,'PASS' if receipt_ok else 'FAIL')
         removed=not (sandbox/'application').exists() and (sandbox/'data/uninstall-preservation.fixture').is_file()
         status('CLEAN_UNINSTALL_'+label,'PASS' if removed else 'FAIL')
         outcomes.append(ok and install_ok and receipt_ok and removed)
-    status('INSTALLED_PROXY_GUI_SOCKS5_ONLY','PASS' if all(outcomes) else 'FAIL')
-    require(len(outcomes)==1 and all(outcomes))
+    status('INSTALLED_PROXY_GUI_BOTH','PASS' if len(outcomes)==2 and all(outcomes) else 'FAIL')
+    require(len(outcomes)==2 and all(outcomes))
     check('COMMITTED_LOCK_AFTER',git_blob((q.src/LOCK).read_bytes())==LOCK_BLOB)
     return True
 
@@ -199,22 +204,24 @@ def main():
         admit()
         root=Path(tempfile.mkdtemp(prefix='iwxa-agent065-privacy-installed-',dir=os.environ['RUNNER_TEMP']))
         q=Qualification(root)
-        require(q.checkout(token,PIN,TREE));token=''
+        sources=checkout_inputs(q,token);token=''
+        require(sources)
         source_checks(q)
         python=q.venv('privacyqa',['requirements-ci.txt','qualification/modeling-preparation/requirements.txt'])
         require(python is not None)
         code,_=q.run('NATIVE_MODELING_DEPS',[python,'-m','pip','install','--disable-pip-version-check',
                    '--no-cache-dir','ortools==9.14.6206'],timeout=600,report=False)
         check('NATIVE_MODELING_DEPS',code==0)
-        good=build_install(q,python)
+        good=build_install(q,python,*sources)
     except Exception:
         status('PRIVACY_INSTALLED_INTERNAL','FAIL')
     finally:
         token=''
         if root is not None:
             clean=cleanup_private(root);status('PRIVATE_CLEANUP','PASS' if clean else 'FAIL');good=good and clean
-    status('NATIVE_GUI_SOCKS5_ONLY','PASS' if good else 'NOT_ACCEPTED')
-    status('PROXY_GUI','NOT_COMBINED_IN_THIS_JOB')
+    status('NATIVE_GUI_BOTH_PROXY_PROTOCOLS','PASS' if good else 'NOT_ACCEPTED')
+    status('PROXY_GUI','PASS' if good else 'NOT_ACCEPTED')
+    status('OTHER_AGENT068_INSTALLED_REGRESSION','NOT_RUN')
     status('FULL_NETWORK_COVERAGE','NOT_RUN');status('PRODUCT_ACCEPTED','false')
     status('PRIVATE_ARTIFACT_UPLOAD','NOT_RUN')
     status('PRIVACY_INSTALLED_BUILD_QUALIFICATION','PASS' if good else 'FAIL')

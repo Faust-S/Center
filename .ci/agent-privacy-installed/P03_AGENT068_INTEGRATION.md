@@ -1,0 +1,3 @@
+# Agent 0.6.8 P03 combined qualification
+
+Exact private candidate ebb251f140d4fc27f3323599ea10dad13f3b31b6; tree 1ec0424155c03afd0a156dbd8ae3d64efe941888. Same activated original T3 input pins as successful Center 46504717474. Reuse original reconstruction and package consumer, not the owner delivery job. Disposable runner only, no artifacts. SOCKS5 first with original path shape; HTTP only after first succeeds and clean uninstall. Prior protocol results are historical. Distinguish create/hide and unconfirmed cleanup. Check exact activation receipt, gate, file and native owner in staged and installed payloads. This is not full installed regression or product acceptance.
