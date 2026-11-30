@@ -1,4 +1,4 @@
-name: Agent 0.6.7 W08.40 accessible method editor native retry
+name: Agent 0.6.7 W08.45 installed exact method preview and cold reopen
 on:
   push:
     branches: ['ci/once/agent067-protected-history/**']
