@@ -1,0 +1,31 @@
+name: IWXA public Qwen3 8B ARM64 answer diagnosis
+on:
+  push:
+    branches: ['ci/once/agent-arm-quality/*']
+    paths: ['.github/ci-requests/agent-arm-quality.json']
+permissions:
+  contents: read
+jobs:
+  compare:
+    name: Qwen3 8B public answer diagnosis
+    if: ${{ github.event.created == false && github.event.deleted == false && github.event.forced == false }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify public one-shot request and runner architecture
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = aarch64
+          parent="${GITHUB_REF##*/}"
+          test "$(git rev-parse HEAD^)" = "$parent"
+          test "$(git diff-tree --no-commit-id --name-status -r "$parent" HEAD)" = "$(printf 'A\t.github/ci-requests/agent-arm-quality.json')"
+          python3 -c 'import json,os; p=json.load(open(".github/ci-requests/agent-arm-quality.json")); assert p == {"scope":"PUBLIC_ARM64_QUALITY","prepared_sha":os.environ["GITHUB_REF"].rsplit("/",1)[-1]}'
+          python3 -m py_compile .ci/agent-mobile-android/model-contract/arm-quality.py
+          echo PUBLIC_ARM64_ADMISSION=PASS
+      - name: Diagnose exact 8B public fixture final answers by seed and memory mode
+        run: python3 .ci/agent-mobile-android/model-contract/arm-quality.py
