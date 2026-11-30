@@ -1,0 +1,4 @@
+root ::= "{" ws "\"draft_artifacts\"" ws ":" ws "[" ws string ws "]" ws "," ws "\"uncertainties\"" ws ":" ws "[" ws (string (ws "," ws string)*)? ws "]" ws "}"
+string ::= "\"" char+ "\""
+char ::= [^"\\\x00-\x1f] | "\\" (["\\/bfnrt] | "u" [0-9a-fA-F]{4})
+ws ::= [ \t\r\n]{0,2}
