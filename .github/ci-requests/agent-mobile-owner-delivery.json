@@ -1,0 +1,12 @@
+{
+  "candidate": "a9ff19f4953943c7dc411040a52f5e4ff4a46ca6",
+  "tree": "67e9db9702dfdf97dc0dcaf8b695fa0edf6515fa",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "recipient_sha256": "2c03dba88732c592f587ece21f4cec3f63054acb09ca5cf210fb20d0cd3d7ee9",
+  "scope": "ENCRYPTED_ARM64_ONE_TIME_PRIVATE_CHAT_TRANSFER",
+  "format": "IWXAENC1",
+  "release_status": "CANDIDATE_NOT_ACCEPTED",
+  "workflow": "agent-mobile-owner-delivery",
+  "prepared_sha": "0b315681e92e132c748094fee633ebce06b3c873"
+}
