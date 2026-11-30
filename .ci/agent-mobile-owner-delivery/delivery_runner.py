@@ -14,7 +14,7 @@ import zipfile
 from delivery_admit import EXPECTED, KEY_PATH
 from delivery_crypto import PIN, TREE, encrypt_file
 
-NAME = "IWXA-Mobile-Agent-ARM64-owner-3be9e022.apk.iwxae"
+NAME = "IWXA-Mobile-Agent-ARM64-owner-a9ff19f4.apk.iwxae"
 CIPHER_DIR = "iwxa-mobile-owner-cipher"
 
 
@@ -88,7 +88,7 @@ def assembly_receipt(report):
         values = re.findall(r"(?m)^# " + label + r" (\d+)\s*$", report)
         require(len(values)==1,"OWNER_NODE_RECEIPT")
         counts[label]=int(values[0])
-    require(counts["tests"]>=806 and counts["pass"]==counts["tests"] and
+    require(counts["tests"]==1013 and counts["pass"]==counts["tests"] and
             counts["fail"]==counts["skipped"]==counts["todo"]==0,"OWNER_NODE_RECEIPT")
     require(re.search(r"(?m)^Ran 14 tests? in [0-9.]+s\s*$", report) is not None, "OWNER_IMAGE_POLICY_RECEIPT")
     require(not any("INSTALLED_AGENT_DEBUG_TRUST_PREPARED" in line or
@@ -170,14 +170,29 @@ def main():
             auth.update({"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "http.https://github.com/.extraheader",
                          "GIT_CONFIG_VALUE_0": "AUTHORIZATION: basic " + base64.b64encode(("x-access-token:" + token).encode()).decode()})
             exact_checkout("OWNER_SOURCE", "https://github.com/Faust-S/iwxa-personal-agent.git", PIN, TREE, source, env, auth)
-            # The qualified product files are unchanged. The one additional
-            # commit repairs the test-only full-suite fixture.
+            # Qualified executable files are unchanged: only the test fixture
+            # and the source provenance manifest have been updated.
             parent = "abbf9d17c6602d83c49ecc7e03f6f28a3fd141e5"
             # Compare the exact parent tree without exporting any private file.
             stage("OWNER_QUALIFIED_SOURCE_FETCH",["git","fetch","--no-tags","--depth","1",
                   "https://github.com/Faust-S/iwxa-personal-agent.git",parent],source,auth,240)
             delta=stage("OWNER_QUALIFIED_SOURCE_DIFF",["git","diff","--name-status",parent,PIN],source,env,60).strip()
-            require(delta=="M\tmobile/qualification/remote-draft-navigation.test.mjs","OWNER_PRODUCT_DIFF")
+            require(delta.splitlines()==["M\tmobile/product/remote-interaction-source.json",
+                                         "M\tmobile/qualification/remote-draft-navigation.test.mjs"],"OWNER_PRODUCT_DIFF")
+            pin_path="mobile/product/remote-interaction-source.json"
+            before=json.loads(stage("OWNER_PROVENANCE_BASE",["git","show",parent+":"+pin_path],source,env,60))
+            after=json.loads((source/pin_path).read_text())
+            require(before["commands"]==after["commands"] and before["queries"]==after["queries"] and
+                    before["contract"]==after["contract"] and len(after["sources"])==23 and
+                    [p["path"] for p in before["sources"]]==[p["path"] for p in after["sources"]],
+                    "OWNER_PROVENANCE_CONTRACT")
+            require({p["path"] for p,q in zip(before["sources"],after["sources"]) if p["blob"]!=q["blob"]}==
+                    {"runtime/automation_task_dispatch.py","runtime/durable_automation.py"},"OWNER_PROVENANCE_DELTA")
+            for row in after["sources"]:
+                actual=checked(["git","rev-parse","HEAD:"+row["path"]],source,env,60)
+                require(actual.returncode==0 and actual.stdout.decode().strip()==row["blob"],
+                        "OWNER_PROVENANCE_PIN")
+            status("OWNER_PROVENANCE_PINS","23/23")
             status("OWNER_PRODUCT_UNCHANGED","PASS")
             del auth, token
             mobile = source / "mobile"
@@ -192,7 +207,9 @@ def main():
             preflight_report=preflight.stdout.decode("utf-8",errors="replace")
             source_diagnostics(preflight_report,mobile)
             status("OWNER_FULL_SOURCE_PREFLIGHT","PASS" if preflight.returncode==0 else "FAIL")
-            require(preflight.returncode==0 and "SOURCE_PASS; NATIVE_NOT_RUN" in preflight_report.splitlines(),
+            require(preflight.returncode==0 and "SOURCE_PASS; NATIVE_NOT_RUN" in preflight_report.splitlines() and
+                    re.findall(r"(?m)^# tests (\d+)\s*$",preflight_report)==["1013"] and
+                    re.findall(r"(?m)^# pass (\d+)\s*$",preflight_report)==["1013"],
                     "OWNER_FULL_SOURCE_PREFLIGHT_FAILED")
             t3pin, t3tree = EXPECTED["original_t3"], EXPECTED["original_t3_tree"]
             t3spec = json.loads((mobile / "product/t3-source.json").read_text())

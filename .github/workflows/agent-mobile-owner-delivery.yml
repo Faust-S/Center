@@ -1,4 +1,4 @@
-name: IWXA Mobile Agent M35.1 ARM64 encrypted owner candidate
+name: IWXA Mobile Agent M35.2 ARM64 encrypted owner candidate
 on:
   push:
     branches:
@@ -17,8 +17,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     env:
-      PRIVATE_PIN: '3be9e0223f9cba6f8c54df7b4c2e861da0fc3174'
-      PRIVATE_TREE: '1a720a7e0821ef5d77d601e3aaa17a4f88ab25b6'
+      PRIVATE_PIN: 'a9ff19f4953943c7dc411040a52f5e4ff4a46ca6'
+      PRIVATE_TREE: '67e9db9702dfdf97dc0dcaf8b695fa0edf6515fa'
       T3_PIN: 'ff27d248d224d04d8d06142842bad9087d9ab277'
       T3_TREE: '02ce7263c3122d5f9fa1580ff9948996a4e4c9eb'
       PYTHONDONTWRITEBYTECODE: '1'
@@ -118,8 +118,8 @@ jobs:
       - name: Upload only encrypted APK
         uses: actions/upload-artifact@v4
         with:
-          name: IWXA-Mobile-Agent-ARM64-owner-3be9e022-encrypted
-          path: ${{ runner.temp }}/iwxa-mobile-owner-cipher/IWXA-Mobile-Agent-ARM64-owner-3be9e022.apk.iwxae
+          name: IWXA-Mobile-Agent-ARM64-owner-a9ff19f4-encrypted
+          path: ${{ runner.temp }}/iwxa-mobile-owner-cipher/IWXA-Mobile-Agent-ARM64-owner-a9ff19f4.apk.iwxae
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
