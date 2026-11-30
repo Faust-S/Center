@@ -1,4 +1,4 @@
-name: Agent 0.6.7 W08.47 physical recovery via original admitted candidate lane
+name: Agent 0.6.7 W08.48 independent process physical method recovery
 on:
   push:
     branches: ['ci/once/agent067-protected-history/**']

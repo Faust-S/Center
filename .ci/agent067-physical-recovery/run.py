@@ -73,22 +73,41 @@ def run(q,token):
     if not do('NATIVE_RECOVERY_WINDOW_BUILD',['dotnet','build',harness/'NativeRecovery.csproj','-c','Release','--nologo'],cwd=harness):return False
     exe=harness/'bin/Release/net8.0-windows/NativeRecovery.exe'
     assert exe.is_file()
-    code,data=q.run('PHYSICAL_RECOVERY',['node',harness/'recover.mjs',core,dist,exe,q.root],cwd=harness,timeout=660,report=False)
-    count_fields=('PHYSICAL_SIGNED_CHECKS','PHYSICAL_SIGNED_PROOFS','PHYSICAL_GRAPH_DISPATCHES','WEBVIEW2_COLD_RESTARTS','WEBVIEW2_PROCESS_EXITS','PHYSICAL_COMPLETED_CHECKS')
-    for key in count_fields:
-        values=re.findall(r'(?m)^'+key+r'=([0-9]{1,8})\r?$',data)
-        if len(values)==1:status(key,values[0])
-    for key,allowed in (
-        ('PHYSICAL_PHASE',('SERVER','WEBVIEW2_LAUNCH','WEBVIEW2_CLOSE','SIGNED_OWNER_RECOVERY','SIGNED_OWNER_REOPEN')),
-        ('PHYSICAL_REASON',('QA_RPC_TIMEOUT','QA_BROWSER_READY_TIMEOUT','QA_BROWSER_EXIT_TIMEOUT','QA_WINDOW_EXIT_TIMEOUT','QA_BROWSER_OPERATION_FAILED','PERMISSION_DENIED','CONFLICT','ERR_ASSERTION','T3_PROTECTED_OWNER_PRECONDITION_DENIED','PROJECT_PROCESS_SOURCE_HEAD_MISMATCH','T3_KERNEL_REVISION_RECEIPT_MISMATCH')),
-        ('ACTUAL_NATIVE_INDEXEDDB',('PASS',)),('PHYSICAL_SAVED_METHOD_RECOVERY',('PASS','FAIL'))):
-        for value in allowed:
-            if re.search(r'(?m)^'+key+'='+re.escape(value)+r'\r?$',data):status(key,value)
-    good=code==0 and all(re.search(r'(?m)^'+marker+r'\r?$',data) for marker in
-        ('PHYSICAL_SAVED_METHOD_RECOVERY=PASS','ACTUAL_NATIVE_INDEXEDDB=PASS','PHYSICAL_GRAPH_DISPATCHES=7','WEBVIEW2_COLD_RESTARTS=2','WEBVIEW2_PROCESS_EXITS=3','PHYSICAL_SIGNED_CHECKS=20'))
-    status('EXACT_PHYSICAL_RECOVERY','PASS' if good else 'FAIL')
-    if not good:q.diagnostics('PHYSICAL_RECOVERY',data)
-    return good
+    def phase(mode,fields,required):
+        code,data=q.run('PHYSICAL_'+mode.upper(),['node',harness/'recover.mjs',core,dist,exe,q.root,mode],cwd=harness,timeout=660,report=False)
+        for key in fields+('PHYSICAL_COMPLETED_CHECKS',):
+            values=re.findall(r'(?m)^'+key+r'=([0-9]{1,8})\r?$',data)
+            if len(values)==1:status(key,values[0])
+        for key,allowed in (
+            ('PHYSICAL_MODE',('checkpoint','resume')),
+            ('PHYSICAL_PHASE',('SERVER','WEBVIEW2_LAUNCH','WEBVIEW2_CLOSE','SIGNED_OWNER_RECOVERY','SIGNED_OWNER_REOPEN')),
+            ('PHYSICAL_REASON',('QA_RPC_TIMEOUT','QA_BROWSER_READY_TIMEOUT','QA_BROWSER_EXIT_TIMEOUT','QA_WINDOW_EXIT_TIMEOUT','QA_BROWSER_OPERATION_FAILED','PERMISSION_DENIED','CONFLICT','ERR_ASSERTION','T3_PROTECTED_OWNER_PRECONDITION_DENIED','PROJECT_PROCESS_SOURCE_HEAD_MISMATCH','T3_KERNEL_REVISION_RECEIPT_MISMATCH')),
+            ('CHECKPOINT_COMPLETE',('PASS',)),('FRESH_COORDINATOR_RECOVERY',('PASS',)),
+            ('ACTUAL_NATIVE_INDEXEDDB',('PASS',)),('PHYSICAL_SAVED_METHOD_RECOVERY',('FAIL',))):
+            for value in allowed:
+                if re.search(r'(?m)^'+key+'='+re.escape(value)+r'\r?$',data):status(key,value)
+        good=code==0 and all(re.search(r'(?m)^'+marker+r'\r?$',data) for marker in required)
+        if not good:q.diagnostics('PHYSICAL_'+mode.upper(),data)
+        return good
+    if not phase('checkpoint',('CHECKPOINT_SIGNED_CHECKS','CHECKPOINT_SIGNED_PROOFS','CHECKPOINT_GRAPH_DISPATCHES','CHECKPOINT_BROWSER_EXITS'),
+        ('CHECKPOINT_COMPLETE=PASS','CHECKPOINT_SIGNED_CHECKS=15','CHECKPOINT_GRAPH_DISPATCHES=5','CHECKPOINT_BROWSER_EXITS=2')):return False
+    # q.run has waited for the first Node process to exit, and the first
+    # process only succeeds after both original WebView2 processes exited.
+    checkpoint=q.root/'retained-request.json'
+    assert checkpoint.is_file() and not checkpoint.is_symlink() and checkpoint.stat().st_size<100000
+    import json
+    saved=json.loads(checkpoint.read_text(encoding='utf-8'))
+    assert set(saved)=={'request','attemptDigest'}
+    del saved
+    digest=hashlib.sha256(checkpoint.read_bytes()).digest()
+    status('CHECKPOINT_COORDINATOR_EXIT','PASS')
+    if not phase('resume',('RESUME_SIGNED_CHECKS','RESUME_SIGNED_PROOFS','RESUME_GRAPH_DISPATCHES','RESUME_BROWSER_EXITS'),
+        ('FRESH_COORDINATOR_RECOVERY=PASS','ACTUAL_NATIVE_INDEXEDDB=PASS','RESUME_SIGNED_CHECKS=12','RESUME_GRAPH_DISPATCHES=2','RESUME_BROWSER_EXITS=1')):return False
+    assert hashlib.sha256(checkpoint.read_bytes()).digest()==digest
+    status('RETAINED_EXACT_REQUEST_UNCHANGED','PASS')
+    status('RESUME_COORDINATOR_EXIT','PASS')
+    status('EXACT_INDEPENDENT_COORDINATOR_RECOVERY','PASS')
+    return True
 
 def main():
     token=os.environ.pop('IWXA_TEMP_READ_TOKEN','')

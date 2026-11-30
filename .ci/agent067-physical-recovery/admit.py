@@ -1,6 +1,6 @@
 import json,os,re,subprocess
 from pathlib import Path
-EXPECTED=json.loads("{\"core\":\"13a6c05df32a71920ada1aee8d74859463814eda\",\"coreTree\":\"63c0dd75c43c5cd221f76e454791ce7b02eba11b\",\"t2\":\"0ef367272ce58d9f72d1126ed291590a0a3e45e2\",\"t2Tree\":\"2163af2af15b8c1a0bb49e1516bd0c5f39c6fa10\",\"scope\":\"W08_47_SIGNED_OWNER_PHYSICAL_WEBVIEW2_RECOVERY\",\"product_accepted\":false}")
+EXPECTED=json.loads("{\"core\":\"9921da67c75813481b7fdfd82887b6b76047d1a9\",\"coreTree\":\"eb415ff0d8d962fdaa6bbf3e8560b01fb5007cf6\",\"t2\":\"0ef367272ce58d9f72d1126ed291590a0a3e45e2\",\"t2Tree\":\"2163af2af15b8c1a0bb49e1516bd0c5f39c6fa10\",\"scope\":\"W08_48_INDEPENDENT_COORDINATOR_PHYSICAL_RECOVERY\",\"product_accepted\":false}")
 WORKFLOW='agent067-physical-recovery'
 REQUEST='.github/ci-requests/'+WORKFLOW+'.json'
 def require(ok):

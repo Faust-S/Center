@@ -6,13 +6,14 @@ import assert from 'node:assert/strict';
 import {createHash,randomBytes} from 'node:crypto';
 import {spawn,execFileSync} from 'node:child_process';
 import {createServer} from 'node:http';
-import {readFileSync,existsSync,mkdirSync} from 'node:fs';
+import {readFileSync,writeFileSync,existsSync,mkdirSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
-const [coreArg,distArg,launcherArg,rootArg]=process.argv.slice(2);
+const [coreArg,distArg,launcherArg,rootArg,mode]=process.argv.slice(2);
+assert(['checkpoint','resume'].includes(mode),'QA_MODE_INVALID');
 const core=resolve(coreArg),dist=resolve(distArg),launcher=resolve(launcherArg),root=resolve(rootArg);
 const fixture=resolve(import.meta.dirname);
-const {qualifyPersonalSignedProtectedWrite}=await import(pathToFileURL(join(core,'scripts/qualify-k036-personal-signed-protected-write.mjs')));
+const {qualifyPersonalSignedProtectedWrite,resumePersonalSignedProtectedWrite}=await import(pathToFileURL(join(core,'scripts/qualify-k036-personal-signed-protected-write.mjs')));
 const {PROJECT_PROCESS_PROTECTED_DECLARATIONS,PROJECT_PROCESS_PROTECTED_SCHEMA_IDS}=await import(pathToFileURL(join(core,'src/modules/base/owners/project-process-protected-declarations.mjs')));
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const runtimeBytes=readFileSync(join(dist,'_iwxa/runtime/0.3.6/runtime.js'));
@@ -37,8 +38,13 @@ const plane={schema_version:'0.3.1',snapshot_id:'qualification-c3-mapping',resol
 const current={runtime_version:'0.3.6',contract_version:'1.3.0',status:'active'};
 const pageIds=new Set(),browserIds=new Set(),windowIds=new Set(),checks=[];
 const profile=join(root,'physical-profile');
-assert(!existsSync(profile),'PROFILE_ALREADY_EXISTS');
-mkdirSync(profile,{recursive:true});
+const checkpointPath=join(root,'retained-request.json');
+if(mode==='checkpoint'){
+ assert(!existsSync(profile)&&!existsSync(checkpointPath),'QA_PROFILE_OR_CHECKPOINT_ALREADY_EXISTS');
+ mkdirSync(profile,{recursive:true});
+}else{
+ assert(existsSync(profile)&&existsSync(checkpointPath),'QA_EXISTING_PROFILE_REQUIRED');
+}
 let session=null,seq=0,activeChild=null,activeBrowser=0,phase='SERVER',coldRestarts=0,closed=0;
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 const wait=async(fn,ms,code)=>{
@@ -113,7 +119,7 @@ async function launch(){
  phase='WEBVIEW2_LAUNCH';
  assert(!activeChild,'QA_OLD_WINDOW_PRESENT');
  session={token:randomBytes(32).toString('hex'),ready:null,fault:null,queue:[],pending:new Map()};
- const marker=join(root,'browser-'+(pageIds.size+1)+'.pid');
+ const marker=join(root,mode+'-browser-'+(pageIds.size+1)+'.pid');
  assert(!existsSync(marker),'QA_STALE_BROWSER_MARKER');
  const child=spawn(launcher,[profile,origin+'/outer.html#'+session.token,marker],{stdio:'ignore',windowsHide:false});
  activeChild=child;
@@ -156,23 +162,41 @@ try{
  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(4174,'127.0.0.1',resolve);});
  const writer=await launch();
  phase='SIGNED_OWNER_RECOVERY';
- const result=await qualifyPersonalSignedProtectedWrite({writer,reconnect,anchorSchema,schemaVersion,serviceId,check,same,
-  listDatabases:()=>rpc('qa.databases')});
- assert(result.status==='PASS'&&result.graphDispatches===7&&result.partialRevisionRecoveryAfterReconnect===true&&
-  result.retainedExactRequest===true&&result.qualificationHarnessOnly===true&&result.productionWriteActivation===false&&
-  result.productionGrant===false,'QA_ORIGINAL_WITNESS_INCOMPLETE');
- assert.equal(checks.length,20,'QA_ORIGINAL_SUBJECT_CHECK_COUNT');
- assert.equal(coldRestarts,2,'QA_RESTART_COUNT');
- assert.equal(pageIds.size,3);assert.equal(browserIds.size,3);assert.equal(windowIds.size,3);
- await close();assert.equal(closed,3);
- console.log('PHYSICAL_SIGNED_CHECKS='+checks.length);
- console.log('PHYSICAL_SIGNED_PROOFS='+result.realSignedPersonalProofs);
- console.log('PHYSICAL_GRAPH_DISPATCHES='+result.graphDispatches);
- console.log('WEBVIEW2_COLD_RESTARTS='+coldRestarts);
- console.log('WEBVIEW2_PROCESS_EXITS='+closed);
- console.log('ACTUAL_NATIVE_INDEXEDDB=PASS');
- console.log('PHYSICAL_SAVED_METHOD_RECOVERY=PASS');
+ if(mode==='checkpoint'){
+  const result=await qualifyPersonalSignedProtectedWrite({writer,reconnect,anchorSchema,schemaVersion,serviceId,check,same,
+   listDatabases:()=>rpc('qa.databases'),stopAtPartial:true});
+  assert(result.status==='PARTIAL_CHECKPOINT'&&result.graphDispatches===5&&
+   result.qualificationHarnessOnly===true&&result.productionWriteActivation===false&&result.productionGrant===false,
+   'QA_CHECKPOINT_INCOMPLETE');
+  assert.equal(checks.length,15,'QA_CHECKPOINT_CHECK_COUNT');
+  assert.equal(coldRestarts,1);assert.equal(pageIds.size,2);assert.equal(browserIds.size,2);assert.equal(windowIds.size,2);
+  assert.match(result.attemptDigest,/^[a-f0-9]{64}$/);
+  // Persist only the original request and attempt digest. No signer, owner,
+  // browser transport state, catalog, or serialized database crosses phases.
+  writeFileSync(checkpointPath,JSON.stringify({request:result.request,attemptDigest:result.attemptDigest})+'\n',{flag:'wx',flush:true});
+  await close();assert.equal(closed,2);
+  console.log('CHECKPOINT_SIGNED_CHECKS='+checks.length);
+  console.log('CHECKPOINT_SIGNED_PROOFS='+result.realSignedPersonalProofs);
+  console.log('CHECKPOINT_GRAPH_DISPATCHES='+result.graphDispatches);
+  console.log('CHECKPOINT_BROWSER_EXITS='+closed);
+  console.log('CHECKPOINT_COMPLETE=PASS');
+ }else{
+  const checkpoint=JSON.parse(readFileSync(checkpointPath,'utf8'));
+  const result=await resumePersonalSignedProtectedWrite({writer,checkpoint,serviceId,check,same,listDatabases:()=>rpc('qa.databases')});
+  assert(result.status==='PASS'&&result.graphDispatches===2&&result.qualificationHarnessOnly===true&&
+   result.productionWriteActivation===false&&result.productionGrant===false,'QA_RESUME_INCOMPLETE');
+  assert.equal(checks.length,12,'QA_RESUME_CHECK_COUNT');
+  assert.equal(pageIds.size,1);assert.equal(browserIds.size,1);assert.equal(windowIds.size,1);
+  await close();assert.equal(closed,1);
+  console.log('RESUME_SIGNED_CHECKS='+checks.length);
+  console.log('RESUME_SIGNED_PROOFS='+result.realSignedPersonalProofs);
+  console.log('RESUME_GRAPH_DISPATCHES='+result.graphDispatches);
+  console.log('RESUME_BROWSER_EXITS='+closed);
+  console.log('ACTUAL_NATIVE_INDEXEDDB=PASS');
+  console.log('FRESH_COORDINATOR_RECOVERY=PASS');
+ }
 }catch(e){
+ console.log('PHYSICAL_MODE='+mode);
  console.log('PHYSICAL_PHASE='+phase);
  console.log('PHYSICAL_COMPLETED_CHECKS='+checks.length);
  const safe=['QA_RPC_TIMEOUT','QA_BROWSER_READY_TIMEOUT','QA_BROWSER_EXIT_TIMEOUT','QA_WINDOW_EXIT_TIMEOUT','QA_BROWSER_OPERATION_FAILED','PERMISSION_DENIED','CONFLICT','ERR_ASSERTION','T3_PROTECTED_OWNER_PRECONDITION_DENIED','PROJECT_PROCESS_SOURCE_HEAD_MISMATCH','T3_KERNEL_REVISION_RECEIPT_MISMATCH'];
