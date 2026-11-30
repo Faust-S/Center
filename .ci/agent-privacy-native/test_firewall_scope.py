@@ -1,5 +1,10 @@
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
 import unittest
-from firewall_scope import IPV4, IPV6, verified
+from firewall_scope import IPV4, IPV6, verified, check_input
 
 class ScopeTests(unittest.TestCase):
     def test_exact_ipv4(self):
@@ -20,6 +25,26 @@ class ScopeTests(unittest.TestCase):
         self.assertFalse(verified('OTHER', list(IPV4)))
     def test_order_independence(self):
         self.assertTrue(verified('IPV4', list(reversed(IPV4))+[IPV4[0]]))
+
+    def test_diagnostic_classes(self):
+        self.assertEqual(check_input('IPV4', json.dumps(list(IPV4))), 0)
+        self.assertEqual(check_input('IPV4', json.dumps(['Any'])), 2)
+        self.assertEqual(check_input('IPV4', json.dumps(list(IPV4[:-1]))), 3)
+        self.assertEqual(check_input('IPV4', 'not-json'), 4)
+        self.assertEqual(check_input('IPV4', ' '*32769), 4)
+
+    def test_file_transport_with_spaces_and_bom(self):
+        script = Path(__file__).with_name('firewall_scope.py')
+        with tempfile.TemporaryDirectory(prefix='scope test ') as d:
+            path = Path(d)/'filter data.json'
+            for text, code in ((json.dumps(list(IPV4)), 0), (json.dumps(['Any']), 2),
+                               (json.dumps(list(IPV4[:-1])), 3), ('bad', 4)):
+                path.write_text(text, encoding='utf-8-sig')
+                result = subprocess.run([sys.executable, str(script), 'IPV4', '--file', str(path)],
+                                        capture_output=True, check=False)
+                self.assertEqual(result.returncode, code)
+                self.assertEqual(result.stdout, b'')
+                self.assertEqual(result.stderr, b'')
 
 if __name__ == '__main__':
     unittest.main()

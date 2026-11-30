@@ -46,13 +46,37 @@ try {
             $stage='FIREWALL_ACTIVE_'+$family
             $active=@(Get-NetFirewallRule -PolicyStore ActiveStore -Name $name)
             if ($active.Count -ne 1 -or $active[0].Enabled -ne 'True' -or $active[0].Action -ne 'Block' -or $active[0].Direction -ne 'Outbound') {throw 'isolation_unverified'}
-            $stage='FIREWALL_FILTER_'+$family
-            $application=@($active[0] | Get-NetFirewallApplicationFilter)
-            $addresses=@($active[0] | Get-NetFirewallAddressFilter)
-            if ($application.Count -ne 1 -or $addresses.Count -ne 1 -or [Environment]::ExpandEnvironmentVariables([string]$application[0].Program) -ne $app) {throw 'application_filter_unverified'}
-            $json=ConvertTo-Json -InputObject @($addresses[0].RemoteAddress) -Compress
-            $null=$json | & $Python $scopeVerifier $family
-            if ($LASTEXITCODE -ne 0) {throw 'address_scope_unverified'}
+            $stage='FIREWALL_APPLICATION_QUERY_'+$family
+            $application=@(Get-NetFirewallApplicationFilter -AssociatedNetFirewallRule $active[0] -PolicyStore ActiveStore)
+            if ($application.Count -ne 1) {throw 'application_filter_count'}
+            $stage='FIREWALL_APPLICATION_PATH_'+$family
+            $actualProgram=[Environment]::ExpandEnvironmentVariables([string]$application[0].Program)
+            if (-not [IO.Path]::IsPathRooted($actualProgram) -or $actualProgram.Contains('%')) {throw 'application_filter_path'}
+            if (-not [string]::Equals([IO.Path]::GetFullPath($actualProgram),[IO.Path]::GetFullPath($app),[StringComparison]::OrdinalIgnoreCase)) {throw 'application_filter_unverified'}
+            $stage='FIREWALL_ADDRESS_QUERY_'+$family
+            $addresses=@(Get-NetFirewallAddressFilter -AssociatedNetFirewallRule $active[0] -PolicyStore ActiveStore)
+            if ($addresses.Count -ne 1) {throw 'address_filter_count'}
+            $stage='FIREWALL_ADDRESS_LOCAL_'+$family
+            if (@($addresses[0].LocalAddress).Count -ne 1 -or [string]$addresses[0].LocalAddress[0] -ne 'Any') {throw 'local_address_filter_unverified'}
+            $stage='FIREWALL_ADDRESS_SERIALIZE_'+$family
+            $remote=[string[]]@($addresses[0].RemoteAddress)
+            if ($remote.Count -lt 1 -or $remote.Count -gt 128) {throw 'address_filter_count'}
+            $json=ConvertTo-Json -InputObject $remote -Compress
+            $scopeFile=Join-Path (Split-Path -Parent $Receipt) ('scope-'+[guid]::NewGuid().ToString('N')+'.json')
+            try {
+                [IO.File]::WriteAllText($scopeFile,$json,[Text.UTF8Encoding]::new($false))
+                $stage='FIREWALL_ADDRESS_VERIFY_'+$family
+                $null=& $Python $scopeVerifier $family --file $scopeFile
+                switch ($LASTEXITCODE) {
+                    0 {}
+                    2 {$stage='FIREWALL_ADDRESS_FORMAT_'+$family;throw 'address_format'}
+                    3 {$stage='FIREWALL_ADDRESS_COVERAGE_'+$family;throw 'address_coverage'}
+                    4 {$stage='FIREWALL_ADDRESS_INPUT_'+$family;throw 'address_input'}
+                    default {throw 'address_scope_unverified'}
+                }
+            } finally {
+                if (Test-Path -LiteralPath $scopeFile) {Remove-Item -LiteralPath $scopeFile -Force -ErrorAction Stop}
+            }
         }
     }
     $stage='CERTIFICATE_IMPORT'

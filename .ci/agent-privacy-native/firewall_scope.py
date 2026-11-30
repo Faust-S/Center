@@ -1,6 +1,7 @@
 """Verify active firewall address filters by exact interval equivalence."""
 import ipaddress
 import json
+from pathlib import Path
 import sys
 
 IPV4 = ('0.0.0.0/2', '64.0.0.0/3', '96.0.0.0/4', '112.0.0.0/5',
@@ -45,14 +46,32 @@ def verified(family, values):
         return False
 
 
+def check_input(family, raw):
+    if family not in EXPECTED or type(raw) is not str or len(raw) > 32768:
+        return 4
+    try:
+        rows = json.loads(raw)
+    except (ValueError, TypeError):
+        return 4
+    try:
+        actual = intervals(rows)
+    except (ValueError, TypeError):
+        return 2
+    return 0 if actual == EXPECTED[family] else 3
+
+
 def main():
     try:
-        raw = sys.stdin.read(32769)
-        if len(raw) > 32768 or len(sys.argv) != 2:
-            return 1
-        return 0 if verified(sys.argv[1], json.loads(raw)) else 1
+        if len(sys.argv) == 2:
+            raw = sys.stdin.read(32769)
+        elif len(sys.argv) == 4 and sys.argv[2] == '--file':
+            with Path(sys.argv[3]).open(encoding='utf-8-sig') as source:
+                raw = source.read(32769)
+        else:
+            return 4
+        return check_input(sys.argv[1], raw)
     except (ValueError, TypeError, OSError):
-        return 1
+        return 4
 
 
 if __name__ == '__main__':
