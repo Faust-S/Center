@@ -18,6 +18,11 @@ const MAX_REQUEST:usize=256*1024;
 const MAX_IWXA:u64=32*1024*1024;
 const SCHEMA:&str="IWXA_T3_ADMIN_D3_NATIVE/1";
 const SHA_LEN:usize=64;
+// Keep the same six groups and their exact original grant cardinality at
+// request, set readback, invitation export and independent holder intake.
+const MANAGEMENT_GROUP_SIZES:[(&str,usize);6]=[
+    ("observe",2),("issue",1),("review",1),("apply",1),("provision",1),("receive",2)
+];
 
 // Match the original T3 JavaScript .length contract (UTF-16 code units).
 // UTF-8 bytes would reject ordinary Russian Task text at half the UI limit.
@@ -199,8 +204,8 @@ fn check_bound_request(input:&Value,operation:&str)->Result<(),String>{
              !input["ttlSeconds"].as_u64().is_some_and(|n|n>0&&n<=9_007_199_254_740_991)||
              !input["groups"].as_array().is_some_and(|items|{
                  let mut seen=std::collections::HashSet::new();
-                 !items.is_empty()&&items.len()<=6&&items.iter().all(|row|
-                     row.as_str().is_some_and(|g|matches!(g,"observe"|"issue"|"review"|"apply"|"provision"|"receive")&&seen.insert(g)))
+                 !items.is_empty()&&items.len()<=MANAGEMENT_GROUP_SIZES.len()&&items.iter().all(|row|
+                     row.as_str().is_some_and(|g|MANAGEMENT_GROUP_SIZES.iter().any(|(name,_)|*name==g)&&seen.insert(g)))
              }){
               return Err("CEN_D3_MANAGEMENT_GRANT_SET_INTENT_INVALID".into());
           }
@@ -559,8 +564,7 @@ fn verify_management_set_readback(result:&Value,input:&Value,observed:&Value,wri
         return Err(invalid());
     }
     let groups=result["groupStates"].as_object().ok_or_else(invalid)?;
-    let group_sizes=[("observe",2usize),("issue",1),("review",1),("apply",1),("provision",1),("receive",2)];
-    let present=group_sizes.iter().filter(|(name,_)|!matches!(*name,"provision"|"receive")||groups.contains_key(*name));
+    let present=MANAGEMENT_GROUP_SIZES.iter().filter(|(name,_)|!matches!(*name,"provision"|"receive")||groups.contains_key(*name));
     if groups.len()!=present.clone().count()||!present.clone().all(|(name,_)|groups.get(*name)
         .and_then(Value::as_str).is_some_and(|s|matches!(s,"NOT_ISSUED"|"POLICY_UNAVAILABLE"|"HOLD"|"SIGNED_ACTIVE"))){
         return Err(invalid());
@@ -583,6 +587,27 @@ fn verify_management_set_readback(result:&Value,input:&Value,observed:&Value,wri
     map.insert("schema".to_owned(),json!("IWXA_T3_ORIGINAL_MANAGEMENT_GRANT_VIEW/1"));
     map.insert("grantIssued".to_owned(),json!(false));
     verify_management_grant_readback(&base,input,observed)
+}
+
+fn verify_management_invitation_readback(result:&Value,input:&Value,observed:&Value)->Result<(),String>{
+    let mut seen=std::collections::HashSet::new();
+    if result["schema"]!="IWXA_T3_ORIGINAL_EMPLOYEE_INVITATION_EXPORT/1"||
+       result["state"]!="SIGNED_INVITATION_EXPORTED_NOT_DELIVERED"||
+       result["employeePersonId"]!=input["employeePersonId"]||result["recipientId"]!=input["employeePersonId"]||
+       result["enrollmentId"]!=input["enrollmentId"]||
+       result["workspaceId"]!=observed["snapshot"]["workspaceId"]||
+       result["managementRegistryDigest"]!=input["expectedManagementRegistryDigest"]||
+       result["managementRightsIncluded"]!=true||result["independentManagementSession"]!=false||
+       result["originalSigned"]!=true||result["originalKernelReadback"]!=true||
+       result["invitationDelivered"]!=false||result["automaticTransfer"]!=false||
+       !validate_hex(result["packageSha256"].as_str())||
+       !result["bytes"].as_u64().is_some_and(|n|n>0&&n<=MAX_IWXA)||
+       !result["statusSequence"].as_u64().is_some_and(|n|n>0)||
+       !result["managementGrantIds"].as_array().is_some_and(|ids|!ids.is_empty()&&ids.len()<=MANAGEMENT_GROUP_SIZES.iter().map(|(_,n)|*n).sum::<usize>()&&ids.iter().all(|v|
+           v.as_str().is_some_and(|id|t3::valid_identifier(id)&&seen.insert(id)))){
+        return Err("CEN_D3_MANAGEMENT_INVITATION_READBACK_INVALID".into());
+    }
+    Ok(())
 }
 
 fn exact_kernel_apply_capability(view:&Value,operation:&str)->bool{
@@ -1535,8 +1560,7 @@ fn management_holder_view(result:&Value,organization_id:&str)->Result<Value,Stri
         return Err(invalid());
     }
     let groups=h["groupStates"].as_object().ok_or_else(invalid)?;
-    let sizes=[("observe",2usize),("issue",1),("review",1),("apply",1),("provision",1),("receive",2)];
-    let present=sizes.iter().filter(|(name,_)|!matches!(*name,"provision"|"receive")||groups.contains_key(*name));
+    let present=MANAGEMENT_GROUP_SIZES.iter().filter(|(name,_)|!matches!(*name,"provision"|"receive")||groups.contains_key(*name));
     if groups.len()!=present.clone().count()||!present.clone().all(|(k,_)|groups.get(*k).and_then(Value::as_str)
        .is_some_and(|v|matches!(v,"NOT_RECEIVED"|"SIGNED_ACTIVE"|"HOLD")))||
        s["managementWorkspaceAvailable"]!=json!(groups["observe"]=="SIGNED_ACTIVE"){
@@ -2978,23 +3002,7 @@ pub async fn center_corporate_action(
             }
         }
         if operation=="d3EmployeeExportInvite"&&input["includeManagementRights"]==true{
-            let mut seen=std::collections::HashSet::new();
-            if result["schema"]!="IWXA_T3_ORIGINAL_EMPLOYEE_INVITATION_EXPORT/1"||
-               result["state"]!="SIGNED_INVITATION_EXPORTED_NOT_DELIVERED"||
-               result["employeePersonId"]!=input["employeePersonId"]||result["recipientId"]!=input["employeePersonId"]||
-               result["enrollmentId"]!=input["enrollmentId"]||
-               result["workspaceId"]!=observed["snapshot"]["workspaceId"]||
-               result["managementRegistryDigest"]!=input["expectedManagementRegistryDigest"]||
-               result["managementRightsIncluded"]!=true||result["independentManagementSession"]!=false||
-               result["originalSigned"]!=true||result["originalKernelReadback"]!=true||
-               result["invitationDelivered"]!=false||result["automaticTransfer"]!=false||
-               !validate_hex(result["packageSha256"].as_str())||
-               !result["bytes"].as_u64().is_some_and(|n|n>0&&n<=MAX_IWXA)||
-               !result["statusSequence"].as_u64().is_some_and(|n|n>0)||
-               !result["managementGrantIds"].as_array().is_some_and(|ids|ids.len()<=6&&ids.iter().all(|v|
-                   v.as_str().is_some_and(|id|t3::valid_identifier(id)&&seen.insert(id)))){
-                return Err("CEN_D3_MANAGEMENT_INVITATION_READBACK_INVALID".into());
-            }
+            verify_management_invitation_readback(&result,&input,&observed)?;
         }
         if operation=="d2ActivityReadback"{
             // The source stays the ORIGINAL trusted T2 Kernel and private
@@ -4021,5 +4029,43 @@ mod management_business_intake_tests{
         assert!(management_holder_view(&receive_only,"org:test").is_ok());
         receive_only["view"]["snapshot"]["managementBusinessReceiveAvailable"]=json!(true);
         assert!(management_holder_view(&receive_only,"org:test").is_err());
+    }
+}
+
+#[cfg(test)]
+mod management_full_rights_tests{
+    use super::*;
+    #[test]
+    fn all_six_management_groups_and_eight_invitation_grants_are_admitted(){
+        let groups:Vec<&str>=MANAGEMENT_GROUP_SIZES.iter().map(|(name,_)|*name).collect();
+        let ids:Vec<String>=(0..8).map(|i|format!("grant:management:{}",i)).collect();
+        assert_eq!(MANAGEMENT_GROUP_SIZES.iter().map(|(_,n)|*n).sum::<usize>(),8);
+        let issue=json!({"employeePersonId":"person:worker","enrollmentId":"enrollment:one",
+            "groups":groups,"ttlSeconds":900,"expectedRegistryDigest":"a".repeat(64),"confirmed":true});
+        assert!(check_bound_request(&issue,"d3EmployeeManagementRightsIssue").is_ok());
+        for bad_groups in [json!(["observe","issue","review","apply","provision","receive","other"]),
+            json!(["observe","issue","review","apply","provision","provision"]),json!([])]{
+            let mut bad=issue.clone();bad["groups"]=bad_groups;
+            assert!(check_bound_request(&bad,"d3EmployeeManagementRightsIssue").is_err());
+        }
+        let input=json!({"employeePersonId":"person:worker","enrollmentId":"enrollment:one",
+            "includeManagementRights":true,"expectedManagementRegistryDigest":"a".repeat(64)});
+        let observed=json!({"snapshot":{"workspaceId":"workspace:test"}});
+        let receipt=json!({"schema":"IWXA_T3_ORIGINAL_EMPLOYEE_INVITATION_EXPORT/1",
+            "state":"SIGNED_INVITATION_EXPORTED_NOT_DELIVERED","employeePersonId":"person:worker",
+            "recipientId":"person:worker","enrollmentId":"enrollment:one","workspaceId":"workspace:test",
+            "managementRegistryDigest":"a".repeat(64),"managementRightsIncluded":true,"independentManagementSession":false,
+            "originalSigned":true,"originalKernelReadback":true,"invitationDelivered":false,"automaticTransfer":false,
+            "packageSha256":"b".repeat(64),"bytes":1024,"statusSequence":8,"managementGrantIds":ids});
+        assert!(verify_management_invitation_readback(&receipt,&input,&observed).is_ok());
+        for invalid in [json!([]),json!((0..9).map(|i|format!("grant:management:{}",i)).collect::<Vec<_>>()),
+            json!(["grant:duplicate","grant:duplicate"]),json!(["invalid id"])]{
+            let mut bad=receipt.clone();bad["managementGrantIds"]=invalid;
+            assert!(verify_management_invitation_readback(&bad,&input,&observed).is_err());
+        }
+        let mut bad=receipt.clone();bad["managementRegistryDigest"]=json!("c".repeat(64));
+        assert!(verify_management_invitation_readback(&bad,&input,&observed).is_err());
+        let mut bad=receipt.clone();bad["recipientId"]=json!("person:foreign");
+        assert!(verify_management_invitation_readback(&bad,&input,&observed).is_err());
     }
 }

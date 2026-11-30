@@ -369,7 +369,7 @@ function currentManagementRights(owner,observation,view,now){
 export function prepareOriginalManagementRightsIssue(owner,observation,view,groups,ttlSeconds,now=Date.now()){
  const args=currentManagementRights(owner,observation,view,now);
  const elapsed=Math.max(0,Math.ceil((now-Date.parse(view.observedAt))/1000));
- check(Array.isArray(groups)&&groups.length>0&&groups.length<=5&&new Set(groups).size===groups.length&&
+ check(Array.isArray(groups)&&groups.length>0&&groups.length<=managementGroupKeys.length&&new Set(groups).size===groups.length&&
    groups.every(k=>managementGroupKeys.includes(k)&&view.groupStates[k]==='NOT_ISSUED')&&
    Number.isSafeInteger(ttlSeconds)&&ttlSeconds>0&&ttlSeconds<=view.maxTtlSeconds-elapsed,
    'CEN_D3_MANAGEMENT_INTENT_INVALID');

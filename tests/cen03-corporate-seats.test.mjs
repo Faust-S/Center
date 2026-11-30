@@ -273,6 +273,36 @@ test('management issue and invitation stay bound to the exact original readback'
    managementGrantIds:receiveGrants.map(r=>r.grantId)};
  assert.equal(readOriginalManagementRightsView(receiveIssued,receiveIssue),receiveIssued);
  assert.throws(()=>readOriginalManagementRightsView({...receiveIssued,managementGrantIds:[receiveGrants[0].grantId]},receiveIssue),/SET_READBACK_INVALID/);
+ // A current issuer may supply all six groups in one explicit selection.
+ const allGroups=['observe','issue','review','apply','provision','receive'];
+ const fullInitial={...initial,groupStates:Object.fromEntries(allGroups.map(group=>[group,'NOT_ISSUED']))};
+ const fullIssue=prepareOriginalManagementRightsIssue(owner,observation,fullInitial,allGroups,900,Date.parse(time));
+ assert.deepEqual(fullIssue.input,{...args.input,groups:allGroups,ttlSeconds:900,expectedRegistryDigest:H,confirmed:true});
+ for(const groups of [[...allGroups,'receive'],[...allGroups.slice(0,-1),'unrecognized'],[],['observe','observe']])
+   assert.throws(()=>prepareOriginalManagementRightsIssue(owner,observation,fullInitial,groups,900,Date.parse(time)),/INTENT_INVALID/);
+ const fullGrants=[
+   {grantId:'grant:read:one',roleId:'reviewer',rightClass:'ACTION',actions:['workspace.read'],resources:[ws],purposes:['workspace.read']},
+   {grantId:'grant:activity:one',roleId:'reviewer',rightClass:'ACTION',actions:['activity.read'],resources:[ws],purposes:['activity.read']},
+   {grantId:'grant:assign:one',roleId:'assigner',rightClass:'ACTION',actions:['task.assign'],resources:[ws],purposes:['assignment']},
+   {grantId:'grant:review:one',roleId:'reviewer',rightClass:'ACCEPTANCE',actions:['package.accept','package.reject'],resources:['workspace:'+ws],purposes:['package-reconciliation']},
+   {grantId:'grant:apply:one',roleId:'reviewer',rightClass:'ACTION',actions:['application.apply','application.recover'],resources:[ws],purposes:['application']},
+   {grantId:'grant:provision:one',roleId:'reviewer',rightClass:'ACTION',actions:['workspace.create'],resources:[ws],purposes:['workspace.onboarding']},
+   ...receiveGrants
+ ].map(row=>({...row,expiresAt:until,remainingDepth:0,recordState:'SIGNED_ACTIVE'}));
+ const fullIssued={...fullInitial,registryDigest:'7'.repeat(64),statusSequence:8,grantIssued:true,
+   total:8,grants:fullGrants,groupStates:Object.fromEntries(allGroups.map(group=>[group,'SIGNED_ACTIVE'])),
+   managementGrantIds:fullGrants.map(row=>row.grantId)};
+ assert.equal(readOriginalManagementRightsView(fullIssued,fullIssue),fullIssued);
+ const fullExport=prepareOriginalManagementInvitationExport(owner,observation,fullIssued,Date.parse(time));
+ const fullInvite={schema:'IWXA_T3_ORIGINAL_EMPLOYEE_INVITATION_EXPORT/1',state:'SIGNED_INVITATION_EXPORTED_NOT_DELIVERED',
+   employeePersonId:member.personId,recipientId:member.personId,enrollmentId:member.enrollmentId,workspaceId:ws,
+   originalSigned:true,originalKernelReadback:true,statusSequence:fullIssued.statusSequence,packageSha256:H,bytes:1024,
+   invitationDelivered:false,automaticTransfer:false,managementGrantIds:fullIssued.managementGrantIds,
+   managementRegistryDigest:fullIssued.registryDigest,managementRightsIncluded:true,independentManagementSession:false};
+ assert.equal(readOriginalManagementInvitationReceipt(fullInvite,fullExport,fullIssued),fullInvite);
+ for(const ids of [fullInvite.managementGrantIds.slice(0,6),[...fullInvite.managementGrantIds,'grant:foreign'],
+    [...fullInvite.managementGrantIds.slice(0,7),fullInvite.managementGrantIds[0]],[]])
+   assert.throws(()=>readOriginalManagementInvitationReceipt({...fullInvite,managementGrantIds:ids},fullExport,fullIssued),/INVITATION_READBACK_INVALID/);
  const issue=prepareOriginalManagementRightsIssue(owner,observation,initial,['review'],900,Date.parse(time));
  assert.equal(issue.operation,'d3EmployeeManagementRightsIssue');
  assert.deepEqual(issue.input,{...args.input,groups:['review'],ttlSeconds:900,expectedRegistryDigest:H,confirmed:true});
