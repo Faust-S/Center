@@ -37,3 +37,16 @@ const installed=noSpace.map(p=>p.key==='balanced'?{...p,state:'INSTALLED'}:p);
 assert.deepEqual(filterRecommendedProfiles(installed,'ready').map(p=>p.key),['balanced']);
 assert(filterRecommendedProfiles(live,'ready').some(p=>p.key==='qwenfourteen'));
 console.log('CATALOG_READINESS=PASS');
+
+assert.deepEqual(filterRecommendedProfiles(rows,'all','Qwen 4B').map(p=>p.key),['qweninstruct','qwenfour']);
+assert.deepEqual(filterRecommendedProfiles(rows,'all','Granite').map(p=>p.key),['granite']);
+assert.deepEqual(filterRecommendedProfiles(rows,'all','Mistral 12B').map(p=>p.key),['mistral']);
+assert(filterRecommendedProfiles(live,'vision','missing-model').some(p=>p.key==='qwenfourteen'));
+const {catalogDeviceSnapshot}=await import(pathToFileURL(join(root,'product/model-catalog-view.mjs')));
+const sample={totalRam:16*1024**3,availableRam:8*1024**3,freeBytes:20*1024**3,lowMemory:false};
+assert.deepEqual(catalogDeviceSnapshot(sample),sample);
+const ui=await readFile(join(root,'product/main.mjs'),'utf8');
+const screen=ui.slice(ui.indexOf("if(state.page==='local-models')return title("),ui.indexOf("const ready=active&&continuing;"));
+assert(screen.indexOf('Установленные модели')>=0&&screen.indexOf('Установленные модели')<screen.indexOf('Каталог моделей'));
+assert(ui.includes('syncModelCatalog();')&&ui.includes('catalogDeviceSnapshot(raw.device)')&&ui.includes('data-model-details='));
+console.log('CATALOG_DISCOVERY=PASS');

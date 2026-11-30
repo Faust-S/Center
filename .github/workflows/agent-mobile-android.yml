@@ -1,4 +1,4 @@
-name: IWXA M34.2 catalog readiness and pinned 4B comparison
+name: IWXA M34.3 catalog discovery and live interaction
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -14,8 +14,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      PRIVATE_PIN: 'a69ba3b0c22e89cf9bb7826135694c9ec30fc06e'
-      PRIVATE_TREE: '54a9564a6dcbbb2f252757608620dd6b2957b0ab'
+      PRIVATE_PIN: '778f3ad9d465d2d5bc3b2097532ff7ebf63f9fc0'
+      PRIVATE_TREE: '7757699a512c24dfc35629451c5594734275a763'
       T3_PIN: 'ff27d248d224d04d8d06142842bad9087d9ab277'
       T3_TREE: '02ce7263c3122d5f9fa1580ff9948996a4e4c9eb'
     steps:
@@ -34,28 +34,3 @@ jobs:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
         run: python3 .ci/agent-mobile-android/model-contract/catalog-addressed.py
 
-  models:
-    if: ${{ github.event.created == false && github.event.deleted == false && github.event.forced == false }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 140
-    env:
-      PRIVATE_PIN: 'a69ba3b0c22e89cf9bb7826135694c9ec30fc06e'
-      PRIVATE_TREE: '54a9564a6dcbbb2f252757608620dd6b2957b0ab'
-      T3_PIN: 'ff27d248d224d04d8d06142842bad9087d9ab277'
-      T3_TREE: '02ce7263c3122d5f9fa1580ff9948996a4e4c9eb'
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 2
-          persist-credentials: false
-      - name: Admit exact one-shot model comparison
-        run: python3 .ci/agent-mobile-android/admit-once.py
-      - name: Check public comparison harness
-        run: |
-          python3 -m py_compile .ci/agent-mobile-android/model-contract/compare-4b.py
-          python3 .ci/agent-mobile-android/model-contract/compare-4b.py --self-test
-      - name: Compare original llama.cpp and exact pinned public weights
-        env:
-          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
-        run: python3 .ci/agent-mobile-android/model-contract/compare-4b.py
