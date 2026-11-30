@@ -115,6 +115,7 @@ import {join} from 'node:path';
 const stage=process.argv[1];
 const required=[
  ['t3-one-core/src/t3/workspace-method-stage-reader.mjs','mountTrustedNativePersonalWorkflow'],
+ ['t3-one-core/src/t3/workspace-method-stage-reader.mjs','readInstalledProtectedProjectProcessActivation'],
  ['t3-one-core/src/t3/access/original-personal-workspace-access.mjs','createOriginalPersonalWorkspaceAccess'],
  ['t3-one-core/src/t3/workspace-method-route-port.mjs','deferWorkspaceMethodRoutePort'],
  ['t3-original-owner/interop/native-employee-d3.mjs','openOriginalWindowsPersonalWorkspace'],
@@ -163,7 +164,20 @@ for(const [file,key] of required){
                 'T3_METHOD_ROUTE_CONTEXT_CHANGED','ERR_ASSERTION','SyntaxError','TypeError'):
                 if diagnostic in node_data:status('EDITOR_NATIVE_DIAGNOSTIC',diagnostic)
         status('EDITOR_NATIVE_CALLBACK','PASS' if node_code==0 else 'FAIL')
-        ok=code==code2==code3==dependency_code==python_code==node_code==0
+        # Test the original private Host wiring using its own regression.
+        # The positive wiring spy is not an accepted production receipt.
+        host_code,host_data=q.run('ORIGINAL_PERSONAL_HOST',
+            ['node','--test','tests/t3-native-personal-workflow-mount.test.mjs',
+             'tests/t3-original-personal-workspace-owner.test.mjs'],
+            cwd=q.src,timeout=180,report=False)
+        for metric,count in re.findall(r'(?m)^# (tests|pass|fail|skipped) ([0-9]+)$',host_data):
+            status('ORIGINAL_PERSONAL_HOST_'+metric.upper(),count)
+        if host_code:
+            for diagnostic in ('ERR_ASSERTION','SyntaxError','TypeError','ERR_MODULE_NOT_FOUND',
+                'T3_PROTECTED_PERSONAL_HOST_COMPOSITION_REQUIRED'):
+                if diagnostic in host_data:status('ORIGINAL_PERSONAL_HOST_DIAGNOSTIC',diagnostic)
+        status('ORIGINAL_PERSONAL_HOST','PASS' if host_code==0 else 'FAIL')
+        ok=code==code2==code3==dependency_code==python_code==node_code==host_code==0
         status('NATIVE_PERSONAL_QUALIFICATION','PASS' if ok else 'FAIL')
         return ok
     finally:

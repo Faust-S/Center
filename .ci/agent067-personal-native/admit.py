@@ -2,7 +2,7 @@ import json,os,re,subprocess
 from pathlib import Path
 WORKFLOW="agent067-personal-native"
 REQUEST='.github/ci-requests/'+WORKFLOW+'.json'
-EXPECTED=json.loads("{\"agent\":\"d7454462aae0ea54c6efc2a06a3d20ce46484e4c\",\"agentTree\":\"5e836b37aaa1760993ef02de1791c3fb2077d2f9\",\"t3\":\"f2631f562b44fd2871a8e192ef803e2338ea253b\",\"t3Tree\":\"05079746072131260ed84f2b1933c5337d670bc9\",\"core\":\"fa7fb0990ada924e6c6be85fc3ad58bcb5a0dceb\",\"coreTree\":\"ec05e69affd2a884b6edbd65b648df60e210abef\",\"scope\":\"W08_30_EXACT_METHOD_EDITOR_ABANDONMENT_QUALIFICATION\",\"product_accepted\":false}")
+EXPECTED=json.loads("{\"agent\":\"8f2cf66de3a059e865c7b23019b3cdacb5080f0d\",\"agentTree\":\"f8c2a8df9a9141eceb0f4504089015f59fb160a5\",\"t3\":\"c80df61ca0970b638898e099d45bc74c469d984e\",\"t3Tree\":\"1e70e1301f9583dbd184d31f340843d9dc73228d\",\"core\":\"3811c9722ffa411f1bf1ec12831feeeb0f96b348\",\"coreTree\":\"c0f70002ace5504da426f5de9c73de654fb79ab5\",\"scope\":\"W08_31_EXACT_INSTALLED_PROTECTED_PERSONAL_HOST_QUALIFICATION\",\"product_accepted\":false}")
 def require(ok):
     if not ok: raise ValueError('ADMISSION_DENIED')
 def git(*args):
