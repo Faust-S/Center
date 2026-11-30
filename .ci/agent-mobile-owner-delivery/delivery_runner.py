@@ -172,6 +172,17 @@ def main():
             if env.get("JAVA_HOME_21_X64"):
                 env["JAVA_HOME"] = env["JAVA_HOME_21_X64"]
                 env["PATH"] = str(Path(env["JAVA_HOME"]) / "bin") + os.pathsep + env["PATH"]
+            # This runner is invoked through the encryption venv without
+            # shell activation. All nested Node/Python commands must resolve
+            # that same environment, including the release script's python3.
+            python_bin=Path(sys.executable).absolute().parent
+            require(sys.prefix!=sys.base_prefix and (python_bin/"python3").is_file(),
+                    "OWNER_HOST_PYTHON_VENV")
+            env["VIRTUAL_ENV"]=sys.prefix
+            env["PATH"]=str(python_bin)+os.pathsep+env["PATH"]
+            env.pop("PYTHONHOME",None)
+            env.pop("PYTHONPATH",None)
+            env["PYTHONNOUSERSITE"]="1"
             auth = dict(env)
             auth.update({"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "http.https://github.com/.extraheader",
                          "GIT_CONFIG_VALUE_0": "AUTHORIZATION: basic " + base64.b64encode(("x-access-token:" + token).encode()).decode()})
@@ -216,6 +227,25 @@ def main():
                    "-r","requirements.txt","pytest==9.0.2"],source,env,300)
             stage("OWNER_HOST_PYTHON_IMPORTS",[sys.executable,"-c",
                   "from jsonschema import Draft202012Validator, FormatChecker; import pypdf, referencing, rpds, pytest"],source,env,60)
+            # Execute the exact subprocess convention used by qualify-release.mjs.
+            # Compare prefixes, not resolved binary symlinks, to detect a
+            # system interpreter that can otherwise look identical on disk.
+            node_probe=("const {spawnSync}=require('node:child_process');"
+                        "const r=spawnSync('python3',['-c',"
+                        "'import sys,jsonschema,pypdf,referencing,rpds,pytest,cryptography; print(sys.prefix)'],"
+                        "{encoding:'utf8'});"
+                        "if(r.error||r.status!==0||r.stdout.trim()!==process.env.VIRTUAL_ENV)process.exit(1);")
+            stage("OWNER_NODE_PYTHON_VENV",["node","-e",node_probe],mobile,env,60)
+            # npm scripts prepend node_modules/.bin; verify their actual
+            # interpreter search path too, without printing their environment.
+            npm_env=checked(["npm","run","env","--silent"],mobile,env,60)
+            require(npm_env.returncode==0,"OWNER_NPM_ENV")
+            npm_paths=[row[5:] for row in npm_env.stdout.decode("utf-8","replace").splitlines()
+                       if row.startswith("PATH=")]
+            require(len(npm_paths)==1 and
+                    shutil.which("python3",path=npm_paths[0])==str(python_bin/"python3"),
+                    "OWNER_NPM_PYTHON_VENV")
+            status("OWNER_NPM_PYTHON_VENV","PASS")
             preflight=checked(["npm","run","check:source"],mobile,env,600)
             preflight_report=preflight.stdout.decode("utf-8",errors="replace")
             source_diagnostics(preflight_report,mobile)
