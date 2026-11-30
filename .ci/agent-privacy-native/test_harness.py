@@ -226,7 +226,7 @@ class PythonGateTests(unittest.TestCase):
             row['groups'][6]['issues']=[[3,'RESET']]
             self.assertFalse(run.python_summary(json.dumps(row),1))
         self.assertIn('PYTHON_GROUP_07_CASE_003=RESET',out.getvalue())
-        self.assertIn('PYTHON_TESTS=145',out.getvalue())
+        self.assertIn('PYTHON_TESTS=152',out.getvalue())
 
     def test_invalid_private_text_not_printed(self):
         row=self.row();row['groups'][0]['issues']=[[1,'secret']]
