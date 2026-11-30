@@ -2,7 +2,7 @@ import json,os,re,subprocess
 from pathlib import Path
 WORKFLOW="agent067-personal-route"
 REQUEST='.github/ci-requests/'+WORKFLOW+'.json'
-EXPECTED=json.loads("{\"candidate\":\"d626fa19b44ef7f24f48eb5828f9d2c25219a5ae\",\"tree\":\"e209e2507f55627e071f798aa0da66431aa78d32\",\"scope\":\"W08_20_PERSONAL_WORKAREA_SOURCE\",\"product_accepted\":false}")
+EXPECTED=json.loads("{\"candidate\":\"c4413f16294ca247aa696f14a5a1d65024e86970\",\"tree\":\"e8b0ea544d10c6dcb3571514841afce0a9a963bf\",\"scope\":\"W08_21_PERSONAL_WORKFLOW_NATIVE_CALLBACK_SOURCE\",\"product_accepted\":false}")
 def require(ok):
     if not ok: raise ValueError('ADMISSION_DENIED')
 def git(*args):

@@ -13,9 +13,10 @@ def main():
         if not q.checkout(token,EXPECTED['candidate'],EXPECTED['tree']):return False
         token=''
         q.run('WORKER_SYNTAX',['node','--check','runtime/t3_original_employee_worker.mjs'],timeout=90)
-        q.run('CORE_SYNTAX',[sys.executable,'-m','py_compile','runtime/daily_driver_engine.py','cells/interaction_surface.py'],timeout=90)
+        q.run('WORKFLOW_CALLBACK_SYNTAX',['node','--check','runtime/t3_original_personal_workflow_port.mjs'],timeout=90)
+        q.run('CORE_SYNTAX',[sys.executable,'-m','py_compile','runtime/daily_driver_engine.py','cells/interaction_surface.py','runtime/daily_driver_server.py','runtime/t3_personal_workflow_composer.py'],timeout=90)
         py=q.venv('personalqa',['requirements-ci.txt'])
-        files=['tests/test_work_areas_interaction.py','tests/test_agent06_corporate_t3_employee.py','tests/test_workspace_composer_integration.py','tests/test_original_personal_workflow_task_owner.py']
+        files=['tests/test_work_areas_interaction.py','tests/test_agent06_corporate_t3_employee.py','tests/test_workspace_composer_integration.py','tests/test_original_personal_workflow_task_owner.py','tests/test_agent06_original_t3_reentrant_ipc.py']
         if py is not None and all(f in q.files for f in files):
             q.pytest('PERSONAL_ROUTE_CORE',py,files,timeout=900)
         else:q.block('PERSONAL_ROUTE_CORE')
