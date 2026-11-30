@@ -603,7 +603,7 @@ fn verify_management_invitation_readback(result:&Value,input:&Value,observed:&Va
        !validate_hex(result["packageSha256"].as_str())||
        !result["bytes"].as_u64().is_some_and(|n|n>0&&n<=MAX_IWXA)||
        !result["statusSequence"].as_u64().is_some_and(|n|n>0)||
-       !result["managementGrantIds"].as_array().is_some_and(|ids|!ids.is_empty()&&ids.len()<=MANAGEMENT_GROUP_SIZES.iter().map(|(_,n)|*n).sum::<usize>()&&ids.iter().all(|v|
+       !result["managementGrantIds"].as_array().is_some_and(|ids|ids.len()<=MANAGEMENT_GROUP_SIZES.iter().map(|(_,n)|*n).sum::<usize>()&&ids.iter().all(|v|
            v.as_str().is_some_and(|id|t3::valid_identifier(id)&&seen.insert(id)))){
         return Err("CEN_D3_MANAGEMENT_INVITATION_READBACK_INVALID".into());
     }
@@ -4058,7 +4058,12 @@ mod management_full_rights_tests{
             "originalSigned":true,"originalKernelReadback":true,"invitationDelivered":false,"automaticTransfer":false,
             "packageSha256":"b".repeat(64),"bytes":1024,"statusSequence":8,"managementGrantIds":ids});
         assert!(verify_management_invitation_readback(&receipt,&input,&observed).is_ok());
-        for invalid in [json!([]),json!((0..9).map(|i|format!("grant:management:{}",i)).collect::<Vec<_>>()),
+        // The original export also permits a signed empty management update
+        // for an ordinary worker whose management attachments were withdrawn.
+        // The holder-only invitation path separately requires active rights.
+        let mut withdrawn=receipt.clone();withdrawn["managementGrantIds"]=json!([]);
+        assert!(verify_management_invitation_readback(&withdrawn,&input,&observed).is_ok());
+        for invalid in [json!((0..9).map(|i|format!("grant:management:{}",i)).collect::<Vec<_>>()),
             json!(["grant:duplicate","grant:duplicate"]),json!(["invalid id"])]{
             let mut bad=receipt.clone();bad["managementGrantIds"]=invalid;
             assert!(verify_management_invitation_readback(&bad,&input,&observed).is_err());
