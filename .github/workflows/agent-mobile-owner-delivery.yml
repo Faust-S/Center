@@ -7,6 +7,7 @@ on:
       - '.github/ci-requests/agent-mobile-owner-delivery.json'
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: iwxa-agent-mobile-android-qualification
   cancel-in-progress: false
@@ -16,10 +17,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     env:
-      PRIVATE_PIN: '68042c7974503c234dc5bd938925520d1a82780c'
-      PRIVATE_TREE: 'ce7e14670d0b9c2f79ca0215baef0fbf7a3600f3'
-      T3_PIN: '1e5d54bba065f0e82cc506a5443b96079d070608'
-      T3_TREE: '80f724d21d2acca0394e3694ae4a9a7fd65317bc'
+      PRIVATE_PIN: 'abbf9d17c6602d83c49ecc7e03f6f28a3fd141e5'
+      PRIVATE_TREE: '9733879dad68ef525a68aaf5dfb2d4a180ecf53c'
+      T3_PIN: 'ff27d248d224d04d8d06142842bad9087d9ab277'
+      T3_TREE: '02ce7263c3122d5f9fa1580ff9948996a4e4c9eb'
       PYTHONDONTWRITEBYTECODE: '1'
     steps:
       - name: Checkout exact public delivery request
@@ -33,6 +34,41 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Verify exact installed qualification
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/Faust-S/Center/actions/runs/46464691790 | python3 -c 'import json,sys; r=json.load(sys.stdin); assert r["head_sha"]=="7095a197f225cb2c1d8a260f883790317c2d3684" and r["status"]=="completed" and r["conclusion"]=="success" and r["path"]==".github/workflows/agent-mobile-android.yml"'
+          echo EXACT_INSTALLED_QUALIFICATION=PASS
+      - uses: actions/download-artifact@v4
+        with:
+          name: rpds-py-2026.5.1-android-arm64_v8a
+          github-token: ${{ github.token }}
+          run-id: 46125511834
+          path: ${{ runner.temp }}/iwxa-python-wheels/arm64
+      - uses: actions/download-artifact@v4
+        with:
+          name: rpds-py-2026.5.1-android-x86_64
+          github-token: ${{ github.token }}
+          run-id: 46125511834
+          path: ${{ runner.temp }}/iwxa-python-wheels/x86_64
+      - name: Verify public Python wheelhouse
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/iwxa-python-wheels"
+          printf '%s\n' 'd54f05ee20ca1af882d8324c57ad3175b94df13ca9108c028b0ee3706b70cbb0  arm64/rpds_py-2026.5.1-cp313-cp313-android_24_arm64_v8a.whl' '0a4a4b2d306773a2343acb0c3954b22291f7f88fb25ab08385c9ac5b6b6760ac  x86_64/rpds_py-2026.5.1-cp313-cp313-android_24_x86_64.whl' | sha256sum -c -
+          python3 -m pip download --no-deps --only-binary=:all: --dest pure 'attrs==26.1.0' 'jsonschema==4.26.0' 'jsonschema-specifications==2025.9.1' 'pypdf==6.21.4' 'referencing==0.37.0'
+          echo OWNER_PUBLIC_WHEELHOUSE=PASS
       - name: Prepare public native and encryption tools
         shell: bash
         run: |
@@ -82,8 +118,8 @@ jobs:
       - name: Upload only encrypted APK
         uses: actions/upload-artifact@v4
         with:
-          name: IWXA-Mobile-Agent-ARM64-owner-68042c79-encrypted
-          path: ${{ runner.temp }}/iwxa-mobile-owner-cipher/IWXA-Mobile-Agent-ARM64-owner-68042c79.apk.iwxae
+          name: IWXA-Mobile-Agent-ARM64-owner-abbf9d17-encrypted
+          path: ${{ runner.temp }}/iwxa-mobile-owner-cipher/IWXA-Mobile-Agent-ARM64-owner-abbf9d17.apk.iwxae
           if-no-files-found: error
           retention-days: 7
           compression-level: 0

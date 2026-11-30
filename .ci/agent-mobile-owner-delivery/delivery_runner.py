@@ -9,11 +9,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 
 from delivery_admit import EXPECTED, KEY_PATH
 from delivery_crypto import PIN, TREE, encrypt_file
 
-NAME = "IWXA-Mobile-Agent-ARM64-owner-68042c79.apk.iwxae"
+NAME = "IWXA-Mobile-Agent-ARM64-owner-abbf9d17.apk.iwxae"
 CIPHER_DIR = "iwxa-mobile-owner-cipher"
 
 
@@ -58,12 +59,17 @@ def assembly_receipt(report):
     require(all(lines.count(marker) == 1 for marker in required), "OWNER_ASSEMBLY_RECEIPT")
     require(len(re.findall(r"(?m)^MOBILE_T3_APK_ASSETS_STAGED=[1-9][0-9]{0,3}\s*$", report)) == 1,
             "OWNER_T3_ASSETS_RECEIPT")
-    for label, expected in (("tests", "806"), ("pass", "806"), ("fail", "0"), ("skipped", "0"), ("todo", "0")):
-        require(re.findall(r"(?m)^# " + label + r" (\d+)\s*$", report) == [expected], "OWNER_NODE_RECEIPT")
+    counts = {}
+    for label in ("tests", "pass", "fail", "skipped", "todo"):
+        values = re.findall(r"(?m)^# " + label + r" (\d+)\s*$", report)
+        require(len(values)==1,"OWNER_NODE_RECEIPT")
+        counts[label]=int(values[0])
+    require(counts["tests"]>=806 and counts["pass"]==counts["tests"] and
+            counts["fail"]==counts["skipped"]==counts["todo"]==0,"OWNER_NODE_RECEIPT")
     require(re.search(r"(?m)^Ran 14 tests? in [0-9.]+s\s*$", report) is not None, "OWNER_IMAGE_POLICY_RECEIPT")
     require(not any("INSTALLED_AGENT_DEBUG_TRUST_PREPARED" in line or
                     "QA_IMAGE_NATIVE_INPUTS_PREPARED" in line for line in lines), "OWNER_QA_FIXTURE")
-    status("OWNER_NODE_TESTS", 806)
+    status("OWNER_NODE_TESTS", counts["tests"])
     status("OWNER_IMAGE_POLICY", "14/14")
     status("OWNER_APK_IDENTITY", "PASS")
 
@@ -75,6 +81,41 @@ def package_receipt(badging):
     require(len(abis) == 1 and abis[0].split() == ["'arm64-v8a'"], "OWNER_PACKAGE_ABI")
     require(re.search(r"(?m)^application-debuggable\s*$", badging) is not None,
             "OWNER_PACKAGE_DEBUG_IDENTITY")
+
+
+def verify_product_apk(apk, mobile, t3build):
+    build = json.loads((mobile/"android/app/iwxa-original-python-product-receipt.json").read_text())
+    require(build.get("revision")==PIN and build.get("tree")==TREE and
+            build.get("wheel_count")==7 and build.get("release_variant") is True and
+            build.get("scope")=="MEMORY_AUTOMATION_PRODUCT_PORT" and
+            build.get("python")=="3.13","OWNER_PYTHON_RECEIPT")
+    t3 = json.loads((t3build/"delivery.json").read_text())
+    entries = t3["files"]
+    require(t3["sourceRevision"]==EXPECTED["original_t3"] and
+            t3["sourceTree"]==EXPECTED["original_t3_tree"] and len(entries)==85 and
+            len({row["path"] for row in entries})==85,"OWNER_T3_INVENTORY")
+    with zipfile.ZipFile(apk) as z:
+        names=z.namelist()
+        require(len(names)==len(set(names)) and z.testzip() is None,"OWNER_ZIP_INTEGRITY")
+        required={"assets/iwxa-original-python-core.zip","assets/iwxa-original-python-core-receipt.json",
+                  "assets/public/app.js","lib/arm64-v8a/libpython3.13.so","assets/iwxa/recommended-models.json"}
+        require(required<=set(names),"OWNER_PYTHON_APK_CONTENTS")
+        require(json.loads(z.read("assets/iwxa-original-python-core-receipt.json"))==build and
+                hashlib.sha256(z.read("assets/iwxa-original-python-core.zip")).hexdigest()==build["archive_sha256"],
+                "OWNER_PYTHON_APK_IDENTITY")
+        require(z.read("assets/iwxa/recommended-models.json")==
+                (mobile/"native/recommended-models.json").read_bytes(),"OWNER_CATALOG_IDENTITY")
+        require(not any(n.startswith("lib/x86") or n.startswith("lib/armeabi") or
+                        Path(n).suffix.lower() in (".gguf",".safetensors") or
+                        Path(n).name.startswith("iwxa_agent_qa_") for n in names),"OWNER_APK_UNEXPECTED_CONTENT")
+        for row in entries:
+            data=z.read("assets/public/"+row["path"])
+            require(len(data)==row["bytes"] and hashlib.sha256(data).hexdigest()==row["sha256"],
+                    "OWNER_T3_ASSET_IDENTITY")
+    status("OWNER_PYTHON_PRODUCT","PASS")
+    status("OWNER_CATALOG_IDENTITY","PASS")
+    status("OWNER_T3_VERIFIED_FILES",len(entries))
+    status("OWNER_ZIP_INTEGRITY","PASS")
 
 
 def main():
@@ -125,6 +166,10 @@ def main():
             require("MOBILE_T3_ONE_DIST=PASS" in report.splitlines(), "OWNER_T3_RECEIPT")
             env["IWXA_MOBILE_T3_BUILD_ROOT"] = str(t3build)
             env["IWXA_MOBILE_T3_REQUIRED"] = "1"
+            wheelhouse = runner / "iwxa-python-wheels"
+            require(wheelhouse.is_dir() and not wheelhouse.is_symlink(), "OWNER_PYTHON_WHEELHOUSE")
+            env["IWXA_MOBILE_PYTHON_REQUIRED"] = "1"
+            env["IWXA_MOBILE_PYTHON_WHEELHOUSE"] = str(wheelhouse)
             android = Path(env.get("ANDROID_HOME") or env.get("ANDROID_SDK_ROOT") or "/usr/local/lib/android/sdk")
             env["ANDROID_HOME"] = env["ANDROID_SDK_ROOT"] = str(android)
             sdk = shutil.which("sdkmanager", path=env["PATH"])
@@ -158,6 +203,7 @@ def main():
             assembly_receipt(report)
             apk = mobile / "android/app/build/outputs/apk/debug/app-debug.apk"
             require(apk.is_file() and not apk.is_symlink() and apk.stat().st_size > 0, "OWNER_APK_MISSING")
+            verify_product_apk(apk, mobile, t3build)
             tools = android / "build-tools/36.0.0"
             stage("OWNER_APK_SIGNATURE", [str(tools / "apksigner"), "verify", "--verbose", str(apk)], mobile, env, 120)
             package_receipt(stage("OWNER_APK_BADGING", [str(tools / "aapt"), "dump", "badging", str(apk)], mobile, env, 120))
