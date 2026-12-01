@@ -79,40 +79,83 @@ MODELING_FIELDS=('installed_native_modeling_verified','installed_native_modeling
 ROLLBACK_FIELDS=('native_install_verified','same_version_repair_verified','rollback_restored_previous',
                  'installed_file_identity_after_rollback','uninstall_preserved_user_data')
 
-def qualify_personal(q,owner,out,env,python):
-    setup=out/'IWXA-Private-SetupCore-Candidate.exe'
-    sandbox=out/'temporary-installed-fixture'
-    witness=q.src/'tools/qualify_setup_core_runtime.ps1'
-    env=dict(env,IWXA_AGENT06_QUALIFICATION_SCOPE='PERSONAL_RELEASE',
-             IWXA_AGENT067_PERSONAL_WORKSPACE_WITNESS='1',
-             IWXA_AGENT067_PERSONAL_METHOD_PREVIEW_WITNESS='0',
-             IWXA_AGENT067_PERSONAL_METHOD_SAVED_WITNESS='1',
-             IWXA_AGENT065_MODELING_PYTHON=str(python))
-    # The same original product-neutral installer and private runtime witness
-    # used by the earlier release. No source rewrite or substitute GUI.
-    code,data=q.run('PERSONAL_RELEASE_INSTALLED',['powershell.exe','-NoLogo','-NoProfile','-NonInteractive',
-         '-ExecutionPolicy','Bypass','-File',owner/'installer/windows/qualify-local-bundle.ps1',
-         '-Setup',setup,'-ProductId','iwxa.personal-agent','-SandboxRoot',sandbox,
-         '-SourceCommit',PIN,'-WitnessScript',witness,'-WitnessTimeoutSeconds','3600'],
-         env=env,timeout=4200,report=False)
-    try:proof=read_json(sandbox/'installed-witness.json')
-    except (OSError,ValueError):proof={}
-    fields=PERSONAL_FIELDS+MODELING_FIELDS
-    for field in fields:status(field.upper(),'PASS' if proof.get(field) is True else 'NOT_CONFIRMED')
-    good=(code==0 and proof.get('status')=='PASS' and proof.get('qualification_scope')=='PERSONAL_RELEASE'
+
+PERSONAL_PHASES=frozenset((
+    'PERSONAL_LOCAL_MODE','PERSONAL_GUI_OPEN','PERSONAL_ORIGINAL_READBACK',
+    'PERSONAL_COMPLETE_STOP','PERSONAL_COLD_START','PERSONAL_COLD_GUI','PERSONAL_COLD_READBACK'))
+PERSONAL_STAGES=frozenset((
+    'LOCAL_MODE','WORKSPACE_NAVIGATION','OPEN_ORIGINAL_HOST','ORIGINAL_CATALOG','CATALOG_READBACK',
+    'METHOD_EDITOR_OPEN','METHOD_FIRST_STAGE','METHOD_PROJECT_NAME','METHOD_PROJECT_OBJECTIVE',
+    'METHOD_FIRST_NAME','METHOD_FIRST_INSTRUCTION','METHOD_SECOND_STAGE','METHOD_SECOND_NAME',
+    'METHOD_SECOND_INSTRUCTION','METHOD_DEPENDENCY','METHOD_STRUCTURE','METHOD_SAVED_READBACK',
+    'METHOD_SAVED_OPEN','METHOD_SAVE_CREATE','METHOD_SAVE_REVISION','METHOD_HISTORY_COLD',
+    'METHOD_SAVE_ACK_WAIT','METHOD_SAVED_REVISION','METHOD_SAVED_PREVIEW'))
+PERSONAL_REASONS=frozenset((
+    'AGENT_NATIVE_GUI_PROCESS_EXITED','AGENT_NATIVE_GUI_BUTTON_NOT_CLICKABLE',
+    'AGENT_NATIVE_GUI_ACTION_BUTTON_UNAVAILABLE','AGENT_NATIVE_GUI_HARNESS_COMBO_UNAVAILABLE',
+    'AGENT_NATIVE_PERSONAL_METHOD_FIELD_MISSING','AGENT_NATIVE_PERSONAL_METHOD_FOCUS_UNCONFIRMED',
+    'AGENT_NATIVE_PERSONAL_METHOD_FIELD_READBACK_MISMATCH','AGENT_NATIVE_PERSONAL_METHOD_SECOND_STAGE_MISSING',
+    'AGENT_NATIVE_PERSONAL_METHOD_PREVIEW_NOT_CONFIRMED','AGENT_NATIVE_PERSONAL_METHOD_DEPENDENCY_NOT_CONFIRMED',
+    'AGENT_NATIVE_PERSONAL_METHOD_UNEXPECTED_WRITE','AGENT_NATIVE_PERSONAL_METHOD_CATALOG_UNAVAILABLE',
+    'AGENT_NATIVE_PERSONAL_METHOD_CATALOG_READBACK_MISSING','AGENT_NATIVE_PERSONAL_LOCAL_MODE_UNAVAILABLE',
+    'AGENT_NATIVE_PERSONAL_COLD_CREATE_OFFERED','AGENT_NATIVE_PERSONAL_FIXTURE_INVALID',
+    'AGENT_NATIVE_PERSONAL_METHOD_SAVED_READBACK_MISSING','AGENT_NATIVE_PERSONAL_METHOD_REVISION_MISSING',
+    'AGENT_NATIVE_PERSONAL_METHOD_IDENTITY_CHANGED','AGENT_NATIVE_PERSONAL_METHOD_WRITE_PHASE_INVALID',
+    'AGENT_NATIVE_PERSONAL_METHOD_HISTORY_STALE','AGENT_NATIVE_PERSONAL_METHOD_HISTORY_READBACK_MISSING',
+    'AGENT_NATIVE_PERSONAL_METHOD_ORIGINAL_OPERATION_REFUSED',
+    'AGENT_NATIVE_PERSONAL_METHOD_REVISION_WITHOUT_CONFIRMATION',
+    'AGENT_NATIVE_PERSONAL_METHOD_PENDING_TIMEOUT','AGENT_NATIVE_PERSONAL_METHOD_BUSY_TIMEOUT',
+    'AGENT_NATIVE_GUI_HARNESS_OPTION_INVALID','AGENT_NATIVE_GUI_HARNESS_FOCUS_UNCONFIRMED',
+    'AGENT_NATIVE_GUI_HARNESS_OPTION_NOT_SELECTED','OTHER'))
+SETUP_REASONS=(
+    'SETUP_LOCAL_OPERATION_TIMEOUT','SETUP_LOCAL_WITNESS_TIMEOUT','SETUP_LOCAL_WITNESS_EXIT_FAILED',
+    'SETUP_LOCAL_WITNESS_RECEIPT_MISSING','SETUP_LOCAL_WITNESS_READBACK_INVALID',
+    'SETUP_LOCAL_EXISTING_PRODUCT_MUST_NOT_BE_REPLACED','SETUP_LOCAL_SANDBOX_MUST_NOT_EXIST',
+    'SETUP_LOCAL_PRODUCT_IDENTITY_INVALID','SETUP_LOCAL_SOURCE_IDENTITY_INVALID',
+    'SETUP_LOCAL_ACTIVATION_INVALID','SETUP_LOCAL_ON_DISK_IDENTITY_INVALID',
+    'SETUP_LOCAL_LOCATION_READBACK_INVALID','SETUP_LOCAL_WITNESS_FILE_MISSING',
+    'SETUP_LOCAL_REPAIR_NOT_ACTIVATED','SETUP_LOCAL_REPAIR_READBACK_INVALID',
+    'SETUP_LOCAL_REPAIR_CONFIRM_OR_USER_DATA_LOST','SETUP_LOCAL_UNINSTALL_OR_DATA_LOSS',
+    'SETUP_LOCAL_OWNED_INSTALLATION_REQUIRES_INSPECTION',
+    'agent_setup_runtime_sandbox_scope_invalid','agent_setup_runtime_install_receipt_missing',
+    'agent_setup_runtime_install_receipt_invalid','agent_setup_runtime_managed_python_missing',
+    'agent_setup_runtime_control_missing','agent_setup_runtime_qualification_scope_invalid',
+    'agent_setup_start_menu_location_unavailable','agent_setup_runtime_qualification_port_unavailable',
+    'agent_setup_runtime_touched_real_current_install','agent_setup_runtime_touched_real_storage_authority',
+    'agent_setup_runtime_touched_real_legacy_current_install','agent_setup_runtime_touched_real_legacy_storage_authority')
+
+def personal_diagnostics(proof,data,code):
+    # Only enumerated tokens, never raw output, paths or user records.
+    out={'PERSONAL_SETUP_EXIT':code,'PERSONAL_PROOF_PRESENT':'YES' if proof else 'NO'}
+    for reason in SETUP_REASONS:
+        if reason in data:out['PERSONAL_SETUP_REASON_'+str(SETUP_REASONS.index(reason))]=reason
+    if not isinstance(proof,dict):return out
+    phase=proof.get('phase')
+    if isinstance(phase,str) and phase in PERSONAL_PHASES:
+        out['PERSONAL_WITNESS_PHASE']=phase
+    for key,allowed,label in (
+        ('personal_stage',PERSONAL_STAGES,'PERSONAL_WITNESS_STAGE'),
+        ('personal_reason',PERSONAL_REASONS,'PERSONAL_WITNESS_REASON'),
+        ('personal_input_phase',frozenset(('NOT_STARTED','FIND','FOCUS','TYPE','READBACK','BLUR','COMMITTED_READBACK','COMPLETE')),'PERSONAL_WITNESS_INPUT_PHASE')):
+        value=proof.get(key)
+        if isinstance(value,str) and value in allowed:out[label]=value
+    return out
+
+def personal_pass(proof,data,code,removed,preserved):
+    return (isinstance(proof,dict) and code==0 and proof.get('status')=='PASS'
+          and proof.get('qualification_scope')=='PERSONAL_RELEASE'
           and proof.get('extended_k03_qualification_executed') is False
           and proof.get('installed_k03_real_source_task_result_restart_verified') is False
           and proof.get('installed_original_personal_read_only_method_preview_verified') is False
-          and all(proof.get(field) is True for field in fields)
+          and all(proof.get(field) is True for field in PERSONAL_FIELDS+MODELING_FIELDS)
           and all(marker in data for marker in ('IWXA_SETUP_LOCAL_RUNTIME_WITNESS_PASS',
               'IWXA_SETUP_LOCAL_REPAIR_AND_CONFIRM_PASS','IWXA_SETUP_LOCAL_NATIVE_INSTALL_AND_PRESERVE_PASS'))
-          and not (sandbox/'application').exists() and (sandbox/'data/uninstall-preservation.fixture').is_file())
-    status('PERSONAL_RELEASE_INSTALLED','PASS' if good else 'FAIL')
-    if not good:
-        for name,value in witness_diagnostics(out).items():status(name,value)
-    require(good)
+          and removed is True and preserved is True)
+
+def qualify_rollback(q,out,env):
+    setup=out/'IWXA-Private-SetupCore-Candidate.exe'
     rollback=out/'temporary-rollback-fixture'
-    code,_=q.run('PERSONAL_RELEASE_ROLLBACK',[sys.executable,'-B',q.src/'tools/qualify_setup_core_rollback.py',
+    code,data=q.run('PERSONAL_RELEASE_ROLLBACK',[sys.executable,'-B',q.src/'tools/qualify_setup_core_rollback.py',
         '--setup',setup,'--sandbox-root',rollback,'--source-commit',PIN],env=env,timeout=1800,report=False)
     try:row=read_json(rollback/'rollback-witness.json')
     except (OSError,ValueError):row={}
@@ -120,9 +163,37 @@ def qualify_personal(q,owner,out,env,python):
           and all(row.get(field) is True for field in ROLLBACK_FIELDS))
     status('PERSONAL_RELEASE_ROLLBACK','PASS' if good else 'FAIL')
     require(good)
-    return proof,row
+    return row
 
-def seal(out,assembly,proxy_receipts,personal,rollback,installer_sha):
+def qualify_personal(q,owner,out,env,python):
+    setup=out/'IWXA-Private-SetupCore-Candidate.exe'
+    sandbox=out/'temporary-installed-fixture'
+    witness=q.src/'tools/qualify_setup_core_runtime.ps1'
+    env={k:v for k,v in env.items() if not k.startswith('IWXA_PRIVACY_')}
+    env.update(IWXA_AGENT06_QUALIFICATION_SCOPE='PERSONAL_RELEASE',
+             IWXA_AGENT067_PERSONAL_WORKSPACE_WITNESS='1',
+             IWXA_AGENT067_PERSONAL_METHOD_PREVIEW_WITNESS='0',
+             IWXA_AGENT067_PERSONAL_METHOD_SAVED_WITNESS='1',
+             IWXA_AGENT065_MODELING_PYTHON=str(python))
+    code,data=q.run('PERSONAL_RELEASE_INSTALLED',['powershell.exe','-NoLogo','-NoProfile','-NonInteractive',
+         '-ExecutionPolicy','Bypass','-File',owner/'installer/windows/qualify-local-bundle.ps1',
+         '-Setup',setup,'-ProductId','iwxa.personal-agent','-SandboxRoot',sandbox,
+         '-SourceCommit',PIN,'-WitnessScript',witness,'-WitnessTimeoutSeconds','3600'],
+         env=env,timeout=4200,report=False)
+    try:proof=read_json(sandbox/'installed-witness.json')
+    except (OSError,ValueError):proof={}
+    if not isinstance(proof,dict):proof={}
+    for field in PERSONAL_FIELDS+MODELING_FIELDS:
+        status(field.upper(),'PASS' if proof.get(field) is True else 'NOT_CONFIRMED')
+    good=personal_pass(proof,data,code,not (sandbox/'application').exists(),
+                      (sandbox/'data/uninstall-preservation.fixture').is_file())
+    status('PERSONAL_RELEASE_INSTALLED','PASS' if good else 'FAIL')
+    if not good:
+        for name,value in personal_diagnostics(proof,data,code).items():status(name,value)
+        for name,value in witness_diagnostics(out).items():status(name,value)
+    return proof,good
+
+def seal(out,assembly,proxy_receipts,personal,personal_good,rollback,installer_sha):
     setup=out/'IWXA-Private-SetupCore-Candidate.exe'
     require(verify_setup_build(out,PIN,TREE,'0.6.8') and setup.is_file() and not setup.is_symlink())
     receipt=read_json(out/'logs/private-setup-core-build.json')
@@ -135,7 +206,9 @@ def seal(out,assembly,proxy_receipts,personal,rollback,installer_sha):
         require(row.get('status')=='PASS' and row.get('source_commit')==PIN
                 and row.get('source_tree')==TREE and row.get('scheme')==scheme
                 and row.get('native_gui')=='PASS' and row.get('proxy_gui')=='PASS')
-    require(personal.get('status')=='PASS' and all(personal.get(k) is True for k in PERSONAL_FIELDS+MODELING_FIELDS))
+    require(type(personal_good) is bool and isinstance(personal,dict))
+    if personal_good:
+        require(personal.get('status')=='PASS' and all(personal.get(k) is True for k in PERSONAL_FIELDS+MODELING_FIELDS))
     require(rollback.get('status')=='PASS' and rollback.get('source_commit')==PIN
             and all(rollback.get(k) is True for k in ROLLBACK_FIELDS))
     target=folder()
@@ -144,12 +217,13 @@ def seal(out,assembly,proxy_receipts,personal,rollback,installer_sha):
     require(plain==installer_sha)
     (target/(NAME+'.sha256')).write_text(sealed+'\n',encoding='ascii')
     meta={'schema':'IWXA_AGENT068_OWNER_ENCRYPTED_INSTALLER_V1','version':'0.6.8',
-          'status':'INSTALLED_QUALIFIED_CANDIDATE_PENDING_INDEPENDENT_ACCEPTANCE',
+          'status':('INSTALLED_QUALIFIED_CANDIDATE_PENDING_INDEPENDENT_ACCEPTANCE' if personal_good else 'PROXY_QUALIFIED_OWNER_PREVIEW_PERSONAL_RUNTIME_NOT_ACCEPTED'),
           'source_commit':PIN,'source_tree':TREE,'bound_core_commit':EXPECTED['workspace_knowledge'],
           'setup_core_commit':SETUP_PIN,'installer_sha256':plain,'encrypted_sha256':sealed,
           'installer_bytes':size,'activation_receipt_sha256':EXPECTED['activationReceiptSha256'],
           'activation_gate_sha256':EXPECTED['activationGateSha256'],
-          'socks5':'PASS','http_connect':'PASS','personal_runtime':'PASS','native_modeling':'PASS',
+          'socks5':'PASS','http_connect':'PASS','personal_runtime':'PASS' if personal_good else 'NOT_ACCEPTED',
+          'native_modeling':'PASS' if personal_good else 'NOT_CONFIRMED',
           'same_version_rollback':'PASS','full_network_coverage':'NOT_RUN',
           'full_source_regression':'NOT_RUN_THIS_JOB','independent_final_acceptance':'NOT_RUN',
           'product_accepted':False,'publication_authorized':False,'plaintext_uploaded':False}

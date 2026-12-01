@@ -9,7 +9,7 @@ from release_gate import SETUP_PIN,checkout_setup_owner,verify_receipt_preflight
 from protected_inputs import checkout_inputs,prepare_inputs
 from protected_gate import verify_assembly,verify_manifest
 from native_open_gate import read_native_open_failure
-from owner_delivery import preflight,qualify_personal,seal,discard
+from owner_delivery import preflight,qualify_personal,qualify_rollback,seal,discard
 
 LOCK='desktop/modeling-native/package-lock.json'
 LOCK_BLOB='9da7e581c3bd6041b45499a11deb1571e73d77d0'
@@ -208,13 +208,16 @@ def build_install(q,python,core,t2,native_owner):
     require(len(outcomes)==2 and all(outcomes))
     check('COMMITTED_LOCK_AFTER',git_blob((q.src/LOCK).read_bytes())==LOCK_BLOB)
     check('SETUP_BYTES_AFTER_PROXY',sha256_file(setup)==installer_sha)
-    personal,rollback=qualify_personal(q,owner,out,env,python)
+    # Rollback is independent of the personal GUI and must be verified first.
+    rollback=qualify_rollback(q,out,env)
+    personal,personal_good=qualify_personal(q,owner,out,env,python)
     check('SETUP_BYTES_AFTER_PERSONAL',sha256_file(setup)==installer_sha)
-    return seal(out,assembly,proxy_receipts,personal,rollback,installer_sha)
+    delivered=seal(out,assembly,proxy_receipts,personal,personal_good,rollback,installer_sha)
+    return delivered,personal_good
 
 def main():
     token=os.environ.pop('IWXA_TEMP_READ_TOKEN','')
-    root=None;good=False
+    root=None;good=False;personal_good=False
     try:
         admit()
         preflight()
@@ -230,7 +233,7 @@ def main():
         check('NATIVE_MODELING_DEPS',code==0)
         code,_=q.run('ORIGINAL_UPGRADE_ADMISSION_REGRESSION',[python,'-m','pytest','-q','tests/test_agent065_modeling_installed_witness.py::test_upgrade_build_only_is_an_unqualified_disposable_center_path'],timeout=120,report=False)
         check('ORIGINAL_UPGRADE_ADMISSION_REGRESSION',code==0)
-        good=build_install(q,python,*sources)
+        good,personal_good=build_install(q,python,*sources)
     except Exception:
         status('PRIVACY_INSTALLED_INTERNAL','FAIL')
     finally:
@@ -242,10 +245,15 @@ def main():
     if not good:
         try:discard()
         except OSError:status('OWNER_DELIVERY_CLEANUP','FAIL')
-    status('OTHER_AGENT068_INSTALLED_REGRESSION','PASS' if good else 'NOT_ACCEPTED')
+    status('OTHER_AGENT068_INSTALLED_REGRESSION','PASS' if good and personal_good else 'NOT_ACCEPTED')
     status('FULL_NETWORK_COVERAGE','NOT_RUN');status('PRODUCT_ACCEPTED','false')
     status('OWNER_CIPHERTEXT_READY','PASS' if good else 'FAIL')
     status('PLAINTEXT_ARTIFACT_UPLOAD','DISABLED')
     status('PRIVACY_INSTALLED_BUILD_QUALIFICATION','PASS' if good else 'FAIL')
+    status('RELEASE_QUALIFICATION','PASS' if good and personal_good else 'NOT_ACCEPTED')
+    if good:
+        with open(os.environ['GITHUB_OUTPUT'],'a',encoding='utf-8') as output:
+            output.write('owner_ciphertext_ready=true\n')
+            output.write('release_qualified='+('true' if personal_good else 'false')+'\n')
     return 0 if good else 1
 if __name__=='__main__':raise SystemExit(main())

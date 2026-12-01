@@ -1,4 +1,4 @@
-name: Agent 0.6.8 qualified personal and proxy installer owner delivery
+name: Agent 0.6.8 owner candidate with separate release verdict
 on:
   push:
     branches:
@@ -47,6 +47,7 @@ jobs:
           python -B -m unittest discover -s .ci/agent-privacy-installed -p test_gui_gate.py
           python -B -m unittest discover -s .ci/agent-privacy-installed -p test_protected_gate.py
           python -B -m unittest discover -s .ci/agent-privacy-installed -p test_native_open_gate.py
+          python -B -m unittest discover -s .ci/agent-privacy-installed -p test_owner_delivery.py
           python -B -c "from pathlib import Path; [compile(p.read_bytes(), str(p), 'exec') for p in Path('.ci/agent-privacy-installed').glob('*.py')]"
       - name: Parse public Windows witness before private checkout
         shell: powershell
@@ -58,16 +59,25 @@ jobs:
             if($errors.Count -ne 0){throw 'PUBLIC_WITNESS_PARSE_FAILED'}
           }
       - name: Build and verify original disposable installation and seal exact EXE
+        id: build
         shell: bash
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
         run: python .ci/agent-privacy-installed/run.py
 
-      - name: Deliver owner ciphertext after successful qualification and private cleanup
+      - name: Deliver proxy-qualified owner ciphertext after rollback and private cleanup
+        if: ${{ success() && steps.build.outputs.owner_ciphertext_ready == 'true' }}
         uses: actions/upload-artifact@v4
         with:
-          name: IWXA-Agent-0.6.8-d822ca50-owner-encrypted
+          name: IWXA-Agent-0.6.8-d822ca50-owner-candidate-encrypted
           path: ${{ runner.temp }}/iwxa-agent068-owner-delivery/
           retention-days: 7
           if-no-files-found: error
           compression-level: 0
+
+      - name: Enforce overall release verdict separately from owner preview
+        if: ${{ success() && steps.build.outputs.release_qualified != 'true' }}
+        shell: bash
+        run: |
+          echo 'RELEASE_NOT_ACCEPTED_OWNER_PREVIEW_ONLY'
+          exit 1
