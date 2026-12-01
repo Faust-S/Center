@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"7627ac2d7e4721040e29e4ed9d87c7d68cf962f0\",\"agentTree\":\"9910fcc4a329ee63433759c8d62f820a4075bf6e\",\"scope\":\"MANAGEMENT_SOURCE_ONLY\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"f510ad22e3fcdec93286c6e4da7a907e75b0b9d9\",\"agentTree\":\"39d733fb96ba12872eff337f383e59b1f0748b38\",\"scope\":\"MANAGEMENT_SOURCE_ONLY\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/agent069-management.json"
 PREFIX="refs/heads/ci/once/agent069-management/"
 def git(*args):
@@ -26,7 +26,11 @@ def run(q,token):
         q.block("MANAGEMENT_NODE","DESKTOP_NODE","DESKTOP_CORE_BUILD")
         return False
     q.run("MANAGEMENT_NODE",["node","--test","tests/program-management-model.test.mjs"],cwd=desktop,timeout=120)
-    q.run("DESKTOP_NODE",["npm","test"],cwd=desktop,timeout=480)
+    code,node_out=q.run("DESKTOP_NODE",["npm","test"],cwd=desktop,timeout=480)
+    if code:q.node_locations(node_out)
+    for line in node_out.splitlines():
+        match=re.fullmatch(r"[ℹ#] (tests|pass|fail|skipped) ([0-9]{1,6})",line.strip())
+        if match:status("NODE_TOTAL_"+match[1].upper(),match[2])
     code,out=q.run("DESKTOP_CORE_BUILD",["npm","run","build:core"],cwd=desktop,timeout=600)
     if code:
         changed={"programs-center.tsx":"P","program-management-list.tsx":"L","provider-connections.tsx":"C","workbench.tsx":"W","deferred-screens.tsx":"D","ui-preferences.tsx":"U"}
@@ -45,7 +49,7 @@ def main():
         if not admit():
             status("EXACT_ADMISSION","FAIL");return 1
         status("EXACT_ADMISSION","PASS")
-        root=Path(tempfile.mkdtemp(prefix="iwxa-agent069-",dir=os.environ["RUNNER_TEMP"]))
+        root=Path(tempfile.mkdtemp(prefix="iwxa-agent065-",dir=os.environ["RUNNER_TEMP"]))
         good=run(Qualification(root),token)
     except Exception:
         status("SOURCE_QUALIFICATION_INTERNAL","FAIL")
