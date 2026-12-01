@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile,xml.etree.ElementTree as ET
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"643f9667d040588cdc1697e0022b0bfa829c2620\",\"agentTree\":\"9575edad4388af3e80fbb46daca4658612dc66da\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"scope\":\"SOURCE_AND_CORE_FRONTEND_ONLY\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"9c28995554965e5e7540ea81626541dacb71425f\",\"agentTree\":\"e81bbb6c6d15e347bcfcc41984cf5bce64c6015b\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"scope\":\"SOURCE_AND_CORE_FRONTEND_ONLY\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/agent-atlas013-source.json"
 PREFIX="refs/heads/ci/once/agent-atlas013-source/"
 def git(*args):
