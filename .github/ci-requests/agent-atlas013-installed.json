@@ -1,0 +1,21 @@
+{
+  "agent": "9c28995554965e5e7540ea81626541dacb71425f",
+  "agentTree": "e81bbb6c6d15e347bcfcc41984cf5bce64c6015b",
+  "atlas": "6a8526b407416539646b32f9e253c7f0afee0d29",
+  "atlasTree": "66f9eee3b21c5dac4801409321126212c509025d",
+  "atlasArtifact": 15526982950,
+  "atlasRun": 46716434076,
+  "atlasArchiveSha256": "7d251d3e68abfa91efafb0e35ff2eb469488810d9fec193213b6f305d2b8da6e",
+  "atlasSetupSha256": "4091a1fd0f27340c172f0b3f459f11fbaef998edcaa4df5e89790d4c328c5efb",
+  "knowledge": "d6f96faed5d52241b2b525561118e1849c15d74e",
+  "knowledgeTree": "b7fba2715726ee6ffc02087b2b9f92eeb7eac586",
+  "scope": "INSTALLED_CORE_ATLAS_UI_TASK_EVIDENCE_ONLY",
+  "productionAccepted": false,
+  "setup": "5fb1b1c0ebb40bac0a75fea801f6cc4ecc10d7ac",
+  "setupTree": "682b47a73d5bb4eb7f0c4e24586027209a48ad49",
+  "agentVersion": "0.6.9",
+  "sourceRun": 46745621716,
+  "sourceRequest": "b69f30ae0ba4f96d8b3ee4b6bee6c3285972f0e6",
+  "kernelCandidateActivated": false,
+  "prepared_sha": "2ebae79c198b9dfe122ae1ccbef72a86089f1d49"
+}
