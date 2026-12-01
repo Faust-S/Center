@@ -232,8 +232,8 @@ export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspac
              </>}
            </div>)}
          </>}
-         {correctionNotice&&<p role="status">{correctionNotice}</p>}
        </div>}
+       {correctionNotice&&<p role="status">{correctionNotice}</p>}
        <p className="muted">Действия относятся к прочитанным страницам, а не ко всем работам организации. Сопоставление пакетов по поручению и исполнителю не заменяет проверку точной редакции при открытии.</p>
      </div>
      <p className="muted">Это разные исходные каталоги. Подписание поручения не подтверждает доставку, а приёмка результата не означает его применение.</p>

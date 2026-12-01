@@ -25,7 +25,7 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
  const [section,setSection]=useState<'work'|'access'|'tasks'|'results'>('work');
  const [recoveryByScope,setRecoveryByScope]=useState<Record<string,string>>({});
  const [initialNewTask,setInitialNewTask]=useState(false);
- const [initialTaskRead,setInitialTaskRead]=useState('');
+ const [initialTaskRead,setInitialTaskRead]=useState<{scopeKey:string;taskId:string}|null>(null);
  const [initialAnalysis,setInitialAnalysis]=useState<{scopeKey:string;source:ReturnType<typeof prepareManagementAnalysisFollowup>}|null>(null);
  const [initialResultHash,setInitialResultHash]=useState('');
  const [initialFollowup,setInitialFollowup]=useState<{scopeKey:string;source:ResultFollowup}|null>(null);
@@ -63,7 +63,7 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
  const connect=async(receiveInvitation:boolean)=>{
    const value=await invoke('center_management_holder_open',{receiveInvitation});
    if(value?.status==='CANCELLED')return;
-   accept(value);setConnectionGeneration(n=>n+1);setInitialTaskRead('');setInitialNewTask(false);setInitialAnalysis(null);setInitialFollowup(null);setInitialResultHash('');setSection('work');
+   accept(value);setConnectionGeneration(n=>n+1);setInitialTaskRead(null);setInitialNewTask(false);setInitialAnalysis(null);setInitialFollowup(null);setInitialResultHash('');setSection('work');
  };
  const read=async()=>{
    const value=await invoke('center_management_holder_state');
@@ -87,16 +87,16 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
  const recoveryTaskId=recoveryByScope[scope]??'';
  const rememberTaskId=(id:string)=>{setInitialAnalysis(null);setInitialFollowup(null);setInitialNewTask(false);setRecoveryByScope(previous=>({...previous,[scope]:id}));};
  const sectionKey=h?JSON.stringify([scope,h.contextId,h.contextEpoch,connectionGeneration]):'';
- const openTasks=(newTask=false)=>{setInitialTaskRead('');setInitialAnalysis(null);setInitialFollowup(null);setInitialNewTask(newTask);setSection('tasks');};
+ const openTasks=(newTask=false)=>{setInitialTaskRead(null);setInitialAnalysis(null);setInitialFollowup(null);setInitialNewTask(newTask);setSection('tasks');};
  const openTask=(taskId:string)=>{
    if(!/^task:[A-Za-z0-9-]{1,100}$/.test(taskId)||view?.taskAvailable!==true)return;
-   setInitialAnalysis(null);setInitialFollowup(null);setInitialNewTask(false);setInitialTaskRead(taskId);setSection('tasks');
+   setInitialAnalysis(null);setInitialFollowup(null);setInitialNewTask(false);setInitialTaskRead({scopeKey:sectionKey,taskId});setSection('tasks');
  };
  const openAnalysisFollowup=(source:ReturnType<typeof prepareManagementAnalysisFollowup>)=>{
-   setInitialTaskRead('');setInitialFollowup(null);setInitialAnalysis({scopeKey:sectionKey,source});setInitialNewTask(true);setSection('tasks');
+   setInitialTaskRead(null);setInitialFollowup(null);setInitialAnalysis({scopeKey:sectionKey,source});setInitialNewTask(true);setSection('tasks');
  };
  const openResultFollowup=(source:ResultFollowup)=>{
-   setInitialTaskRead('');setInitialAnalysis(null);setInitialFollowup({scopeKey:sectionKey,source});setInitialNewTask(true);setSection('tasks');
+   setInitialTaskRead(null);setInitialAnalysis(null);setInitialFollowup({scopeKey:sectionKey,source});setInitialNewTask(true);setSection('tasks');
  };
  const openResults=(hash='')=>{setInitialResultHash(hash);setSection('results');};
  const openBusinessIntake=()=>void run(async()=>{
@@ -184,7 +184,7 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
          onConnectApplication={connectApplication} onConnectProvision={connectProvision} onResultFollowup={openResultFollowup}/>}
        {!shown&&section==='tasks'&&<ManagementTaskPanel key={sectionKey}
          view={view} invoke={invoke} run={run} busy={busy} recoveryTaskId={recoveryTaskId}
-         initialNewTask={initialNewTask} initialTaskRead={initialTaskRead} initialAnalysis={initialAnalysis?.scopeKey===sectionKey?initialAnalysis.source:null}
+         initialNewTask={initialNewTask} initialTaskRead={initialTaskRead?.scopeKey===sectionKey?initialTaskRead.taskId:''} initialAnalysis={initialAnalysis?.scopeKey===sectionKey?initialAnalysis.source:null}
          initialResultFollowup={initialFollowup?.scopeKey===sectionKey?initialFollowup.source:null}
          onRememberTaskId={rememberTaskId} onOpenOriginalResult={openResults} onClearInitialAnalysis={()=>{setInitialAnalysis(null);setInitialFollowup(null);}}/>}
        {!shown&&section==='work'&&<ManagementWorkQueue key={sectionKey}
