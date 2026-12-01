@@ -34,7 +34,7 @@ jobs:
         shell: bash
         run: |
           python -B -m unittest discover -s .ci/agent-privacy-native -p test_firewall_scope.py
-          python -B -m unittest discover -s .ci/agent-privacy-open-probe -p test_probe_gate.py
+          python -B -m unittest discover -s .ci/agent-privacy-open-probe -p 'test_*.py'
           python -B -c "from pathlib import Path; [compile(p.read_bytes(), str(p), 'exec') for p in Path('.ci/agent-privacy-open-probe').glob('*.py')]"
       - name: Parse Windows isolation before private checkout
         shell: powershell

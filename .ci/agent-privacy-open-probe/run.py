@@ -3,6 +3,7 @@ import os,re,sys,tempfile
 from pathlib import Path
 from admit import admit,EXPECTED,PIN,TREE
 from probe_gate import CASES,read_case,classify
+from compile_gate import compile_locations
 sys.path.insert(1,str(Path(__file__).resolve().parents[1]/'agent065-modeling'))
 from qualify import Qualification,cleanup_private,status,git_blob
 
@@ -34,6 +35,8 @@ def main():
         status('OPEN_PROBE_BUILD','PASS' if code==0 else 'FAIL')
         if code:
             q.diagnostics('OPEN_PROBE_BUILD',log)
+            for module,row,col in compile_locations(log):
+                status('OPEN_PROBE_BUILD_LOCATION',f'{module}:{row}:{col}')
             raise ValueError('build_failed')
         check('LOCK_UNCHANGED',git_blob(lock.read_bytes())==EXPECTED['cargo_lock_blob'])
         exe=Path(q.env['CARGO_TARGET_DIR'])/'release/examples/privacy_webview_open_probe.exe'
