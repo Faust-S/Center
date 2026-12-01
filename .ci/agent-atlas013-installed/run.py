@@ -8,13 +8,13 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
 from release_gate import SETUP_PIN,checkout_setup_owner,verify_receipt_preflight,verify_setup_build,read_json
 
-P=json.loads("{\"agent\":\"f2eb72fe5a3fecebd318151aa0990f8005472616\",\"agentTree\":\"acd7741aefd3bad15a53b94401b4806a0d586f54\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"atlasArtifact\":15526982950,\"atlasRun\":46716434076,\"atlasArchiveSha256\":\"7d251d3e68abfa91efafb0e35ff2eb469488810d9fec193213b6f305d2b8da6e\",\"atlasSetupSha256\":\"4091a1fd0f27340c172f0b3f459f11fbaef998edcaa4df5e89790d4c328c5efb\",\"knowledge\":\"9a9bcff83ac263df6deedb92d9a6cb380a26836d\",\"knowledgeTree\":\"eeffb3e981f6c3fedca0773153588688194771c8\",\"scope\":\"INSTALLED_CORE_ATLAS_UI_TASK_EVIDENCE_ONLY\",\"productionAccepted\":false}")
+P=json.loads("{\"agent\":\"bfc14182e89508adcc2a75eebe9332d241cd05e7\",\"agentTree\":\"ffac8f0e8096b6f155a1c8a0ec420184d1eae317\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"atlasArtifact\":15526982950,\"atlasRun\":46716434076,\"atlasArchiveSha256\":\"7d251d3e68abfa91efafb0e35ff2eb469488810d9fec193213b6f305d2b8da6e\",\"atlasSetupSha256\":\"4091a1fd0f27340c172f0b3f459f11fbaef998edcaa4df5e89790d4c328c5efb\",\"knowledge\":\"9a9bcff83ac263df6deedb92d9a6cb380a26836d\",\"knowledgeTree\":\"eeffb3e981f6c3fedca0773153588688194771c8\",\"scope\":\"INSTALLED_CORE_ATLAS_UI_TASK_EVIDENCE_ONLY\",\"productionAccepted\":false}")
 REQUEST=".github/ci-requests/agent-atlas013-installed.json"
 PREFIX="refs/heads/ci/once/agent067-unified/"
 STAGES=("INSTALL_OWNER","ATLAS_IMPORT","AGENT_COLD_LAUNCH","NATIVE_READ","NATIVE_COMPARE",
         "SEND_REVIEW","READ_PENDING","SAVE_PROPOSAL","SAVE_APPROVAL","APPLY_PLAN","ATTACH_TASK","COLD_RESTORE")
-CHECKPOINTS=frozenset(["INSTALL_RECEIPT","FIXTURE_READ","CLEAN_HEAD","FIRST_LAUNCH","FIRST_PORTFOLIO","FIRST_ARCHIVE_ENTRY","FIRST_PICKER","FIRST_PREVIEW","FIRST_DRAFT","FIRST_SAVE","FIRST_READBACK","FIRST_RESTART","AGENT_LAUNCH","WORKSPACE_READ","SCHEDULE_READ","COMPARE_READ","SEND","PENDING_OBSERVE","OPEN_REVIEW","RECALCULATE","PREPARE_PROPOSAL","PROPOSAL_OBSERVE","PROPOSAL_SAVE","APPROVAL_OPEN","APPROVAL_OBSERVE","APPROVAL_SAVE","APPLICATION_OPEN","APPLICATION_OBSERVE","APPLICATION_SAVE","TASK_DRAFT_READ","TASK_DRAFT_SAVE","TASK_ATTACH","TASK_READBACK","COLD_STOP","COLD_ATLAS","COLD_AGENT","COLD_OBSERVE","COMPLETE"])
-FAILURES=frozenset(["CORE_TOKEN","CORE_CONTRACT","CORE_DATA","CORE_QUERY","CORE_REVISION","CORE_ACK","INSTALLED_OWNER","INSTALL_RECEIPT","INSTALL_PYTHON","INSTALL_EXE","AGENT_ALREADY_STARTED","AGENT_EXITED","AGENT_NOT_READY","AGENT_STOP","CORE_CALL","FIXTURE","CLEAN_ATLAS_REQUIRED","EARLY_IMPORT","IMPORT_READBACK","WORKSPACE_REQUIRED","NATIVE_RECEIPT","READ_CHANGED_STORE","COMPARE_READBACK","SEND_RECEIPT","FEEDBACK_STATE","PREVIEW_MUTATED","EARLY_DRAFT","PROPOSAL_LINK","PROPOSAL_ID","EARLY_APPROVAL","EARLY_APPLY","PLAN_READBACK","APPLICATION_PROOF","TASK_ATTACHMENT","COLD_OWNER","COLD_FEEDBACK","INCOMPLETE","HTTP_400","HTTP_401","HTTP_403","HTTP_404","HTTP_409","HTTP_422","HTTP_500","HTTP_503","HTTP_OTHER","TIMEOUT","ASSERTION","FILE_NOT_FOUND","KEY_MISSING","ATTRIBUTE_MISSING","FIXTURE_MEMBER_MISSING","INVALID_VALUE","OS_ERROR","OTHER"])
+CHECKPOINTS=frozenset(["INSTALL_RECEIPT","FIXTURE_READ","CLEAN_HEAD","FIRST_LAUNCH","FIRST_STORE_ROUTE","FIRST_PORTFOLIO","FIRST_ARCHIVE_ENTRY","FIRST_PICKER","FIRST_PREVIEW","FIRST_DRAFT","FIRST_SAVE","FIRST_READBACK","FIRST_RESTART","PREPARED_READBACK","AGENT_LAUNCH","WORKSPACE_READ","SCHEDULE_READ","COMPARE_READ","SEND","PENDING_OBSERVE","OPEN_REVIEW","RECALCULATE","PREPARE_PROPOSAL","PROPOSAL_OBSERVE","PROPOSAL_SAVE","APPROVAL_OPEN","APPROVAL_OBSERVE","APPROVAL_SAVE","APPLICATION_OPEN","APPLICATION_OBSERVE","APPLICATION_SAVE","TASK_DRAFT_READ","TASK_DRAFT_SAVE","TASK_ATTACH","TASK_READBACK","COLD_STOP","COLD_ATLAS","COLD_AGENT","COLD_OBSERVE","COMPLETE"])
+FAILURES=frozenset(["CORE_TOKEN","CORE_CONTRACT","CORE_DATA","CORE_QUERY","CORE_REVISION","CORE_ACK","INSTALLED_OWNER","INSTALL_RECEIPT","INSTALL_PYTHON","INSTALL_EXE","AGENT_ALREADY_STARTED","AGENT_EXITED","AGENT_NOT_READY","AGENT_STOP","CORE_CALL","FIXTURE","CLEAN_ATLAS_REQUIRED","EARLY_IMPORT","IMPORT_READBACK","PREPARED_ATLAS_INVALID","WORKSPACE_REQUIRED","NATIVE_RECEIPT","READ_CHANGED_STORE","COMPARE_READBACK","SEND_RECEIPT","FEEDBACK_STATE","PREVIEW_MUTATED","EARLY_DRAFT","PROPOSAL_LINK","PROPOSAL_ID","EARLY_APPROVAL","EARLY_APPLY","PLAN_READBACK","APPLICATION_PROOF","TASK_ATTACHMENT","COLD_OWNER","COLD_FEEDBACK","INCOMPLETE","HTTP_400","HTTP_401","HTTP_403","HTTP_404","HTTP_409","HTTP_422","HTTP_500","HTTP_503","HTTP_OTHER","TIMEOUT","ASSERTION","FILE_NOT_FOUND","KEY_MISSING","ATTRIBUTE_MISSING","FIXTURE_MEMBER_MISSING","INVALID_VALUE","OS_ERROR","OTHER"])
 def require(ok,code):
     if not ok:raise ValueError(code)
 def git(*args):
@@ -123,22 +123,6 @@ def run(q,token,artifact_token):
         status("ATLAS_FIXTURE_"+key,"PASS" if good else "FAIL")
         require(good,"ATLAS_FIXTURE")
         env[key]=str(target)
-    cmd=[ps,"-NoLogo","-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass",
-         "-File",q.src/"tools/build_setup_core_windows_candidate.ps1","-CenterRoot",owner,
-         "-CenterCommit",SETUP_PIN,"-ReleaseCacheRoot",q.root/"release-cache","-OutputRoot",out,
-         "-PublicT3CoreRoot",core,"-PublicAtlasRoot",atlas,"-RequireOriginalT3","-QualificationBuildOnly"]
-    code,data=q.run("AGENT_ORIGINAL_SETUP_BUILD",cmd,env=env,report=False,timeout=9000)
-    built=code==0 and "AGENT067_UNIFIED_CANDIDATE_BUILT_UNQUALIFIED" in data and verify_receipt_preflight(out) and verify_setup_build(out,P["agent"],P["agentTree"],"0.6.7")
-    status("AGENT_ORIGINAL_SETUP_BUILD","PASS" if built else "FAIL")
-    if not built:
-        q.diagnostics("AGENT_ORIGINAL_SETUP_BUILD",data)
-        for marker in ("private_setup_upgrade_build_scope_denied","original_t3_g4_pinned_one_core_source_required","original_t3_qualified_product_one_dist_build_failed",
-            "private_setup_native_product_package_build_failed","private_setup_core_package_build_failed","atlas_planning_pinned_node_required"):
-            if marker in data:status("AGENT_BUILD_REASON",marker)
-        return False
-    manifest=read_json(out/"build/package/bootstrap/package-manifest.json")
-    require(manifest.get("atlas_planning_original_included") is True and manifest.get("t3_original_one_dist_included") is True,"ORIGINAL_PAYLOAD")
-    status("ORIGINAL_ATLAS_T3_PAYLOAD","PASS")
     pre=native(q,setup,"--preflight-file","ATLAS_PREFLIGHT")
     require(pre["status"]=="READY_FOR_FIRST_INSTALL","ATLAS_CLEAN_REQUIRED")
     installed=False
@@ -155,6 +139,40 @@ def run(q,token,artifact_token):
         require(app.is_file(),"ATLAS_EXE")
         env.update(ATLAS_INSTALLED_EXE=str(app),IWXA_PAIR_ATLAS_ROOT=str(atlas),IWXA_PAIR_QA_PYTHON=str(py))
         status("ATLAS_ACTUAL_INSTALL","PASS")
+        # Exercise first-start navigation and the exact fixture before Agent
+        # compilation. Retain the same real installed Atlas and native head.
+        proof=q.root/"atlas-first-import.json"
+        code,_=q.run("ATLAS_FIRST_IMPORT",[py,"-B",q.src/"qualification/atlas013/installed_pair.py",
+            "--prepare-atlas",proof],cwd=atlas,env=env,report=False,timeout=600)
+        observed=None
+        try:observed=read_json(proof)
+        except (OSError,ValueError):pass
+        if isinstance(observed,dict):
+            if observed.get("checkpoint") in CHECKPOINTS:status("ATLAS_FIRST_CHECKPOINT",observed["checkpoint"])
+            if observed.get("failure") in FAILURES:status("ATLAS_FIRST_FAILURE",observed["failure"])
+        prepared=(code==0 and isinstance(observed,dict) and observed.get("status")=="PASS"
+            and observed.get("checkpoint")=="FIRST_RESTART" and observed.get("failure") is None
+            and observed.get("atlas_revision")==P["atlas"] and isinstance(observed.get("head"),dict)
+            and observed.get("fixture_sha256")==sha(Path(env["ATLAS12_CONFLICT_RESOLUTION_IWXA"])))
+        status("ATLAS_FIRST_IMPORT_COLD_READBACK","PASS" if prepared else "FAIL")
+        if not prepared:return False
+        env["IWXA_PAIR_ATLAS_PROOF"]=str(proof)
+        cmd=[ps,"-NoLogo","-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass",
+             "-File",q.src/"tools/build_setup_core_windows_candidate.ps1","-CenterRoot",owner,
+             "-CenterCommit",SETUP_PIN,"-ReleaseCacheRoot",q.root/"release-cache","-OutputRoot",out,
+             "-PublicT3CoreRoot",core,"-PublicAtlasRoot",atlas,"-RequireOriginalT3","-QualificationBuildOnly"]
+        code,data=q.run("AGENT_ORIGINAL_SETUP_BUILD",cmd,env=env,report=False,timeout=9000)
+        built=code==0 and "AGENT067_UNIFIED_CANDIDATE_BUILT_UNQUALIFIED" in data and verify_receipt_preflight(out) and verify_setup_build(out,P["agent"],P["agentTree"],"0.6.7")
+        status("AGENT_ORIGINAL_SETUP_BUILD","PASS" if built else "FAIL")
+        if not built:
+            q.diagnostics("AGENT_ORIGINAL_SETUP_BUILD",data)
+            for marker in ("private_setup_upgrade_build_scope_denied","original_t3_g4_pinned_one_core_source_required","original_t3_qualified_product_one_dist_build_failed",
+                "private_setup_native_product_package_build_failed","private_setup_core_package_build_failed","atlas_planning_pinned_node_required"):
+                if marker in data:status("AGENT_BUILD_REASON",marker)
+            return False
+        manifest=read_json(out/"build/package/bootstrap/package-manifest.json")
+        require(manifest.get("atlas_planning_original_included") is True and manifest.get("t3_original_one_dist_included") is True,"ORIGINAL_PAYLOAD")
+        status("ORIGINAL_ATLAS_T3_PAYLOAD","PASS")
         fixture=q.root/"installed-pair"
         agent_setup=out/"IWXA-Private-SetupCore-Candidate.exe"
         args=[ps,"-NoLogo","-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass",
