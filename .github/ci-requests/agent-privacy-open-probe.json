@@ -1,0 +1,11 @@
+{
+  "candidate": "ebc47d6e94e9958812971869e6d3842a969fab72",
+  "tree": "2d9f868e9ac79388746f81d65e03ec4711c6af6b",
+  "scope": "P03_AGENT068_WEBVIEW_PROFILE_MATRIX",
+  "workflow": "agent-privacy-open-probe",
+  "prior_run": 46531483519,
+  "prior_hresult": "0x80080005",
+  "cargo_lock_blob": "6a2ffd1a219945ec251134d3459ab639a79bbb70",
+  "product_accepted": false,
+  "prepared_sha": "8a3c43f5d5111ebdbcc6cad483dc31af12abe693"
+}
