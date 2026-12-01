@@ -126,15 +126,42 @@ namespace IwxaSetup
             return bitmap;
         }
 
-        private static Color ProductBrand(BundleInfo info)
+        private static Color? ProductBrand(BundleInfo info)
         {
-            if (info == null) return BrandRed;
+            if (info == null) return null;
             string id = (info.Id ?? "").ToLowerInvariant();
             if (id.Contains("agent") || id.Contains("personal"))
                 return Color.FromArgb(182, 242, 75);
             if (id.Contains("atlas")) return Color.FromArgb(65, 135, 245);
             if (id.Contains("publisher")) return Color.White;
-            return BrandRed;
+            if (id == "iwxa.admin-center") return BrandRed;
+            return null;
+        }
+
+        private Image StartupBrandMark()
+        {
+            // Only presentation, never package identity or installation authority.
+            // The product's embedded icon is already available before inspection.
+            if (Icon == null) return BrandMark(Color.FromArgb(153, 164, 178));
+            return Icon.ToBitmap();
+        }
+
+        private void ApplyVerifiedProductIdentity(BundleInfo info)
+        {
+            if (info == null) throw new ArgumentNullException("info");
+            productName.Text = info.Name;
+            productName.AccessibleName = info.Name;
+            Text = info.Name + " - " +
+                T("Установка и обслуживание", "Install and maintain");
+            unifiedBrand.AccessibleName = T("Знак ", "Brand mark: ") + info.Name;
+            Color? color = ProductBrand(info);
+            int? brand = color.HasValue ? (int?)color.Value.ToArgb() : null;
+            if (lastProductBrand == brand) return;
+            Image next = color.HasValue ? (Image)BrandMark(color.Value) : StartupBrandMark();
+            Image previous = unifiedBrand.Image;
+            unifiedBrand.Image = next;
+            lastProductBrand = brand;
+            if (previous != null) previous.Dispose();
         }
 
         private void BuildUnifiedLayout()
@@ -162,9 +189,9 @@ namespace IwxaSetup
             unifiedBrand.Dock = DockStyle.Left;
             unifiedBrand.Size = new Size(54, 54);
             unifiedBrand.SizeMode = PictureBoxSizeMode.Zoom;
-            unifiedBrand.Image = BrandMark(BrandRed);
-            unifiedBrand.AccessibleName = T(
-                "Знак IWXA Admin Center", "IWXA Admin Center brand mark");
+            unifiedBrand.Name = "iwxaSetupProductBrand";
+            unifiedBrand.Image = StartupBrandMark();
+            unifiedBrand.AccessibleName = T("Знак IWXA", "IWXA brand mark");
             header.Controls.Add(unifiedBrand, 0, 0);
             var names = UiTable(1, 100);
             names.RowCount = 2;
@@ -172,6 +199,7 @@ namespace IwxaSetup
             names.RowStyles.Add(new RowStyle(SizeType.Percent, 44));
             productName.Name = "iwxaSetupProductTitle";
             productName.Text = T("Программа IWXA", "IWXA application");
+            productName.AccessibleName = productName.Text;
             productName.Font = new Font("Segoe UI", 18.5F, FontStyle.Bold);
             productName.ForeColor = Navy;
             productName.TextAlign = ContentAlignment.MiddleLeft;
@@ -952,8 +980,7 @@ namespace IwxaSetup
                 detailsHint.SetToolTip(draftNotice, draftNotice.Text);
 
             if (inspectedBundle != null)
-                Text = inspectedBundle.Name + " - " +
-                    T("Установка и обслуживание", "Install and maintain");
+                ApplyVerifiedProductIdentity(inspectedBundle);
             // Windows Forms wraps a long version string only if two lines
             // are explicitly available. Do not truncate the installed and
             // package versions inside a one-line card.
@@ -961,22 +988,10 @@ namespace IwxaSetup
                 version.Text.IndexOf("    ·    ", StringComparison.Ordinal) >= 0)
                 version.Text = version.Text.Replace("    ·    ",
                     Environment.NewLine);
-            if (unifiedBrand.Image != null && inspectedBundle != null)
-            {
-                // Asset is unchanged unless product identity actually changes.
-                Color productColor = ProductBrand(inspectedBundle);
-                if (lastProductBrand != productColor.ToArgb())
-                {
-                    var old = unifiedBrand.Image;
-                    unifiedBrand.Image = BrandMark(productColor);
-                    lastProductBrand = productColor.ToArgb();
-                    old.Dispose();
-                }
-            }
             RefreshUnifiedExplanation();
             AdjustUnifiedForScreen();
         }
-        private int lastProductBrand;
+        private int? lastProductBrand;
 
         private void FocusUnifiedProgress()
         {

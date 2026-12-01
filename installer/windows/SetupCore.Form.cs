@@ -58,7 +58,10 @@ namespace IwxaSetup
             ClientSize = new Size(900, 560);
             BackColor = Color.FromArgb(246, 249, 253);
             MaximizeBox = false;
-            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); }
+            // The stub already carries the product-specific ICO. Use the
+            // actual setup assembly, including when the form is inspected by
+            // the native qualification harness, not the hosting process.
+            try { Icon = Icon.ExtractAssociatedIcon(typeof(SetupForm).Assembly.Location) ?? SystemIcons.Application; }
             catch { Icon = SystemIcons.Application; }
             BuildLayout();
             // Enter activates the current primary action. Escape closes the
@@ -1347,6 +1350,10 @@ namespace IwxaSetup
             {
                 BundleInfo info = await Task.Run(
                     () => BundleReader.Inspect(Application.ExecutablePath));
+                if (IsDisposed || Disposing) return null;
+                // Apply the verified product header before any potentially
+                // slow installed-state or storage assessment.
+                ApplyVerifiedProductIdentity(info);
                 UpgradeAssessment plan = await Task.Run(
                     () => SetupInstallation.PlanUpgrade(info));
                 inspectedBundle = info;
@@ -1372,9 +1379,6 @@ namespace IwxaSetup
                 removeApplication.Visible = AllowsOwnedUninstall(plan.Status);
                 removeApplication.Enabled = !performingOperation;
 
-                productName.Text = info.Name;
-                productName.AccessibleName = info.Name;
-                Text = info.Name + " — IWXA Setup";
                 string versionLine =
                     String.IsNullOrWhiteSpace(plan.InstalledVersion) ?
                     T("Версия в пакете: ", "Package version: ") + info.Version :
