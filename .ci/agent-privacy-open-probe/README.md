@@ -8,3 +8,6 @@ Local exact public Python tests: 4/4 PASS. Initial local run exposed a test help
 
 ## Compilation correction
 Center 46598719408 stopped at E0689; the example had an ambiguous integer receiver for checked_sub. New candidate 036ae2d5668154c7705bb681c1b7f97627ece319, tree 895604bd5f78b11c5eef450b7d9ce276cadc1fc0 explicitly declares usize. Matrix variables, firewall, and Cargo.lock unchanged. New bounded compile coordinate parser tests 3/3 PASS locally, exact Git blob identities checked. Windows compilation/measurement not yet run.
+
+## Observation readback correction
+Run 46600911126 compiled and ran four fresh processes with isolation and cleanup PASS, but all receipts were NOT_CONFIRMED. No conclusion about path length is allowed. Candidate c14b3d043b1e77c2683da7a4e8cfd99449e4fa4e uses exact original Tauri run_return, persists a single bounded local receipt, records fixed stages, and the public runner holds the Windows process handle and verifies exit code and idle. Original route and matrix lengths are unchanged. No fallback from missing native receipt to stdout; conflicting validated observations are rejected. No private messages published.

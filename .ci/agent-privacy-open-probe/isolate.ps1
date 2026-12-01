@@ -125,11 +125,15 @@ try {
         $stderr=Join-Path $Root ($case+'.stderr')
         $proc=Start-Process -FilePath $Exe -ArgumentList $case -WorkingDirectory $caseRoot -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
         try{
+            # Keep the real Windows process handle even for a fast exit.
+            $null=$proc.Handle
             if(!$proc.WaitForExit(90000)){
                 & taskkill.exe /PID $proc.Id /T /F *> $null
                 if(!$proc.WaitForExit(15000)){throw 'probe_timeout_cleanup'}
                 throw 'probe_timeout'
             }
+            $proc.WaitForExit()
+            if($null -eq $proc.ExitCode){throw 'probe_exit_code_unavailable'}
             [IO.File]::WriteAllText((Join-Path $Root ($case+'.exit')),[string]$proc.ExitCode)
         }finally{$proc.Dispose()}
         if(!(Wait-WebViewIdle)){throw 'probe_residual_webview'}

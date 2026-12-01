@@ -4,6 +4,7 @@ from pathlib import Path
 from admit import admit,EXPECTED,PIN,TREE
 from probe_gate import CASES,read_case,classify
 from compile_gate import compile_locations
+from observation_gate import observe
 sys.path.insert(1,str(Path(__file__).resolve().parents[1]/'agent065-modeling'))
 from qualify import Qualification,cleanup_private,status,git_blob
 
@@ -55,15 +56,11 @@ def main():
                 status('OPEN_PROBE_FAILED_STAGE',line.split('=',1)[1])
         rows={}
         for case in CASES:
-            try:
-                with (matrix/(case+'.stdout')).open('rb') as f:raw=f.read(4097)
-                with (matrix/(case+'.exit')).open('rb') as f:exit_code=int(f.read(20))
-                idle=(matrix/(case+'.idle')).read_text(encoding='ascii')=='PASS'
-                row=read_case(raw,case,exit_code,idle)
-            except (OSError,ValueError):row=None
+            row,observations=observe(matrix,case)
             rows[case]=row
             label=case.upper().replace('-','_')
             status(label+'_OBSERVATION','CONFIRMED' if row is not None else 'NOT_CONFIRMED')
+            for key,value in observations.items():status(label+'_EVIDENCE_'+key.upper(),value)
             if row is not None:
                 for key,value in row.items():status(label+'_'+key.upper(),value)
         result=classify(rows)
