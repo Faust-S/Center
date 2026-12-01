@@ -1,0 +1,94 @@
+name: AKIS S06 consolidated native qualification
+on:
+  push:
+    branches: ['ci/once/akis-s06-consolidation/7f2cdb9d']
+    paths: ['.github/workflows/akis-s06-consolidation.yml']
+permissions:
+  contents: read
+concurrency:
+  group: akis-s06-consolidation-7f2cdb9d
+  cancel-in-progress: false
+jobs:
+  native:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUTF8: '1'
+    steps:
+      - name: Verify existing authorized science read scope
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: |
+          set -eu
+          test -n "$GH_TOKEN" || { echo 'SCIENCE_READ=TOKEN_UNAVAILABLE'; exit 1; }
+          if ! gh api repos/Faust-S/iwxa/commits/7f2cdb9dd8a05cf028bf48331f6dac4580ed0ff2 --jq '.sha' > "$RUNNER_TEMP/akis-pin.txt" 2>/dev/null; then
+            echo 'SCIENCE_READ=UNAVAILABLE'; exit 1
+          fi
+          test "$(cat "$RUNNER_TEMP/akis-pin.txt")" = '7f2cdb9dd8a05cf028bf48331f6dac4580ed0ff2'
+          echo 'SCIENCE_READ=PASS'
+      - name: Checkout pinned private scientific source
+        uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa
+          ref: 7f2cdb9dd8a05cf028bf48331f6dac4580ed0ff2
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+          path: private-science
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install exact existing model requirements
+        working-directory: private-science
+        shell: bash
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = '7f2cdb9dd8a05cf028bf48331f6dac4580ed0ff2'
+          python -m pip install -r research/akis/qualitative_mesa/requirements.txt pytest > "$RUNNER_TEMP/akis-install.log" 2>&1 || { echo 'INSTALL=FAIL'; exit 1; }
+          python -c 'from importlib.metadata import version; assert version("mesa")=="3.5.2"; print("MESA_3_5_2=PASS")'
+      - name: Run consolidated S06 and full existing regression
+        working-directory: private-science
+        shell: bash
+        run: |
+          set -eu
+          root=research/akis/qualitative_mesa/tests
+          run_group() {
+            local label="$1"; shift
+            local log="$RUNNER_TEMP/akis-$label.log" rc=0
+            python -m pytest -q --tb=no -rN "$@" > "$log" 2>&1 || rc=$?
+            # Output strictly limited to validated aggregate counts, never
+            # private test identifiers, failure messages, traces or files.
+            python - "$log" "$label" "$rc" <<'PY'
+          import re,sys
+          log,label,rc=sys.argv[1:]
+          pat=re.compile(r"^(?:=+\s*)?(\d+ (?:passed|failed|skipped|errors?|xfailed|xpassed)(?:, \d+ (?:passed|failed|skipped|errors?|xfailed|xpassed))*) in \d+(?:\.\d+)?s(?:\s*=+)?$")
+          lines=open(log,encoding="utf8",errors="replace").read().splitlines()
+          summary=next((m.group(1) for s in reversed(lines) if (m:=pat.fullmatch(s.strip()))),None)
+          if summary: print(label+"_COUNTS="+summary)
+          else: print(label+"_COUNTS=UNAVAILABLE")
+          ok=rc=="0" and summary is not None and re.search(r"\b\d+ passed\b",summary) and not re.search(r"\b\d+ (?:failed|skipped|errors?|xfailed|xpassed)\b",summary)
+          print(label+"="+("PASS" if ok else "FAIL_OR_INCOMPLETE"))
+          raise SystemExit(0 if ok else 1)
+          PY
+          }
+          run_group S06_NATIVE \
+            "$root/test_theory_cash_bridge.py" \
+            "$root/test_original_network_direct_control_mesa.py" \
+            "$root/test_original_network_preparation_mesa.py" \
+            "$root/test_original_preparation_pattern_revision_mesa.py" \
+            "$root/test_s0_s1_s2_original_preparation_economics_mesa.py" \
+            "$root/test_professional_development_mesa.py" \
+            "$root/test_professional_capital_retention_mesa.py" \
+            "$root/test_own_development_finance_mesa.py" \
+            "$root/test_development_continuation_arithmetic.py" \
+            "$root/test_funded_development_continuation_mesa.py" \
+            "$root/test_competence_diffusion.py" \
+            "$root/test_competence_diffusion_network.py" \
+            "$root/test_funded_network.py"
+          run_group MESA_REGRESSION "$root"
+      - name: Remove all temporary private source and test logs
+        if: always()
+        shell: bash
+        run: rm -rf -- private-science "$RUNNER_TEMP/akis-pin.txt" "$RUNNER_TEMP/akis-install.log" "$RUNNER_TEMP/akis-S06_NATIVE.log" "$RUNNER_TEMP/akis-MESA_REGRESSION.log"
