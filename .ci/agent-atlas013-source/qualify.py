@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile,xml.etree.ElementTree as ET
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"3477cd3c19b0ab24cb20d45a0d9d7aef5ee02116\",\"agentTree\":\"9d978700c8b226d8d9fab49c06c684d69e35b6b9\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"scope\":\"SOURCE_AND_CORE_FRONTEND_ONLY\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"c708b21ef8620e55f328275b3368419eb15d2102\",\"agentTree\":\"7acae98f41f942b1ac89e8f9a2f45983e6818fa1\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"scope\":\"SOURCE_AND_CORE_FRONTEND_ONLY\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/agent-atlas013-source.json"
 PREFIX="refs/heads/ci/once/agent-atlas013-source/"
 def git(*args):
@@ -46,6 +46,14 @@ def run(q,token):
         except (OSError,ValueError,ET.ParseError):skips=-1
         q.results["ATLAS_REQUIRED_TESTS"]=good and skips==0
         status("ATLAS_REQUIRED_TESTS","PASS" if q.results["ATLAS_REQUIRED_TESTS"] else "FAIL")
+        compatibility=[
+            "tests/test_fc6_graph_node_config.py","tests/test_fc6_graph_node_executor.py",
+            "tests/test_fc6_graph_tool_read_executor.py","tests/test_local_document_text_v3.py",
+            "tests/test_original_personal_workflow_task_owner.py",
+        ]
+        if all(p in q.files for p in compatibility):
+            q.pytest("CORE_COMPATIBILITY",python,compatibility,timeout=600)
+        else:q.block("CORE_COMPATIBILITY")
     desktop=q.src/"desktop"
     if q.run("DESKTOP_NPM_CI",["npm","ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=600)[0]==0:
         q.run("ATLAS_FRONTEND_REGRESSION",["node","--test","tests/atlas-planning-form.test.mjs"],cwd=desktop,timeout=180)
