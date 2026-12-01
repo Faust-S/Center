@@ -5,6 +5,9 @@ on:
     paths: ['.github/ci-requests/agent-atlas013-source.json']
 permissions:
   contents: read
+concurrency:
+  group: agent-atlas013-source
+  cancel-in-progress: false
 jobs:
   source:
     runs-on: ubuntu-24.04
