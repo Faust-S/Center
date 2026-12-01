@@ -1,0 +1,102 @@
+# One explicit read-only source qualification in the existing authorized Center repo pair.
+name: T5 M241 original corporate assessment
+on:
+  push:
+    branches: ['ci/once/t5-m241-corporate-assessment/**']
+    paths: ['.github/ci-requests/t5-m241-corporate-assessment.json']
+permissions:
+  contents: read
+concurrency:
+  group: original-corporate-workflow-task
+  cancel-in-progress: false
+jobs:
+  assessment:
+    if: ${{ github.event_name == 'push' && github.event.created == false && github.event.deleted == false && github.event.forced == false }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Validate deliberate exact request
+        run: node qualification/validate-t5-m241-request.mjs
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/knowledge
+          ref: 888f93c08f2e1f20504cc41dff4a4ba64adb3574
+          path: knowledge
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Require existing read-only source access
+        env:
+          PRIVATE_SOURCE_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: test -n "$PRIVATE_SOURCE_TOKEN"
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/T3
+          ref: 249d08357e5faa2d07be1e7cdf96e5aa34b19c79
+          path: private-t3
+          persist-credentials: false
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: ea5cb9b2ba5df883d9f8f982807920f6f3af5b9a
+          path: private-agent
+          persist-credentials: false
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+      - name: Verify exact sources and prepare original Agent
+        shell: bash
+        run: |
+          set -eu
+          test "$(git -C private-t3 rev-parse HEAD)" = "249d08357e5faa2d07be1e7cdf96e5aa34b19c79"
+          test "$(git -C private-t3 rev-parse HEAD^{tree})" = "c17062d430f448d3df89fbb20e99c4a0a764c13d"
+          test "$(git -C knowledge rev-parse HEAD)" = "888f93c08f2e1f20504cc41dff4a4ba64adb3574"
+          test "$(git -C knowledge rev-parse HEAD^{tree})" = "f71888362266d8a345da213f2be9477be7903f0f"
+          test "$(git -C private-agent rev-parse HEAD)" = "ea5cb9b2ba5df883d9f8f982807920f6f3af5b9a"
+          test "$(git -C private-agent rev-parse HEAD^{tree})" = "2dcb795b95b1b9fdf55df7e47ff4f6f892935e09"
+          test "$(git -C private-t3 hash-object tests/t5-m241-corporate-assessment.test.mjs)" = "8c82ab1b87a7a5084e0ad3ac087412a88a531b8a"
+          test "$(git -C private-t3 hash-object tests/fixtures/t5-m241/assessment-method.json)" = "b730917de129d94ac386e80f2c31b39dbfded48e"
+          test "$(git -C private-t3 hash-object tests/fixtures/t5-m241/materials.json)" = "8086b19c5fede966bdf5cbf43d6c607edc5aff76"
+          test "$(git hash-object qualification/workflow-original-task.py)" = "a3763b7d552600d3960bfa64be310a3422639b90"
+          echo T5_M241_EXACT_SOURCES=PASS
+          python -m pip install --no-cache-dir -r private-agent/requirements-ci.txt > "$RUNNER_TEMP/t5-m241-deps.log" 2>&1 || { echo T5_M241_DEPENDENCIES=FAIL; exit 1; }
+          echo T5_M241_DEPENDENCIES=PASS
+      - name: Execute original source assessment and return
+        shell: bash
+        run: |
+          set -eu
+          export IWXA_WORKFLOW_PUBLIC_SOURCE="$(node -p 'require("node:path").resolve("knowledge")')"
+          export IWXA_WORKFLOW_AGENT_SOURCE="$(node -p 'require("node:path").resolve("private-agent")')"
+          export IWXA_WORKFLOW_AGENT_FIXTURE="$(node -p 'require("node:path").resolve("qualification/workflow-original-task.py")')"
+          cd private-t3
+          rc=0
+          node --test tests/t5-m241-corporate-assessment.test.mjs > "$RUNNER_TEMP/t5-m241-private.log" 2>&1 || rc=$?
+          node --input-type=module -e 'import fs from "node:fs";const s=fs.readFileSync(process.argv[1],"utf8");for(const k of ["tests","pass","fail","cancelled","skipped","todo"]){const m=s.match(new RegExp("^# "+k+" ([0-9]+)","m"));if(m)console.log("T5_M241_"+k.toUpperCase()+"="+m[1]);}if(!/^# fail 0$/m.test(s)){for(const m of [...s.matchAll(/t5-m241-corporate-assessment\.test\.mjs:(\d+):(\d+)/g)].slice(0,6))console.log("T5_M241_LOCATION="+m[1]+":"+m[2]);for(const v of [...new Set([...s.matchAll(/\b(?:INTEROP|METHOD|T3|T5|ERR)_[A-Z0-9_]{2,120}\b/g)].map(m=>m[0]))].slice(0,12))console.log("T5_M241_CODE="+v);}' "$RUNNER_TEMP/t5-m241-private.log"
+          test "$rc" = 0
+          grep -q '^# tests 1$' "$RUNNER_TEMP/t5-m241-private.log"
+          grep -q '^# pass 1$' "$RUNNER_TEMP/t5-m241-private.log"
+          grep -q '^# skipped 0$' "$RUNNER_TEMP/t5-m241-private.log"
+          grep -q 'T5_M241_EXACT_SIGNED_INPUTS_AND_ACCEPTED_RETURN_FIXTURE_PASS' "$RUNNER_TEMP/t5-m241-private.log"
+          echo T5_M241_SOURCE_SIGNED_DEMO=PASS
+          echo T5_M241_REAL_INFERENCE=NOT_RUN
+          echo T5_M241_INSTALLED_PRODUCT=NOT_RUN
+      - name: Clean private checkouts and private logs
+        if: always()
+        shell: bash
+        run: |
+          set -eu
+          rm -rf private-t3 private-agent
+          rm -f "$RUNNER_TEMP/t5-m241-private.log" "$RUNNER_TEMP/t5-m241-deps.log"
+          test ! -e private-t3 && test ! -e private-agent
+          echo T5_M241_PRIVATE_CLEANUP=PASS
