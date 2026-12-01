@@ -1,16 +1,19 @@
 import {prepareManagementAnalysisFollowup,recheckManagementAnalysisFollowup,managementAnalysisReference,managementFollowupTaskText} from './management-analysis-followup.mjs';
+import {prepareManagementResultFollowup,recheckManagementResultFollowup,managementResultFollowupReference,managementResultFollowupTaskText} from './management-result-followup.mjs';
+type ResultFollowup=NonNullable<ReturnType<typeof prepareManagementResultFollowup>>;
 type AnalysisSource=ReturnType<typeof prepareManagementAnalysisFollowup>;
 import {useEffect,useRef,useState} from 'react';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
 type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean;
- recoveryTaskId:string;initialNewTask?:boolean;initialAnalysis?:AnalysisSource|null;onRememberTaskId:(id:string)=>void;onClearInitialAnalysis?:()=>void};
-export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId,initialNewTask=false,initialAnalysis=null,onRememberTaskId,onClearInitialAnalysis=()=>{}}:Props){
+ recoveryTaskId:string;initialNewTask?:boolean;initialAnalysis?:AnalysisSource|null;initialResultFollowup?:ResultFollowup|null;onRememberTaskId:(id:string)=>void;onClearInitialAnalysis?:()=>void};
+export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId,initialNewTask=false,initialAnalysis=null,initialResultFollowup=null,onRememberTaskId,onClearInitialAnalysis=()=>{}}:Props){
  const [analysis,setAnalysis]=useState<AnalysisSource|null>(initialAnalysis);
+ const [followup,setFollowup]=useState<ResultFollowup|null>(initialResultFollowup);
  const [targets,setTargets]=useState<any>(null),[recipient,setRecipient]=useState('');
- const [task,setTask]=useState(''),[taskId,setTaskId]=useState(()=>initialAnalysis?'task:'+crypto.randomUUID():recoveryTaskId||(initialNewTask?'task:'+crypto.randomUUID():''));
+ const [task,setTask]=useState(''),[taskId,setTaskId]=useState(()=>initialAnalysis||initialResultFollowup?'task:'+crypto.randomUUID():recoveryTaskId||(initialNewTask?'task:'+crypto.randomUUID():''));
  const [receipt,setReceipt]=useState<any>(null),[notice,setNotice]=useState('');
- const [attempted,setAttempted]=useState(!initialAnalysis&&!!recoveryTaskId);
- const [mode,setMode]=useState<'LIST'|'NEW'|'READ'>(initialAnalysis?'NEW':recoveryTaskId?'READ':initialNewTask?'NEW':view.taskInventoryAvailable?'LIST':'READ');
+ const [attempted,setAttempted]=useState(!initialAnalysis&&!initialResultFollowup&&!!recoveryTaskId);
+ const [mode,setMode]=useState<'LIST'|'NEW'|'READ'>(initialAnalysis||initialResultFollowup?'NEW':recoveryTaskId?'READ':initialNewTask?'NEW':view.taskInventoryAvailable?'LIST':'READ');
  const [inventory,setInventory]=useState<any>(null);
  const active=useRef(true),started=useRef(false);
  const h=view.holder;
@@ -51,18 +54,24 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
    if(result?.schema!=='IWXA_T3_MANAGEMENT_TASK_TARGETS/1'||result.originalReadback!==true)
      throw Error('CEN_MANAGEMENT_TARGETS_REQUIRED');
    setTargets(result);
+   if(followup&&result.rows.some((r:any)=>r.recipientId===followup.row.executorId))setRecipient(followup.row.executorId);
  });
  const newTask=()=>{
    // Explicitly start a different task. Never generate a replacement
    // automatically following an unconfirmed original write.
-   const id='task:'+crypto.randomUUID();setTaskId(id);setTask('');setAnalysis(null);onClearInitialAnalysis();
+   const id='task:'+crypto.randomUUID();setTaskId(id);setTask('');setAnalysis(null);setFollowup(null);setRecipient('');onClearInitialAnalysis();
    setAttempted(false);setReceipt(null);setMode('NEW');setNotice('');
  };
  const issue=()=>void run(async()=>{
    const selected=targets?.rows.find((r:any)=>r.recipientId===recipient);
    if(!selected||!task.trim()||!taskId||attempted)return;
    setNotice('');
-   const signedTask=analysis?managementFollowupTaskText(task,analysis):task;
+   if(followup&&recipient!==followup.row.executorId)return;
+   const signedTask=followup?managementResultFollowupTaskText(task,followup,recipient,taskId):analysis?managementFollowupTaskText(task,analysis):task;
+   if(followup&&!await recheckManagementResultFollowup({view,source:followup,invoke,isCurrent:()=>active.current})){
+     if(active.current)setNotice('Исходное отклонение больше не подтверждено. Поручение не подписано. Вернитесь к результату и перечитайте решение.');
+     return;
+   }
    if(analysis&&!await recheckManagementAnalysisFollowup({view,source:analysis,invoke,isCurrent:()=>active.current})){
      if(active.current)setNotice('Исходный документ больше не подтверждён в текущем каталоге. Поручение не подписано. Вернитесь к рабочему столу и перечитайте источник.');
      return;
@@ -80,7 +89,7 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
    if(view.taskInventoryAvailable)await loadInventory();
  });
  const read=(selectedId=taskId)=>void run(async()=>{
-   setTaskId(selectedId);setMode('READ');setAnalysis(null);setReceipt(null);setNotice('');onRememberTaskId(selectedId);
+   setTaskId(selectedId);setMode('READ');setAnalysis(null);setFollowup(null);setReceipt(null);setNotice('');onRememberTaskId(selectedId);
    const result=await command('d3ManagementTaskReadback',{taskId:selectedId});
    if(!active.current)return;
    if(result.taskId!==selectedId)throw Error('CEN_MANAGEMENT_TASK_READBACK_REQUIRED');
@@ -108,8 +117,8 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
    {!view.taskAvailable?<div className="card padded">Не подтверждено действующее право назначения поручений.</div>:<>
      <section className="card padded">
        <div className="actions"><button className="primary" disabled={busy} onClick={newTask}>Новое поручение</button>
-         {view.taskInventoryAvailable&&<button className="secondary" disabled={busy} onClick={()=>{setMode('LIST');setAnalysis(null);setReceipt(null);setNotice('');onRememberTaskId('');refreshInventory();}}>Выданные поручения</button>}
-         <button className="secondary" disabled={busy} onClick={()=>{setMode('READ');setAnalysis(null);onClearInitialAnalysis();setReceipt(null);setNotice('');}}>Поиск по идентификатору</button></div>
+         {view.taskInventoryAvailable&&<button className="secondary" disabled={busy} onClick={()=>{setMode('LIST');setAnalysis(null);setFollowup(null);setReceipt(null);setNotice('');onRememberTaskId('');refreshInventory();}}>Выданные поручения</button>}
+         <button className="secondary" disabled={busy} onClick={()=>{setMode('READ');setAnalysis(null);setFollowup(null);onClearInitialAnalysis();setReceipt(null);setNotice('');}}>Поиск по идентификатору</button></div>
        {mode==='LIST'&&<div data-testid="management-outgoing-task-inventory">
          <div className="section-head"><h2>Выданные поручения {inventory?('· '+inventory.total):''}</h2>
            <button className="secondary" disabled={busy} onClick={()=>refreshInventory()}>Обновить</button></div>
@@ -136,15 +145,27 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
            {recoveryTaskId&&recoveryTaskId!==taskId&&<button className="secondary" type="button" disabled={busy||attempted}
              onClick={()=>read(recoveryTaskId)}>Прочитать предыдущее поручение</button>}
          </div>}
-         <div className="form-grid"><label>Исполнитель <select value={recipient} disabled={busy||attempted||!targets}
+         {followup&&<div className="nested-form" data-testid="management-result-followup-source">
+           <h3>Доработка отклонённого результата</h3>
+           <p style={{overflowWrap:'anywhere'}}>{followup.row.taskTitle||followup.row.taskId}</p>
+           <p>Исполнитель: {followup.row.executorId}</p>
+           {followup.row.reason!==null?<><p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>Причина отклонения: {followup.row.reason}</p>
+             <button type="button" className="secondary" disabled={busy||attempted||!!task.trim()} onClick={()=>setTask(followup.row.reason??'')}>Использовать причину в тексте поручения</button></>:<p className="muted">Причина не получена из исходного журнала. Сформулируйте необходимые изменения.</p>}
+           <p className="muted">Это отдельное новое поручение тому же исполнителю. Исходный Result и локальная причина не копируются автоматически. В текст войдёт ссылка на точное отклонённое поручение и решение.</p>
+           <details><summary>Ссылка, которая будет передана</summary><p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{managementResultFollowupReference(followup).trim()}</p></details>
+           {recoveryTaskId&&recoveryTaskId!==taskId&&<button className="secondary" type="button" disabled={busy||attempted}
+             onClick={()=>read(recoveryTaskId)}>Прочитать предыдущее поручение</button>}
+         </div>}
+         <div className="form-grid"><label>Исполнитель <select value={recipient} disabled={busy||attempted||!targets||!!followup}
            onChange={e=>setRecipient(e.target.value)}>
            <option value="">Выберите получателя</option>{targets?.rows.map((r:any)=><option value={r.recipientId} key={r.recipientId}>{r.recipientId}</option>)}
          </select></label></div>
          {!targets&&<p className="muted">Сначала прочитайте список разрешённых получателей.</p>}
+         {followup&&targets&&!recipient&&<p className="muted">Право передачи исходному исполнителю не подтверждено в текущем списке. Доработку нельзя подписать до обновления полномочий.</p>}
          {targets&&targets.rows.length===0&&<p className="muted">Нет подтверждённых прав передачи. Обратитесь к администратору организации за отдельным правом.</p>}
          {targets?.truncated===true&&<p className="muted">Показаны первые 256 разрешённых получателей.</p>}
          <label>Необходимый результат
-           <textarea value={task} maxLength={10000-(analysis?managementAnalysisReference(analysis).length:0)} rows={6} disabled={busy||attempted}
+           <textarea value={task} maxLength={10000-(followup?managementResultFollowupReference(followup).length:analysis?managementAnalysisReference(analysis).length:0)} rows={6} disabled={busy||attempted}
              placeholder="Опишите работу и критерии результата" onChange={e=>setTask(e.target.value)}/></label>
          <p className="muted" style={{overflowWrap:'anywhere'}}>Идентификатор: {taskId}</p>
          <button className="primary" type="button" disabled={busy||attempted||!recipient||!task.trim()||!targets}
@@ -158,7 +179,7 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
          <div className="v8-evidence-next"><div><strong>Передача исполнителю</strong>
            <p>Сохраните подписанный .iwxa и передайте его указанному получателю. Получение и исполнение не подтверждены.</p></div></div>
          <p>Получатель: {receipt.recipientId}</p>
-         {(receipt.taskText||(mode==='NEW'&&task))&&<p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{receipt.taskText||(analysis?managementFollowupTaskText(task,analysis):task)}</p>}
+         {(receipt.taskText||(mode==='NEW'&&task))&&<p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{receipt.taskText||(followup?managementResultFollowupTaskText(task,followup,receipt.recipientId,receipt.taskId):analysis?managementFollowupTaskText(task,analysis):task)}</p>}
          <small style={{overflowWrap:'anywhere',display:'block'}}>{receipt.taskId}</small>
          <small style={{overflowWrap:'anywhere',display:'block'}}>Редакция: {receipt.taskRevisionId}</small>
          <button className="primary" disabled={busy||!targets} onClick={exportTask}>Сохранить .iwxa</button>

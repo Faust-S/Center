@@ -1,8 +1,9 @@
 import {useEffect,useRef,useState} from 'react';
 import ManagementReceiptWorkspace from './ManagementReceiptWorkspace';
+import {prepareManagementResultFollowup} from './management-result-followup.mjs';
 import {managementResultRejectionReason,managementResultDecisionProgress,managementResultInboxLabel,presentManagementResultDocument,readManagementResultPage} from './management-result-document.mjs';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
-type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean;onConnectApplication:()=>void;onConnectProvision:()=>void;initialResultHash?:string};
+type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean;onConnectApplication:()=>void;onConnectProvision:()=>void;initialResultHash?:string;onResultFollowup?:(source:NonNullable<ReturnType<typeof prepareManagementResultFollowup>>)=>void};
 const labels:Record<string,string>={PENDING:'Ожидает решения',ACCEPTED:'Принят',REJECTED:'Отклонён',HOLD:'Требует уточнения'};
 function AcceptedResultDocument({document}:{document:NonNullable<ReturnType<typeof presentManagementResultDocument>>}){
  return <div className="v8-result-document" data-testid="management-readable-result">
@@ -28,7 +29,7 @@ function AcceptedResultDocument({document}:{document:NonNullable<ReturnType<type
      <pre className="v8-result-source">{document.originalText}</pre></details>
  </div>;
 }
-export default function ManagementResultPanel({view,invoke,run,busy,onConnectApplication,onConnectProvision,initialResultHash=''}:Props){
+export default function ManagementResultPanel({view,invoke,run,busy,onConnectApplication,onConnectProvision,initialResultHash='',onResultFollowup}:Props){
  const [inbox,setInbox]=useState<any>(null),[selected,setSelected]=useState<any>(null);
  const [resultPages,setResultPages]=useState<ReturnType<typeof readManagementResultPage>>(null);
  const [notice,setNotice]=useState(''),[reason,setReason]=useState(''),[rejecting,setRejecting]=useState(false);
@@ -183,6 +184,7 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
  });
  const back=()=>{setSelected(null);setResultPages(null);setExportedDecision(null);setAttempted(false);setApplication(null);setApplyAttempted(false);setNotice('');setReason('');setRejecting(false);if(!inbox)refresh();};
  const readable=presentManagementResultDocument(resultPages);
+ const followup=prepareManagementResultFollowup(view,selected);
  const decisionProgress=managementResultDecisionProgress({review:selected,exported:exportedDecision,
    application,canExport:view.decisionExportAvailable===true,canApply:h.groupStates?.apply==='SIGNED_ACTIVE'});
  return <section className="v8-dashboard" data-testid="management-result-panel">
@@ -235,6 +237,11 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
          <h3>Причина отклонения</h3>
          <p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{managementResultRejectionReason(selected)??'Причина не получена из исходного журнала.'}</p>
          <p className="muted">Это запись вашего решения. В подписанный файл для исполнителя текст причины не включается.</p>
+         {followup&&onResultFollowup?<div className="v8-evidence-next"><div>
+           <strong>Доработка результата</strong>
+           <p>Подготовьте новое поручение тому же исполнителю. Прежний результат и решение сохраняются. Причину можно включить в текст по вашему выбору.</p>
+           <button className="primary" type="button" disabled={busy} onClick={()=>onResultFollowup(followup)}>Подготовить поручение на доработку</button>
+         </div></div>:<p className="muted">Для нового поручения требуется действующее право назначения.</p>}
        </div>}
        {['ACCEPTED','REJECTED'].includes(selected.decisionState)&&view.decisionExportAvailable===true&&
        <div className="nested-form" data-testid="management-result-decision-export">
