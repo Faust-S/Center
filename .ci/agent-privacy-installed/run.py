@@ -68,6 +68,7 @@ def source_checks(q):
         'tests/native-setup-privacy-qualification.test.mjs','tests/native-setup-optional-args.test.mjs',
         'tests/native-setup-personal-release-scope.test.mjs','tests/native-setup-proxy-gui.test.mjs'],12)
     node_source(q,'BROWSER_OPEN_NODE_SOURCE',['tests/browser-policy.test.mjs','tests/browser-pane-model.test.mjs'],53)
+    node_source(q,'BROWSER_PRIVACY_TRANSITION_SOURCE',['tests/browser-privacy-transition.test.mjs'],11)
     python_source(q,'INSTALLED_PROXY_EVIDENCE_SOURCE','test_installed_proxy_gui_evidence.py',11)
     python_source(q,'WINDOWS_HELPER_SOURCE','test_browser_helper_lifetime.py',8)
     python_source(q,'BROWSER_NATIVE_REJECTION_SOURCE','test_browser_partition_transport.py',9)
@@ -123,8 +124,8 @@ def build_install(q,python,core,t2,native_owner):
     code,data=q.run('BROWSER_OPEN_RUST',['cargo','test','--locked','--quiet','--features',
         'privacy-qualification','--bin','iwxa-personal','browser_pane::tests'],
         cwd=native,env=env,timeout=1800,report=False)
-    check('BROWSER_OPEN_RUST',code==0 and re.search(r'test result: ok\. 12 passed; 0 failed; 0 ignored;',data))
-    status('BROWSER_OPEN_RUST_TESTS',12)
+    check('BROWSER_OPEN_RUST',code==0 and re.search(r'test result: ok\. 13 passed; 0 failed; 0 ignored;',data))
+    status('BROWSER_OPEN_RUST_TESTS',13)
     assembly=read_json(out/'build/original-agent-one-dist-receipt.json')
     check('EXACT_BOUND_ONE_DIST',verify_assembly(assembly,EXPECTED['activationReceiptSha256'],EXPECTED['activationGateSha256']))
     proof=read_json(out/'logs/privacy-native-build.json')
@@ -216,6 +217,8 @@ def main():
         code,_=q.run('NATIVE_MODELING_DEPS',[python,'-m','pip','install','--disable-pip-version-check',
                    '--no-cache-dir','ortools==9.14.6206'],timeout=600,report=False)
         check('NATIVE_MODELING_DEPS',code==0)
+        code,_=q.run('ORIGINAL_UPGRADE_ADMISSION_REGRESSION',[python,'-m','pytest','-q','tests/test_agent065_modeling_installed_witness.py::test_upgrade_build_only_is_an_unqualified_disposable_center_path'],timeout=120,report=False)
+        check('ORIGINAL_UPGRADE_ADMISSION_REGRESSION',code==0)
         good=build_install(q,python,*sources)
     except Exception:
         status('PRIVACY_INSTALLED_INTERNAL','FAIL')

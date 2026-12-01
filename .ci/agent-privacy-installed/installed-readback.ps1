@@ -105,7 +105,8 @@ if($scheme -cnotin @('http','socks5') -or
 # Observe only counts and the expected length of the disposable guest data
 # directory. No raw paths, process IDs, command lines or DevTools port values
 # are written. Do not terminate browser processes or change the fixture.
-$local=Join-Path $root ('isolated-proxy-profile-'+$scheme+'\AppData\Local\IWXA\PersonalAgent')
+$qualificationRoot=Split-Path -Parent (Split-Path -Parent $root)
+$local=Join-Path $qualificationRoot ('p-'+$scheme+'\l\IWXA\b')
 $expectedLength=(Join-Path $local ('browser-webview-'+('a'*64))).Length
 $before=@(Get-Process -Name msedgewebview2 -ErrorAction SilentlyContinue).Count
 try{
