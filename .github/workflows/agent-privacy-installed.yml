@@ -1,4 +1,4 @@
-name: Agent 0.6.8 P03 on the original activated T3
+name: Agent 0.6.8 qualified personal and proxy installer owner delivery
 on:
   push:
     branches:
@@ -57,8 +57,17 @@ jobs:
             $null=[System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $path).Path,[ref]$tokens,[ref]$errors)
             if($errors.Count -ne 0){throw 'PUBLIC_WITNESS_PARSE_FAILED'}
           }
-      - name: Build and verify original disposable installation
+      - name: Build and verify original disposable installation and seal exact EXE
         shell: bash
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
         run: python .ci/agent-privacy-installed/run.py
+
+      - name: Deliver owner ciphertext after successful qualification and private cleanup
+        uses: actions/upload-artifact@v4
+        with:
+          name: IWXA-Agent-0.6.8-d822ca50-owner-encrypted
+          path: ${{ runner.temp }}/iwxa-agent068-owner-delivery/
+          retention-days: 7
+          if-no-files-found: error
+          compression-level: 0

@@ -1,4 +1,4 @@
-"""Reuse original Setup Core and original T3 builder; no private artifacts leave runner."""
+"""Qualify exact ordinary Agent installer and retain only owner-encrypted ciphertext."""
 import hashlib,json,os,re,sys,tempfile
 from pathlib import Path
 from admit import admit,PIN,TREE,EXPECTED
@@ -9,6 +9,7 @@ from release_gate import SETUP_PIN,checkout_setup_owner,verify_receipt_preflight
 from protected_inputs import checkout_inputs,prepare_inputs
 from protected_gate import verify_assembly,verify_manifest
 from native_open_gate import read_native_open_failure
+from owner_delivery import preflight,qualify_personal,seal,discard
 
 LOCK='desktop/modeling-native/package-lock.json'
 LOCK_BLOB='9da7e581c3bd6041b45499a11deb1571e73d77d0'
@@ -150,7 +151,9 @@ def build_install(q,python,core,t2,native_owner):
         'IWXA_PRIVACY_FIXTURE_DER':str(der),'IWXA_PRIVACY_FIXTURE_THUMB':thumb})
     setup=out/'IWXA-Private-SetupCore-Candidate.exe'
     witness=Path(__file__).with_name('installed-readback.ps1').resolve()
+    installer_sha=sha256_file(setup)
     outcomes=[]
+    proxy_receipts={}
     # SOCKS5 first, then HTTP on the identical built candidate. Never count
     # the old PASS as a new installed proof. No automatic retry.
     status('PRIOR_HTTP_RUN',EXPECTED['prior_http_run'])
@@ -200,16 +203,21 @@ def build_install(q,python,core,t2,native_owner):
         removed=not (sandbox/'application').exists() and (sandbox/'data/uninstall-preservation.fixture').is_file()
         status('CLEAN_UNINSTALL_'+label,'PASS' if removed else 'FAIL')
         outcomes.append(ok and install_ok and receipt_ok and removed)
+        if outcomes[-1]:proxy_receipts[scheme]=result
     status('INSTALLED_PROXY_GUI_BOTH','PASS' if len(outcomes)==2 and all(outcomes) else 'FAIL')
     require(len(outcomes)==2 and all(outcomes))
     check('COMMITTED_LOCK_AFTER',git_blob((q.src/LOCK).read_bytes())==LOCK_BLOB)
-    return True
+    check('SETUP_BYTES_AFTER_PROXY',sha256_file(setup)==installer_sha)
+    personal,rollback=qualify_personal(q,owner,out,env,python)
+    check('SETUP_BYTES_AFTER_PERSONAL',sha256_file(setup)==installer_sha)
+    return seal(out,assembly,proxy_receipts,personal,rollback,installer_sha)
 
 def main():
     token=os.environ.pop('IWXA_TEMP_READ_TOKEN','')
     root=None;good=False
     try:
         admit()
+        preflight()
         root=Path(tempfile.mkdtemp(prefix='iwxa-agent065-privacy-installed-',dir=os.environ['RUNNER_TEMP']))
         q=Qualification(root)
         sources=checkout_inputs(q,token);token=''
@@ -231,9 +239,13 @@ def main():
             clean=cleanup_private(root);status('PRIVATE_CLEANUP','PASS' if clean else 'FAIL');good=good and clean
     status('NATIVE_GUI_BOTH_PROXY_PROTOCOLS','PASS' if good else 'NOT_ACCEPTED')
     status('PROXY_GUI','PASS' if good else 'NOT_ACCEPTED')
-    status('OTHER_AGENT068_INSTALLED_REGRESSION','NOT_RUN')
+    if not good:
+        try:discard()
+        except OSError:status('OWNER_DELIVERY_CLEANUP','FAIL')
+    status('OTHER_AGENT068_INSTALLED_REGRESSION','PASS' if good else 'NOT_ACCEPTED')
     status('FULL_NETWORK_COVERAGE','NOT_RUN');status('PRODUCT_ACCEPTED','false')
-    status('PRIVATE_ARTIFACT_UPLOAD','NOT_RUN')
+    status('OWNER_CIPHERTEXT_READY','PASS' if good else 'FAIL')
+    status('PLAINTEXT_ARTIFACT_UPLOAD','DISABLED')
     status('PRIVACY_INSTALLED_BUILD_QUALIFICATION','PASS' if good else 'FAIL')
     return 0 if good else 1
 if __name__=='__main__':raise SystemExit(main())
