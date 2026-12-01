@@ -1,0 +1,11 @@
+{
+  "candidate": "d21241560d47117cf235abba38ee575fb3397e46",
+  "tree": "fa008e914ca633136e8c87cd5ad59c6c3a3f96db",
+  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
+  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
+  "scope": "MOBILE_0_5_0_DEV_1_NATIVE_SAFE_WINDOW",
+  "reason": "QUALIFY_SINGLE_NATIVE_SYSTEM_BAR_CUTOUT_BOUNDARY_AND_ROTATION",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "51a04073e4eff3f68d5f13698de38431a4728e7c"
+}
