@@ -1,0 +1,11 @@
+{
+  "candidate": "dd84a5a00b59fe65d829178f56fab83116fdfcfc",
+  "tree": "e063be2aa5095fa3801c87b9de60a1a451e80644",
+  "original_t3": "36f3165901625851b91af344529c67d81cd4acf8",
+  "original_t3_tree": "7a41adc7b80b8e4f6c01d96706d4f22ab0159aef",
+  "scope": "MOBILE_0_5_0_DEV_2_WORKSPACE_AND_CHAT_PRESENTATION",
+  "reason": "QUALIFY_COMPACT_WORKSPACE_SCREEN_RETURN_CHAT_AND_EXISTING_NATIVE_ROUTES",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "f028514331c9ce78285066f812a114c214076e34"
+}
