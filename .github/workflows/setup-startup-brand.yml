@@ -1,0 +1,61 @@
+name: Setup Core first-frame product branding
+on:
+  push:
+    branches:
+      - 'ci/once/setup-startup-brand/*'
+    paths:
+      - '.github/ci-requests/setup-startup-brand.json'
+permissions:
+  contents: read
+jobs:
+  native-brand:
+    if: ${{ github.event_name == 'push' && github.event.created == false && github.event.deleted == false && github.event.forced == false }}
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 3
+          persist-credentials: false
+      - name: Admit exact source and one-shot request
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          $request=Get-Content -Raw .github/ci-requests/setup-startup-brand.json|ConvertFrom-Json
+          $source='5fb1b1c0ebb40bac0a75fea801f6cc4ecc10d7ac'
+          $parent=(git rev-parse HEAD~1).Trim()
+          if($request.source_commit -cne $source -or $request.prepared_sha -cne $parent -or
+             (git rev-parse HEAD~2).Trim() -cne $source -or
+             $env:GITHUB_REF -cne ('refs/heads/ci/once/setup-startup-brand/'+$parent)){
+            throw 'SETUP_STARTUP_ADMISSION_DENIED'
+          }
+          $changed=@(git diff --name-only HEAD~1 HEAD)
+          if($changed.Count -ne 1 -or $changed[0] -cne '.github/ci-requests/setup-startup-brand.json'){throw 'SETUP_STARTUP_REQUEST_CHANGE_DENIED'}
+          if(@(git diff --name-only $source HEAD -- installer).Count -ne 0){throw 'SETUP_STARTUP_OWNER_CHANGED'}
+          Write-Host 'SETUP_STARTUP_SOURCE_PIN=PASS'
+      - name: Compile Center stub and synthetic Agent-icon stub
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          $folder=Join-Path $env:RUNNER_TEMP 'setup-startup-brand'
+          New-Item -ItemType Directory -Path $folder -ErrorAction Stop|Out-Null
+          $center=Join-Path $folder 'center-stub.exe'
+          & powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File installer/windows/build-stub.ps1 -Output $center
+          if($LASTEXITCODE -ne 0){throw 'CENTER_STUB_COMPILE_FAILED'}
+          $icon=Join-Path $folder 'agent-fixture.ico'
+          & powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File .ci/setup-startup-brand/create-agent-fixture-icon.ps1 -Stub $center -Output $icon
+          if($LASTEXITCODE -ne 0){throw 'AGENT_FIXTURE_ICON_FAILED'}
+          & powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File installer/windows/build-stub.ps1 -Output (Join-Path $folder 'agent-stub.exe') -Icon $icon
+          if($LASTEXITCODE -ne 0){throw 'AGENT_STUB_COMPILE_FAILED'}
+      - name: Verify native pre-Shown and confirmed header in both product colors
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          $folder=Join-Path $env:RUNNER_TEMP 'setup-startup-brand'
+          foreach($product in @('Center','Agent')){
+            $stub=Join-Path $folder ($product.ToLowerInvariant()+'-stub.exe')
+            & powershell.exe -STA -NoLogo -NoProfile -ExecutionPolicy Bypass -File installer/windows/qualify-startup-brand.ps1 -Stub $stub -Product $product
+            if($LASTEXITCODE -ne 0){throw ('SETUP_STARTUP_BRAND_FAILED_'+$product)}
+          }
+          Write-Host 'SETUP_STARTUP_NATIVE_BOTH=PASS'
