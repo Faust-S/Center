@@ -1,0 +1,30 @@
+name: Agent 0.6.9 unified management exact frontend qualification
+on:
+  push:
+    branches: ['ci/once/agent069-management/**']
+    paths: ['.github/ci-requests/agent069-management.json']
+permissions:
+  contents: read
+concurrency:
+  group: agent069-management
+  cancel-in-progress: false
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify exact candidate, run frontend checks and clean private workspace
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python .ci/agent069-management/qualify.py
