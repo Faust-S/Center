@@ -1,0 +1,76 @@
+"""Exact private Agent/public Atlas source qualification. No private artifacts."""
+import json,os,re,subprocess,sys,tempfile,xml.etree.ElementTree as ET
+from pathlib import Path
+sys.path.insert(1,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
+from qualify import Qualification,cleanup_private,status
+P=json.loads("{\"agent\":\"86b7fbc75d4e669b06ff088d43344bcf4992bb97\",\"agentTree\":\"bc0191320e8df757456bc363a681b6f219a43721\",\"atlas\":\"99eadbe208759fb8ee2fd3846cd60c474e2fd464\",\"atlasTree\":\"08ba1c48cb06c8fcc3e5781c8bcae87d659b2252\",\"scope\":\"SOURCE_AND_CORE_FRONTEND_ONLY\",\"installed_accepted\":false}")
+REQUEST=".github/ci-requests/agent-atlas013-source.json"
+PREFIX="refs/heads/ci/once/agent-atlas013-source/"
+def git(*args):
+    return subprocess.check_output(["git",*args],stderr=subprocess.DEVNULL).decode().strip()
+def admit():
+    event=json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+    ref=os.environ["GITHUB_REF"]; head=git("rev-parse","HEAD")
+    if os.environ["GITHUB_REPOSITORY"]!="Faust-S/Center" or os.environ["GITHUB_EVENT_NAME"]!="push" or not ref.startswith(PREFIX):
+        return False
+    parent=ref[len(PREFIX):]
+    return (bool(re.fullmatch("[0-9a-f]{40}",parent)) and all(event.get(k) is False for k in ("created","deleted","forced"))
+        and event.get("ref")==ref and event.get("before")==parent and event.get("after")==head==os.environ["GITHUB_SHA"]
+        and git("rev-list","--parents","-n","1",head).split()==[head,parent]
+        and git("diff-tree","--no-commit-id","--name-status","-r",parent,head)=="A\t"+REQUEST
+        and json.loads(Path(REQUEST).read_text(encoding="utf-8"))=={**P,"prepared_sha":parent})
+def checkout_atlas(q):
+    folder=q.root/"atlas";folder.mkdir()
+    for args in (["git","init","-q"],["git","config","core.autocrlf","false"],
+                 ["git","fetch","--no-tags","--depth","1","https://github.com/Faust-S/Atlas.git",P["atlas"]],
+                 ["git","checkout","--detach","-q",P["atlas"]]):
+        if q.run("ATLAS_FETCH",args,cwd=folder,timeout=300,report=False)[0]:return None
+    for revision,expected in (("HEAD",P["atlas"]),("HEAD^{tree}",P["atlasTree"])):
+        code,out=q.run("ATLAS_ID",["git","rev-parse",revision],cwd=folder,report=False)
+        if code or out.strip()!=expected:return None
+    return folder
+def run(q,token):
+    if not q.checkout(token,P["agent"],P["agentTree"]):return False
+    atlas=checkout_atlas(q)
+    status("ATLAS_EXACT_SOURCE","PASS" if atlas else "FAIL")
+    if atlas is None:return False
+    q.env["IWXA_ATLAS_TEST_ROOT"]=str(atlas)
+    q.run("PYTHON_COMPILE",[sys.executable,"-m","compileall","-q","runtime","cells","adapters","surfaces"],timeout=180)
+    python=q.venv("atlasqa",["requirements-ci.txt"])
+    if python is None:q.block("ATLAS_REGRESSION")
+    else:
+        tests=[p for p in q.files if re.fullmatch(r"tests/test_atlas_.*\.py",p)]
+        good=q.pytest("ATLAS_REGRESSION",python,tests,timeout=600)
+        report=q.logs/"ATLAS_REGRESSION.xml"
+        try:skips=sum(t.find("skipped") is not None for t in ET.parse(report).iter("testcase"))
+        except (OSError,ValueError,ET.ParseError):skips=-1
+        q.results["ATLAS_REQUIRED_TESTS"]=good and skips==0
+        status("ATLAS_REQUIRED_TESTS","PASS" if q.results["ATLAS_REQUIRED_TESTS"] else "FAIL")
+    desktop=q.src/"desktop"
+    if q.run("DESKTOP_NPM_CI",["npm","ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=600)[0]==0:
+        q.run("ATLAS_FRONTEND_REGRESSION",["node","--test","tests/atlas-planning-form.test.mjs"],cwd=desktop,timeout=180)
+        code,out=q.run("DESKTOP_CORE_BUILD",["npm","run","build:core"],cwd=desktop,timeout=600)
+        if code:
+            for path,line,col in re.findall(r"(src/[^\s(]+)\(([0-9]+),([0-9]+)\): error TS[0-9]+",out):
+                location=q.coordinate(path,int(line),int(col),cwd="desktop")
+                if location:status("DESKTOP_CORE_BUILD_LOCATION",location)
+    else:q.block("ATLAS_FRONTEND_REGRESSION","DESKTOP_CORE_BUILD")
+    status("INSTALLED_AGENT_AND_ATLAS","NOT_RUN")
+    return all(q.results.values())
+def main():
+    token=os.environ.pop("IWXA_TEMP_READ_TOKEN","")
+    root=None;good=False
+    try:
+        if not admit():
+            status("EXACT_ADMISSION","FAIL");return 1
+        status("EXACT_ADMISSION","PASS")
+        root=Path(tempfile.mkdtemp(prefix="iwxa-agent065-",dir=os.environ["RUNNER_TEMP"]))
+        good=run(Qualification(root),token)
+    except Exception:
+        status("SOURCE_QUALIFICATION_INTERNAL","FAIL")
+    finally:
+        if root is not None:
+            clean=cleanup_private(root);status("PRIVATE_CLEANUP","PASS" if clean else "FAIL");good=good and clean
+    status("ATLAS_AGENT_SOURCE_QUALIFICATION","PASS" if good else "FAIL")
+    return 0 if good else 1
+if __name__=="__main__":sys.exit(main())
