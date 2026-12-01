@@ -8,11 +8,13 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
 from release_gate import SETUP_PIN,checkout_setup_owner,verify_receipt_preflight,verify_setup_build,read_json
 
-P=json.loads("{\"agent\":\"86705285c5c82b1b8a8dba715da15d502c44a5ba\",\"agentTree\":\"3407c3b089022bad27fefe29e85f8d41755ad52d\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"atlasArtifact\":15526982950,\"atlasRun\":46716434076,\"atlasArchiveSha256\":\"7d251d3e68abfa91efafb0e35ff2eb469488810d9fec193213b6f305d2b8da6e\",\"atlasSetupSha256\":\"4091a1fd0f27340c172f0b3f459f11fbaef998edcaa4df5e89790d4c328c5efb\",\"knowledge\":\"9a9bcff83ac263df6deedb92d9a6cb380a26836d\",\"knowledgeTree\":\"eeffb3e981f6c3fedca0773153588688194771c8\",\"scope\":\"INSTALLED_CORE_ATLAS_UI_TASK_EVIDENCE_ONLY\",\"productionAccepted\":false}")
+P=json.loads("{\"agent\":\"f2eb72fe5a3fecebd318151aa0990f8005472616\",\"agentTree\":\"acd7741aefd3bad15a53b94401b4806a0d586f54\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"atlasArtifact\":15526982950,\"atlasRun\":46716434076,\"atlasArchiveSha256\":\"7d251d3e68abfa91efafb0e35ff2eb469488810d9fec193213b6f305d2b8da6e\",\"atlasSetupSha256\":\"4091a1fd0f27340c172f0b3f459f11fbaef998edcaa4df5e89790d4c328c5efb\",\"knowledge\":\"9a9bcff83ac263df6deedb92d9a6cb380a26836d\",\"knowledgeTree\":\"eeffb3e981f6c3fedca0773153588688194771c8\",\"scope\":\"INSTALLED_CORE_ATLAS_UI_TASK_EVIDENCE_ONLY\",\"productionAccepted\":false}")
 REQUEST=".github/ci-requests/agent-atlas013-installed.json"
 PREFIX="refs/heads/ci/once/agent067-unified/"
 STAGES=("INSTALL_OWNER","ATLAS_IMPORT","AGENT_COLD_LAUNCH","NATIVE_READ","NATIVE_COMPARE",
         "SEND_REVIEW","READ_PENDING","SAVE_PROPOSAL","SAVE_APPROVAL","APPLY_PLAN","ATTACH_TASK","COLD_RESTORE")
+CHECKPOINTS=frozenset(["INSTALL_RECEIPT","FIXTURE_READ","CLEAN_HEAD","FIRST_LAUNCH","FIRST_PORTFOLIO","FIRST_ARCHIVE_ENTRY","FIRST_PICKER","FIRST_PREVIEW","FIRST_DRAFT","FIRST_SAVE","FIRST_READBACK","FIRST_RESTART","AGENT_LAUNCH","WORKSPACE_READ","SCHEDULE_READ","COMPARE_READ","SEND","PENDING_OBSERVE","OPEN_REVIEW","RECALCULATE","PREPARE_PROPOSAL","PROPOSAL_OBSERVE","PROPOSAL_SAVE","APPROVAL_OPEN","APPROVAL_OBSERVE","APPROVAL_SAVE","APPLICATION_OPEN","APPLICATION_OBSERVE","APPLICATION_SAVE","TASK_DRAFT_READ","TASK_DRAFT_SAVE","TASK_ATTACH","TASK_READBACK","COLD_STOP","COLD_ATLAS","COLD_AGENT","COLD_OBSERVE","COMPLETE"])
+FAILURES=frozenset(["CORE_TOKEN","CORE_CONTRACT","CORE_DATA","CORE_QUERY","CORE_REVISION","CORE_ACK","INSTALLED_OWNER","INSTALL_RECEIPT","INSTALL_PYTHON","INSTALL_EXE","AGENT_ALREADY_STARTED","AGENT_EXITED","AGENT_NOT_READY","AGENT_STOP","CORE_CALL","FIXTURE","CLEAN_ATLAS_REQUIRED","EARLY_IMPORT","IMPORT_READBACK","WORKSPACE_REQUIRED","NATIVE_RECEIPT","READ_CHANGED_STORE","COMPARE_READBACK","SEND_RECEIPT","FEEDBACK_STATE","PREVIEW_MUTATED","EARLY_DRAFT","PROPOSAL_LINK","PROPOSAL_ID","EARLY_APPROVAL","EARLY_APPLY","PLAN_READBACK","APPLICATION_PROOF","TASK_ATTACHMENT","COLD_OWNER","COLD_FEEDBACK","INCOMPLETE","HTTP_400","HTTP_401","HTTP_403","HTTP_404","HTTP_409","HTTP_422","HTTP_500","HTTP_503","HTTP_OTHER","TIMEOUT","ASSERTION","FILE_NOT_FOUND","KEY_MISSING","ATTRIBUTE_MISSING","FIXTURE_MEMBER_MISSING","INVALID_VALUE","OS_ERROR","OTHER"])
 def require(ok,code):
     if not ok:raise ValueError(code)
 def git(*args):
@@ -168,8 +170,11 @@ def run(q,token,artifact_token):
             if isinstance(done,list) and done==list(STAGES[:len(done)]):
                 for stage in done:status("PAIR_"+stage,"PASS")
             if witness.get("stage") in STAGES:status("PAIR_LAST_STAGE",witness["stage"])
+            if witness.get("checkpoint") in CHECKPOINTS:status("PAIR_CHECKPOINT",witness["checkpoint"])
+            if witness.get("failure") in FAILURES:status("PAIR_FAILURE_CODE",witness["failure"])
         good=(code==0 and isinstance(witness,dict) and witness.get("status")=="PASS"
             and witness.get("stages")==list(STAGES) and witness.get("atlas_revision")==P["atlas"]
+            and witness.get("checkpoint")=="COMPLETE" and witness.get("failure") is None
             and witness.get("agent_gui_workflow")=="NOT_RUN" and witness.get("local_model_graph_w05")=="NOT_RUN"
             and "IWXA_SETUP_LOCAL_RUNTIME_WITNESS_PASS" in data
             and "IWXA_SETUP_LOCAL_NATIVE_INSTALL_AND_PRESERVE_PASS" in data)
