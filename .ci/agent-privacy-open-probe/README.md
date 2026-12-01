@@ -11,3 +11,6 @@ Center 46598719408 stopped at E0689; the example had an ambiguous integer receiv
 
 ## Observation readback correction
 Run 46600911126 compiled and ran four fresh processes with isolation and cleanup PASS, but all receipts were NOT_CONFIRMED. No conclusion about path length is allowed. Candidate c14b3d043b1e77c2683da7a4e8cfd99449e4fa4e uses exact original Tauri run_return, persists a single bounded local receipt, records fixed stages, and the public runner holds the Windows process handle and verifies exit code and idle. Original route and matrix lengths are unchanged. No fallback from missing native receipt to stdout; conflicting validated observations are rejected. No private messages published.
+
+## Shell prerequisite correction
+Run 46602085535 produced four valid receipts but all cases stopped at shell_load; zero guest creation measurements. The new probe uses a synthetic local HTTP document served only after shell creation, with a fixed title changed at window.load. The public gate now distinguishes shell prerequisites from the creation matrix, requires four guest creation observations before marking the experiment measured, and reports fixed shell signals independently. No change to isolation or candidate production behavior.

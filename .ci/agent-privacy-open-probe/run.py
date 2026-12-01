@@ -2,7 +2,7 @@
 import os,re,sys,tempfile
 from pathlib import Path
 from admit import admit,EXPECTED,PIN,TREE
-from probe_gate import CASES,read_case,classify
+from probe_gate import CASES,classify,reached_creation
 from compile_gate import compile_locations
 from observation_gate import observe
 sys.path.insert(1,str(Path(__file__).resolve().parents[1]/'agent065-modeling'))
@@ -65,7 +65,10 @@ def main():
                 for key,value in row.items():status(label+'_'+key.upper(),value)
         result=classify(rows)
         status('OPEN_PROBE_MATRIX_RESULT',result)
-        good=code==0 and clean and isolation and result!='NOT_CONFIRMED'
+        reached=reached_creation(rows)
+        status('OPEN_PROBE_GUEST_CREATION_CASES',reached)
+        status('OPEN_PROBE_RECEIPTS','PASS' if result!='NOT_CONFIRMED' else 'FAIL')
+        good=code==0 and clean and isolation and reached==len(CASES) and result!='NOT_CONFIRMED'
     except Exception:status('OPEN_PROBE_INTERNAL','FAIL')
     finally:
         if root is not None:

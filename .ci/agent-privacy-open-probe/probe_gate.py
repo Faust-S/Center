@@ -44,8 +44,14 @@ def read_case(raw,case,exit_code,idle):
                 'profile_utf16_chars':row['profile_utf16_chars'],'remaining_children':row['remaining_children']}
     except (ValueError,UnicodeError,TypeError,KeyError):return None
 
+def reached_creation(rows):
+    return sum(v is not None and v['stage'] in ('create','hide','close','closed') for v in rows.values())
+
 def classify(rows):
     if set(rows)!=set(CASES) or any(v is None for v in rows.values()):return 'NOT_CONFIRMED'
+    reached=reached_creation(rows)
+    if reached==0:return 'SHELL_OR_DISPATCH_PREREQUISITE_FAILED'
+    if reached!=len(CASES):return 'INCOMPLETE_CREATION_MATRIX'
     def passed(k):return rows[k]['status']=='PASS'
     def creation_failure(k):
         return rows[k]['stage']=='create' and rows[k]['status']=='FAIL' and rows[k]['hresult']=='0x80080005'

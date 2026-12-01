@@ -2,7 +2,7 @@
 from pathlib import Path
 from probe_gate import read_case
 
-STAGES = ('PROFILE_READY','SHELL_CREATED','SHELL_LOADED','GUEST_CREATE_BEGIN','GUEST_CREATED')
+STAGES = ('PROFILE_READY','SHELL_CREATED','SHELL_HTTP_SERVED','SHELL_NAVIGATION_FINISHED','SHELL_TITLE_CONFIRMED','SHELL_LOADED','GUEST_CREATE_BEGIN','GUEST_CREATED')
 
 def bounded(path,limit):
     try:
@@ -37,6 +37,9 @@ def observe(root,case):
         'native_bytes':len(native),'stdout_bytes':len(stdout),
         'stdout_markers':sum(line.startswith(prefix) for line in stdout.splitlines()),
         'last_stage':stages[-1] if stages else 'UNOBSERVED',
+        'http_served':'YES' if 'SHELL_HTTP_SERVED' in stages else 'NO',
+        'title_confirmed':'YES' if 'SHELL_TITLE_CONFIRMED' in stages else 'NO',
+        'navigation_finished':'YES' if 'SHELL_NAVIGATION_FINISHED' in stages else 'NO',
         'admission_failed':'YES' if b'IWXA_OPEN_PROBE_ADMISSION_FAILED' in seen else 'NO',
         'write_failed':'YES' if b'IWXA_OPEN_PROBE_WRITE_FAILED' in seen else 'NO',
     }

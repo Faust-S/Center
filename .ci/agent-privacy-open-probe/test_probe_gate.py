@@ -1,6 +1,6 @@
 import json
 import unittest
-from probe_gate import CASES, read_case, classify
+from probe_gate import CASES, read_case, classify, reached_creation
 
 def row(case,fail=False):
     return {'schema':'IWXA_WEBVIEW_OPEN_PROBE/1','case':case,'profile_utf16_chars':233 if case.startswith('long') else 160,
@@ -33,3 +33,11 @@ class ProbeGate(unittest.TestCase):
         self.assertEqual(classify({k:parse(k,True) for k in CASES}),'COMMON_CREATION_FAILURE_IN_PROBE')
         self.assertEqual(classify({k:parse(k,k=='long-proxy') for k in CASES}),'MIXED_OBSERVATIONS')
         self.assertEqual(classify({}),'NOT_CONFIRMED')
+
+    def test_shell_or_dispatch_failure_is_not_a_measured_creation_case(self):
+        shell={k:parse(k,True,stage='shell_load',layer='none',hresult=None) for k in CASES}
+        self.assertEqual(reached_creation(shell),0)
+        self.assertEqual(classify(shell),'SHELL_OR_DISPATCH_PREREQUISITE_FAILED')
+        shell['short-direct']=parse('short-direct')
+        self.assertEqual(reached_creation(shell),1)
+        self.assertEqual(classify(shell),'INCOMPLETE_CREATION_MATRIX')
