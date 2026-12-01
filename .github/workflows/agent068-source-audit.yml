@@ -1,0 +1,43 @@
+name: Agent 0.6.8 full source and compiled frontend audit
+on:
+  push:
+    branches:
+      - 'ci/once/agent068-source-audit/*'
+    paths:
+      - '.github/ci-requests/agent068-source-audit.json'
+permissions:
+  contents: read
+concurrency:
+  group: iwxa-agent068-source-audit
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: ${{ github.event_name == 'push' && github.event.created == false && github.event.deleted == false && github.event.forced == false }}
+    runs-on: windows-2022
+    timeout-minutes: 150
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Admit exact audit candidate and compile public helpers
+        shell: bash
+        run: |
+          python .ci/agent068-source-audit/admit.py
+          python -B -c "from pathlib import Path; [compile(p.read_bytes(), str(p), 'exec') for p in Path('.ci/agent068-source-audit').glob('*.py')]"
+      - name: Run original source regression and full frontend audit
+        shell: bash
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python .ci/agent068-source-audit/run.py

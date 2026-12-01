@@ -1,0 +1,11 @@
+{
+  "candidate": "89f9d0fd4d5ba8950663147c5c8f0c2c37bcd6cd",
+  "tree": "2c7c1e28904592d3eae900821bbd45de0041a72f",
+  "scope": "AGENT068_FULL_SOURCE_PRODUCT_AUDIT",
+  "workflow": "agent068-source-audit",
+  "prior_integrated_run": 46531483519,
+  "platform": "55bce290ae6ae46504ce3952112d9ec80792b2a3",
+  "core": "ae994e81b724740a384b86fbd0b523e9396b985a",
+  "native_owner": "c80df61ca0970b638898e099d45bc74c469d984e",
+  "product_accepted": false
+}
