@@ -12,7 +12,7 @@ from native_open_gate import read_native_open_failure
 
 LOCK='desktop/modeling-native/package-lock.json'
 LOCK_BLOB='9da7e581c3bd6041b45499a11deb1571e73d77d0'
-FEATURE='privacy-qualification'
+FEATURE='default'
 EXES=('IWXA Personal Agent.exe','desktop/bin/IWXA Personal.exe')
 BUILD_LABEL='AGENT068_PRIVACY_CANDIDATE_BUILT_UNQUALIFIED'
 
@@ -66,7 +66,7 @@ def python_source(q,label,name,expected):
 def source_checks(q):
     node_source(q,'SETUP_PRIVACY_SOURCE',[
         'tests/native-setup-privacy-qualification.test.mjs','tests/native-setup-optional-args.test.mjs',
-        'tests/native-setup-personal-release-scope.test.mjs','tests/native-setup-proxy-gui.test.mjs'],12)
+        'tests/native-setup-personal-release-scope.test.mjs','tests/native-setup-proxy-gui.test.mjs'],13)
     node_source(q,'BROWSER_OPEN_NODE_SOURCE',['tests/browser-policy.test.mjs','tests/browser-pane-model.test.mjs'],53)
     node_source(q,'BROWSER_PRIVACY_TRANSITION_SOURCE',['tests/browser-privacy-transition.test.mjs'],11)
     python_source(q,'INSTALLED_PROXY_EVIDENCE_SOURCE','test_installed_proxy_gui_evidence.py',11)
@@ -121,11 +121,14 @@ def build_install(q,python,core,t2,native_owner):
     # pipeline. Execute its actual browser unit tests before the installed
     # UIA route. Do not expose individual private Rust test output.
     native=out/'build/native-desktop/src-tauri'
-    code,data=q.run('BROWSER_OPEN_RUST',['cargo','test','--locked','--quiet','--features',
-        'privacy-qualification','--bin','iwxa-personal','browser_pane::tests'],
-        cwd=native,env=env,timeout=1800,report=False)
-    check('BROWSER_OPEN_RUST',code==0 and re.search(r'test result: ok\. 13 passed; 0 failed; 0 ignored;',data))
-    status('BROWSER_OPEN_RUST_TESTS',13)
+    for label,module,count in (
+            ('BROWSER_OPEN_RUST','browser_pane::tests',11),
+            ('BROWSER_AUTH_RUST','browser_proxy_native_auth::tests',2),
+            ('BROWSER_ARGUMENTS_RUST','browser_environment_args::tests',3)):
+        code,data=q.run(label,['cargo','test','--locked','--quiet','--bin','iwxa-personal',module],
+            cwd=native,env=env,timeout=1800,report=False)
+        check(label,code==0 and re.search(r'test result: ok\. '+str(count)+r' passed; 0 failed; 0 ignored;',data))
+        status(label+'_TESTS',count)
     assembly=read_json(out/'build/original-agent-one-dist-receipt.json')
     check('EXACT_BOUND_ONE_DIST',verify_assembly(assembly,EXPECTED['activationReceiptSha256'],EXPECTED['activationGateSha256']))
     proof=read_json(out/'logs/privacy-native-build.json')
