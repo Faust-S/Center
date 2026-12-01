@@ -1,7 +1,7 @@
 """Exact private Agent/public Atlas source qualification. No private artifacts."""
 import json,os,re,subprocess,sys,tempfile,xml.etree.ElementTree as ET
 from pathlib import Path
-sys.path.insert(1,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
 P=json.loads("{\"agent\":\"86b7fbc75d4e669b06ff088d43344bcf4992bb97\",\"agentTree\":\"bc0191320e8df757456bc363a681b6f219a43721\",\"atlas\":\"99eadbe208759fb8ee2fd3846cd60c474e2fd464\",\"atlasTree\":\"08ba1c48cb06c8fcc3e5781c8bcae87d659b2252\",\"scope\":\"SOURCE_AND_CORE_FRONTEND_ONLY\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/agent-atlas013-source.json"
