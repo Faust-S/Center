@@ -1,0 +1,199 @@
+"""One exact Agent/Atlas installed integration qualification.
+Reuse original Setup Core, the original unified build-only admission, and the
+private installed witness. Never publish private product files or logs.
+"""
+import hashlib,json,os,re,subprocess,sys,tempfile,zipfile
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
+from qualify import Qualification,cleanup_private,status
+from release_gate import SETUP_PIN,checkout_setup_owner,verify_receipt_preflight,verify_setup_build,read_json
+
+P=json.loads("{\"agent\":\"86705285c5c82b1b8a8dba715da15d502c44a5ba\",\"agentTree\":\"3407c3b089022bad27fefe29e85f8d41755ad52d\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"atlasArtifact\":15526982950,\"atlasRun\":46716434076,\"atlasArchiveSha256\":\"7d251d3e68abfa91efafb0e35ff2eb469488810d9fec193213b6f305d2b8da6e\",\"atlasSetupSha256\":\"4091a1fd0f27340c172f0b3f459f11fbaef998edcaa4df5e89790d4c328c5efb\",\"knowledge\":\"9a9bcff83ac263df6deedb92d9a6cb380a26836d\",\"knowledgeTree\":\"eeffb3e981f6c3fedca0773153588688194771c8\",\"scope\":\"INSTALLED_CORE_ATLAS_UI_TASK_EVIDENCE_ONLY\",\"productionAccepted\":false}")
+REQUEST=".github/ci-requests/agent-atlas013-installed.json"
+PREFIX="refs/heads/ci/once/agent067-unified/"
+STAGES=("INSTALL_OWNER","ATLAS_IMPORT","AGENT_COLD_LAUNCH","NATIVE_READ","NATIVE_COMPARE",
+        "SEND_REVIEW","READ_PENDING","SAVE_PROPOSAL","SAVE_APPROVAL","APPLY_PLAN","ATTACH_TASK","COLD_RESTORE")
+def require(ok,code):
+    if not ok:raise ValueError(code)
+def git(*args):
+    return subprocess.check_output(["git",*args],stderr=subprocess.DEVNULL).decode().strip()
+def admit():
+    event=json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+    ref=os.environ["GITHUB_REF"];head=git("rev-parse","HEAD")
+    require(os.name=="nt" and os.environ["GITHUB_REPOSITORY"]=="Faust-S/Center"
+        and os.environ["GITHUB_EVENT_NAME"]=="push" and os.environ.get("RUNNER_ENVIRONMENT")=="github-hosted"
+        and ref.startswith(PREFIX),"ADMISSION")
+    parent=ref[len(PREFIX):]
+    require(bool(re.fullmatch("[0-9a-f]{40}",parent)) and all(event.get(k) is False for k in ("created","deleted","forced"))
+        and event.get("ref")==ref and event.get("before")==parent and event.get("after")==head==os.environ["GITHUB_SHA"]
+        and git("rev-list","--parents","-n","1",head).split()==[head,parent]
+        and git("diff-tree","--no-commit-id","--name-status","-r",parent,head)=="A\t"+REQUEST
+        and json.loads(Path(REQUEST).read_text(encoding="utf-8"))=={**P,"prepared_sha":parent},"ADMISSION")
+def sha(path):
+    with path.open("rb") as f:return hashlib.file_digest(f,"sha256").hexdigest()
+def public_checkout(q,repo,pin,tree,name):
+    root=q.root/name;root.mkdir()
+    commands=(["git","init","-q"],["git","config","core.autocrlf","false"],
+        ["git","fetch","--no-tags","--depth","1","https://github.com/Faust-S/"+repo+".git",pin],
+        ["git","checkout","--detach","-q",pin])
+    for args in commands:
+        require(q.run(name.upper()+"_CHECKOUT",args,cwd=root,timeout=480,report=False)[0]==0,"PUBLIC_SOURCE")
+    for revision,expected in (("HEAD",pin),("HEAD^{tree}",tree)):
+        code,data=q.run(name.upper()+"_PIN",["git","rev-parse",revision],cwd=root,report=False)
+        require(code==0 and data.strip()==expected,"PUBLIC_SOURCE")
+    return root
+def get_atlas_setup(q,token):
+    # The repository-scoped Actions token is used only against GitHub's
+    # official public artifact API. It never enters a build or private process.
+    require(bool(token),"ARTIFACT_ACCESS")
+    env={**q.env,"GH_TOKEN":token}
+    url="repos/Faust-S/Atlas/actions/artifacts/"+str(P["atlasArtifact"])
+    meta=subprocess.run(["gh","api",url],env=env,cwd=q.root,
+        stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=60,check=True)
+    a=json.loads(meta.stdout)
+    require(a["id"]==P["atlasArtifact"] and a["name"]=="IWXA-Atlas-0.13.0-Setup"
+        and a["expired"] is False and a["workflow_run"]["id"]==P["atlasRun"]
+        and a["digest"]=="sha256:"+P["atlasArchiveSha256"],"ARTIFACT_IDENTITY")
+    archive=q.root/"atlas-accepted.zip"
+    with archive.open("wb") as out:
+        run=subprocess.run(["gh","api",url+"/zip"],env=env,cwd=q.root,stdout=out,
+            stderr=subprocess.DEVNULL,timeout=180)
+    require(run.returncode==0 and sha(archive)==P["atlasArchiveSha256"],"ARTIFACT_DOWNLOAD")
+    exe=q.root/"IWXA-Atlas-0.13.0-Setup.exe"
+    with zipfile.ZipFile(archive) as z:
+        name=exe.name
+        require(sorted(z.namelist())==sorted([name,name+".sha256"]),"ARTIFACT_MEMBERS")
+        require(z.read(name+".sha256").decode("ascii").strip()==P["atlasSetupSha256"]+" *"+name,"ARTIFACT_CHECKSUM")
+        exe.write_bytes(z.read(name))
+    require(sha(exe)==P["atlasSetupSha256"],"ARTIFACT_CHECKSUM")
+    return exe
+def native(q,setup,mode,label):
+    output=q.root/(label+".json")
+    require(not output.exists(),"SETUP_OUTPUT_EXISTS")
+    code,_=q.run(label,[setup,mode,output],cwd=q.root,timeout=180,report=False)
+    require(code==0 and output.is_file(),"SETUP_NATIVE")
+    return read_json(output)
+def run(q,token,artifact_token):
+    status("EXACT_ADMISSION","PASS")
+    require(q.checkout(token,P["agent"],P["agentTree"]),"PRIVATE_SOURCE")
+    atlas=public_checkout(q,"Atlas",P["atlas"],P["atlasTree"],"atlas")
+    core=public_checkout(q,"knowledge",P["knowledge"],P["knowledgeTree"],"knowledge")/"packages/t3-core"
+    owner=checkout_setup_owner(q)
+    require(owner is not None,"SETUP_SOURCE")
+    lock=read_json(q.src/"config/public-module-sources.json")
+    t3=[x for x in lock["modules"] if x["id"]=="t3"]
+    require(len(t3)==1 and t3[0]["revision"]==P["knowledge"]
+        and t3[0]["platformRelease"]["version"]=="0.4.0","ORIGINAL_T3_PIN")
+    setup=get_atlas_setup(q,artifact_token)
+    status("QUALIFIED_ATLAS_ARTIFACT","PASS")
+    py=q.venv("atlasnativeqa",["requirements-ci.txt","qualification/modeling-preparation/requirements.txt"])
+    require(py is not None,"QA_DEPENDENCIES")
+    require(q.run("NATIVE_QA_DEPENDENCIES",[py,"-m","pip","install","--disable-pip-version-check","--no-cache-dir",
+        "pywinauto==0.6.9","pillow==11.3.0","ortools==9.14.6206"],timeout=600)[0]==0,"QA_DEPENDENCIES")
+    require(q.run("PAIR_WITNESS_SYNTAX",[py,"-m","py_compile","qualification/atlas013/installed_pair.py"],timeout=60)[0]==0,"WITNESS_SYNTAX")
+    ps=Path(os.environ["SystemRoot"])/"System32/WindowsPowerShell/v1.0/powershell.exe"
+    out=q.root/"setup-output"
+    env=dict(q.env)
+    env["PATH"]=str(Path(py).parent)+os.pathsep+env.get("PATH","")
+    env["IWXA_AGENT065_MODELING_PYTHON"]=str(py)
+    env["IWXA_AGENT06_QUALIFICATION_SCOPE"]="PERSONAL_RELEASE"
+    # This is the original unified-owner-preview build-only profile.
+    # The real push ref already matches its admission; do not override it.
+    env["QUALIFICATION_GROUP"]="unified-owner-preview"
+    env.pop("CARGO_TARGET_DIR",None)
+    env.pop("PSModulePath",None)
+    cmd=[ps,"-NoLogo","-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass",
+         "-File",q.src/"tools/build_setup_core_windows_candidate.ps1","-CenterRoot",owner,
+         "-CenterCommit",SETUP_PIN,"-ReleaseCacheRoot",q.root/"release-cache","-OutputRoot",out,
+         "-PublicT3CoreRoot",core,"-PublicAtlasRoot",atlas,"-RequireOriginalT3","-QualificationBuildOnly"]
+    code,data=q.run("AGENT_ORIGINAL_SETUP_BUILD",cmd,env=env,report=False,timeout=9000)
+    built=code==0 and "AGENT067_UNIFIED_CANDIDATE_BUILT_UNQUALIFIED" in data and verify_receipt_preflight(out) and verify_setup_build(out,P["agent"],P["agentTree"],"0.6.7")
+    status("AGENT_ORIGINAL_SETUP_BUILD","PASS" if built else "FAIL")
+    if not built:
+        q.diagnostics("AGENT_ORIGINAL_SETUP_BUILD",data)
+        for marker in ("private_setup_upgrade_build_scope_denied","original_t3_g4_pinned_one_core_source_required","original_t3_qualified_product_one_dist_build_failed",
+            "private_setup_native_product_package_build_failed","private_setup_core_package_build_failed","atlas_planning_pinned_node_required"):
+            if marker in data:status("AGENT_BUILD_REASON",marker)
+        return False
+    manifest=read_json(out/"build/package/bootstrap/package-manifest.json")
+    require(manifest.get("atlas_planning_original_included") is True and manifest.get("t3_original_one_dist_included") is True,"ORIGINAL_PAYLOAD")
+    status("ORIGINAL_ATLAS_T3_PAYLOAD","PASS")
+    # Build independent synthetic fixture via the qualified public Atlas scripts.
+    for key,script,name,extra in (
+        ("ATLAS06_VISUAL_IWXA","atlas06-visual-portfolio.mjs","visual.iwxa",[]),
+        ("ATLAS12_RESOURCE_ALTERNATIVES_IWXA","atlas12-resource-alternatives.mjs","resources.iwxa",[]),
+        ("ATLAS12_PLAN_ALTERNATIVES_IWXA","atlas12-plan-alternatives.mjs","plans.iwxa",[]),
+        ("ATLAS12_CONFLICT_RESOLUTION_IWXA","atlas12-resource-conflict-resolution.mjs","conflict.iwxa",[]),
+        ("ATLAS12_CONFLICT_FOUR_IWXA","atlas12-resource-conflict-resolution.mjs","four.iwxa",["--four"])):
+        target=q.root/name
+        require(q.run("FIXTURE_"+key,["node",atlas/"tests/fixtures"/script,target,*extra],cwd=atlas,timeout=180,report=False)[0]==0 and target.is_file(),"ATLAS_FIXTURE")
+        env[key]=str(target)
+    pre=native(q,setup,"--preflight-file","ATLAS_PREFLIGHT")
+    require(pre["status"]=="READY_FOR_FIRST_INSTALL","ATLAS_CLEAN_REQUIRED")
+    installed=False
+    try:
+        receipt=native(q,setup,"--install-file","ATLAS_INSTALL")
+        require(receipt["status"]=="INSTALLED_NOT_LAUNCHED" and receipt["product"]=="iwxa.atlas","ATLAS_INSTALL")
+        installed=True
+        verified=native(q,setup,"--verify-installed-file","ATLAS_VERIFY")
+        require(verified["status"]=="OWNED_FILES_VERIFIED" and verified["product"]=="iwxa.atlas","ATLAS_INSTALL")
+        loc=native(q,setup,"--locations-file","ATLAS_LOCATIONS")
+        require(loc["status"]=="LOCATIONS_VERIFIED","ATLAS_LOCATIONS")
+        require(Path(loc["dataRoot"]).resolve()==(Path(os.environ["LOCALAPPDATA"])/"ru.iwxa.atlas").resolve(),"ATLAS_DATA_SCOPE")
+        app=Path(loc["programRoot"])/"iwxa-atlas-desktop.exe"
+        require(app.is_file(),"ATLAS_EXE")
+        env.update(ATLAS_INSTALLED_EXE=str(app),IWXA_PAIR_ATLAS_ROOT=str(atlas),IWXA_PAIR_QA_PYTHON=str(py))
+        status("ATLAS_ACTUAL_INSTALL","PASS")
+        fixture=q.root/"installed-pair"
+        agent_setup=out/"IWXA-Private-SetupCore-Candidate.exe"
+        args=[ps,"-NoLogo","-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass",
+            "-File",owner/"installer/windows/qualify-local-bundle.ps1","-Setup",agent_setup,
+            "-ProductId","iwxa.personal-agent","-SandboxRoot",fixture,"-SourceCommit",P["agent"],
+            "-WitnessScript",q.src/"qualification/atlas013/witness.ps1","-WitnessTimeoutSeconds","1800"]
+        code,data=q.run("INSTALLED_PAIR",args,env=env,report=False,timeout=2400)
+        witness=None
+        try:witness=read_json(fixture/"installed-witness.json")
+        except (OSError,ValueError):pass
+        if isinstance(witness,dict):
+            done=witness.get("stages")
+            if isinstance(done,list) and done==list(STAGES[:len(done)]):
+                for stage in done:status("PAIR_"+stage,"PASS")
+            if witness.get("stage") in STAGES:status("PAIR_LAST_STAGE",witness["stage"])
+        good=(code==0 and isinstance(witness,dict) and witness.get("status")=="PASS"
+            and witness.get("stages")==list(STAGES) and witness.get("atlas_revision")==P["atlas"]
+            and witness.get("agent_gui_workflow")=="NOT_RUN" and witness.get("local_model_graph_w05")=="NOT_RUN"
+            and "IWXA_SETUP_LOCAL_RUNTIME_WITNESS_PASS" in data
+            and "IWXA_SETUP_LOCAL_NATIVE_INSTALL_AND_PRESERVE_PASS" in data)
+        status("INSTALLED_PAIR_CORE_ATLAS_UI_TASK_EVIDENCE","PASS" if good else "FAIL")
+        if not good:
+            for marker in ("SETUP_LOCAL_WITNESS_EXIT_FAILED","SETUP_LOCAL_WITNESS_TIMEOUT","SETUP_LOCAL_PRODUCT_IDENTITY_INVALID","SETUP_LOCAL_WITNESS_RECEIPT_MISSING"):
+                if marker in data:status("PAIR_REASON",marker)
+        return good
+    finally:
+        if installed:
+            removed=native(q,setup,"--uninstall-file","ATLAS_UNINSTALL")
+            require(removed["status"]=="UNINSTALLED_USER_DATA_PRESERVED","ATLAS_CLEANUP")
+            status("ATLAS_NATIVE_UNINSTALL","PASS")
+
+def main():
+    token=os.environ.pop("IWXA_TEMP_READ_TOKEN","")
+    artifact_token=os.environ.pop("GH_TOKEN","")
+    root=None;good=False
+    try:
+        admit()
+        root=Path(tempfile.mkdtemp(prefix="iwxa-agent065-atlas013-pair-",dir=os.environ["RUNNER_TEMP"]))
+        good=run(Qualification(root),token,artifact_token)
+    except Exception as error:
+        codes={"ADMISSION","PRIVATE_SOURCE","PUBLIC_SOURCE","SETUP_SOURCE","ORIGINAL_T3_PIN","ARTIFACT_ACCESS","ARTIFACT_IDENTITY","ARTIFACT_DOWNLOAD","ARTIFACT_MEMBERS","ARTIFACT_CHECKSUM","QA_DEPENDENCIES","WITNESS_SYNTAX","ORIGINAL_PAYLOAD","ATLAS_FIXTURE","ATLAS_CLEAN_REQUIRED","ATLAS_INSTALL","ATLAS_LOCATIONS","ATLAS_DATA_SCOPE","ATLAS_EXE","SETUP_NATIVE","SETUP_OUTPUT_EXISTS","ATLAS_CLEANUP"}
+        if isinstance(error,ValueError) and str(error) in codes:status("PAIR_FAILURE",str(error))
+        elif type(error).__name__ in ("CalledProcessError","TimeoutExpired","FileNotFoundError","KeyError","JSONDecodeError","OSError","ValueError","BadZipFile"):status("PAIR_ERROR_CLASS",type(error).__name__)
+        status("PAIR_INTERNAL","FAIL")
+    finally:
+        token="";artifact_token=""
+        if root is not None:
+            clean=cleanup_private(root);status("PRIVATE_CLEANUP","PASS" if clean else "FAIL");good=good and clean
+    status("AGENT_GUI_GRAPH_W05","NOT_RUN")
+    status("PRODUCT_ACCEPTED","false")
+    status("EXACT_INSTALLED_PAIR","PASS" if good else "FAIL")
+    return 0 if good else 1
+if __name__=="__main__":raise SystemExit(main())
