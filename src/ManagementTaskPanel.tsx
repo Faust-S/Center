@@ -5,16 +5,16 @@ type AnalysisSource=ReturnType<typeof prepareManagementAnalysisFollowup>;
 import {useEffect,useRef,useState} from 'react';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
 type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean;
- recoveryTaskId:string;initialNewTask?:boolean;initialAnalysis?:AnalysisSource|null;initialResultFollowup?:ResultFollowup|null;onRememberTaskId:(id:string)=>void;onClearInitialAnalysis?:()=>void;onOpenOriginalResult?:(hash:string)=>void};
-export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId,initialNewTask=false,initialAnalysis=null,initialResultFollowup=null,onRememberTaskId,onClearInitialAnalysis=()=>{},onOpenOriginalResult}:Props){
+ recoveryTaskId:string;initialNewTask?:boolean;initialTaskRead?:string;initialAnalysis?:AnalysisSource|null;initialResultFollowup?:ResultFollowup|null;onRememberTaskId:(id:string)=>void;onClearInitialAnalysis?:()=>void;onOpenOriginalResult?:(hash:string)=>void};
+export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId,initialNewTask=false,initialTaskRead='',initialAnalysis=null,initialResultFollowup=null,onRememberTaskId,onClearInitialAnalysis=()=>{},onOpenOriginalResult}:Props){
  const [analysis,setAnalysis]=useState<AnalysisSource|null>(initialAnalysis);
  const [followup,setFollowup]=useState<ResultFollowup|null>(initialResultFollowup);
  const [targets,setTargets]=useState<any>(null),[recipient,setRecipient]=useState('');
- const [task,setTask]=useState(''),[taskId,setTaskId]=useState(()=>initialAnalysis||initialResultFollowup?'task:'+crypto.randomUUID():recoveryTaskId||(initialNewTask?'task:'+crypto.randomUUID():''));
+ const [task,setTask]=useState(''),[taskId,setTaskId]=useState(()=>initialAnalysis||initialResultFollowup?'task:'+crypto.randomUUID():initialTaskRead||recoveryTaskId||(initialNewTask?'task:'+crypto.randomUUID():''));
  const [receipt,setReceipt]=useState<any>(null),[notice,setNotice]=useState('');
  const [history,setHistory]=useState<Awaited<ReturnType<typeof readManagementResultFollowupHistory>>>(null);
- const [attempted,setAttempted]=useState(!initialAnalysis&&!initialResultFollowup&&!!recoveryTaskId);
- const [mode,setMode]=useState<'LIST'|'NEW'|'READ'>(initialAnalysis||initialResultFollowup?'NEW':recoveryTaskId?'READ':initialNewTask?'NEW':view.taskInventoryAvailable?'LIST':'READ');
+ const [attempted,setAttempted]=useState(!initialAnalysis&&!initialResultFollowup&&!!(initialTaskRead||recoveryTaskId));
+ const [mode,setMode]=useState<'LIST'|'NEW'|'READ'>(initialAnalysis||initialResultFollowup?'NEW':initialTaskRead||recoveryTaskId?'READ':initialNewTask?'NEW':view.taskInventoryAvailable?'LIST':'READ');
  const [inventory,setInventory]=useState<any>(null);
  const active=useRef(true),started=useRef(false);
  const h=view.holder;
@@ -47,7 +47,7 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
    setNotice('');await loadInventory(offset,digest);
  });
  useEffect(()=>{
-   if(view.taskInventoryAvailable===true&&!busy&&!started.current){started.current=true;refreshInventory();}
+   if(!initialTaskRead&&view.taskInventoryAvailable===true&&!busy&&!started.current){started.current=true;refreshInventory();}
  },[view.taskInventoryAvailable,busy]);
  const loadTargets=()=>void run(async()=>{
    setTargets(null);setRecipient('');setNotice('');
@@ -100,6 +100,11 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
      'Найден исходный файл без записи каталога. Не создавайте замену до восстановления.':
      'Поручение с этим идентификатором в исходном каталоге не найдено. Повторная выдача автоматически не выполняется.');}
  });
+ useEffect(()=>{
+   if(initialTaskRead&&/^task:[A-Za-z0-9-]{1,100}$/.test(initialTaskRead)&&view.taskAvailable===true&&!busy&&!started.current){
+     started.current=true;read(initialTaskRead);
+   }
+ },[initialTaskRead,view.taskAvailable,busy]);
  const readHistory=()=>void run(async()=>{
    if(!receipt)return;
    setHistory(null);

@@ -1,3 +1,4 @@
+import {projectManagementActionQueue} from './management-action-queue.mjs';
 // Read the existing native catalogues. No Workspace creation, new owner or
 // inferred company-wide task state. Counts of verified states cover only
 // the first bounded page unless the original catalogue fits on that page.
@@ -24,7 +25,7 @@ export async function readManagementOverview({view,invoke,isCurrent=()=>true}={}
     contextId:h.contextId,contextEpoch:h.contextEpoch};
   const scope=r=>check(r?.originalReadback===true&&
     Object.entries(binding).every(([k,v])=>r[k]===v),'CEN_MANAGEMENT_OVERVIEW_SCOPE_REQUIRED');
-  let tasks=missing(),results=missing();
+  let tasks=missing(),results=missing(),taskRows=[],resultRows=[];
   if(!isCurrent())return null;
   if(view.taskAvailable===true&&view.taskInventoryAvailable===true){
     const r=await invoke('center_management_holder_task',{binding,
@@ -47,7 +48,7 @@ export async function readManagementOverview({view,invoke,isCurrent=()=>true}={}
           x.recipientId!==h.personId&&hex(x.taskRevisionId)&&hex(x.packageSha256))),
         'CEN_MANAGEMENT_OVERVIEW_TASK_REQUIRED');
       const hold=r.rows.filter(x=>x.status==='HOLD').length;
-      tasks={...p,verified:p.examined-hold,hold};
+      tasks={...p,verified:p.examined-hold,hold};taskRows=r.rows;
     }
   }
   if(view.resultAvailable===true){
@@ -68,9 +69,9 @@ export async function readManagementOverview({view,invoke,isCurrent=()=>true}={}
       counts[x.decisionState]++;
       if(x.decisionState==='PENDING'&&firstPending===null)firstPending=x.packageSha256;
     }
-    results={...p,counts,firstPending};
+    results={...p,counts,firstPending};resultRows=r.rows;
   }
-  return {tasks,results};
+  return {tasks,results,actions:projectManagementActionQueue({binding,taskRows,resultRows})};
 }
 
 // Presentation only: three independent denominators. The original signed
