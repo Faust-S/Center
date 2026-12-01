@@ -2133,7 +2133,7 @@ fn management_result_readback(reply:&Value,binding:&Value,operation:&str,input:&
     if r["schema"]=="IWXA_T3_MANAGEMENT_RESULT_HOLD/1"{
         let fields=["schema","status","originalReadback","companyWideDecisionVerified","externalContextCoreApplied",
             "organizationId","workspaceId","actorId","contextId","contextEpoch"];
-        if !matches!(operation,"d3ManagementResultReceive"|"d3ManagementResultReadback")||
+        if !matches!(operation,"d3ManagementResultReceive"|"d3ManagementResultReadback"|"d3ManagementResultWorkspaceReceive")||
            r["status"]!="SOURCE_HOLD"||r["originalReadback"]!=false||
            !r.as_object().is_some_and(|m|m.len()==fields.len()&&fields.iter().all(|k|m.contains_key(*k))){
             return Err(invalid());
@@ -2233,7 +2233,9 @@ fn management_result_readback(reply:&Value,binding:&Value,operation:&str,input:&
                (if row["decisionState"]=="HOLD"{
                   row.as_object().is_some_and(|m|m.len()==2)
                }else{
-                  row.as_object().is_some_and(|m|m.len()==4)&&
+                  row.as_object().is_some_and(|m|m.len()==4&&!m.contains_key("taskTitle")||
+                      m.len()==5&&m.get("taskTitle").and_then(Value::as_str)
+                          .is_some_and(|title|!title.trim().is_empty()&&original_text_len(title)<=160))&&
                   management_task_id(&row["taskId"])&&row["executorId"].as_str().is_some_and(t3::valid_identifier)&&
                   matches!(row["decisionState"].as_str(),Some("PENDING"|"ACCEPTED"|"REJECTED"))
                })
@@ -2258,6 +2260,9 @@ fn management_result_readback(reply:&Value,binding:&Value,operation:&str,input:&
        (decided&&(!validate_hex(r["acceptanceId"].as_str())||
           !r["operationId"].as_str().is_some_and(t3::valid_identifier)||r["canAccept"]!=false||r["canReject"]!=false))||
        (!decided&&(!r["acceptanceId"].is_null()||!r["operationId"].is_null()))||
+       r.get("rejectionReason").is_some_and(|reason|r["decisionState"]!="REJECTED"||
+          !reason.as_str().is_some_and(|v|!v.trim().is_empty()&&original_text_len(v)<=1000)||
+          (operation=="d3ManagementResultDecide"&&reason!=&input["reason"]))||
        (!matches!(operation,"d3ManagementResultReceive"|"d3ManagementResultWorkspaceReceive")&&r["packageSha256"]!=input["packageSha256"])||
        (operation=="d3ManagementResultWorkspaceReceive"&&
          !["taskId","taskRevisionId","executorId"].iter().all(|k|r[*k]==input[*k]))||
@@ -4155,5 +4160,83 @@ mod management_analysis_page_boundary_tests{
         assert!(management_queue_result(&missing,&binding,&json!({})).is_ok());
         let mut changed=reply.clone();changed["result"]["status"]=json!("SOURCE_CHANGED");
         assert!(management_queue_result(&changed,&binding,&json!({"analysisOffset":24,"expectedSourceDigest":"e".repeat(64)})).is_err());
+    }
+}
+
+#[cfg(test)]
+mod management_result_readback_compatibility_tests{
+    use super::*;
+    fn binding()->Value{
+        json!({"organizationId":"org:one","workspaceId":"workspace:one","actorId":"person:manager",
+            "contextId":"context:one","contextEpoch":1})
+    }
+    fn reply(mut result:Value)->Value{
+        let b=binding();
+        for (k,v) in b.as_object().unwrap(){result[k]=v.clone();}
+        result["companyWideDecisionVerified"]=json!(false);
+        result["externalContextCoreApplied"]=json!(false);
+        json!({"schema":SCHEMA,"operation":"D3_ACTION","ownerMode":"ORIGINAL_SIGNED_CORPORATE_D3",
+            "organizationId":b["organizationId"],"productionActivation":false,"T3_READY":false,
+            "activeSeats":0,"result":result})
+    }
+    #[test]
+    fn result_inbox_accepts_bounded_verified_title_and_legacy_rows_only(){
+        let op="d3ManagementResultInbox";
+        let input=json!({"offset":0});
+        let legacy=json!({"packageSha256":"a".repeat(64),"taskId":"task:one",
+            "executorId":"person:worker","decisionState":"PENDING"});
+        let make=|row:Value|reply(json!({"schema":"IWXA_T3_MANAGEMENT_RESULT_INBOX/1",
+            "offset":0,"total":1,"rows":[row],"originalReadback":true}));
+        assert!(management_result_readback(&make(legacy.clone()),&binding(),op,&input).is_ok());
+        let mut titled=legacy.clone();titled["taskTitle"]=json!("Prepare order 241");
+        let accepted=management_result_readback(&make(titled.clone()),&binding(),op,&input).unwrap();
+        assert_eq!(accepted["rows"][0]["taskTitle"],titled["taskTitle"]);
+        for title in [json!(null),json!(" "),json!(123),json!("x".repeat(161)),json!("😀".repeat(81))]{
+            let mut bad=legacy.clone();bad["taskTitle"]=title;
+            assert!(management_result_readback(&make(bad),&binding(),op,&input).is_err());
+        }
+        let mut leaked=titled;leaked["rejectionReason"]=json!("private");
+        assert!(management_result_readback(&make(leaked),&binding(),op,&input).is_err());
+        let mut hold=json!({"packageSha256":"a".repeat(64),"decisionState":"HOLD"});
+        assert!(management_result_readback(&make(hold.clone()),&binding(),op,&input).is_ok());
+        hold["taskTitle"]=json!("private");
+        assert!(management_result_readback(&make(hold),&binding(),op,&input).is_err());
+    }
+    #[test]
+    fn result_review_accepts_exact_local_rejection_reason_and_legacy_absence(){
+        let op="d3ManagementResultReadback";
+        let input=json!({"packageSha256":"a".repeat(64),"offset":0});
+        let original=json!({"schema":"IWXA_T3_MANAGEMENT_RESULT_REVIEW/1",
+            "packageSha256":input["packageSha256"],"taskId":"task:one","executorId":"person:worker",
+            "taskTitle":"Order 241","taskRevisionId":"b".repeat(64),"resultRevisionId":"c".repeat(64),
+            "previewDigest":"d".repeat(64),"classification":"DUPLICATE_ARCHIVE",
+            "decisionState":"REJECTED","operationId":"decision:one","acceptanceId":"e".repeat(64),
+            "canAccept":false,"canReject":false,"allTextRead":true,"offset":0,"totalTextLength":4,
+            "text":"work","nextOffset":null,"originalReadback":true,"signatureVerified":true,
+            "organizationRecipient":true});
+        assert!(management_result_readback(&reply(original.clone()),&binding(),op,&input).is_ok());
+        let mut rejected=original.clone();rejected["rejectionReason"]=json!("Need a new date.");
+        assert_eq!(management_result_readback(&reply(rejected.clone()),&binding(),op,&input).unwrap()["rejectionReason"],
+            rejected["rejectionReason"]);
+        let selection=json!({"packageSha256":input["packageSha256"],"operationId":"decision:one",
+            "decision":"REJECT","reason":"Need a new date.","confirmed":true,"previewDigest":"d".repeat(64)});
+        assert!(management_result_readback(&reply(rejected.clone()),&binding(),"d3ManagementResultDecide",&selection).is_ok());
+        let mut changed=selection.clone();changed["reason"]=json!("Other reason");
+        assert!(management_result_readback(&reply(rejected.clone()),&binding(),"d3ManagementResultDecide",&changed).is_err());
+        for reason in [json!(null),json!(" "),json!(123),json!("x".repeat(1001)),json!("😀".repeat(501))]{
+            let mut bad=original.clone();bad["rejectionReason"]=reason;
+            assert!(management_result_readback(&reply(bad),&binding(),op,&input).is_err());
+        }
+        rejected["decisionState"]=json!("ACCEPTED");
+        assert!(management_result_readback(&reply(rejected),&binding(),op,&input).is_err());
+    }
+    #[test]
+    fn unconfirmed_workspace_result_is_read_only_hold_not_invalid_response(){
+        let held=reply(json!({"schema":"IWXA_T3_MANAGEMENT_RESULT_HOLD/1","status":"SOURCE_HOLD",
+            "originalReadback":false}));
+        assert!(management_result_readback(&held,&binding(),"d3ManagementResultWorkspaceReceive",&json!({})).is_ok());
+        assert!(management_result_readback(&held,&binding(),"d3ManagementResultDecide",&json!({})).is_err());
+        let mut leaked=held;leaked["result"]["taskTitle"]=json!("private");
+        assert!(management_result_readback(&leaked,&binding(),"d3ManagementResultWorkspaceReceive",&json!({})).is_err());
     }
 }
