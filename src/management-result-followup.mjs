@@ -25,11 +25,12 @@ const validRow=r=>r&&/^task:[A-Za-z0-9-]{1,100}$/.test(r.taskId??'')&&
  [r.taskRevisionId,r.resultRevisionId,r.packageSha256,r.acceptanceId].every(hash)&&
  id(r.operationId)&&id(r.executorId)&&typeof r.taskTitle==='string'&&r.taskTitle.length<=160&&
  (r.reason===null||typeof r.reason==='string'&&!!r.reason.trim()&&r.reason.length<=1000);
-function rowFrom(review,binding){
+function rowFrom(review,binding,decisionState='REJECTED'){
  if(review?.schema!=='IWXA_T3_MANAGEMENT_RESULT_REVIEW/1'||!same(review,binding,bindingKeys)||
     review.originalReadback!==true||review.signatureVerified!==true||review.organizationRecipient!==true||
     review.companyWideDecisionVerified!==false||review.externalContextCoreApplied!==false||
-    review.decisionState!=='REJECTED'||review.canAccept!==false||review.canReject!==false||
+    !['ACCEPTED','REJECTED'].includes(decisionState)||review.decisionState!==decisionState||
+    (decisionState==='ACCEPTED'&&review.rejectionReason!==undefined)||review.canAccept!==false||review.canReject!==false||
     review.executorId===binding.actorId)return null;
  const row={taskId:review.taskId,taskRevisionId:review.taskRevisionId,resultRevisionId:review.resultRevisionId,
    packageSha256:review.packageSha256,acceptanceId:review.acceptanceId,operationId:review.operationId,
@@ -116,4 +117,58 @@ export async function readManagementResultFollowupHistory({view,task,invoke,isCu
  return {status:'VERIFIED_REFERENCE',source:{taskId:source.taskId,taskTitle:source.taskTitle,
    taskRevisionId:source.taskRevisionId,resultRevisionId:source.resultRevisionId,packageSha256:source.packageSha256,
    acceptanceId:source.acceptanceId},followupPackageSha256:fresh.packageSha256};
+}
+
+// Read a bounded backward branch from a terminal decision. The original owner
+// verifies each signed Task and Result. No graph, execution or Apply is created.
+const MAX_CHAIN_RESULTS=8;
+const referenceKeys=['taskId','taskRevisionId','resultRevisionId','packageSha256','acceptanceId'];
+/** @typedef {Omit<RejectedRow,'operationId'> & {decisionState:'ACCEPTED'|'REJECTED'}} ChainRow */
+/** @typedef {{status:'ROOT_REACHED'|'SOURCE_HOLD'|'LIMIT_REACHED',leafPackageSha256:string,leafAcceptanceId:string,rows:ChainRow[]}} ResultChain */
+/** @param {any} view @param {any} review */
+export function managementResultChainAvailable(view,review){
+ try{return !!rowFrom(review,bindingFor(view),review?.decisionState??'');}catch{return false;}
+}
+/** @param {{view:any,review:any,invoke:(command:string,args:Record<string,unknown>)=>Promise<any>,isCurrent?:()=>boolean}} options @returns {Promise<ResultChain|null>} */
+export async function readManagementResultChain({view,review,invoke,isCurrent=()=>true}){
+ if(!isCurrent())return null;
+ let binding;
+ try{binding=bindingFor(view);}catch{return null;}
+ const decision=review?.decisionState,leaf=rowFrom(review,binding,decision??'');
+ if(!leaf)return null;
+ const current=()=>{if(!isCurrent())return false;try{return same(bindingFor(view),binding,bindingKeys);}catch{return false;}};
+ const readReview=packageSha256=>invoke('center_management_holder_result',{binding,operation:'d3ManagementResultReadback',input:{packageSha256,offset:0}});
+ const readTask=taskId=>invoke('center_management_holder_task',{binding,operation:'d3ManagementTaskReadback',input:{taskId}});
+ /** @type {ChainRow[]} */
+ const rows=[];
+ /** @param {ResultChain['status']} status @returns {ResultChain} */
+ const finish=status=>({status,leafPackageSha256:leaf.packageSha256,leafAcceptanceId:leaf.acceptanceId,rows:[...rows].reverse()});
+ const verified=await readReview(leaf.packageSha256);
+ if(!current())return null;
+ let row=verified?.offset===0?rowFrom(verified,binding,decision):null;
+ if(!row||!same(row,leaf,rowKeys))return finish('SOURCE_HOLD');
+ const tasks=new Set(),packages=new Set();
+ let state=decision;
+ for(;;){
+   const {operationId,...projection}=row;
+   rows.push({...projection,decisionState:state});
+   tasks.add(row.taskId);packages.add(row.packageSha256);
+   const task=await readTask(row.taskId);
+   if(!current())return null;
+   if(!validTask(task,binding)||task.taskId!==row.taskId||task.taskRevisionId!==row.taskRevisionId||
+      task.recipientId!==row.executorId||typeof task.taskText!=='string'||!task.taskText.trim()||task.taskText.length>10000)
+     return finish('SOURCE_HOLD');
+   const ref=parseManagementResultFollowupReference(task.taskText);
+   if(!ref)return finish(task.taskText.includes(referenceHeading)?'SOURCE_HOLD':'ROOT_REACHED');
+   if(ref.workspaceId!==binding.workspaceId||tasks.has(ref.taskId)||packages.has(ref.packageSha256))
+     return finish('SOURCE_HOLD');
+   if(rows.length===MAX_CHAIN_RESULTS)return finish('LIMIT_REACHED');
+   const previous=await readReview(ref.packageSha256);
+   if(!current())return null;
+   const parent=previous?.offset===0?rowFrom(previous,binding):null;
+   if(!parent||parent.executorId!==row.executorId||!same(parent,ref,referenceKeys)||
+      !task.taskText.endsWith(managementResultFollowupReference({binding,row:parent})))
+     return finish('SOURCE_HOLD');
+   row=parent;state='REJECTED';
+ }
 }

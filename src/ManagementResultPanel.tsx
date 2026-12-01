@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import ManagementReceiptWorkspace from './ManagementReceiptWorkspace';
-import {prepareManagementResultFollowup} from './management-result-followup.mjs';
+import {prepareManagementResultFollowup,managementResultChainAvailable,readManagementResultChain} from './management-result-followup.mjs';
 import {managementResultRejectionReason,managementResultDecisionProgress,managementResultInboxLabel,presentManagementResultDocument,readManagementResultPage} from './management-result-document.mjs';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
 type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean;onConnectApplication:()=>void;onConnectProvision:()=>void;initialResultHash?:string;onResultFollowup?:(source:NonNullable<ReturnType<typeof prepareManagementResultFollowup>>)=>void};
@@ -36,6 +36,8 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
  const [attempted,setAttempted]=useState(false);
  const [application,setApplication]=useState<any>(null),[applyAttempted,setApplyAttempted]=useState(false);
  const [exportedDecision,setExportedDecision]=useState<any>(null);
+ const [chain,setChain]=useState<Awaited<ReturnType<typeof readManagementResultChain>>>(null);
+ const currentReview=useRef({view,selected});currentReview.current={view,selected};
  const active=useRef(true),started=useRef(false);
  const h=view.holder;
  useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
@@ -74,7 +76,7 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
    if(result.schema!=='IWXA_T3_MANAGEMENT_RESULT_REVIEW/1'||result.signatureVerified!==true||
       result.organizationRecipient!==true)throw Error('CEN_MANAGEMENT_RESULT_REVIEW_REQUIRED');
    setResultPages(previous=>readManagementResultPage(previous,result));
-   setSelected(result);setApplication(null);setApplyAttempted(false);
+   setSelected(result);setChain(null);setApplication(null);setApplyAttempted(false);
    setExportedDecision((previous:any)=>previous&&['organizationId','workspaceId','actorId','contextId','contextEpoch','packageSha256','acceptanceId','resultRevisionId','decisionState'].every(k=>previous[k]===result[k])?previous:null);
  };
  const open=()=>void run(async()=>{
@@ -182,9 +184,20 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
    const result=await command('d3ManagementResultRecover',selection);
    if(active.current&&result.status!=='CANCELLED'){setApplyAttempted(true);showApplication(result);}
  });
- const back=()=>{setSelected(null);setResultPages(null);setExportedDecision(null);setAttempted(false);setApplication(null);setApplyAttempted(false);setNotice('');setReason('');setRejecting(false);if(!inbox)refresh();};
+ const readChain=()=>void run(async()=>{
+   const reviewed=selected;
+   if(!managementResultChainAvailable(view,reviewed))return;
+   setChain(null);
+   const current=()=>active.current&&managementResultChainAvailable(currentReview.current.view,currentReview.current.selected)&&
+     ['organizationId','workspaceId','actorId','contextId','contextEpoch','taskId','taskRevisionId','resultRevisionId','executorId','packageSha256','acceptanceId','decisionState'].every(k=>currentReview.current.selected?.[k]===reviewed[k]);
+   const result=await readManagementResultChain({view,review:reviewed,invoke,isCurrent:current});
+   if(current())setChain(result);
+ });
+ const back=()=>{setSelected(null);setChain(null);setResultPages(null);setExportedDecision(null);setAttempted(false);setApplication(null);setApplyAttempted(false);setNotice('');setReason('');setRejecting(false);if(!inbox)refresh();};
  const readable=presentManagementResultDocument(resultPages);
  const followup=prepareManagementResultFollowup(view,selected);
+ const chainAvailable=managementResultChainAvailable(view,selected);
+ const shownChain=chainAvailable&&chain?.leafPackageSha256===selected?.packageSha256&&chain?.leafAcceptanceId===selected?.acceptanceId?chain:null;
  const decisionProgress=managementResultDecisionProgress({review:selected,exported:exportedDecision,
    application,canExport:view.decisionExportAvailable===true,canApply:h.groupStates?.apply==='SIGNED_ACTIVE'});
  return <section className="v8-dashboard" data-testid="management-result-panel">
@@ -275,6 +288,28 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
          {application?.status==='KERNEL_CONFIRMED'&&<details><summary>Подтверждение исходной записи</summary>
            <p style={{overflowWrap:'anywhere'}}>Объект: {application.objectId}<br/>Событие: {application.eventId}</p>
          </details>}
+       </div>}
+       {chainAvailable&&<div className="nested-form" data-testid="management-result-correction-chain">
+         <div className="section-head"><h3>История доработок</h3>
+           <button type="button" className="secondary" disabled={busy} onClick={readChain}>{shownChain?'Обновить историю':'Прочитать историю'}</button></div>
+         <p className="muted">Предыдущие поручения и решения в цепочке выбранного результата. Соседние ветви и последующие поручения не проверяются.</p>
+         {shownChain&&<>
+           {shownChain.status==='ROOT_REACHED'&&<p role="status">Достигнуто начало распознанной цепочки.</p>}
+           {shownChain.status==='SOURCE_HOLD'&&<p role="status">Не вся цепочка подтверждена. Показаны только проверенные решения.</p>}
+           {shownChain.status==='LIMIT_REACHED'&&<p role="status">Показаны восемь последних решений. Откройте самое раннее из них, чтобы продолжить чтение истории.</p>}
+           <ol style={{margin:0,paddingLeft:'1.4rem'}}>
+             {shownChain.rows.map(step=><li key={step.packageSha256}><div className="simple-row">
+               <div style={{minWidth:0,flex:1,overflowWrap:'anywhere'}}>
+                 <strong>{step.taskTitle||step.taskId}</strong>
+                 <small>{step.decisionState==='ACCEPTED'?'Принят руководителем':'Отклонён руководителем'}</small>
+                 {step.reason!==null&&<p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>Причина: {step.reason}</p>}
+               </div>
+               {step.packageSha256===selected.packageSha256?<small>Открыт</small>:
+                 <button type="button" className="secondary" disabled={busy} onClick={()=>read(step.packageSha256)}>Открыть результат</button>}
+             </div></li>)}
+           </ol>
+           <small>Приёмка результата не подтверждает передачу решения, исполнение других поручений или применение результата.</small>
+         </>}
        </div>}
        <details><summary>Исходные сведения</summary>
          <p style={{overflowWrap:'anywhere'}}>Поручение: {selected.taskId}<br/>Редакция: {selected.taskRevisionId}<br/>
