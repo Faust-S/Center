@@ -1,4 +1,4 @@
-name: IWXA M34.19 structured ARM64 evidence and final catalog qualification
+name: IWXA Mobile 0.5.0-dev.1 native safe window and cutout qualification
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     env:
-      PRIVATE_PIN: 'abbf9d17c6602d83c49ecc7e03f6f28a3fd141e5'
-      PRIVATE_TREE: '9733879dad68ef525a68aaf5dfb2d4a180ecf53c'
+      PRIVATE_PIN: 'd21241560d47117cf235abba38ee575fb3397e46'
+      PRIVATE_TREE: 'fa008e914ca633136e8c87cd5ad59c6c3a3f96db'
       T3_PIN: 'ff27d248d224d04d8d06142842bad9087d9ab277'
       T3_TREE: '02ce7263c3122d5f9fa1580ff9948996a4e4c9eb'
     steps:
@@ -60,7 +60,7 @@ jobs:
           echo PUBLIC_WHEELHOUSE=PASS
       - name: Verify bounded public Gradle rate-limit retry policy
         run: python3 .ci/agent-mobile-android/test_gradle_retry.py
-      - name: Qualify original Core, exact model evidence, comparison, memory report and shared T3
+      - name: Qualify native system areas, cutout rotation, existing catalog and shared T3
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
         run: python3 .ci/agent-mobile-android/qualify-model-catalog-installed.py

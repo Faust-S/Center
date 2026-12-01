@@ -277,10 +277,10 @@ def main():
                 match=re.fullmatch(r"# (tests|pass|fail|skipped) ([0-9]{1,5})",line.strip())
                 if match:counts[match[1]]=int(match[2])
                 fail=re.match(r"not ok ([0-9]+)(?: |$)",line)
-                if fail:status("M3419_NODE_FAILED_INDEX",fail[1])
-            for key,value in sorted(counts.items()):status("M3419_NODE_"+key.upper(),value)
-            check(js.returncode==0 and counts.get("tests")==109 and counts.get("pass")==109 and
-                  counts.get("fail")==0 and counts.get("skipped")==0,"M3419_NODE_REGRESSION")
+                if fail:status("M0501_NODE_FAILED_INDEX",fail[1])
+            for key,value in sorted(counts.items()):status("M0501_NODE_"+key.upper(),value)
+            check(js.returncode==0 and counts.get("tests")==110 and counts.get("pass")==110 and
+                  counts.get("fail")==0 and counts.get("skipped")==0,"M0501_NODE_REGRESSION")
             raw=stage("NATIVE_ROLLBACK",["node","mobile/qualification/run-llama-load-rollback.mjs"],timeout=120)
             check(b"ROLLBACK_FAULT_MATRIX=12/12" in raw and b"CONTEXT_ALLOCATION_MATRIX=10/10" in raw and b"MEMORY_MODE_MATRIX=8/8" in raw,"M3413_CONTEXT_MEMORY_MATRIX")
             status("M3410_CONTEXT_MATRIX","10/10")
@@ -404,6 +404,21 @@ def main():
                     time.sleep(5)
                 check(ready,"ANDROID_EMULATOR")
                 status("ANDROID_EMULATOR","PASS")
+                # Use the platform's real cutout emulation overlay on the
+                # disposable emulator only. The installed test also verifies
+                # the actual display-cutout insets, not just overlay selection.
+                overlay="com.android.internal.display.cutout.emulation.tall"
+                overlay_list=run([adb,"shell","cmd","overlay","list","--user","0"],timeout=30)
+                has_cutout=overlay_list.returncode==0 and re.search(
+                    rb"(?m)^\s*\[[ x]\]\s+"+re.escape(overlay.encode())+rb"\s*$",
+                    overlay_list.stdout) is not None
+                if has_cutout:
+                    stage("SAFE_WINDOW_ENABLE_CUTOUT",[adb,"shell","cmd","overlay","enable-exclusive","--category","--user","0",overlay],timeout=30)
+                    selected=run([adb,"shell","cmd","overlay","list","--user","0"],timeout=30)
+                    check(selected.returncode==0 and re.search(rb"(?m)^\s*\[x\]\s+"+
+                          re.escape(overlay.encode())+rb"\s*$",selected.stdout) is not None,
+                          "SAFE_WINDOW_CUTOUT_SELECTION")
+                status("SAFE_WINDOW_EMULATED_CUTOUT","ENABLED" if has_cutout else "NOT_AVAILABLE")
                 stage("PYTHON_QA_INSTALL_APP",[adb,"install",str(apk)],timeout=180)
                 stage("PYTHON_QA_INSTALL_TEST",[adb,"install",str(testapk)],timeout=180)
                 # Qualify three installed routes against the same build;
@@ -417,7 +432,7 @@ def main():
                       "MODEL_ROUTE_DISPOSABLE_TARGET")
                 failures=0
                 allowed={"HOME","NAVIGATION","DOMAINS","MODELS","LOCAL_STATUS","RECOMMENDED_MODELS",
-                         "CATALOG_SEARCH_14B","CATALOG_SEARCH_CLEAR","CATALOG_COMPARE","CATALOG_ARM64_MEMORY","LLAMA_COMPARISON_TEXT","LLAMA_HOME","LLAMA_FIXTURE",
+                         "SAFE_WINDOW_LANDSCAPE","SAFE_WINDOW_PORTRAIT","CATALOG_SEARCH_14B","CATALOG_SEARCH_CLEAR","CATALOG_COMPARE","CATALOG_ARM64_MEMORY","LLAMA_COMPARISON_TEXT","LLAMA_HOME","LLAMA_FIXTURE",
                          "LLAMA_CONTEXT_SETTINGS","LLAMA_CONTEXT_2048","LLAMA_MEMORY_SETTINGS","LLAMA_MEMORY_MODE","LLAMA_LOAD","LLAMA_GENERATE",
                          "LLAMA_SECOND_TURN","LLAMA_CONTEXT_PREFERENCE","LLAMA_CONTEXT_UNCHANGED",
                          "LLAMA_PROCESS_RSS","LLAMA_UNLOAD_DRAFT","LLAMA_UNLOAD_OPEN","LLAMA_UNLOAD_CLICK","LLAMA_UNLOAD_ACK","LLAMA_UNLOAD_NATIVE","LLAMA_UNLOAD_CONTINUATION","LLAMA_UNLOAD_MODEL_FILES",
@@ -434,6 +449,7 @@ def main():
                     try:
                         result=run([adb,"shell","am","instrument","-w","-r","-e","class",
                                    "ru.iwxa.agent.mobile."+klass+"#"+method,
+                                   "-e","iwxaExpectCutout","true" if has_cutout else "false",
                                    "ru.iwxa.agent.mobile.test/androidx.test.runner.AndroidJUnitRunner"],timeout=1100)
                     except subprocess.TimeoutExpired:
                         status(label,"TIMEOUT");failures+=1;continue
@@ -460,6 +476,12 @@ def main():
                         for code in ("CATALOG_COMPARE","CATALOG_ARM64_MEMORY","LLAMA_COMPARISON_TEXT","LLAMA_PROCESS_RSS","LLAMA_UNLOAD_DRAFT","LLAMA_UNLOAD_OPEN","LLAMA_UNLOAD_CLICK","LLAMA_UNLOAD_ACK","LLAMA_UNLOAD_NATIVE","LLAMA_UNLOAD_CONTINUATION","LLAMA_UNLOAD_MODEL_FILES"):
                             if re.search(rb"\b"+code.encode()+rb"\b",result.stdout):status(label+"_FAILED_STAGE",code)
                         diagnose(label,result.stdout)
+                    if label=="INSTALLED_CATALOG":
+                        for code in sorted(set(re.findall(rb"SAFE_WINDOW:(HOME|LANDSCAPE|PORTRAIT_RETURN|REMOTE_CONNECTION):",result.stdout))):
+                            status("SAFE_WINDOW_FAILED_STAGE",code.decode())
+                        if b"SAFE_WEB_HEADER" in result.stdout and not passed:status("SAFE_WEB_HEADER","FAIL")
+                        status("SAFE_WINDOW_NATIVE_GEOMETRY","PASS" if passed else "FAIL")
+                        if passed:status("SAFE_WINDOW_CUTOUT_GEOMETRY","PASS" if has_cutout else "NOT_RUN")
                     status(label,"PASS" if passed else "FAIL")
                 check(failures==0,"MODEL_ROUTE_INSTALLED")
             status("MODEL_ROUTE_APK","PASS")
