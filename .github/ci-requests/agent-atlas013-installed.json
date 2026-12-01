@@ -1,0 +1,15 @@
+{
+  "agent": "86705285c5c82b1b8a8dba715da15d502c44a5ba",
+  "agentTree": "3407c3b089022bad27fefe29e85f8d41755ad52d",
+  "atlas": "6a8526b407416539646b32f9e253c7f0afee0d29",
+  "atlasTree": "66f9eee3b21c5dac4801409321126212c509025d",
+  "atlasArtifact": 15526982950,
+  "atlasRun": 46716434076,
+  "atlasArchiveSha256": "7d251d3e68abfa91efafb0e35ff2eb469488810d9fec193213b6f305d2b8da6e",
+  "atlasSetupSha256": "4091a1fd0f27340c172f0b3f459f11fbaef998edcaa4df5e89790d4c328c5efb",
+  "knowledge": "9a9bcff83ac263df6deedb92d9a6cb380a26836d",
+  "knowledgeTree": "eeffb3e981f6c3fedca0773153588688194771c8",
+  "scope": "INSTALLED_CORE_ATLAS_UI_TASK_EVIDENCE_ONLY",
+  "productionAccepted": false,
+  "prepared_sha": "5b8357a5278a018322fa80998014452796481e86"
+}
