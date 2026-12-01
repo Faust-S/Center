@@ -2,7 +2,7 @@
 Reuse original Setup Core, the original unified build-only admission, and the
 private installed witness. Never publish private product files or logs.
 """
-import hashlib,json,os,re,subprocess,sys,tempfile,zipfile
+import hashlib,json,os,re,shutil,subprocess,sys,tempfile,zipfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
@@ -102,6 +102,25 @@ def run(q,token,artifact_token):
     env["QUALIFICATION_GROUP"]="unified-owner-preview"
     env.pop("CARGO_TARGET_DIR",None)
     env.pop("PSModulePath",None)
+    # Preflight all public fixtures before spending time building private Agent.
+    # The original archive writer imports fflate from Atlas desktop/node_modules.
+    npm=shutil.which("npm.cmd",path=q.env.get("PATH"))
+    node=shutil.which("node.exe",path=q.env.get("PATH"))
+    require(bool(npm and node),"ATLAS_FIXTURE_TOOLS")
+    require(q.run("ATLAS_FIXTURE_DEPENDENCIES",[npm,"ci","--ignore-scripts","--no-audit","--no-fund"],
+        cwd=atlas/"desktop",timeout=600)[0]==0,"ATLAS_FIXTURE_DEPENDENCIES")
+    for key,script,name,extra in (
+        ("ATLAS06_VISUAL_IWXA","atlas06-visual-portfolio.mjs","visual.iwxa",[]),
+        ("ATLAS12_RESOURCE_ALTERNATIVES_IWXA","atlas12-resource-alternatives.mjs","resources.iwxa",[]),
+        ("ATLAS12_PLAN_ALTERNATIVES_IWXA","atlas12-plan-alternatives.mjs","plans.iwxa",[]),
+        ("ATLAS12_CONFLICT_RESOLUTION_IWXA","atlas12-resource-conflict-resolution.mjs","conflict.iwxa",[]),
+        ("ATLAS12_CONFLICT_FOUR_IWXA","atlas12-resource-conflict-resolution.mjs","four.iwxa",["--four"])):
+        target=q.root/name
+        code,data=q.run("FIXTURE_"+key,[node,atlas/"tests/fixtures"/script,target,*extra],cwd=atlas,timeout=180)
+        good=code==0 and target.is_file()
+        status("ATLAS_FIXTURE_"+key,"PASS" if good else "FAIL")
+        require(good,"ATLAS_FIXTURE")
+        env[key]=str(target)
     cmd=[ps,"-NoLogo","-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass",
          "-File",q.src/"tools/build_setup_core_windows_candidate.ps1","-CenterRoot",owner,
          "-CenterCommit",SETUP_PIN,"-ReleaseCacheRoot",q.root/"release-cache","-OutputRoot",out,
@@ -118,16 +137,6 @@ def run(q,token,artifact_token):
     manifest=read_json(out/"build/package/bootstrap/package-manifest.json")
     require(manifest.get("atlas_planning_original_included") is True and manifest.get("t3_original_one_dist_included") is True,"ORIGINAL_PAYLOAD")
     status("ORIGINAL_ATLAS_T3_PAYLOAD","PASS")
-    # Build independent synthetic fixture via the qualified public Atlas scripts.
-    for key,script,name,extra in (
-        ("ATLAS06_VISUAL_IWXA","atlas06-visual-portfolio.mjs","visual.iwxa",[]),
-        ("ATLAS12_RESOURCE_ALTERNATIVES_IWXA","atlas12-resource-alternatives.mjs","resources.iwxa",[]),
-        ("ATLAS12_PLAN_ALTERNATIVES_IWXA","atlas12-plan-alternatives.mjs","plans.iwxa",[]),
-        ("ATLAS12_CONFLICT_RESOLUTION_IWXA","atlas12-resource-conflict-resolution.mjs","conflict.iwxa",[]),
-        ("ATLAS12_CONFLICT_FOUR_IWXA","atlas12-resource-conflict-resolution.mjs","four.iwxa",["--four"])):
-        target=q.root/name
-        require(q.run("FIXTURE_"+key,["node",atlas/"tests/fixtures"/script,target,*extra],cwd=atlas,timeout=180,report=False)[0]==0 and target.is_file(),"ATLAS_FIXTURE")
-        env[key]=str(target)
     pre=native(q,setup,"--preflight-file","ATLAS_PREFLIGHT")
     require(pre["status"]=="READY_FOR_FIRST_INSTALL","ATLAS_CLEAN_REQUIRED")
     installed=False
@@ -184,7 +193,7 @@ def main():
         root=Path(tempfile.mkdtemp(prefix="iwxa-agent065-atlas013-pair-",dir=os.environ["RUNNER_TEMP"]))
         good=run(Qualification(root),token,artifact_token)
     except Exception as error:
-        codes={"ADMISSION","PRIVATE_SOURCE","PUBLIC_SOURCE","SETUP_SOURCE","ORIGINAL_T3_PIN","ARTIFACT_ACCESS","ARTIFACT_IDENTITY","ARTIFACT_DOWNLOAD","ARTIFACT_MEMBERS","ARTIFACT_CHECKSUM","QA_DEPENDENCIES","WITNESS_SYNTAX","ORIGINAL_PAYLOAD","ATLAS_FIXTURE","ATLAS_CLEAN_REQUIRED","ATLAS_INSTALL","ATLAS_LOCATIONS","ATLAS_DATA_SCOPE","ATLAS_EXE","SETUP_NATIVE","SETUP_OUTPUT_EXISTS","ATLAS_CLEANUP"}
+        codes={"ADMISSION","PRIVATE_SOURCE","PUBLIC_SOURCE","SETUP_SOURCE","ORIGINAL_T3_PIN","ARTIFACT_ACCESS","ARTIFACT_IDENTITY","ARTIFACT_DOWNLOAD","ARTIFACT_MEMBERS","ARTIFACT_CHECKSUM","QA_DEPENDENCIES","WITNESS_SYNTAX","ORIGINAL_PAYLOAD","ATLAS_FIXTURE","ATLAS_FIXTURE_TOOLS","ATLAS_FIXTURE_DEPENDENCIES","ATLAS_CLEAN_REQUIRED","ATLAS_INSTALL","ATLAS_LOCATIONS","ATLAS_DATA_SCOPE","ATLAS_EXE","SETUP_NATIVE","SETUP_OUTPUT_EXISTS","ATLAS_CLEANUP"}
         if isinstance(error,ValueError) and str(error) in codes:status("PAIR_FAILURE",str(error))
         elif type(error).__name__ in ("CalledProcessError","TimeoutExpired","FileNotFoundError","KeyError","JSONDecodeError","OSError","ValueError","BadZipFile"):status("PAIR_ERROR_CLASS",type(error).__name__)
         status("PAIR_INTERNAL","FAIL")
