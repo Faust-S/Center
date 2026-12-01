@@ -72,3 +72,48 @@ export function managementResultFollowupTaskText(task,source,recipient,newTaskId
  check(text.length<=10000,'CEN_RESULT_FOLLOWUP_TASK_TOO_LONG');
  return text;
 }
+
+// The signed Task text carries a reference, not a native Kernel relation.
+const taskId=x=>typeof x==='string'&&/^task:[A-Za-z0-9-]{1,100}$/.test(x);
+const taskKeys=['taskId','taskRevisionId','packageSha256','recipientId'];
+const referenceHeading='\n\n\u041e\u0441\u043d\u043e\u0432\u0430\u043d\u0438\u0435 \u043f\u043e\u0440\u0443\u0447\u0435\u043d\u0438\u044f \u043d\u0430 \u0434\u043e\u0440\u0430\u0431\u043e\u0442\u043a\u0443:\n';
+const referenceLabels=['Workspace: ','Task: ','\u0420\u0435\u0434\u0430\u043a\u0446\u0438\u044f Task: ','\u0420\u0435\u0434\u0430\u043a\u0446\u0438\u044f Result: ',
+ '\u041f\u0430\u043a\u0435\u0442 Result SHA-256: ','\u0420\u0435\u0448\u0435\u043d\u0438\u0435 \u043e\u0431 \u043e\u0442\u043a\u043b\u043e\u043d\u0435\u043d\u0438\u0438: '];
+/** @param {unknown} text */
+export function parseManagementResultFollowupReference(text){
+ if(typeof text!=='string'||text.length>10000)return null;
+ const parts=text.split(referenceHeading);
+ if(parts.length!==2||!parts[0].trim())return null;
+ const lines=parts[1].split('\n');
+ if(lines.length!==referenceLabels.length||!lines.every((line,i)=>line.startsWith(referenceLabels[i])))return null;
+ const [workspaceId,originalTaskId,taskRevisionId,resultRevisionId,packageSha256,acceptanceId]=lines.map((line,i)=>line.slice(referenceLabels[i].length));
+ if(!id(workspaceId)||!taskId(originalTaskId)||![taskRevisionId,resultRevisionId,packageSha256,acceptanceId].every(hash))return null;
+ return {workspaceId,taskId:originalTaskId,taskRevisionId,resultRevisionId,packageSha256,acceptanceId};
+}
+const validTask=(r,b)=>r?.found===true&&r.originalReadback===true&&r.taskDelivered===false&&
+ r.status==='SIGNED_TASK_PERSISTED_NOT_DELIVERED'&&same(r,b,bindingKeys)&&taskId(r.taskId)&&
+ hash(r.taskRevisionId)&&hash(r.packageSha256)&&id(r.recipientId)&&r.recipientId!==b.actorId;
+/** @typedef {{status:'NO_REFERENCE'|'SOURCE_HOLD'}|{status:'VERIFIED_REFERENCE',source:{taskId:string,taskTitle:string,taskRevisionId:string,resultRevisionId:string,packageSha256:string,acceptanceId:string},followupPackageSha256:string}} FollowupHistory */
+/** @param {{view:any,task:any,invoke:(command:string,args:Record<string,unknown>)=>Promise<any>,isCurrent?:()=>boolean}} options @returns {Promise<FollowupHistory|null>} */
+export async function readManagementResultFollowupHistory({view,task,invoke,isCurrent=()=>true}){
+ if(!isCurrent())return null;
+ let binding;
+ try{binding=bindingFor(view);}catch{return null;}
+ if(!validTask(task,binding))return {status:'SOURCE_HOLD'};
+ const current=()=>{if(!isCurrent())return false;try{return same(bindingFor(view),binding,bindingKeys);}catch{return false;}};
+ const fresh=await invoke('center_management_holder_task',{binding,operation:'d3ManagementTaskReadback',input:{taskId:task.taskId}});
+ if(!current())return null;
+ if(!validTask(fresh,binding)||!same(fresh,task,taskKeys)||typeof fresh.taskText!=='string'||!fresh.taskText.trim())return {status:'SOURCE_HOLD'};
+ const ref=parseManagementResultFollowupReference(fresh.taskText);
+ if(!ref)return {status:'NO_REFERENCE'};
+ if(ref.workspaceId!==binding.workspaceId||ref.taskId===fresh.taskId)return {status:'SOURCE_HOLD'};
+ const review=await invoke('center_management_holder_result',{binding,operation:'d3ManagementResultReadback',input:{packageSha256:ref.packageSha256,offset:0}});
+ if(!current())return null;
+ const source=review?.offset===0?rowFrom(review,binding):null;
+ const keys=['taskId','taskRevisionId','resultRevisionId','packageSha256','acceptanceId'];
+ if(!source||source.executorId!==fresh.recipientId||!same(source,ref,keys)||
+    !fresh.taskText.endsWith(managementResultFollowupReference({binding,row:source})))return {status:'SOURCE_HOLD'};
+ return {status:'VERIFIED_REFERENCE',source:{taskId:source.taskId,taskTitle:source.taskTitle,
+   taskRevisionId:source.taskRevisionId,resultRevisionId:source.resultRevisionId,packageSha256:source.packageSha256,
+   acceptanceId:source.acceptanceId},followupPackageSha256:fresh.packageSha256};
+}

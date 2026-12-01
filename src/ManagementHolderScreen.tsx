@@ -181,7 +181,7 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
          view={view} invoke={invoke} run={run} busy={busy} recoveryTaskId={recoveryTaskId}
          initialNewTask={initialNewTask} initialAnalysis={initialAnalysis?.scopeKey===sectionKey?initialAnalysis.source:null}
          initialResultFollowup={initialFollowup?.scopeKey===sectionKey?initialFollowup.source:null}
-         onRememberTaskId={rememberTaskId} onClearInitialAnalysis={()=>{setInitialAnalysis(null);setInitialFollowup(null);}}/>}
+         onRememberTaskId={rememberTaskId} onOpenOriginalResult={openResults} onClearInitialAnalysis={()=>{setInitialAnalysis(null);setInitialFollowup(null);}}/>}
        {!shown&&section==='work'&&<ManagementWorkQueue key={sectionKey}
          view={view} invoke={invoke} run={run} busy={busy}
          onOpenWorkspace={()=>void run(async()=>{await invoke('center_management_holder_workspace');setShown(true);})}

@@ -1,23 +1,25 @@
 import {prepareManagementAnalysisFollowup,recheckManagementAnalysisFollowup,managementAnalysisReference,managementFollowupTaskText} from './management-analysis-followup.mjs';
-import {prepareManagementResultFollowup,recheckManagementResultFollowup,managementResultFollowupReference,managementResultFollowupTaskText} from './management-result-followup.mjs';
+import {prepareManagementResultFollowup,recheckManagementResultFollowup,managementResultFollowupReference,managementResultFollowupTaskText,parseManagementResultFollowupReference,readManagementResultFollowupHistory} from './management-result-followup.mjs';
 type ResultFollowup=NonNullable<ReturnType<typeof prepareManagementResultFollowup>>;
 type AnalysisSource=ReturnType<typeof prepareManagementAnalysisFollowup>;
 import {useEffect,useRef,useState} from 'react';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
 type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean;
- recoveryTaskId:string;initialNewTask?:boolean;initialAnalysis?:AnalysisSource|null;initialResultFollowup?:ResultFollowup|null;onRememberTaskId:(id:string)=>void;onClearInitialAnalysis?:()=>void};
-export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId,initialNewTask=false,initialAnalysis=null,initialResultFollowup=null,onRememberTaskId,onClearInitialAnalysis=()=>{}}:Props){
+ recoveryTaskId:string;initialNewTask?:boolean;initialAnalysis?:AnalysisSource|null;initialResultFollowup?:ResultFollowup|null;onRememberTaskId:(id:string)=>void;onClearInitialAnalysis?:()=>void;onOpenOriginalResult?:(hash:string)=>void};
+export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId,initialNewTask=false,initialAnalysis=null,initialResultFollowup=null,onRememberTaskId,onClearInitialAnalysis=()=>{},onOpenOriginalResult}:Props){
  const [analysis,setAnalysis]=useState<AnalysisSource|null>(initialAnalysis);
  const [followup,setFollowup]=useState<ResultFollowup|null>(initialResultFollowup);
  const [targets,setTargets]=useState<any>(null),[recipient,setRecipient]=useState('');
  const [task,setTask]=useState(''),[taskId,setTaskId]=useState(()=>initialAnalysis||initialResultFollowup?'task:'+crypto.randomUUID():recoveryTaskId||(initialNewTask?'task:'+crypto.randomUUID():''));
  const [receipt,setReceipt]=useState<any>(null),[notice,setNotice]=useState('');
+ const [history,setHistory]=useState<Awaited<ReturnType<typeof readManagementResultFollowupHistory>>>(null);
  const [attempted,setAttempted]=useState(!initialAnalysis&&!initialResultFollowup&&!!recoveryTaskId);
  const [mode,setMode]=useState<'LIST'|'NEW'|'READ'>(initialAnalysis||initialResultFollowup?'NEW':recoveryTaskId?'READ':initialNewTask?'NEW':view.taskInventoryAvailable?'LIST':'READ');
  const [inventory,setInventory]=useState<any>(null);
  const active=useRef(true),started=useRef(false);
  const h=view.holder;
  useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
+ useEffect(()=>{setHistory(null);},[receipt?.packageSha256]);
  const binding={organizationId:h.organizationId,workspaceId:h.workspaceId,actorId:h.personId,
    contextId:h.contextId,contextEpoch:h.contextEpoch};
  const command=async(operation:string,input:Record<string,unknown>)=>{
@@ -97,6 +99,12 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
    else{setAttempted(true);setNotice(result.status==='ORIGINAL_SIGNED_CARRIER_WITHOUT_INVENTORY_HOLD'?
      'Найден исходный файл без записи каталога. Не создавайте замену до восстановления.':
      'Поручение с этим идентификатором в исходном каталоге не найдено. Повторная выдача автоматически не выполняется.');}
+ });
+ const readHistory=()=>void run(async()=>{
+   if(!receipt)return;
+   setHistory(null);
+   const result=await readManagementResultFollowupHistory({view,task:receipt,invoke,isCurrent:()=>active.current});
+   if(active.current)setHistory(result);
  });
  const exportTask=()=>void run(async()=>{
    if(!receipt||!targets)return;
@@ -182,6 +190,17 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
          {(receipt.taskText||(mode==='NEW'&&task))&&<p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{receipt.taskText||(followup?managementResultFollowupTaskText(task,followup,receipt.recipientId,receipt.taskId):analysis?managementFollowupTaskText(task,analysis):task)}</p>}
          <small style={{overflowWrap:'anywhere',display:'block'}}>{receipt.taskId}</small>
          <small style={{overflowWrap:'anywhere',display:'block'}}>Редакция: {receipt.taskRevisionId}</small>
+         {view.resultAvailable===true&&h.groupStates?.review==='SIGNED_ACTIVE'&&(followup||parseManagementResultFollowupReference(receipt.taskText))&&<div className="nested-form" data-testid="management-result-followup-history">
+           <h3>Основание доработки</h3>
+           <button type="button" className="secondary" disabled={busy} onClick={readHistory}>Проверить исходное решение</button>
+           {history?.status==='VERIFIED_REFERENCE'&&history.followupPackageSha256===receipt.packageSha256&&<div>
+             <strong>{history.source.taskTitle||history.source.taskId}</strong>
+             <p>Связь с отклонённым результатом подтверждена чтением подписанного поручения и исходного решения. Это не подтверждение исполнения нового поручения.</p>
+             {onOpenOriginalResult&&<button type="button" className="secondary" disabled={busy} onClick={()=>onOpenOriginalResult(history.source.packageSha256)}>Открыть отклонённый результат</button>}
+           </div>}
+           {history?.status==='SOURCE_HOLD'&&<p role="status">Связь с исходным решением не подтверждена.</p>}
+           {history?.status==='NO_REFERENCE'&&<p role="status">В исходном подписанном поручении нет подтверждаемой ссылки на отклонение.</p>}
+         </div>}
          <button className="primary" disabled={busy||!targets} onClick={exportTask}>Сохранить .iwxa</button>
          {!targets&&<p className="muted">Перечитайте получателей перед передачей файла.</p>}
        </div>}
