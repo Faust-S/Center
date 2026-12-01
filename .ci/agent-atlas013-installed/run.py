@@ -6,15 +6,16 @@ import hashlib,json,os,re,shutil,subprocess,sys,tempfile,zipfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-from release_gate import SETUP_PIN,checkout_setup_owner,verify_receipt_preflight,verify_setup_build,read_json
+from release_gate import verify_receipt_preflight,read_json
 
-P=json.loads("{\"agent\":\"bfc14182e89508adcc2a75eebe9332d241cd05e7\",\"agentTree\":\"ffac8f0e8096b6f155a1c8a0ec420184d1eae317\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"atlasArtifact\":15526982950,\"atlasRun\":46716434076,\"atlasArchiveSha256\":\"7d251d3e68abfa91efafb0e35ff2eb469488810d9fec193213b6f305d2b8da6e\",\"atlasSetupSha256\":\"4091a1fd0f27340c172f0b3f459f11fbaef998edcaa4df5e89790d4c328c5efb\",\"knowledge\":\"9a9bcff83ac263df6deedb92d9a6cb380a26836d\",\"knowledgeTree\":\"eeffb3e981f6c3fedca0773153588688194771c8\",\"scope\":\"INSTALLED_CORE_ATLAS_UI_TASK_EVIDENCE_ONLY\",\"productionAccepted\":false}")
+P=json.loads("{\"agent\":\"9c28995554965e5e7540ea81626541dacb71425f\",\"agentTree\":\"e81bbb6c6d15e347bcfcc41984cf5bce64c6015b\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"atlasArtifact\":15526982950,\"atlasRun\":46716434076,\"atlasArchiveSha256\":\"7d251d3e68abfa91efafb0e35ff2eb469488810d9fec193213b6f305d2b8da6e\",\"atlasSetupSha256\":\"4091a1fd0f27340c172f0b3f459f11fbaef998edcaa4df5e89790d4c328c5efb\",\"knowledge\":\"d6f96faed5d52241b2b525561118e1849c15d74e\",\"knowledgeTree\":\"b7fba2715726ee6ffc02087b2b9f92eeb7eac586\",\"scope\":\"INSTALLED_CORE_ATLAS_UI_TASK_EVIDENCE_ONLY\",\"productionAccepted\":false,\"setup\":\"5fb1b1c0ebb40bac0a75fea801f6cc4ecc10d7ac\",\"setupTree\":\"682b47a73d5bb4eb7f0c4e24586027209a48ad49\",\"agentVersion\":\"0.6.9\",\"sourceRun\":46745621716,\"sourceRequest\":\"b69f30ae0ba4f96d8b3ee4b6bee6c3285972f0e6\",\"kernelCandidateActivated\":false}")
 REQUEST=".github/ci-requests/agent-atlas013-installed.json"
 PREFIX="refs/heads/ci/once/agent067-unified/"
 STAGES=("INSTALL_OWNER","ATLAS_IMPORT","AGENT_COLD_LAUNCH","NATIVE_READ","NATIVE_COMPARE",
         "SEND_REVIEW","READ_PENDING","SAVE_PROPOSAL","SAVE_APPROVAL","APPLY_PLAN","ATTACH_TASK","COLD_RESTORE")
-CHECKPOINTS=frozenset(["INSTALL_RECEIPT","FIXTURE_READ","CLEAN_HEAD","FIRST_LAUNCH","FIRST_STORE_ROUTE","FIRST_PORTFOLIO","FIRST_ARCHIVE_ENTRY","FIRST_PICKER","FIRST_PREVIEW","FIRST_DRAFT","FIRST_SAVE","FIRST_READBACK","FIRST_RESTART","PREPARED_READBACK","AGENT_LAUNCH","WORKSPACE_READ","SCHEDULE_READ","COMPARE_READ","SEND","PENDING_OBSERVE","OPEN_REVIEW","RECALCULATE","PREPARE_PROPOSAL","PROPOSAL_OBSERVE","PROPOSAL_SAVE","APPROVAL_OPEN","APPROVAL_OBSERVE","APPROVAL_SAVE","APPLICATION_OPEN","APPLICATION_OBSERVE","APPLICATION_SAVE","TASK_DRAFT_READ","TASK_DRAFT_SAVE","TASK_ATTACH","TASK_READBACK","COLD_STOP","COLD_ATLAS","COLD_AGENT","COLD_OBSERVE","COMPLETE"])
+CHECKPOINTS=frozenset(["INSTALL_RECEIPT","FIXTURE_READ","CLEAN_HEAD","FIRST_LAUNCH","FIRST_STORE_ROUTE","FIRST_PORTFOLIO","FIRST_ARCHIVE_ENTRY","FIRST_PICKER","FIRST_PREVIEW","FIRST_DRAFT","FIRST_SAVE","FIRST_READBACK","FIRST_RESTART","PREPARED_READBACK","AGENT_LAUNCH","WORKSPACE_READ","FILES_CONNECT","FILES_READBACK","ATLAS_CATALOG","SCHEDULE_READ","COMPARE_READ","SEND","PENDING_OBSERVE","OPEN_REVIEW","RECALCULATE","PREPARE_PROPOSAL","PROPOSAL_OBSERVE","PROPOSAL_SAVE","APPROVAL_OPEN","APPROVAL_OBSERVE","APPROVAL_SAVE","APPLICATION_OPEN","APPLICATION_OBSERVE","APPLICATION_SAVE","TASK_DRAFT_READ","TASK_DRAFT_SAVE","TASK_ATTACH","TASK_READBACK","COLD_STOP","COLD_ATLAS","COLD_AGENT","COLD_OBSERVE","COMPLETE"])
 FAILURES=frozenset(["CORE_TOKEN","CORE_CONTRACT","CORE_DATA","CORE_QUERY","CORE_REVISION","CORE_ACK","INSTALLED_OWNER","INSTALL_RECEIPT","INSTALL_PYTHON","INSTALL_EXE","AGENT_ALREADY_STARTED","AGENT_EXITED","AGENT_NOT_READY","AGENT_STOP","CORE_CALL","FIXTURE","CLEAN_ATLAS_REQUIRED","EARLY_IMPORT","IMPORT_READBACK","PREPARED_ATLAS_INVALID","WORKSPACE_REQUIRED","NATIVE_RECEIPT","READ_CHANGED_STORE","COMPARE_READBACK","SEND_RECEIPT","FEEDBACK_STATE","PREVIEW_MUTATED","EARLY_DRAFT","PROPOSAL_LINK","PROPOSAL_ID","EARLY_APPROVAL","EARLY_APPLY","PLAN_READBACK","APPLICATION_PROOF","TASK_ATTACHMENT","COLD_OWNER","COLD_FEEDBACK","INCOMPLETE","HTTP_400","HTTP_401","HTTP_403","HTTP_404","HTTP_409","HTTP_422","HTTP_500","HTTP_503","HTTP_OTHER","TIMEOUT","ASSERTION","FILE_NOT_FOUND","KEY_MISSING","ATTRIBUTE_MISSING","FIXTURE_MEMBER_MISSING","INVALID_VALUE","OS_ERROR","OTHER"])
+FAILURES=FAILURES | frozenset(["FILES_SCOPE","FILES_CONNECTION","FILES_READBACK","ATLAS_CATALOG","ATLAS_CATALOG_UNAVAILABLE","ATLAS_NATIVE_UNAVAILABLE","ATLAS_PERSONAL_FILES_CONNECTION_REQUIRED","ATLAS_ORIGINAL_CALCULATOR_UNAVAILABLE","ATLAS_NATIVE_INSTALLATION_UNAVAILABLE","ATLAS_PLANNING_ARGUMENTS_INVALID","ATLAS_PLANNING_SOURCE_CHANGED","ATLAS_PLANNING_WORKSPACE_CHANGED","ATLAS_PLANNING_NATIVE_PERSONAL_ONLY","ATLAS_PLANNING_NODE_REVISION_CHANGED","ATLAS_PLANNING_ORIGINAL_REVISION_CHANGED","ATLAS_PLANNING_ORIGINAL_FILE_UNAVAILABLE","ATLAS_PLANNING_ORIGINAL_ROOT_LINK","ATLAS_PLANNING_EXECUTION_UNAVAILABLE","ATLAS_PLANNING_CALCULATION_FAILED","ATLAS_PLANNING_OWNER_RESPONSE_CHANGED","ATLAS_PLANNING_ATTACHMENT_LIMIT","ATLAS_NATIVE_SETUP_REGISTRATION_INVALID","ATLAS_NATIVE_SETUP_PATH_INVALID","ATLAS_NATIVE_SETUP_PATH_LINK","ATLAS_NATIVE_SETUP_OWNER_UNQUALIFIED","ATLAS_NATIVE_HEAD_UNAVAILABLE","ATLAS_NATIVE_HEAD_INVALID","ATLAS_NATIVE_HEAD_DIGEST_CHANGED","ATLAS_NATIVE_HEAD_REVISION_CHANGED","ATLAS_NATIVE_INSTALLATION_CHANGED","ATLAS_NATIVE_READ_UNAVAILABLE","ATLAS_REVIEW_RECEIPT_CHANGED","ATLAS_REVIEW_SOURCE_CHANGED","ATLAS_REVIEW_WORKSPACE_CHANGED","ATLAS_REVIEW_FEEDBACK_CHANGED","PERSONAL_WORKFLOW_AREA_CHANGED","PERSONAL_WORKFLOW_COMPANY_AREA_FORBIDDEN"])
 def require(ok,code):
     if not ok:raise ValueError(code)
 def git(*args):
@@ -44,6 +45,32 @@ def public_checkout(q,repo,pin,tree,name):
         code,data=q.run(name.upper()+"_PIN",["git","rev-parse",revision],cwd=root,report=False)
         require(code==0 and data.strip()==expected,"PUBLIC_SOURCE")
     return root
+def require_source_qualification(token):
+    # Public GitHub Actions metadata only, before any private checkout.
+    require(bool(token),"SOURCE_QUALIFICATION")
+    env={**os.environ,"GH_TOKEN":token}
+    proc=subprocess.run(["gh","api","repos/Faust-S/Center/actions/runs/"+str(P["sourceRun"])],
+        env=env,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=60,check=True)
+    source=json.loads(proc.stdout)
+    require(source.get("id")==P["sourceRun"] and source.get("head_sha")==P["sourceRequest"]
+        and source.get("path")==".github/workflows/agent-atlas013-source.yml"
+        and source.get("status")=="completed" and source.get("conclusion")=="success",
+        "SOURCE_QUALIFICATION")
+    status("EXACT_SOURCE_QUALIFICATION","PASS")
+
+def verify_exact_setup_build(out):
+    try:
+        setup=out/"IWXA-Private-SetupCore-Candidate.exe"
+        receipt=read_json(out/"logs"/"private-setup-core-build.json")
+        return (setup.is_file() and receipt.get("status")=="BUILT_UNQUALIFIED"
+            and receipt.get("private_source_commit")==P["agent"]
+            and receipt.get("private_source_tree")==P["agentTree"]
+            and receipt.get("public_setup_core_commit")==P["setup"]
+            and receipt.get("version")==P["agentVersion"]
+            and receipt.get("setup_sha256")==sha(setup))
+    except (OSError,ValueError,TypeError,AttributeError):
+        return False
+
 def get_atlas_setup(q,token):
     # The repository-scoped Actions token is used only against GitHub's
     # official public artifact API. It never enters a build or private process.
@@ -80,8 +107,8 @@ def run(q,token,artifact_token):
     require(q.checkout(token,P["agent"],P["agentTree"]),"PRIVATE_SOURCE")
     atlas=public_checkout(q,"Atlas",P["atlas"],P["atlasTree"],"atlas")
     core=public_checkout(q,"knowledge",P["knowledge"],P["knowledgeTree"],"knowledge")/"packages/t3-core"
-    owner=checkout_setup_owner(q)
-    require(owner is not None,"SETUP_SOURCE")
+    owner=public_checkout(q,"Center",P["setup"],P["setupTree"],"setup-owner")
+    status("ORIGINAL_SETUP_SOURCE","PASS")
     lock=read_json(q.src/"config/public-module-sources.json")
     t3=[x for x in lock["modules"] if x["id"]=="t3"]
     require(len(t3)==1 and t3[0]["revision"]==P["knowledge"]
@@ -159,10 +186,10 @@ def run(q,token,artifact_token):
         env["IWXA_PAIR_ATLAS_PROOF"]=str(proof)
         cmd=[ps,"-NoLogo","-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass",
              "-File",q.src/"tools/build_setup_core_windows_candidate.ps1","-CenterRoot",owner,
-             "-CenterCommit",SETUP_PIN,"-ReleaseCacheRoot",q.root/"release-cache","-OutputRoot",out,
+             "-CenterCommit",P["setup"],"-ReleaseCacheRoot",q.root/"release-cache","-OutputRoot",out,
              "-PublicT3CoreRoot",core,"-PublicAtlasRoot",atlas,"-RequireOriginalT3","-QualificationBuildOnly"]
         code,data=q.run("AGENT_ORIGINAL_SETUP_BUILD",cmd,env=env,report=False,timeout=9000)
-        built=code==0 and "AGENT067_UNIFIED_CANDIDATE_BUILT_UNQUALIFIED" in data and verify_receipt_preflight(out) and verify_setup_build(out,P["agent"],P["agentTree"],"0.6.7")
+        built=code==0 and "AGENT067_UNIFIED_CANDIDATE_BUILT_UNQUALIFIED" in data and verify_receipt_preflight(out) and verify_exact_setup_build(out)
         status("AGENT_ORIGINAL_SETUP_BUILD","PASS" if built else "FAIL")
         if not built:
             q.diagnostics("AGENT_ORIGINAL_SETUP_BUILD",data)
@@ -213,10 +240,11 @@ def main():
     root=None;good=False
     try:
         admit()
+        require_source_qualification(artifact_token)
         root=Path(tempfile.mkdtemp(prefix="iwxa-agent065-atlas013-pair-",dir=os.environ["RUNNER_TEMP"]))
         good=run(Qualification(root),token,artifact_token)
     except Exception as error:
-        codes={"ADMISSION","PRIVATE_SOURCE","PUBLIC_SOURCE","SETUP_SOURCE","ORIGINAL_T3_PIN","ARTIFACT_ACCESS","ARTIFACT_IDENTITY","ARTIFACT_DOWNLOAD","ARTIFACT_MEMBERS","ARTIFACT_CHECKSUM","QA_DEPENDENCIES","WITNESS_SYNTAX","ORIGINAL_PAYLOAD","ATLAS_FIXTURE","ATLAS_FIXTURE_TOOLS","ATLAS_FIXTURE_DEPENDENCIES","ATLAS_CLEAN_REQUIRED","ATLAS_INSTALL","ATLAS_LOCATIONS","ATLAS_DATA_SCOPE","ATLAS_EXE","SETUP_NATIVE","SETUP_OUTPUT_EXISTS","ATLAS_CLEANUP"}
+        codes={"ADMISSION","SOURCE_QUALIFICATION","PRIVATE_SOURCE","PUBLIC_SOURCE","SETUP_SOURCE","ORIGINAL_T3_PIN","ARTIFACT_ACCESS","ARTIFACT_IDENTITY","ARTIFACT_DOWNLOAD","ARTIFACT_MEMBERS","ARTIFACT_CHECKSUM","QA_DEPENDENCIES","WITNESS_SYNTAX","ORIGINAL_PAYLOAD","ATLAS_FIXTURE","ATLAS_FIXTURE_TOOLS","ATLAS_FIXTURE_DEPENDENCIES","ATLAS_CLEAN_REQUIRED","ATLAS_INSTALL","ATLAS_LOCATIONS","ATLAS_DATA_SCOPE","ATLAS_EXE","SETUP_NATIVE","SETUP_OUTPUT_EXISTS","ATLAS_CLEANUP"}
         if isinstance(error,ValueError) and str(error) in codes:status("PAIR_FAILURE",str(error))
         elif type(error).__name__ in ("CalledProcessError","TimeoutExpired","FileNotFoundError","KeyError","JSONDecodeError","OSError","ValueError","BadZipFile"):status("PAIR_ERROR_CLASS",type(error).__name__)
         status("PAIR_INTERNAL","FAIL")
@@ -225,6 +253,7 @@ def main():
         if root is not None:
             clean=cleanup_private(root);status("PRIVATE_CLEANUP","PASS" if clean else "FAIL");good=good and clean
     status("AGENT_GUI_GRAPH_W05","NOT_RUN")
+    status("PROTECTED_HISTORY_CANDIDATE_ACTIVATED","false")
     status("PRODUCT_ACCEPTED","false")
     status("EXACT_INSTALLED_PAIR","PASS" if good else "FAIL")
     return 0 if good else 1
