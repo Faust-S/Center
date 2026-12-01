@@ -277,10 +277,10 @@ def main():
                 match=re.fullmatch(r"# (tests|pass|fail|skipped) ([0-9]{1,5})",line.strip())
                 if match:counts[match[1]]=int(match[2])
                 fail=re.match(r"not ok ([0-9]+)(?: |$)",line)
-                if fail:status("M0501_NODE_FAILED_INDEX",fail[1])
-            for key,value in sorted(counts.items()):status("M0501_NODE_"+key.upper(),value)
-            check(js.returncode==0 and counts.get("tests")==110 and counts.get("pass")==110 and
-                  counts.get("fail")==0 and counts.get("skipped")==0,"M0501_NODE_REGRESSION")
+                if fail:status("M0502_NODE_FAILED_INDEX",fail[1])
+            for key,value in sorted(counts.items()):status("M0502_NODE_"+key.upper(),value)
+            check(js.returncode==0 and counts.get("tests")==112 and counts.get("pass")==112 and
+                  counts.get("fail")==0 and counts.get("skipped")==0,"M0502_NODE_REGRESSION")
             raw=stage("NATIVE_ROLLBACK",["node","mobile/qualification/run-llama-load-rollback.mjs"],timeout=120)
             check(b"ROLLBACK_FAULT_MATRIX=12/12" in raw and b"CONTEXT_ALLOCATION_MATRIX=10/10" in raw and b"MEMORY_MODE_MATRIX=8/8" in raw,"M3413_CONTEXT_MEMORY_MATRIX")
             status("M3410_CONTEXT_MATRIX","10/10")
@@ -315,6 +315,7 @@ def main():
             witness=Path(__file__).resolve().with_name("installed-task-route.py")
             stage("TASK_RECEIPT_REGRESSION",[py,str(witness.with_name("test-task-build-receipt.py"))],timeout=60)
             stage("NPM_CI",["npm","ci","--no-audit","--no-fund"],mobile)
+            stage("FULL_MOBILE_SOURCE_REGRESSION",["npm","run","check:source"],mobile,900)
             t3pin,t3tree=env["T3_PIN"],env["T3_TREE"]
             spec=json.loads((mobile/"product/t3-source.json").read_text())
             check(spec.get("repository")=="Faust-S/knowledge" and spec.get("revision")==t3pin and spec.get("tree")==t3tree,"T3_PIN")
@@ -432,7 +433,7 @@ def main():
                       "MODEL_ROUTE_DISPOSABLE_TARGET")
                 failures=0
                 allowed={"HOME","NAVIGATION","DOMAINS","MODELS","LOCAL_STATUS","RECOMMENDED_MODELS",
-                         "SAFE_WINDOW_LANDSCAPE","SAFE_WINDOW_PORTRAIT","CATALOG_SEARCH_14B","CATALOG_SEARCH_CLEAR","CATALOG_COMPARE","CATALOG_ARM64_MEMORY","LLAMA_COMPARISON_TEXT","LLAMA_HOME","LLAMA_FIXTURE",
+                         "SAFE_WINDOW_LANDSCAPE","SAFE_WINDOW_PORTRAIT","UI_BACK","CATALOG_SEARCH_14B","CATALOG_SEARCH_CLEAR","CATALOG_COMPARE","CATALOG_ARM64_MEMORY","LLAMA_COMPARISON_TEXT","LLAMA_HOME","LLAMA_FIXTURE",
                          "LLAMA_CONTEXT_SETTINGS","LLAMA_CONTEXT_2048","LLAMA_MEMORY_SETTINGS","LLAMA_MEMORY_MODE","LLAMA_LOAD","LLAMA_GENERATE",
                          "LLAMA_SECOND_TURN","LLAMA_CONTEXT_PREFERENCE","LLAMA_CONTEXT_UNCHANGED",
                          "LLAMA_PROCESS_RSS","LLAMA_UNLOAD_DRAFT","LLAMA_UNLOAD_OPEN","LLAMA_UNLOAD_CLICK","LLAMA_UNLOAD_ACK","LLAMA_UNLOAD_NATIVE","LLAMA_UNLOAD_CONTINUATION","LLAMA_UNLOAD_MODEL_FILES",
@@ -459,7 +460,7 @@ def main():
                         for code in sorted(set(re.findall(rb"INSTALLED_ROUTE_TIMEOUT:([A-Z_0-9]+)",result.stdout))):
                             if code.decode() in allowed:status(label+"_FAILED_STAGE",code.decode())
                         if label=="INSTALLED_T3_SHARED_CONTEXT":
-                            t3_allowed={"HOME","MORE","T3_CONTEXT_SETTINGS","MODEL_FIELD","T3_SECTION","T3_OPEN",
+                            t3_allowed={"HOME","MORE","MOBILE_WORKSPACE_LIGHT","MOBILE_WORKSPACE_HEADER","MOBILE_WORKSPACE_MENU","MOBILE_WORKSPACE_RETURN","T3_CONTEXT_SETTINGS","MODEL_FIELD","T3_SECTION","T3_OPEN",
                                 "CATALOG","T3_ENTRY_RESIDENCY","EMPTY_ORIGINAL_STORE","NEW_WORKSPACE","CONFIRM_CREATE",
                                 "CREATED_ROUTE","CREATED_ID","CREATE_READBACK","NATIVE_LAUNCHER","NATIVE_PANEL",
                                 "NATIVE_WORKSPACE_OPTION","NATIVE_WORKSPACE_SELECT","NATIVE_WORKSPACE_SELECTED",

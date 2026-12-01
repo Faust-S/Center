@@ -1,4 +1,4 @@
-name: IWXA Mobile 0.5.0-dev.1 native safe window and cutout qualification
+name: IWXA Mobile 0.5.0-dev.2 workspace and chat presentation qualification
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -15,10 +15,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     env:
-      PRIVATE_PIN: 'd21241560d47117cf235abba38ee575fb3397e46'
-      PRIVATE_TREE: 'fa008e914ca633136e8c87cd5ad59c6c3a3f96db'
-      T3_PIN: 'ff27d248d224d04d8d06142842bad9087d9ab277'
-      T3_TREE: '02ce7263c3122d5f9fa1580ff9948996a4e4c9eb'
+      PRIVATE_PIN: 'dd84a5a00b59fe65d829178f56fab83116fdfcfc'
+      PRIVATE_TREE: 'e063be2aa5095fa3801c87b9de60a1a451e80644'
+      T3_PIN: '36f3165901625851b91af344529c67d81cd4acf8'
+      T3_TREE: '7a41adc7b80b8e4f6c01d96706d4f22ab0159aef'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -60,7 +60,7 @@ jobs:
           echo PUBLIC_WHEELHOUSE=PASS
       - name: Verify bounded public Gradle rate-limit retry policy
         run: python3 .ci/agent-mobile-android/test_gradle_retry.py
-      - name: Qualify native system areas, cutout rotation, existing catalog and shared T3
+      - name: Qualify screen return, Workspace presentation, native system areas and existing model routes
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
         run: python3 .ci/agent-mobile-android/qualify-model-catalog-installed.py

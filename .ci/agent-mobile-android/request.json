@@ -1,9 +1,9 @@
 {
-  "candidate": "d21241560d47117cf235abba38ee575fb3397e46",
-  "tree": "fa008e914ca633136e8c87cd5ad59c6c3a3f96db",
-  "original_t3": "ff27d248d224d04d8d06142842bad9087d9ab277",
-  "original_t3_tree": "02ce7263c3122d5f9fa1580ff9948996a4e4c9eb",
-  "scope": "MOBILE_0_5_0_DEV_1_NATIVE_SAFE_WINDOW",
-  "reason": "QUALIFY_SINGLE_NATIVE_SYSTEM_BAR_CUTOUT_BOUNDARY_AND_ROTATION",
+  "candidate": "dd84a5a00b59fe65d829178f56fab83116fdfcfc",
+  "tree": "e063be2aa5095fa3801c87b9de60a1a451e80644",
+  "original_t3": "36f3165901625851b91af344529c67d81cd4acf8",
+  "original_t3_tree": "7a41adc7b80b8e4f6c01d96706d4f22ab0159aef",
+  "scope": "MOBILE_0_5_0_DEV_2_WORKSPACE_AND_CHAT_PRESENTATION",
+  "reason": "QUALIFY_COMPACT_WORKSPACE_SCREEN_RETURN_CHAT_AND_EXISTING_NATIVE_ROUTES",
   "physical": "NOT_RUN"
 }
