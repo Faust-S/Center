@@ -8,7 +8,7 @@ def row(case,fail=False):
             'layer':'webview2_hresult' if fail else 'none','hresult':0x80080005 if fail else None,
             'remaining_children':0}
 
-def parse(case,fail=False,**changes):
+def parse(case,fail=False,/,**changes):
     return read_case(b'IWXA_OPEN_PROBE '+json.dumps(row(case,fail)|changes).encode(),case,int(fail),True)
 
 class ProbeGate(unittest.TestCase):
