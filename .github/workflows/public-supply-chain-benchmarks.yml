@@ -1,0 +1,30 @@
+name: Public supply-chain library benchmarks
+on:
+  push:
+    branches: [work/2026-12-02-public-supply-chain-benchmarks]
+permissions:
+  contents: read
+jobs:
+  public-upstream:
+    name: Original ${{ matrix.library }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        library: [stockpyl, supplynetpy, mpi-sppy]
+    env:
+      MPLBACKEND: Agg
+      PYTHONHASHSEED: '0'
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Fetch only public original sources and execute
+        shell: bash
+        run: bash public-benchmarks/run.sh "${{ matrix.library }}"
