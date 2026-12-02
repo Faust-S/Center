@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"822dfb4a04153adda30367e056cb4972fc24f6b0\",\"agentTree\":\"afe8c07ba381318d28d614bdea3f179b14332073\",\"scope\":\"ENGINEERING_FIRST_SOURCE_ONLY\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"39089c2a9ff26e52a19fa7cef3aa6a90a5cccc6e\",\"agentTree\":\"c1357fa1740c4252c1bab2c95c23e8e85e5133d0\",\"scope\":\"ENGINEERING_ACCUMULATED_MANAGEMENT_SOURCE\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/agent069-engineering.json"
 PREFIX="refs/heads/ci/once/agent069-engineering/"
 def git(*args):
@@ -25,7 +25,7 @@ def run(q,token):
     code,_=q.run("DESKTOP_NPM_CI",["npm","ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=600)
     if code:q.block("ENGINEERING_NODE","ENGINEERING_TYPES")
     else:
-        code,out=q.run("ENGINEERING_NODE",["node","--test","tests/program-management-model.test.mjs","tests/interaction-response-deadline.test.mjs","tests/session-recovery.test.mjs","tests/owner-action-recovery.test.mjs","tests/pe04-program-dialog-keys.test.mjs","tests/pe04-programs-models-copy.test.mjs"],cwd=desktop,timeout=180)
+        code,out=q.run("ENGINEERING_NODE",["node","--test","tests/program-management-model.test.mjs","tests/interaction-response-deadline.test.mjs","tests/session-recovery.test.mjs","tests/owner-action-recovery.test.mjs","tests/pe04-program-dialog-keys.test.mjs","tests/pe04-programs-models-copy.test.mjs","tests/pe04-provider-connection-status.test.mjs","tests/program-availability.test.mjs","tests/program-readiness-guidance.test.mjs","tests/work-area-flow.test.mjs","tests/graph-agent-runtime.test.mjs"],cwd=desktop,timeout=180)
         if code:q.node_locations(out)
         for line in out.splitlines():
             match=re.fullmatch(r"[ℹ#] (tests|pass|fail|skipped) ([0-9]{1,6})",line.strip())
@@ -36,10 +36,15 @@ def run(q,token):
                 location=q.coordinate(path,int(line),int(col),cwd="desktop")
                 if location:status("ENGINEERING_TYPES_LOCATION",location)
     py=q.venv("engineeringqa",["requirements-ci.txt"])
-    if py is None:q.block("ENGINEERING_CORE_REVISION")
-    else:q.pytest("ENGINEERING_CORE_REVISION",py,[
-        "tests/cells/test_interaction_surface.py::test_command_revision_is_fresh_without_diagnostic_status",
-        "tests/cells/test_interaction_surface.py::test_stale_revision_is_fail_closed"],timeout=180)
+    if py is None:q.block("ENGINEERING_CORE_MANAGEMENT")
+    else:q.pytest("ENGINEERING_CORE_MANAGEMENT",py,[
+        "tests/cells/test_interaction_surface.py",
+        "tests/test_agent067_professional_install.py",
+        "tests/test_agent_runtime_usage.py",
+        "tests/test_provider_connection_usage.py",
+        "tests/test_program_release_choices.py",
+        "tests/test_programs_center_execution.py",
+        "tests/test_work_areas_interaction.py"],timeout=900)
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
     return all(q.results.values())
 def main():
