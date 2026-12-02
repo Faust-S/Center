@@ -32,7 +32,7 @@ def episode(name,policy,seed):
         assert all(int(rewards[k])==int(e.profits[m,t]) for m,k in enumerate(acts))
         if terms['__all__'] or truncs['__all__']: break
     assert e.period==cfg['num_periods'] and total==e.total_profits.sum()
-    return dict(total_profit=int(total),owner_profit=e.profits.sum(axis=1).tolist(),demand=e.demands.tolist(),sold=int(e.sales[0,:].sum()),closing_inventory=e.inventories[:,-1].tolist(),closing_backlog=e.backlogs[:,-1].tolist(),historical_snapshot_mutations=historical_changes)
+    return dict(total_profit=int(total),owner_profit=e.profits.sum(axis=1).tolist(),demand=e.demands.tolist(),sold=int(e.sales[0,:].sum()),closing_inventory=e.inventories[:,-1].tolist(),closing_backlog=e.backlogs[:,-1].tolist(),historical_snapshot_mutations=int(historical_changes))
 
 rows=[]
 for name in env_configs:
@@ -66,6 +66,6 @@ def invalid(value):
     except (AssertionError,ValueError,TypeError):
         return dict(rejected=True)
     return dict(rejected=False,stored=int(raw.orders[-1,1]),released=int(raw.arriving_orders[-1,1]))
-probes=dict(fractional=invalid(1.5),over_action_bound=invalid(int(e.agent_action_space.n)+1),safety_ratio_changes_action=(lo2!=hi2))
+probes=dict(fractional=invalid(1.5),over_action_bound=invalid(int(e.agent_action_space.n)+1),safety_ratio_changes_action=bool(lo2!=hi2))
 assert not probes['safety_ratio_changes_action']
-print('PUBLIC_RESULT',json.dumps(dict(scope='original_invagent_fixed_policy_not_llm_or_marl_training',configs=list(env_configs),paired_groups=len(rows),episodes=2*len(rows),records=rows,probes=probes,total_historical_snapshot_mutations=sum(r[k]['historical_snapshot_mutations'] for r in rows for k in ('sale','production'))),sort_keys=True))
+print('PUBLIC_RESULT',json.dumps(dict(scope='original_invagent_fixed_policy_not_llm_or_marl_training',configs=list(env_configs),paired_groups=len(rows),episodes=2*len(rows),records=rows,probes=probes,total_historical_snapshot_mutations=sum(r[k]['historical_snapshot_mutations'] for r in rows for k in ('sale','production'))),sort_keys=True,allow_nan=False))
