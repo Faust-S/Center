@@ -1,0 +1,68 @@
+name: Agent 0.6.10 isolated Office preparation
+on:
+  push:
+    branches: ['ci/once/agent0610-office-preparation/09e562a3']
+    paths: ['.github/workflows/agent0610-office-preparation.yml']
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      AGENT_PIN: '09e562a3c2ef3afe41c99c9cedd68b710382f51b'
+      AGENT_TREE: '7ff57c4ce5d8eda47b9552c2e0a0ba310200850d'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: ${{ env.AGENT_PIN }}
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-agent
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify pinned sources, controlled Office adapter and existing read regression
+        working-directory: private-agent
+        shell: bash
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "$AGENT_PIN"
+          test "$(git rev-parse HEAD^{tree})" = "$AGENT_TREE"
+          test -z "$(git status --porcelain)"
+          echo OFFICE_PREP_EXACT_SOURCE=PASS
+          if ! python -m pip install -r requirements-ci.txt > "$RUNNER_TEMP/office-prep-install.log" 2>&1; then
+            echo OFFICE_PREP_REQUIREMENTS=FAIL
+            exit 1
+          fi
+          python - <<'PY'
+          import os, re, subprocess, sys
+          suites = {
+              "OFFICE_PREP_CONTROLLED": ["tests/test_agent0610_office_conversion_preparation.py"],
+              "EXISTING_OFFICE_READ": ["tests/test_agent06_office_read.py", "tests/test_local_document_text_v3.py"],
+          }
+          good = True
+          for key, paths in suites.items():
+              p = subprocess.run([sys.executable, "-m", "pytest", "-q", *paths],
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                 text=True, timeout=240)
+              counts = {}
+              for name in ("passed", "failed", "error", "errors", "skipped"):
+                  hits = re.findall(r"\b(\d+) " + name + r"\b", p.stdout)
+                  counts[name] = int(hits[-1]) if hits else 0
+              ok = p.returncode == 0 and counts["passed"] > 0
+              print(key + "=" + ("PASS" if ok else "FAIL") +
+                    " " + " ".join(k + "=" + str(v) for k, v in counts.items()), flush=True)
+              good = good and ok
+          print("INSTALLED_OFFICE_ACCEPTANCE=NOT_RUN")
+          sys.exit(0 if good else 1)
+          PY
+      - name: Remove private source and private dependency log
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$GITHUB_WORKSPACE/private-agent"
+          rm -f "$RUNNER_TEMP/office-prep-install.log"
+          test ! -e "$GITHUB_WORKSPACE/private-agent"
