@@ -3,7 +3,7 @@ import json,math,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"54a3c3f8953a34fd2e9166eda003d5ce155bb01e\",\"agentTree\":\"81e5f90f2ef3c1e2fccade6a3874eb825a0dfe31\",\"scope\":\"ENGINEERING_LIFECYCLE_READ\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"5b67feb38a4e95ddf318141b974bb0fea256ebf9\",\"agentTree\":\"836178e49dd5ff8fd48180c2c3c2f0f9b618dbe8\",\"scope\":\"ENGINEERING_AUDIT_MUTATION_AND_LIFECYCLE\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/agent069-engineering.json"
 PREFIX="refs/heads/ci/once/agent069-engineering/"
 def git(*args):
@@ -39,7 +39,7 @@ def report_route_metrics(q,out):
             assert row["schema"]=="IWXA_AGENT069_CORE_ROUTE_MEASUREMENT/1" and row["platform"]=="linux"
             seen.add((scale,reopen))
             prefix=f"ROUTE_S{scale}_R{reopen}_"
-            values={"IMPORT_MS":row["import_ms"],"CORE_INIT_MS":row["core_init_ms"],"PEAK_RSS_MIB":row["peak_rss_mib"]}
+            values={"IMPORT_MS":row["import_ms"],"CORE_INIT_MS":row["core_init_ms"],"PEAK_RSS_MIB":row["peak_rss_mib"],"SEED_MS":row["seed_ms"]}
             for name in ("ready","ticket","session","workspace","preferences","composer"):
                 values["FIRST_"+name.upper()+"_MS"]=row["first"][name]["wall_ms"]
             for name in ("workspace","legacy_workspace","command_revision","full_status"):
