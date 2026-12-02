@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"a285016849a9c9c254b3e1f80f553713296f675b\",\"agentTree\":\"a4f0b6e20117155c48256d180bebc3872a9d6d43\",\"scope\":\"MANAGEMENT_SOURCE_ONLY\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"f47d632b5befd63fb5d7a2cdef4aad80c076a317\",\"agentTree\":\"812f79a4bf68d8c99f75966d4fec6309372e67cd\",\"scope\":\"MANAGEMENT_SOURCE_ONLY\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/agent069-management.json"
 PREFIX="refs/heads/ci/once/agent069-management/"
 def git(*args):
@@ -43,7 +43,19 @@ def run(q,token):
             else:
                 location=q.coordinate(path,int(line),int(col),cwd="desktop")
                 if location:status("DESKTOP_CORE_BUILD_LOCATION",location)
-    q.run("DESKTOP_FULL_BUILD",["npm","run","build"],cwd=desktop,timeout=600)
+    code,_=q.run("ORIGINAL_ACTIVITY_PREPARE",["node","scripts/prepare-public-modules.mjs","--only-activity","--fetch"],cwd=q.src,timeout=300)
+    if code:
+        q.block("ORIGINAL_ACTIVITY_VERIFY","DESKTOP_FULL_BUILD")
+    else:
+        code,_=q.run("ORIGINAL_ACTIVITY_VERIFY",["node","scripts/prepare-public-modules.mjs","--only-activity","--check"],cwd=q.src,timeout=120)
+        if code:q.block("DESKTOP_FULL_BUILD")
+        else:
+            code,out=q.run("DESKTOP_FULL_BUILD",["npm","run","build"],cwd=desktop,timeout=600)
+            if code:
+                if "Original Activity sources required" in out:status("FULL_BUILD_CAUSE","ACTIVITY_RECEIPT_ABSENT")
+                elif "MODELING_DESKTOP_BUILD_FAILED:../node_modules/typescript" in out:status("FULL_BUILD_CAUSE","TYPESCRIPT")
+                elif "MODELING_DESKTOP_BUILD_FAILED:../node_modules/vite" in out:status("FULL_BUILD_CAUSE","VITE")
+                else:status("FULL_BUILD_CAUSE","UNCLASSIFIED")
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
     return all(q.results.values())
 def main():
