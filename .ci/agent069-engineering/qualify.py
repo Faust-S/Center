@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"a3345f72818a6d356bdd655544d91405ed9006ec\",\"agentTree\":\"1d08aea563c9c4af1b25d3e76a8c2df92a562345\",\"scope\":\"ENGINEERING_STORAGE_MAINTENANCE_SOURCE\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"ee3a32adf291b201c9ea837e6a4f84af9abe7947\",\"agentTree\":\"7099aef75a837ba8977f27bd41730259635f0adc\",\"scope\":\"ENGINEERING_STORAGE_AND_RELOCATED_PROGRAMS\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/agent069-engineering.json"
 PREFIX="refs/heads/ci/once/agent069-engineering/"
 def git(*args):
@@ -22,9 +22,9 @@ def admit():
 def run(q,token):
     if not q.checkout(token,P["agent"],P["agentTree"]):return False
     desktop=q.src/"desktop"
-    q.run("ENGINEERING_PYTHON_SYNTAX",[sys.executable,"-m","py_compile","runtime/storage_overview.py","runtime/setup_core_install_bridge.py","runtime/daily_driver_engine.py","surfaces/user_setup.py","cells/interaction_surface.py"],timeout=90)
+    q.run("ENGINEERING_PYTHON_SYNTAX",[sys.executable,"-m","py_compile","runtime/programs_install.py","runtime/storage_overview.py","runtime/setup_core_install_bridge.py","runtime/daily_driver_engine.py","surfaces/user_setup.py","cells/interaction_surface.py"],timeout=90)
     code,_=q.run("DESKTOP_NPM_CI",["npm","ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=600)
-    if code:q.block("ENGINEERING_NODE","ENGINEERING_TYPES")
+    if code:q.block("ENGINEERING_NODE","ENGINEERING_TYPES","ENGINEERING_CORE_BUILD")
     else:
         code,out=q.run("ENGINEERING_NODE",["node","--test","tests/storage-overview-model.test.mjs","tests/program-management-model.test.mjs","tests/interaction-response-deadline.test.mjs","tests/session-recovery.test.mjs","tests/owner-action-recovery.test.mjs"],cwd=desktop,timeout=180)
         if code:q.node_locations(out)
@@ -41,10 +41,13 @@ def run(q,token):
             # Report bounded diagnostic categories, not private source or full diagnostic messages.
             for label,phrase in [("MISSING_PROPERTY","is missing in type"),("UNKNOWN_PROPERTY","does not exist on type"),("NOT_ASSIGNABLE","is not assignable to type"),("INVALID_JSX","cannot be used as a JSX component"),("REQUIRED_PROPERTY","is required in type"),("MODULE_NOT_FOUND","Cannot find module")]:
                 if phrase in out:status("TYPES_CATEGORY",label)
+        if code:q.block("ENGINEERING_CORE_BUILD")
+        else:q.run("ENGINEERING_CORE_BUILD",["npm","run","build:core"],cwd=desktop,timeout=300)
     py=q.venv("engineeringqa",["requirements-ci.txt"])
-    if py is None:q.block("ENGINEERING_STORAGE")
+    if py is None:q.block("ENGINEERING_STORAGE","ENGINEERING_PROFESSIONAL")
     else:
         q.pytest("ENGINEERING_STORAGE",py,["tests/test_storage_overview.py","tests/test_setup_core_maintenance.py","tests/test_setup_core_install_bridge.py","tests/test_setup_core_release.py","tests/cells/test_interaction_surface.py::test_storage_overview_reads_effective_paths_without_global_revision","tests/cells/test_interaction_surface.py::test_storage_open_is_local_and_bound_to_the_current_path","tests/cells/test_interaction_surface.py::test_storage_maintenance_launch_uses_installed_owner_without_global_revision"],timeout=300)
+        q.pytest("ENGINEERING_PROFESSIONAL",py,["tests/test_agent067_professional_install.py"],timeout=600)
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
     return all(q.results.values())
 def main():
