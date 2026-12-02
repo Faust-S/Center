@@ -1,0 +1,9 @@
+{
+  "agent": "0d68df2c128ef8c22966f2e5b96ec228f56b7be6",
+  "agentTree": "82c3fd2ca3311e484f6ac4729f3407a3fbf4d2ba",
+  "atlas": "6a8526b407416539646b32f9e253c7f0afee0d29",
+  "atlasTree": "66f9eee3b21c5dac4801409321126212c509025d",
+  "scope": "SOURCE_AND_CORE_FRONTEND_ONLY",
+  "installed_accepted": false,
+  "prepared_sha": "fef27535608cab3dc5375ee4d663668d6ec685f9"
+}
