@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"7fea9b187f55d035c952e7082db9e724c52a8c81\",\"agentTree\":\"e32164bb707001fac210505c5fe8af2c72e0e72b\",\"scope\":\"ENGINEERING_BATCH_FAILURES_AND_PROVIDER_SNAPSHOT\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"333ff4128022c2b56f4b98f6bd79a4185484fa02\",\"agentTree\":\"720205303ef3798066c9e98df5ba123133979f44\",\"scope\":\"ENGINEERING_COMMAND_HISTORY_PROJECTIONS\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/agent069-engineering.json"
 PREFIX="refs/heads/ci/once/agent069-engineering/"
 def git(*args):
@@ -22,7 +22,7 @@ def admit():
 def run(q,token):
     if not q.checkout(token,P["agent"],P["agentTree"]):return False
     desktop=q.src/"desktop"
-    q.run("ENGINEERING_PYTHON_SYNTAX",[sys.executable,"-m","py_compile","runtime/provider_registry.py","providers/local_inference_registry.py","runtime/programs_install.py","runtime/storage_overview.py","runtime/setup_core_install_bridge.py","runtime/daily_driver_engine.py","runtime/session_runtime.py","surfaces/user_setup.py","surfaces/pc3_software_lifecycle.py","surfaces/public_programs.py","cells/interaction_surface.py"],timeout=90)
+    q.run("ENGINEERING_PYTHON_SYNTAX",[sys.executable,"-m","py_compile","runtime/provider_registry.py","providers/local_inference_registry.py","runtime/programs_install.py","runtime/storage_overview.py","runtime/setup_core_install_bridge.py","runtime/daily_driver_engine.py","runtime/session_runtime.py","runtime/durable_automation.py","runtime/structured_memory.py","runtime/tool_runtime.py","cells/tool_execution.py","surfaces/user_setup.py","surfaces/pc3_software_lifecycle.py","surfaces/public_programs.py","cells/interaction_surface.py"],timeout=90)
     code,_=q.run("DESKTOP_NPM_CI",["npm","ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=600)
     if code:q.block("ENGINEERING_NODE","ENGINEERING_TYPES","ENGINEERING_CORE_BUILD")
     else:
@@ -44,12 +44,13 @@ def run(q,token):
         if code:q.block("ENGINEERING_CORE_BUILD")
         else:q.run("ENGINEERING_CORE_BUILD",["npm","run","build:core"],cwd=desktop,timeout=300)
     py=q.venv("engineeringqa",["requirements-ci.txt"])
-    if py is None:q.block("ENGINEERING_STORAGE","ENGINEERING_OBSERVATIONS","ENGINEERING_PROVIDER_PROJECTION","ENGINEERING_PROFESSIONAL","ENGINEERING_TASK_HISTORY")
+    if py is None:q.block("ENGINEERING_STORAGE","ENGINEERING_OBSERVATIONS","ENGINEERING_PROVIDER_PROJECTION","ENGINEERING_PROFESSIONAL","ENGINEERING_TASK_HISTORY","ENGINEERING_COMMAND_HISTORY")
     else:
         q.pytest("ENGINEERING_STORAGE",py,["tests/test_storage_overview.py","tests/test_setup_core_maintenance.py","tests/test_setup_core_install_bridge.py","tests/test_setup_core_release.py","tests/cells/test_interaction_surface.py::test_storage_overview_reads_effective_paths_without_global_revision","tests/cells/test_interaction_surface.py::test_storage_open_is_local_and_bound_to_the_current_path","tests/cells/test_interaction_surface.py::test_storage_maintenance_launch_uses_installed_owner_without_global_revision"],timeout=300)
         q.pytest("ENGINEERING_OBSERVATIONS",py,["tests/cells/test_interaction_surface.py::test_management_observation_keeps_owner_read_and_skips_global_revision","tests/cells/test_interaction_surface.py::test_knowledge_management_observation_preserves_owner_and_file_count","tests/test_public_program_composition.py"],timeout=300)
         q.pytest("ENGINEERING_PROVIDER_PROJECTION",py,["tests/test_fc3_provider_registry.py","tests/test_provider_connection_usage.py","tests/cells/test_model_provider_routing.py","tests/cells/test_interaction_surface.py::test_user_setup_requests_only_compatible_provider_rows","tests/cells/test_interaction_surface.py::test_user_setup_reuses_verified_usage_binding_read"],timeout=300)
         q.pytest("ENGINEERING_TASK_HISTORY",py,["tests/test_agent069_task_history_projection.py","tests/test_interactive_task_list_status.py","tests/test_work_areas_interaction.py::test_area_tasks_filter_before_global_limit","tests/test_work_areas_interaction.py::test_two_areas_tasks_goal_edit_and_restart","tests/test_work_areas_interaction.py::test_exact_workspace_task_readback_restores_old_work_without_exposing_other_area","tests/test_work_areas_interaction.py::test_task_search_before_limit_uses_existing_task_reader"],timeout=300)
+        q.pytest("ENGINEERING_COMMAND_HISTORY",py,["tests/test_durable_automation_retry_budget.py","tests/test_tool_execution_intent_claim_recovery.py","tests/test_structured_memory.py::test_create_requires_review_and_retrieval_persists_evidence","tests/test_structured_memory.py::test_reject_never_mutates_memory","tests/test_structured_memory.py::test_correct_preserves_metadata_by_default_and_retract_is_nonreactivating","tests/test_structured_memory.py::test_forget_erases_all_lineage_payloads_and_is_terminal","tests/test_structured_memory.py::test_recovery_applies_approved_review_after_crash","tests/test_structured_memory.py::test_forget_barrier_blocks_retrieval_until_recovery_completes","tests/test_structured_memory.py::test_head_tamper_fails_closed","tests/test_structured_memory.py::test_integrity_reuses_verified_proposal_and_payload_digests_only_within_read","tests/cells/test_task_goal_board_automation_session_skill.py::test_specific_automation_job_lookup_survives_restart_and_checks_identity","tests/cells/test_task_goal_board_automation_session_skill.py::test_automation_run_history_reopens_after_restart_without_reexecution","tests/cells/test_task_goal_board_automation_session_skill.py::test_scheduled_followup_preserves_accepted_task_lineage_after_restart_and_edit"],timeout=300)
         q.pytest("ENGINEERING_PROFESSIONAL",py,["tests/test_agent067_professional_install.py"],timeout=600)
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
     return all(q.results.values())
