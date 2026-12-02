@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"ee3a32adf291b201c9ea837e6a4f84af9abe7947\",\"agentTree\":\"7099aef75a837ba8977f27bd41730259635f0adc\",\"scope\":\"ENGINEERING_STORAGE_AND_RELOCATED_PROGRAMS\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"ea9c9a8f8222b137307e5591109a479acd7e8a37\",\"agentTree\":\"ce07b54c21b136d52a4eb7771b220d7251799bfc\",\"scope\":\"ENGINEERING_PROGRAM_OBSERVATIONS\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/agent069-engineering.json"
 PREFIX="refs/heads/ci/once/agent069-engineering/"
 def git(*args):
@@ -44,9 +44,10 @@ def run(q,token):
         if code:q.block("ENGINEERING_CORE_BUILD")
         else:q.run("ENGINEERING_CORE_BUILD",["npm","run","build:core"],cwd=desktop,timeout=300)
     py=q.venv("engineeringqa",["requirements-ci.txt"])
-    if py is None:q.block("ENGINEERING_STORAGE","ENGINEERING_PROFESSIONAL")
+    if py is None:q.block("ENGINEERING_STORAGE","ENGINEERING_OBSERVATIONS","ENGINEERING_PROFESSIONAL")
     else:
         q.pytest("ENGINEERING_STORAGE",py,["tests/test_storage_overview.py","tests/test_setup_core_maintenance.py","tests/test_setup_core_install_bridge.py","tests/test_setup_core_release.py","tests/cells/test_interaction_surface.py::test_storage_overview_reads_effective_paths_without_global_revision","tests/cells/test_interaction_surface.py::test_storage_open_is_local_and_bound_to_the_current_path","tests/cells/test_interaction_surface.py::test_storage_maintenance_launch_uses_installed_owner_without_global_revision"],timeout=300)
+        q.pytest("ENGINEERING_OBSERVATIONS",py,["tests/cells/test_interaction_surface.py::test_management_observation_keeps_owner_read_and_skips_global_revision"],timeout=300)
         q.pytest("ENGINEERING_PROFESSIONAL",py,["tests/test_agent067_professional_install.py"],timeout=600)
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
     return all(q.results.values())
