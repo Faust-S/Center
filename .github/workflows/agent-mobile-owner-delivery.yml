@@ -9,7 +9,7 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: iwxa-agent-mobile-android-qualification
+  group: iwxa-original-python-android-qualification
   cancel-in-progress: false
 jobs:
   delivery:
