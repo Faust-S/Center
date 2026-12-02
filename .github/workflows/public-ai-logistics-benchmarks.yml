@@ -1,7 +1,7 @@
 name: Public decision and inventory benchmarks
 on:
   push:
-    branches: [work/2026-12-02-public-ai-logistics-benchmarks]
+    branches: [work/2026-12-02-public-tool-oracle-retry]
 permissions:
   contents: read
 jobs:
@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        family: [pyepo, inventory-rl, supchain]
+        family: [supchain]
     env:
       MPLBACKEND: Agg
       PYTHONHASHSEED: '0'

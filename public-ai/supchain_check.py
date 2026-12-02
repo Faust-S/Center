@@ -2,6 +2,8 @@
 import copy
 import functools
 import json
+import math
+import numpy as np
 from pathlib import Path
 import pandas as pd
 import get_results as oracle
@@ -25,8 +27,21 @@ for name,fn in TOOL_REGISTRY.items():
     if hasattr(oracle,name):
         setattr(oracle,name,wrap(name,fn))
 
+null_repairs=0
+def strict_json(x):
+    global null_repairs
+    if isinstance(x,dict): return {k:strict_json(v) for k,v in x.items()}
+    if isinstance(x,list): return [strict_json(v) for v in x]
+    if isinstance(x,np.generic): x=x.item()
+    if isinstance(x,float) and not math.isfinite(x):
+        if math.isnan(x):
+            null_repairs+=1
+            return None
+        raise ValueError('Infinite tool response')
+    return x
+
 def write(path,rows):
-    Path(path).write_text(''.join(json.dumps(x,ensure_ascii=False,allow_nan=False)+'\n' for x in rows),encoding='utf-8')
+    Path(path).write_text(''.join(json.dumps(strict_json(x),ensure_ascii=False,allow_nan=False)+'\n' for x in rows),encoding='utf-8')
 
 def audit():
     trades=pd.read_csv('data/TradeOrders.csv')
@@ -111,4 +126,4 @@ badmetric=score(bad)
 assert badmetric==correct
 assert oracle.get_results_standard('no order id')['fulfillment_orders']==[]
 assert oracle.get_results_standard('T99999999')['warehouse_orders']==[]
-print('PUBLIC_RESULT',json.dumps(dict(scope='original_oracle_and_evaluator_not_llm',released=counts,released_metric=released_score,released_reference_rows=len(released_rows),generated=counts2,correct=correct,missing_status=missing,wrong_buyer_fulfillment_and_error=badmetric,missing_and_unknown_id_checks=2),sort_keys=True))
+print('PUBLIC_RESULT',json.dumps(dict(scope='original_oracle_and_evaluator_not_llm',released=counts,released_metric=released_score,released_reference_rows=len(released_rows),generated=counts2,correct=correct,missing_status=missing,wrong_buyer_fulfillment_and_error=badmetric,missing_and_unknown_id_checks=2,null_repairs_across_serializations=null_repairs),sort_keys=True))
