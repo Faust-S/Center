@@ -1,9 +1,9 @@
 {
-  "candidate": "4d30dc510d399cbc91fd3710dafbfb504f363e83",
-  "tree": "9aeecdf03c825040edf7eabccaffb5238110d5b3",
+  "candidate": "f04ddbf61b47a96126a3b923d1c0c0b42653f6a4",
+  "tree": "005f97b61b939434947f04aa05b259dfc597fcd8",
   "original_t3": "faac32e2e0974426269a63ca2f18d0d956290928",
   "original_t3_tree": "7c5a2823ab03171ace5fecef90aed9b6aa5ffca4",
-  "scope": "MOBILE_0_5_0_DEV_11_WORKSPACE_RETURN",
-  "reason": "QUALIFY_EXACT_NATIVE_HISTORY_DRAFT_RETURN_MEMORY_CONTROL_KEYBOARD_AND_PREFERENCE_READINESS",
+  "scope": "MOBILE_0_5_0_DEV_11_FINAL_NAVIGATION",
+  "reason": "QUALIFY_ACTUAL_NESTED_BACK_ROUTES_AND_NATIVE_TOUCH_WORKSPACE_RETURN",
   "physical": "NOT_RUN"
 }
