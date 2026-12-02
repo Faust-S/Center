@@ -85,21 +85,28 @@ function_names=list(TOOL_REGISTRY)
 def decide(question,choices,evidence,rng):
     choices=list(choices)
     rng.shuffle(choices)
-    assert 1<=len(choices)<=len(letters)
-    mapping=dict(zip(letters,choices))
-    options="\n".join(c+". "+dumps(v) for c,v in mapping.items())
-    messages=[dict(role="system",content="You are a supply chain decision assistant. Select the best next option using only the observed evidence. Answer with the option letter only. Do not invent facts."),
-              dict(role="user",content=question+"\nObserved facts:\n"+dumps(evidence)+"\nOptions:\n"+options)]
-    rendered=tok.apply_chat_template(messages,tokenize=False,add_generation_prompt=True,enable_thinking=False)
-    inputs=tok(rendered,return_tensors="pt")
-    with torch.inference_mode():
-        scores=model(**inputs,use_cache=False,logits_to_keep=1).logits[0,-1]
-    ids=[token_ids[c][0] for c in mapping]
-    vals=scores[ids].float()
-    assert torch.isfinite(vals).all()
-    probs=torch.softmax(vals,dim=0).tolist()
-    winner=list(mapping)[int(vals.argmax())]
-    return mapping[winner],dict(options=mapping,chosen=winner,relative_probabilities=dict(zip(mapping,probs)),prompt_tokens=int(inputs.input_ids.shape[1]))
+    n=len(choices)
+    assert 1<=n<=len(letters)
+    totals=[0.]*n
+    trials=[]
+    for k in range(n):
+        indexes=list(range(k,n))+list(range(k))
+        mapping=dict(zip(letters,[choices[j] for j in indexes]))
+        options="\n".join(c+". "+dumps(v) for c,v in mapping.items())
+        messages=[dict(role="system",content="You are a supply chain decision assistant. Select the best next option using only the observed evidence. Answer with the option letter only. Do not invent facts."),
+                  dict(role="user",content=question+"\nObserved facts:\n"+dumps(evidence)+"\nOptions:\n"+options)]
+        rendered=tok.apply_chat_template(messages,tokenize=False,add_generation_prompt=True,enable_thinking=False)
+        inputs=tok(rendered,return_tensors="pt")
+        with torch.inference_mode():
+            scores=model(**inputs,use_cache=False,logits_to_keep=1).logits[0,-1]
+        ids=[token_ids[c][0] for c in mapping]
+        vals=scores[ids].float()
+        assert torch.isfinite(vals).all()
+        logp=torch.log_softmax(vals,dim=0).tolist()
+        for j,v in zip(indexes,logp):totals[j]+=v/n
+        trials.append(dict(options=mapping,chosen=list(mapping)[int(vals.argmax())],log_probabilities=dict(zip(mapping,logp)),prompt_tokens=int(inputs.input_ids.shape[1])))
+    winner=max(range(n),key=lambda j:totals[j])
+    return choices[winner],dict(choices=choices,selected_index=winner,mean_log_score=totals,cyclic_trials=trials,forwards=n)
 def action(name,args): return dict(name=name,arguments=args)
 def menu(tid,trace):
     if not trace:
@@ -161,4 +168,4 @@ write("local_reference.jsonl",gt)
 gmap,glines=load_ground_truth_lines(Path("local_reference.jsonl"))
 score=run_evaluation_for_file(Path("local_predictions.jsonl"),gmap,glines,{})["counts"]
 assert len(records)==3 and sum(len(r["decisions"]) for r in records)>0
-print("PUBLIC_TYPED_RESULT",dumps(dict(scope="same_three_cases_constrained_letter_choice_and_original_deterministic_reads_plus_llm_triage",model=MODEL,revision=REV,weights_sha256=digest,required=sum(r["required_calls"] for r in records),retrieved=sum(r["retrieved_required"] for r in records),complete=sum(r["complete"] for r in records),extras=sum(r["extra_calls"] for r in records),hybrid_correct=sum(r["hybrid"]["correct"] for r in records),original_metric=score,records=records)))
+print("PUBLIC_BALANCED_RESULT",dumps(dict(scope="same_three_cases_cyclic_position_balanced_choice_and_original_deterministic_reads_plus_llm_triage",model=MODEL,revision=REV,weights_sha256=digest,required=sum(r["required_calls"] for r in records),retrieved=sum(r["retrieved_required"] for r in records),complete=sum(r["complete"] for r in records),extras=sum(r["extra_calls"] for r in records),hybrid_correct=sum(r["hybrid"]["correct"] for r in records),original_metric=score,records=records)))

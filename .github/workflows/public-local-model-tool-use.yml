@@ -1,7 +1,7 @@
-name: Public typed action selection benchmark
+name: Public position-balanced action choice benchmark
 on:
   push:
-    branches: [work/2026-12-03-public-typed-tool-use]
+    branches: [work/2026-12-03-public-balanced-tool-choice]
 permissions:
   contents: read
 jobs:
@@ -37,4 +37,4 @@ jobs:
           export PYTHONPATH="$PWD"
           python "$root/check.py"
           python -m pip freeze
-          echo PUBLIC_TYPED_TOOL_BENCHMARK_COMPLETE
+          echo PUBLIC_BALANCED_TOOL_BENCHMARK_COMPLETE
