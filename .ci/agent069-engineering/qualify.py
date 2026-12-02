@@ -3,7 +3,7 @@ import json,math,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"e224465a68fbba89a2bc0d99376b45e18eccc16c\",\"agentTree\":\"1ede82b80abf85a195d4fdc7805fab19d86ab097\",\"scope\":\"ENGINEERING_DESKTOP_SCOPED_PRESENTATION_PROJECTIONS\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"1b607b3c738dc985358809820281a6ed2aced1d4\",\"agentTree\":\"4ce3b9155f2cc37b4fb651b41ccd84e299de2eb8\",\"scope\":\"ENGINEERING_DESKTOP_HOME_RENDER_ISOLATION\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/agent069-engineering.json"
 PREFIX="refs/heads/ci/once/agent069-engineering/"
 def git(*args):
@@ -112,7 +112,7 @@ def run(q,token):
     code,_=q.run("DESKTOP_NPM_CI",["npm","ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=600)
     if code:q.block("ENGINEERING_NODE","ENGINEERING_TYPES","ENGINEERING_CORE_BUILD","ENGINEERING_STARTUP_BUNDLE")
     else:
-        code,out=q.run("ENGINEERING_NODE",["node","--test","tests/storage-overview-model.test.mjs","tests/program-management-model.test.mjs","tests/interaction-response-deadline.test.mjs","tests/session-recovery.test.mjs","tests/owner-action-recovery.test.mjs","tests/interactive-task-completed-readback.test.mjs","tests/interactive-task-restart-observation.test.mjs","tests/interactive-task-terminal-reconcile.test.mjs","tests/interactive-terminal-result-reconciliation.test.mjs","tests/product-experience-startup.test.mjs","tests/workspace-navigation-integration.test.mjs","tests/files-navigation.test.mjs","scripts/startup-bundle-report.test.mjs","tests/skill-catalog-demand.test.mjs","tests/dialog-conversation.test.mjs","tests/task-plan-navigation.test.mjs","tests/pe04-program-dialog-keys.test.mjs","tests/home-dashboard-062.test.mjs","tests/home-dashboard-live-062.test.mjs","tests/meeting-followup-review.test.mjs","tests/task-review-file-candidate.test.mjs","tests/task-review-readback.test.mjs","tests/workbench-presentation-projections.test.mjs"],cwd=desktop,timeout=240)
+        code,out=q.run("ENGINEERING_NODE",["node","--test","tests/storage-overview-model.test.mjs","tests/program-management-model.test.mjs","tests/interaction-response-deadline.test.mjs","tests/session-recovery.test.mjs","tests/owner-action-recovery.test.mjs","tests/interactive-task-completed-readback.test.mjs","tests/interactive-task-restart-observation.test.mjs","tests/interactive-task-terminal-reconcile.test.mjs","tests/interactive-terminal-result-reconciliation.test.mjs","tests/product-experience-startup.test.mjs","tests/workspace-navigation-integration.test.mjs","tests/files-navigation.test.mjs","scripts/startup-bundle-report.test.mjs","tests/skill-catalog-demand.test.mjs","tests/dialog-conversation.test.mjs","tests/task-plan-navigation.test.mjs","tests/pe04-program-dialog-keys.test.mjs","tests/home-dashboard-062.test.mjs","tests/home-dashboard-live-062.test.mjs","tests/meeting-followup-review.test.mjs","tests/task-review-file-candidate.test.mjs","tests/task-review-readback.test.mjs","tests/workbench-presentation-projections.test.mjs","tests/home-dashboard-render-isolation.test.mjs"],cwd=desktop,timeout=240)
         if code:q.node_locations(out)
         for line in out.splitlines():
             match=re.fullmatch(r"[ℹ#] (tests|pass|fail|skipped) ([0-9]{1,6})",line.strip())
