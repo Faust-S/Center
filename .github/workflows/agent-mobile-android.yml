@@ -1,4 +1,4 @@
-name: IWXA Mobile 0.5.0-dev.13 catalog and Workspace qualification
+name: IWXA Mobile 0.5.1 cumulative source qualification
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -13,10 +13,10 @@ jobs:
   qualify:
     if: ${{ github.event.created == false && github.event.deleted == false && github.event.forced == false }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 110
+    timeout-minutes: 30
     env:
-      PRIVATE_PIN: 'cbe11c8f24d211fe8f5311a067ec89b3d092f16e'
-      PRIVATE_TREE: '5e70569d991b24210ba390c471ac9d121b13e478'
+      PRIVATE_PIN: '261e247046f17fcbf37e4bd3953abdfeaf5d711a'
+      PRIVATE_TREE: '075f57b29811819d10fc464f323c3711c8888308'
       T3_PIN: 'faac32e2e0974426269a63ca2f18d0d956290928'
       T3_TREE: '7c5a2823ab03171ace5fecef90aed9b6aa5ffca4'
     steps:
@@ -33,36 +33,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-      - uses: actions/download-artifact@v4
-        with:
-          name: rpds-py-2026.5.1-android-arm64_v8a
-          github-token: ${{ github.token }}
-          run-id: 46125511834
-          path: ${{ runner.temp }}/iwxa-python-wheels/arm64
-      - uses: actions/download-artifact@v4
-        with:
-          name: rpds-py-2026.5.1-android-x86_64
-          github-token: ${{ github.token }}
-          run-id: 46125511834
-          path: ${{ runner.temp }}/iwxa-python-wheels/x86_64
-      - name: Verify public native wheels and obtain exact pure Python wheels
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP/iwxa-python-wheels"
-          printf '%s\n' 'd54f05ee20ca1af882d8324c57ad3175b94df13ca9108c028b0ee3706b70cbb0  arm64/rpds_py-2026.5.1-cp313-cp313-android_24_arm64_v8a.whl' '0a4a4b2d306773a2343acb0c3954b22291f7f88fb25ab08385c9ac5b6b6760ac  x86_64/rpds_py-2026.5.1-cp313-cp313-android_24_x86_64.whl' | sha256sum -c -
-          python -m pip download --no-deps --only-binary=:all: --dest pure 'attrs==26.1.0' 'jsonschema==4.26.0' 'jsonschema-specifications==2025.9.1' 'pypdf==6.21.4' 'referencing==0.37.0'
-          command -v kotlinc
-          command -v cmake
-          echo PUBLIC_WHEELHOUSE=PASS
-      - name: Verify bounded public Gradle rate-limit retry policy
-        run: python3 .ci/agent-mobile-android/test_gradle_retry.py
-      - name: Verify variable exact T3 asset inventory
-        run: python3 .ci/agent-mobile-android/test_apk_t3_inventory.py
-      - name: Qualify capabilities, screen return, Workspace presentation and installed model routes
+      - name: Qualify exact source without publishing private logs or files
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
-        run: python3 .ci/agent-mobile-android/qualify-model-catalog-installed.py
+        run: python3 .ci/agent-mobile-android/qualify-cumulative-source.py
