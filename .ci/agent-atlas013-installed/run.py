@@ -8,14 +8,16 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
 from release_gate import verify_receipt_preflight,read_json
 
-P=json.loads("{\"agent\":\"9c28995554965e5e7540ea81626541dacb71425f\",\"agentTree\":\"e81bbb6c6d15e347bcfcc41984cf5bce64c6015b\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"atlasArtifact\":15526982950,\"atlasRun\":46716434076,\"atlasArchiveSha256\":\"7d251d3e68abfa91efafb0e35ff2eb469488810d9fec193213b6f305d2b8da6e\",\"atlasSetupSha256\":\"4091a1fd0f27340c172f0b3f459f11fbaef998edcaa4df5e89790d4c328c5efb\",\"knowledge\":\"d6f96faed5d52241b2b525561118e1849c15d74e\",\"knowledgeTree\":\"b7fba2715726ee6ffc02087b2b9f92eeb7eac586\",\"scope\":\"INSTALLED_CORE_ATLAS_UI_TASK_EVIDENCE_ONLY\",\"productionAccepted\":false,\"setup\":\"5fb1b1c0ebb40bac0a75fea801f6cc4ecc10d7ac\",\"setupTree\":\"682b47a73d5bb4eb7f0c4e24586027209a48ad49\",\"agentVersion\":\"0.6.9\",\"sourceRun\":46745621716,\"sourceRequest\":\"b69f30ae0ba4f96d8b3ee4b6bee6c3285972f0e6\",\"kernelCandidateActivated\":false}")
+P=json.loads("{\"agent\":\"671537c082c08d0e9c28552ecfccb599b333ce4b\",\"agentTree\":\"5db7b86db709d052382d81058f709e02a8158e87\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"atlasArtifact\":15526982950,\"atlasRun\":46716434076,\"atlasArchiveSha256\":\"7d251d3e68abfa91efafb0e35ff2eb469488810d9fec193213b6f305d2b8da6e\",\"atlasSetupSha256\":\"4091a1fd0f27340c172f0b3f459f11fbaef998edcaa4df5e89790d4c328c5efb\",\"knowledge\":\"d6f96faed5d52241b2b525561118e1849c15d74e\",\"knowledgeTree\":\"b7fba2715726ee6ffc02087b2b9f92eeb7eac586\",\"scope\":\"INSTALLED_CORE_ATLAS_UI_REAL_MODEL_GRAPH_TASK\",\"productionAccepted\":false,\"setup\":\"5fb1b1c0ebb40bac0a75fea801f6cc4ecc10d7ac\",\"setupTree\":\"682b47a73d5bb4eb7f0c4e24586027209a48ad49\",\"agentVersion\":\"0.6.9\",\"sourceRun\":46839434727,\"sourceRequest\":\"504b0003e4c7fab653b21595c4894f9b6c7ff51f\",\"kernelCandidateActivated\":false}")
 REQUEST=".github/ci-requests/agent-atlas013-installed.json"
 PREFIX="refs/heads/ci/once/agent067-unified/"
 STAGES=("INSTALL_OWNER","ATLAS_IMPORT","AGENT_COLD_LAUNCH","NATIVE_READ","NATIVE_COMPARE",
-        "SEND_REVIEW","READ_PENDING","SAVE_PROPOSAL","SAVE_APPROVAL","APPLY_PLAN","ATTACH_TASK","COLD_RESTORE")
-CHECKPOINTS=frozenset(["INSTALL_RECEIPT","FIXTURE_READ","CLEAN_HEAD","FIRST_LAUNCH","FIRST_STORE_ROUTE","FIRST_PORTFOLIO","FIRST_ARCHIVE_ENTRY","FIRST_PICKER","FIRST_PREVIEW","FIRST_DRAFT","FIRST_SAVE","FIRST_READBACK","FIRST_RESTART","PREPARED_READBACK","AGENT_LAUNCH","WORKSPACE_READ","FILES_CONNECT","FILES_READBACK","ATLAS_CATALOG","SCHEDULE_READ","COMPARE_READ","SEND","PENDING_OBSERVE","OPEN_REVIEW","RECALCULATE","PREPARE_PROPOSAL","PROPOSAL_OBSERVE","PROPOSAL_SAVE","APPROVAL_OPEN","APPROVAL_OBSERVE","APPROVAL_SAVE","APPLICATION_OPEN","APPLICATION_OBSERVE","APPLICATION_SAVE","TASK_DRAFT_READ","TASK_DRAFT_SAVE","TASK_ATTACH","TASK_READBACK","COLD_STOP","COLD_ATLAS","COLD_AGENT","COLD_OBSERVE","COMPLETE"])
+        "SEND_REVIEW","READ_PENDING","SAVE_PROPOSAL","SAVE_APPROVAL","APPLY_PLAN","ATTACH_TASK","COLD_RESTORE",
+        "REAL_MODEL","ATLAS_GRAPH","GRAPH_TASK","TASK_REVIEW","GRAPH_TASK_RESTART")
+CHECKPOINTS=frozenset(["INSTALL_RECEIPT","FIXTURE_READ","CLEAN_HEAD","FIRST_LAUNCH","FIRST_STORE_ROUTE","FIRST_PORTFOLIO","FIRST_ARCHIVE_ENTRY","FIRST_PICKER","FIRST_PREVIEW","FIRST_DRAFT","FIRST_SAVE","FIRST_READBACK","FIRST_RESTART","PREPARED_READBACK","AGENT_LAUNCH","WORKSPACE_READ","FILES_CONNECT","FILES_READBACK","ATLAS_CATALOG","SCHEDULE_READ","COMPARE_READ","SEND","PENDING_OBSERVE","OPEN_REVIEW","RECALCULATE","PREPARE_PROPOSAL","PROPOSAL_OBSERVE","PROPOSAL_SAVE","APPROVAL_OPEN","APPROVAL_OBSERVE","APPROVAL_SAVE","APPLICATION_OPEN","APPLICATION_OBSERVE","APPLICATION_SAVE","TASK_DRAFT_READ","TASK_DRAFT_SAVE","TASK_ATTACH","TASK_READBACK","COLD_STOP","COLD_ATLAS","COLD_AGENT","COLD_OBSERVE","COMPLETE"]) | frozenset(["REAL_MODEL","ATLAS_GRAPH","GRAPH_TASK","TASK_REVIEW","GRAPH_TASK_RESTART"])
 FAILURES=frozenset(["CORE_TOKEN","CORE_CONTRACT","CORE_DATA","CORE_QUERY","CORE_REVISION","CORE_ACK","INSTALLED_OWNER","INSTALL_RECEIPT","INSTALL_PYTHON","INSTALL_EXE","AGENT_ALREADY_STARTED","AGENT_EXITED","AGENT_NOT_READY","AGENT_STOP","CORE_CALL","FIXTURE","CLEAN_ATLAS_REQUIRED","EARLY_IMPORT","IMPORT_READBACK","PREPARED_ATLAS_INVALID","WORKSPACE_REQUIRED","NATIVE_RECEIPT","READ_CHANGED_STORE","COMPARE_READBACK","SEND_RECEIPT","FEEDBACK_STATE","PREVIEW_MUTATED","EARLY_DRAFT","PROPOSAL_LINK","PROPOSAL_ID","EARLY_APPROVAL","EARLY_APPLY","PLAN_READBACK","APPLICATION_PROOF","TASK_ATTACHMENT","COLD_OWNER","COLD_FEEDBACK","INCOMPLETE","HTTP_400","HTTP_401","HTTP_403","HTTP_404","HTTP_409","HTTP_422","HTTP_500","HTTP_503","HTTP_OTHER","TIMEOUT","ASSERTION","FILE_NOT_FOUND","KEY_MISSING","ATTRIBUTE_MISSING","FIXTURE_MEMBER_MISSING","INVALID_VALUE","OS_ERROR","OTHER"])
 FAILURES=FAILURES | frozenset(["FILES_SCOPE","FILES_CONNECTION","FILES_READBACK","ATLAS_CATALOG","ATLAS_CATALOG_UNAVAILABLE","ATLAS_NATIVE_UNAVAILABLE","ATLAS_PERSONAL_FILES_CONNECTION_REQUIRED","ATLAS_ORIGINAL_CALCULATOR_UNAVAILABLE","ATLAS_NATIVE_INSTALLATION_UNAVAILABLE","ATLAS_PLANNING_ARGUMENTS_INVALID","ATLAS_PLANNING_SOURCE_CHANGED","ATLAS_PLANNING_WORKSPACE_CHANGED","ATLAS_PLANNING_NATIVE_PERSONAL_ONLY","ATLAS_PLANNING_NODE_REVISION_CHANGED","ATLAS_PLANNING_ORIGINAL_REVISION_CHANGED","ATLAS_PLANNING_ORIGINAL_FILE_UNAVAILABLE","ATLAS_PLANNING_ORIGINAL_ROOT_LINK","ATLAS_PLANNING_EXECUTION_UNAVAILABLE","ATLAS_PLANNING_CALCULATION_FAILED","ATLAS_PLANNING_OWNER_RESPONSE_CHANGED","ATLAS_PLANNING_ATTACHMENT_LIMIT","ATLAS_NATIVE_SETUP_REGISTRATION_INVALID","ATLAS_NATIVE_SETUP_PATH_INVALID","ATLAS_NATIVE_SETUP_PATH_LINK","ATLAS_NATIVE_SETUP_OWNER_UNQUALIFIED","ATLAS_NATIVE_HEAD_UNAVAILABLE","ATLAS_NATIVE_HEAD_INVALID","ATLAS_NATIVE_HEAD_DIGEST_CHANGED","ATLAS_NATIVE_HEAD_REVISION_CHANGED","ATLAS_NATIVE_INSTALLATION_CHANGED","ATLAS_NATIVE_READ_UNAVAILABLE","ATLAS_REVIEW_RECEIPT_CHANGED","ATLAS_REVIEW_SOURCE_CHANGED","ATLAS_REVIEW_WORKSPACE_CHANGED","ATLAS_REVIEW_FEEDBACK_CHANGED","PERSONAL_WORKFLOW_AREA_CHANGED","PERSONAL_WORKFLOW_COMPANY_AREA_FORBIDDEN"])
+FAILURES=FAILURES | frozenset(["REAL_MODEL_BASELINE","REAL_MODEL_PIN","REAL_GRAPH_CATALOG","REAL_GRAPH_GOAL","REAL_GRAPH_PREVIEW","REAL_GRAPH_APPROVAL","REAL_GRAPH_SELECTION","REAL_GRAPH_CALCULATION","REAL_GRAPH_READBACK","REAL_TASK_ATTACHMENT","REAL_TASK_SUBMIT","REAL_TASK_MODEL","REAL_TASK_RESULT","REAL_TASK_REVIEW","REAL_TASK_COLD_READBACK"])
 def require(ok,code):
     if not ok:raise ValueError(code)
 def git(*args):
@@ -119,7 +121,7 @@ def run(q,token,artifact_token):
     require(py is not None,"QA_DEPENDENCIES")
     require(q.run("NATIVE_QA_DEPENDENCIES",[py,"-m","pip","install","--disable-pip-version-check","--no-cache-dir",
         "pywinauto==0.6.9","pillow==11.3.0","ortools==9.14.6206"],timeout=600)[0]==0,"QA_DEPENDENCIES")
-    require(q.run("PAIR_WITNESS_SYNTAX",[py,"-m","py_compile","qualification/atlas013/installed_pair.py"],timeout=60)[0]==0,"WITNESS_SYNTAX")
+    require(q.run("PAIR_WITNESS_SYNTAX",[py,"-m","py_compile","qualification/atlas013/installed_pair.py","qualification/atlas013/real_model_chain.py"],timeout=60)[0]==0,"WITNESS_SYNTAX")
     ps=Path(os.environ["SystemRoot"])/"System32/WindowsPowerShell/v1.0/powershell.exe"
     out=q.root/"setup-output"
     env=dict(q.env)
@@ -201,12 +203,13 @@ def run(q,token,artifact_token):
         require(manifest.get("atlas_planning_original_included") is True and manifest.get("t3_original_one_dist_included") is True,"ORIGINAL_PAYLOAD")
         status("ORIGINAL_ATLAS_T3_PAYLOAD","PASS")
         fixture=q.root/"installed-pair"
+        env["IWXA_ATLAS_PAIR_REAL_MODEL"]="1"
         agent_setup=out/"IWXA-Private-SetupCore-Candidate.exe"
         args=[ps,"-NoLogo","-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass",
             "-File",owner/"installer/windows/qualify-local-bundle.ps1","-Setup",agent_setup,
             "-ProductId","iwxa.personal-agent","-SandboxRoot",fixture,"-SourceCommit",P["agent"],
-            "-WitnessScript",q.src/"qualification/atlas013/witness.ps1","-WitnessTimeoutSeconds","1800"]
-        code,data=q.run("INSTALLED_PAIR",args,env=env,report=False,timeout=2400)
+            "-WitnessScript",q.src/"qualification/atlas013/witness.ps1","-WitnessTimeoutSeconds","5400"]
+        code,data=q.run("INSTALLED_PAIR",args,env=env,report=False,timeout=6000)
         witness=None
         try:witness=read_json(fixture/"installed-witness.json")
         except (OSError,ValueError):pass
@@ -221,9 +224,10 @@ def run(q,token,artifact_token):
             and witness.get("stages")==list(STAGES) and witness.get("atlas_revision")==P["atlas"]
             and witness.get("checkpoint")=="COMPLETE" and witness.get("failure") is None
             and witness.get("agent_gui_workflow")=="NOT_RUN" and witness.get("local_model_graph_w05")=="NOT_RUN"
+            and witness.get("real_model_graph_task")=="PASS"
             and "IWXA_SETUP_LOCAL_RUNTIME_WITNESS_PASS" in data
             and "IWXA_SETUP_LOCAL_NATIVE_INSTALL_AND_PRESERVE_PASS" in data)
-        status("INSTALLED_PAIR_CORE_ATLAS_UI_TASK_EVIDENCE","PASS" if good else "FAIL")
+        status("INSTALLED_PAIR_REAL_MODEL_GRAPH_TASK","PASS" if good else "FAIL")
         if not good:
             for marker in ("SETUP_LOCAL_WITNESS_EXIT_FAILED","SETUP_LOCAL_WITNESS_TIMEOUT","SETUP_LOCAL_PRODUCT_IDENTITY_INVALID","SETUP_LOCAL_WITNESS_RECEIPT_MISSING"):
                 if marker in data:status("PAIR_REASON",marker)
