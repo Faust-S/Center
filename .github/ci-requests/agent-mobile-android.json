@@ -1,0 +1,11 @@
+{
+  "candidate": "608281aabb6600c0e7bbe164bd443e81de057ccc",
+  "tree": "b40fbc7f32381d0e6a0df13b91d8049354ddc662",
+  "original_t3": "36f3165901625851b91af344529c67d81cd4acf8",
+  "original_t3_tree": "7a41adc7b80b8e4f6c01d96706d4f22ab0159aef",
+  "scope": "MOBILE_0_5_0_DEV_3_ANDROID_BACK_AND_CHAT_CONTINUITY",
+  "reason": "QUALIFY_ANDROID_BACK_AND_CHAT_CONTINUITY_WITH_ORIGINAL_T3",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "7214884e43a586b8026e828a7b8a082c55d282ec"
+}
