@@ -1,4 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
+import ManagementPeoplePanel from './ManagementPeoplePanel';
+import {projectManagementPeople} from './management-people.mjs';
 import {prepareManagementAnalysisFollowup} from './management-analysis-followup.mjs';
 import {managementEvidenceBreakdown,readManagementOverview} from './management-overview.mjs';
 import {managementCorrectionQueueAvailable,readManagementCorrectionQueue,observedManagementResults,type ActionQueue,type CorrectionQueue} from './management-action-queue.mjs';
@@ -149,6 +151,7 @@ export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspac
  const taskEvidence=managementEvidenceBreakdown('tasks',tasks);
  const resultEvidence=managementEvidenceBreakdown('results',results);
  const workEvidence=ready?managementEvidenceBreakdown('workspace',data):null;
+ const people=projectManagementPeople({view,overview,workspace:ready?data:null,corrections});
  return <section className="v8-dashboard" data-testid="management-work-queue">
    <div className="v8-dashboard-heading"><div>
      <div className="v8-eyebrow">УПРАВЛЕНИЕ ДЕЯТЕЛЬНОСТЬЮ</div><h1>Рабочий стол</h1>
@@ -238,6 +241,9 @@ export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspac
      </div>
      <p className="muted">Это разные исходные каталоги. Подписание поручения не подтверждает доставку, а приёмка результата не означает его применение.</p>
    </section>}
+   {people&&<ManagementPeoplePanel data={people} busy={busy||reading} workspaceDisabled={disabled}
+     onOpenTask={onOpenTask} onOpenResult={onOpenResult}
+     onOpenWorkspacePerson={chooseExecutor} onWorkspacePage={offset=>next({executorOffset:offset})}/>}
    {view.queueSupported!==true&&<section className="card padded"><p>Установленный оригинальный T3 пока не предоставляет рабочую очередь. Доступ к прежней Workspace сохранён.</p></section>}
    {view.queueSupported===true&&!view.queueAvailable&&!ready&&!reading&&<section className="card padded">
      <h2>Подключите данные организации</h2>
@@ -341,23 +347,6 @@ export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspac
        <button className="secondary" type="button" disabled={busy||!view.workspaceAvailable} onClick={onOpenWorkspace}>Полные документы в Workspace</button>
        <p className="muted">Это документы собственной работы, а не поручения сотрудникам или принятые за них решения.</p>
      </section>}
-     <section className="card padded">
-       <h2>Работы по исполнителям</h2>
-       <p className="muted">Количество работ, связанных с сотрудником в прочитанных данных, не текущая загрузка Agent и не оценка производительности.</p>
-       {data.counts.ambiguousExecutorTasks>0&&<p className="muted">Неоднозначный исполнитель: {data.counts.ambiguousExecutorTasks} работ.</p>}
-       {data.executors.map((r:any)=><div className="simple-row" key={r.executorId}>
-         <div style={{minWidth:0,flex:1,overflowWrap:'anywhere'}}><strong>{r.executorId}</strong>
-           <small>Работ: {r.observedTasks}; с результатом: {r.resultPresent}; уточнить: {r.needsEvidenceReview}</small></div>
-         <button className="secondary" type="button" disabled={disabled} onClick={()=>chooseExecutor(r.executorId)}>Работы</button>
-       </div>)}
-       {data.executorTotal>16&&<div className="actions">
-         <button className="quiet" disabled={disabled||data.executorOffset===0}
-           onClick={()=>next({executorOffset:Math.max(0,data.executorOffset-16)})}>Назад</button>
-         <small>{data.executorOffset+1}–{Math.min(data.executorOffset+16,data.executorTotal)} из {data.executorTotal}</small>
-         <button className="quiet" disabled={disabled||data.executorOffset+16>=data.executorTotal}
-           onClick={()=>next({executorOffset:data.executorOffset+16})}>Далее</button>
-       </div>}
-     </section>
      <p className="muted">Отображается только содержимое этой локальной корпоративной Workspace. Запись результата не означает приёмку руководителем, завершение Task или применение результата. Личные данные и фактическая загрузка Agent не читаются.</p>
    </>}
  </section>;
