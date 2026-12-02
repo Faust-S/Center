@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"7ead2ba765634f8e4b860e385dfe4602c88f8907\",\"agentTree\":\"a3b0ff33c278513f0444fe91e27ce67625a77e32\",\"scope\":\"ENGINEERING_COMPLETE_CAPABILITIES_OBSERVATIONS\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"5f40a63eb083a5b0e9702a5efb362e29f207fbb9\",\"agentTree\":\"bf3b066b52a479f75214a041c9e36d1ebe136339\",\"scope\":\"ENGINEERING_ADDRESSED_TASK_HISTORY\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/agent069-engineering.json"
 PREFIX="refs/heads/ci/once/agent069-engineering/"
 def git(*args):
@@ -22,7 +22,7 @@ def admit():
 def run(q,token):
     if not q.checkout(token,P["agent"],P["agentTree"]):return False
     desktop=q.src/"desktop"
-    q.run("ENGINEERING_PYTHON_SYNTAX",[sys.executable,"-m","py_compile","runtime/provider_registry.py","providers/local_inference_registry.py","runtime/programs_install.py","runtime/storage_overview.py","runtime/setup_core_install_bridge.py","runtime/daily_driver_engine.py","surfaces/user_setup.py","surfaces/pc3_software_lifecycle.py","surfaces/public_programs.py","cells/interaction_surface.py"],timeout=90)
+    q.run("ENGINEERING_PYTHON_SYNTAX",[sys.executable,"-m","py_compile","runtime/provider_registry.py","providers/local_inference_registry.py","runtime/programs_install.py","runtime/storage_overview.py","runtime/setup_core_install_bridge.py","runtime/daily_driver_engine.py","runtime/session_runtime.py","surfaces/user_setup.py","surfaces/pc3_software_lifecycle.py","surfaces/public_programs.py","cells/interaction_surface.py"],timeout=90)
     code,_=q.run("DESKTOP_NPM_CI",["npm","ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=600)
     if code:q.block("ENGINEERING_NODE","ENGINEERING_TYPES","ENGINEERING_CORE_BUILD")
     else:
@@ -44,11 +44,12 @@ def run(q,token):
         if code:q.block("ENGINEERING_CORE_BUILD")
         else:q.run("ENGINEERING_CORE_BUILD",["npm","run","build:core"],cwd=desktop,timeout=300)
     py=q.venv("engineeringqa",["requirements-ci.txt"])
-    if py is None:q.block("ENGINEERING_STORAGE","ENGINEERING_OBSERVATIONS","ENGINEERING_PROVIDER_PROJECTION","ENGINEERING_PROFESSIONAL")
+    if py is None:q.block("ENGINEERING_STORAGE","ENGINEERING_OBSERVATIONS","ENGINEERING_PROVIDER_PROJECTION","ENGINEERING_PROFESSIONAL","ENGINEERING_TASK_HISTORY")
     else:
         q.pytest("ENGINEERING_STORAGE",py,["tests/test_storage_overview.py","tests/test_setup_core_maintenance.py","tests/test_setup_core_install_bridge.py","tests/test_setup_core_release.py","tests/cells/test_interaction_surface.py::test_storage_overview_reads_effective_paths_without_global_revision","tests/cells/test_interaction_surface.py::test_storage_open_is_local_and_bound_to_the_current_path","tests/cells/test_interaction_surface.py::test_storage_maintenance_launch_uses_installed_owner_without_global_revision"],timeout=300)
         q.pytest("ENGINEERING_OBSERVATIONS",py,["tests/cells/test_interaction_surface.py::test_management_observation_keeps_owner_read_and_skips_global_revision","tests/cells/test_interaction_surface.py::test_knowledge_management_observation_preserves_owner_and_file_count","tests/test_public_program_composition.py"],timeout=300)
         q.pytest("ENGINEERING_PROVIDER_PROJECTION",py,["tests/test_fc3_provider_registry.py","tests/cells/test_interaction_surface.py::test_user_setup_requests_only_compatible_provider_rows","tests/cells/test_interaction_surface.py::test_user_setup_reuses_verified_usage_binding_read"],timeout=300)
+        q.pytest("ENGINEERING_TASK_HISTORY",py,["tests/test_agent069_task_history_projection.py","tests/test_interactive_task_list_status.py","tests/test_work_areas_interaction.py::test_area_tasks_filter_before_global_limit","tests/test_work_areas_interaction.py::test_two_areas_tasks_goal_edit_and_restart","tests/test_work_areas_interaction.py::test_exact_workspace_task_readback_restores_old_work_without_exposing_other_area","tests/test_work_areas_interaction.py::test_task_search_before_limit_uses_existing_task_reader"],timeout=300)
         q.pytest("ENGINEERING_PROFESSIONAL",py,["tests/test_agent067_professional_install.py"],timeout=600)
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
     return all(q.results.values())
