@@ -1,0 +1,11 @@
+{
+  "candidate": "2aafa66c23a47eeb0c20f8968f1a4a43d2fee8da",
+  "tree": "84f777c114ad17c677e9f320ce99cae8fd20b948",
+  "original_t3": "faac32e2e0974426269a63ca2f18d0d956290928",
+  "original_t3_tree": "7c5a2823ab03171ace5fecef90aed9b6aa5ffca4",
+  "scope": "MOBILE_0_5_0_DEV_9_IME_AND_VIEWPORT",
+  "reason": "QUALIFY_REAL_ANDROID_KEYBOARD_INPUT_SAFE_VIEWPORT_AND_BACK_WITH_PERSISTENT_CHAT",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "3b097240a1277dfac74785bfb0c03954c5bb91b7"
+}
