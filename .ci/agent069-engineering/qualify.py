@@ -3,7 +3,7 @@ import json,math,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"66b751f089e8b25a3f354cf94881c4f7878d4112\",\"agentTree\":\"72da30b2064738bf44f475e732814ed8aa7d8d95\",\"scope\":\"ENGINEERING_TASK_CHAIN_AND_AUDIT\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"54a3c3f8953a34fd2e9166eda003d5ce155bb01e\",\"agentTree\":\"81e5f90f2ef3c1e2fccade6a3874eb825a0dfe31\",\"scope\":\"ENGINEERING_LIFECYCLE_READ\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/agent069-engineering.json"
 PREFIX="refs/heads/ci/once/agent069-engineering/"
 def git(*args):
@@ -90,7 +90,7 @@ def report_route_metrics(q,out):
 def run(q,token):
     if not q.checkout(token,P["agent"],P["agentTree"]):return False
     desktop=q.src/"desktop"
-    q.run("ENGINEERING_PYTHON_SYNTAX",[sys.executable,"-m","py_compile","runtime/provider_registry.py","providers/local_inference_registry.py","runtime/programs_install.py","runtime/storage_overview.py","runtime/setup_core_install_bridge.py","runtime/daily_driver_engine.py","runtime/session_runtime.py","runtime/durable_automation.py","runtime/goal_runtime.py","runtime/work_board.py","runtime/structured_memory.py","runtime/tool_runtime.py","cells/tool_execution.py","tools/measure_agent069_core_routes.py","tools/build_explorer_package.py","surfaces/user_setup.py","surfaces/pc3_software_lifecycle.py","surfaces/public_programs.py","cells/interaction_surface.py"],timeout=90)
+    q.run("ENGINEERING_PYTHON_SYNTAX",[sys.executable,"-m","py_compile","runtime/provider_registry.py","providers/local_inference_registry.py","runtime/programs_install.py","runtime/storage_overview.py","runtime/setup_core_install_bridge.py","runtime/daily_driver_engine.py","runtime/personal_agent.py","runtime/session_runtime.py","runtime/durable_automation.py","runtime/goal_runtime.py","runtime/work_board.py","runtime/structured_memory.py","runtime/tool_runtime.py","cells/tool_execution.py","tools/measure_agent069_core_routes.py","tools/build_explorer_package.py","surfaces/user_setup.py","surfaces/pc3_software_lifecycle.py","surfaces/public_programs.py","cells/interaction_surface.py"],timeout=90)
     code,_=q.run("DESKTOP_NPM_CI",["npm","ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=600)
     if code:q.block("ENGINEERING_NODE","ENGINEERING_TYPES","ENGINEERING_CORE_BUILD")
     else:
