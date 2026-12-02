@@ -3,7 +3,7 @@ import json,math,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"f77c8010e14c02f17a789e89ed91a641991c44b6\",\"agentTree\":\"37b7c8d97085a963086a09bcc2644d5e8ce3d6bc\",\"scope\":\"ENGINEERING_SCALE_1000\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"519965a6f7b4bc0e9ebcd0efb37be2782fc35290\",\"agentTree\":\"29ddc3644696b76617a811f28944cbec24477fae\",\"scope\":\"ENGINEERING_SCALE_1000\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/agent069-engineering.json"
 PREFIX="refs/heads/ci/once/agent069-engineering/"
 def git(*args):
