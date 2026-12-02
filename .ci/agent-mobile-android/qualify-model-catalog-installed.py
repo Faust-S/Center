@@ -42,9 +42,17 @@ def main():
         def run(args,cwd=source,timeout=600,custom=None,stdin=None):
             return subprocess.run(args,cwd=cwd,env=custom if custom is not None else env,
                                   input=stdin,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=timeout)
+        def source_summary(output):
+            text=output.decode("utf-8","replace")
+            for key in ("tests","pass","fail","skipped"):
+                values=re.findall(r"(?m)^# "+key+r" ([0-9]{1,5})\s*$",text)
+                if values:status("FULL_MOBILE_SOURCE_REGRESSION_"+key.upper(),values[-1])
+            for index in sorted({int(v) for v in re.findall(r"(?m)^not ok ([0-9]{1,5})(?: |$)",text)})[:80]:
+                status("FULL_MOBILE_SOURCE_REGRESSION_FAILED_INDEX",index)
         def diagnose(label,output):
             # Do not reveal private compiler text, test names, payloads or paths.
             text=output.decode("utf-8","replace")
+            if label=="FULL_MOBILE_SOURCE_REGRESSION":source_summary(output)
             for key,pattern in (
                 ("GRADLE_CONFIGURATION",r"Could not compile|Could not find method|Could not get unknown property|A problem occurred evaluating"),
                 ("DEPENDENCY_RESOLUTION",r"No matching distribution found|Could not find com\.chaquo|Could not resolve|ResolutionImpossible"),
@@ -315,7 +323,7 @@ def main():
             witness=Path(__file__).resolve().with_name("installed-task-route.py")
             stage("TASK_RECEIPT_REGRESSION",[py,str(witness.with_name("test-task-build-receipt.py"))],timeout=60)
             stage("NPM_CI",["npm","ci","--no-audit","--no-fund"],mobile)
-            stage("FULL_MOBILE_SOURCE_REGRESSION",["npm","run","check:source"],mobile,900)
+            source_summary(stage("FULL_MOBILE_SOURCE_REGRESSION",["npm","run","check:source"],mobile,900))
             t3pin,t3tree=env["T3_PIN"],env["T3_TREE"]
             spec=json.loads((mobile/"product/t3-source.json").read_text())
             check(spec.get("repository")=="Faust-S/knowledge" and spec.get("revision")==t3pin and spec.get("tree")==t3tree,"T3_PIN")
@@ -460,7 +468,7 @@ def main():
                         for code in sorted(set(re.findall(rb"INSTALLED_ROUTE_TIMEOUT:([A-Z_0-9]+)",result.stdout))):
                             if code.decode() in allowed:status(label+"_FAILED_STAGE",code.decode())
                         if label=="INSTALLED_T3_SHARED_CONTEXT":
-                            t3_allowed={"HOME","MORE","MOBILE_WORKSPACE_LIGHT","MOBILE_WORKSPACE_HEADER","MOBILE_WORKSPACE_MENU","MOBILE_WORKSPACE_RETURN","T3_CONTEXT_SETTINGS","MODEL_FIELD","T3_SECTION","T3_OPEN",
+                            t3_allowed={"HOME","MORE","MOBILE_WORKSPACE_LIGHT","MOBILE_WORKSPACE_HEADER","MOBILE_WORKSPACE_MENU","MOBILE_WORKSPACE_RETURN","MOBILE_CREATE_INLINE","MOBILE_CREATE_BACK","MOBILE_MATERIALS_DEFAULT","MOBILE_TOOLS","MOBILE_TOOLS_BACK","T3_DRAFT_RETURN","T3_CONTEXT_SETTINGS","MODEL_FIELD","T3_SECTION","T3_OPEN",
                                 "CATALOG","T3_ENTRY_RESIDENCY","EMPTY_ORIGINAL_STORE","NEW_WORKSPACE","CONFIRM_CREATE",
                                 "CREATED_ROUTE","CREATED_ID","CREATE_READBACK","NATIVE_LAUNCHER","NATIVE_PANEL",
                                 "NATIVE_WORKSPACE_OPTION","NATIVE_WORKSPACE_SELECT","NATIVE_WORKSPACE_SELECTED",
