@@ -1,4 +1,4 @@
-name: IWXA Mobile 0.5.0-dev.6 Workspace draft continuity qualification
+name: IWXA Mobile 0.5.0-dev.7 persistent mobile frame qualification
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     env:
-      PRIVATE_PIN: '272852663d9386a30dbf176e0ff1e02632f7bf40'
-      PRIVATE_TREE: '54c4cf6861ec368b7316e005d619b658a59c9d29'
+      PRIVATE_PIN: '6ca1bdcf8b14e6c0c2bef515d7d67f4ed4d70e88'
+      PRIVATE_TREE: 'b79332bb9a467d29e6d87f5635d35be4f2bfd77a'
       T3_PIN: 'faac32e2e0974426269a63ca2f18d0d956290928'
       T3_TREE: '7c5a2823ab03171ace5fecef90aed9b6aa5ffca4'
     steps:

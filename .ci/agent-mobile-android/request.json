@@ -1,9 +1,9 @@
 {
-  "candidate": "272852663d9386a30dbf176e0ff1e02632f7bf40",
-  "tree": "54c4cf6861ec368b7316e005d619b658a59c9d29",
+  "candidate": "6ca1bdcf8b14e6c0c2bef515d7d67f4ed4d70e88",
+  "tree": "b79332bb9a467d29e6d87f5635d35be4f2bfd77a",
   "original_t3": "faac32e2e0974426269a63ca2f18d0d956290928",
   "original_t3_tree": "7c5a2823ab03171ace5fecef90aed9b6aa5ffca4",
-  "scope": "MOBILE_0_5_0_DEV_6_WORKSPACE_DRAFT_CONTINUITY",
-  "reason": "QUALIFY_FULL_SOURCE_REGRESSION_AND_EXACT_EDITOR_DRAFT_ROUND_TRIP",
+  "scope": "MOBILE_0_5_0_DEV_7_PERSISTENT_FRAME",
+  "reason": "QUALIFY_PERSISTENT_NAVIGATION_FRAME_AND_REMOVE_CATALOG_READ_FROM_CHAT",
   "physical": "NOT_RUN"
 }
