@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"5f40a63eb083a5b0e9702a5efb362e29f207fbb9\",\"agentTree\":\"bf3b066b52a479f75214a041c9e36d1ebe136339\",\"scope\":\"ENGINEERING_ADDRESSED_TASK_HISTORY\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"7fea9b187f55d035c952e7082db9e724c52a8c81\",\"agentTree\":\"e32164bb707001fac210505c5fe8af2c72e0e72b\",\"scope\":\"ENGINEERING_BATCH_FAILURES_AND_PROVIDER_SNAPSHOT\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/agent069-engineering.json"
 PREFIX="refs/heads/ci/once/agent069-engineering/"
 def git(*args):
@@ -48,7 +48,7 @@ def run(q,token):
     else:
         q.pytest("ENGINEERING_STORAGE",py,["tests/test_storage_overview.py","tests/test_setup_core_maintenance.py","tests/test_setup_core_install_bridge.py","tests/test_setup_core_release.py","tests/cells/test_interaction_surface.py::test_storage_overview_reads_effective_paths_without_global_revision","tests/cells/test_interaction_surface.py::test_storage_open_is_local_and_bound_to_the_current_path","tests/cells/test_interaction_surface.py::test_storage_maintenance_launch_uses_installed_owner_without_global_revision"],timeout=300)
         q.pytest("ENGINEERING_OBSERVATIONS",py,["tests/cells/test_interaction_surface.py::test_management_observation_keeps_owner_read_and_skips_global_revision","tests/cells/test_interaction_surface.py::test_knowledge_management_observation_preserves_owner_and_file_count","tests/test_public_program_composition.py"],timeout=300)
-        q.pytest("ENGINEERING_PROVIDER_PROJECTION",py,["tests/test_fc3_provider_registry.py","tests/cells/test_interaction_surface.py::test_user_setup_requests_only_compatible_provider_rows","tests/cells/test_interaction_surface.py::test_user_setup_reuses_verified_usage_binding_read"],timeout=300)
+        q.pytest("ENGINEERING_PROVIDER_PROJECTION",py,["tests/test_fc3_provider_registry.py","tests/test_provider_connection_usage.py","tests/cells/test_model_provider_routing.py","tests/cells/test_interaction_surface.py::test_user_setup_requests_only_compatible_provider_rows","tests/cells/test_interaction_surface.py::test_user_setup_reuses_verified_usage_binding_read"],timeout=300)
         q.pytest("ENGINEERING_TASK_HISTORY",py,["tests/test_agent069_task_history_projection.py","tests/test_interactive_task_list_status.py","tests/test_work_areas_interaction.py::test_area_tasks_filter_before_global_limit","tests/test_work_areas_interaction.py::test_two_areas_tasks_goal_edit_and_restart","tests/test_work_areas_interaction.py::test_exact_workspace_task_readback_restores_old_work_without_exposing_other_area","tests/test_work_areas_interaction.py::test_task_search_before_limit_uses_existing_task_reader"],timeout=300)
         q.pytest("ENGINEERING_PROFESSIONAL",py,["tests/test_agent067_professional_install.py"],timeout=600)
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
