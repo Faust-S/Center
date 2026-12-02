@@ -3,7 +3,7 @@ import json,math,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"956de26a7002d9edd6a195fc6de75413c827aa72\",\"agentTree\":\"c3c29cdf79a0ade1b9439b70699b8b6e823d4b5b\",\"scope\":\"ENGINEERING_DESKTOP_STARTUP_CHUNKS\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"17188519979cefe4eb4d76be64ed77de02c20615\",\"agentTree\":\"6e7d7d93f7830dbfabf7446e4b04be10a5007089\",\"scope\":\"ENGINEERING_DESKTOP_SECOND_STAGE_AND_ON_DEMAND_SKILLS\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/agent069-engineering.json"
 PREFIX="refs/heads/ci/once/agent069-engineering/"
 def git(*args):
@@ -96,8 +96,8 @@ def report_startup_bundle(q,desktop):
         assert all(type(row[key]) is int and 0<=row[key]<1e10 for key in keys)
         assert 0<row["initial_js_chunks"]<=row["all_js_chunks"]
         assert 0<row["initial_js_gzip_bytes"]<=row["initial_js_bytes"]<=row["all_js_bytes"]
-        assert row["optional_total"]==14
-        assert row["optional_deferred"]+row["optional_eager"]+row["optional_missing"]==14
+        assert row["optional_total"]==22
+        assert row["optional_deferred"]+row["optional_eager"]+row["optional_missing"]==22
         assert len(row["eager_modules"])==row["optional_eager"] and len(row["missing_modules"])==row["optional_missing"]
         for key in keys:status("STARTUP_"+key.upper(),row[key])
         good=row["optional_eager"]==row["optional_missing"]==0
@@ -112,7 +112,7 @@ def run(q,token):
     code,_=q.run("DESKTOP_NPM_CI",["npm","ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=600)
     if code:q.block("ENGINEERING_NODE","ENGINEERING_TYPES","ENGINEERING_CORE_BUILD","ENGINEERING_STARTUP_BUNDLE")
     else:
-        code,out=q.run("ENGINEERING_NODE",["node","--test","tests/storage-overview-model.test.mjs","tests/program-management-model.test.mjs","tests/interaction-response-deadline.test.mjs","tests/session-recovery.test.mjs","tests/owner-action-recovery.test.mjs","tests/interactive-task-completed-readback.test.mjs","tests/interactive-task-restart-observation.test.mjs","tests/interactive-task-terminal-reconcile.test.mjs","tests/interactive-terminal-result-reconciliation.test.mjs","tests/product-experience-startup.test.mjs","tests/workspace-navigation-integration.test.mjs","tests/files-navigation.test.mjs","scripts/startup-bundle-report.test.mjs"],cwd=desktop,timeout=180)
+        code,out=q.run("ENGINEERING_NODE",["node","--test","tests/storage-overview-model.test.mjs","tests/program-management-model.test.mjs","tests/interaction-response-deadline.test.mjs","tests/session-recovery.test.mjs","tests/owner-action-recovery.test.mjs","tests/interactive-task-completed-readback.test.mjs","tests/interactive-task-restart-observation.test.mjs","tests/interactive-task-terminal-reconcile.test.mjs","tests/interactive-terminal-result-reconciliation.test.mjs","tests/product-experience-startup.test.mjs","tests/workspace-navigation-integration.test.mjs","tests/files-navigation.test.mjs","scripts/startup-bundle-report.test.mjs","tests/skill-catalog-demand.test.mjs","tests/dialog-conversation.test.mjs","tests/task-plan-navigation.test.mjs","tests/pe04-program-dialog-keys.test.mjs"],cwd=desktop,timeout=180)
         if code:q.node_locations(out)
         for line in out.splitlines():
             match=re.fullmatch(r"[ℹ#] (tests|pass|fail|skipped) ([0-9]{1,6})",line.strip())
