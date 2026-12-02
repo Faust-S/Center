@@ -13,8 +13,8 @@ REQUEST='.github/ci-requests/'+WORKFLOW+'.json'
 PREPARED='.ci/agent-mobile-owner-delivery/delivery-request.json'
 KEY_PATH='.ci/agent-mobile-owner-delivery/delivery-recipient.pem'
 EXPECTED={
-  "candidate": "55af2d1a6ab5266c683fd46c134cd55363db9afd",
-  "tree": "373bb51c38dbdc368157ba190e8674ee57ae1f6a",
+  "candidate": "cbe11c8f24d211fe8f5311a067ec89b3d092f16e",
+  "tree": "5e70569d991b24210ba390c471ac9d121b13e478",
   "original_t3": "faac32e2e0974426269a63ca2f18d0d956290928",
   "original_t3_tree": "7c5a2823ab03171ace5fecef90aed9b6aa5ffca4",
   "recipient_sha256": "2c03dba88732c592f587ece21f4cec3f63054acb09ca5cf210fb20d0cd3d7ee9",
