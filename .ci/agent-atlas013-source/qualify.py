@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile,xml.etree.ElementTree as ET
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"e5330ab3452e74e752a0d6c29ef49c2c5241d697\",\"agentTree\":\"485d914e942272c1a9a1696693647e85446543db\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"scope\":\"SOURCE_AND_CORE_FRONTEND_ONLY\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"8c259dec7ca0e01dceb0766a242fcf726c3367dc\",\"agentTree\":\"cdd37da50b8394053770916a37651a01219714f5\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"scope\":\"SOURCE_CORE_FRONTEND_W05_ATLAS_MATERIAL_ONLY\",\"installed_accepted\":false,\"knowledge\":\"d6f96faed5d52241b2b525561118e1849c15d74e\",\"knowledgeTree\":\"b7fba2715726ee6ffc02087b2b9f92eeb7eac586\"}")
 REQUEST=".github/ci-requests/agent-atlas013-source.json"
 PREFIX="refs/heads/ci/once/agent-atlas013-source/"
 def git(*args):
@@ -19,21 +19,24 @@ def admit():
         and git("rev-list","--parents","-n","1",head).split()==[head,parent]
         and git("diff-tree","--no-commit-id","--name-status","-r",parent,head)=="A\t"+REQUEST
         and json.loads(Path(REQUEST).read_text(encoding="utf-8"))=={**P,"prepared_sha":parent})
-def checkout_atlas(q):
-    folder=q.root/"atlas";folder.mkdir()
+def checkout_public(q,name,repo,pin,tree):
+    folder=q.root/name;folder.mkdir()
     for args in (["git","init","-q"],["git","config","core.autocrlf","false"],
-                 ["git","fetch","--no-tags","--depth","1","https://github.com/Faust-S/Atlas.git",P["atlas"]],
-                 ["git","checkout","--detach","-q",P["atlas"]]):
-        if q.run("ATLAS_FETCH",args,cwd=folder,timeout=300,report=False)[0]:return None
-    for revision,expected in (("HEAD",P["atlas"]),("HEAD^{tree}",P["atlasTree"])):
-        code,out=q.run("ATLAS_ID",["git","rev-parse",revision],cwd=folder,report=False)
+                 ["git","fetch","--no-tags","--depth","1","https://github.com/Faust-S/"+repo+".git",pin],
+                 ["git","checkout","--detach","-q",pin]):
+        if q.run(name.upper()+"_FETCH",args,cwd=folder,timeout=300,report=False)[0]:return None
+    for revision,expected in (("HEAD",pin),("HEAD^{tree}",tree)):
+        code,out=q.run(name.upper()+"_ID",["git","rev-parse",revision],cwd=folder,report=False)
         if code or out.strip()!=expected:return None
     return folder
 def run(q,token):
     if not q.checkout(token,P["agent"],P["agentTree"]):return False
-    atlas=checkout_atlas(q)
+    atlas=checkout_public(q,"atlas","Atlas",P["atlas"],P["atlasTree"])
     status("ATLAS_EXACT_SOURCE","PASS" if atlas else "FAIL")
     if atlas is None:return False
+    knowledge=checkout_public(q,"knowledge","knowledge",P["knowledge"],P["knowledgeTree"])
+    status("ORIGINAL_W05_EXACT_SOURCE","PASS" if knowledge else "FAIL")
+    if knowledge is None:return False
     q.env["IWXA_ATLAS_TEST_ROOT"]=str(atlas)
     q.run("PYTHON_COMPILE",[sys.executable,"-m","compileall","-q","runtime","cells","adapters","surfaces"],timeout=180)
     q.run("INSTALLED_PAIR_WITNESS_SYNTAX",[sys.executable,"-m","py_compile","qualification/atlas013/installed_pair.py","qualification/atlas013/real_model_chain.py"],timeout=60)
@@ -55,6 +58,15 @@ def run(q,token):
         if all(p in q.files for p in compatibility):
             q.pytest("CORE_COMPATIBILITY",python,compatibility,timeout=600)
         else:q.block("CORE_COMPATIBILITY")
+        witness=q.src/"qualification/atlas013/workflow_material_chain.mjs"
+        code,out=q.run("ORIGINAL_W05_ATLAS_MATERIAL_CHAIN",["node",witness,q.src,knowledge,atlas,python],timeout=600,report=False)
+        good=code==0 and "ORIGINAL_ATLAS_W05_ACCEPTED_CHAIN_PASS" in out.splitlines()
+        q.results["ORIGINAL_W05_ATLAS_MATERIAL_CHAIN"]=good
+        status("ORIGINAL_W05_ATLAS_MATERIAL_CHAIN","PASS" if good else "FAIL")
+        if not good:
+            for phase in ("SETUP","ORIGINAL_ATLAS_CALCULATION","ROOT_DRAFT","ROOT_REVIEW","NEXT_STAGE","RECOVER","COLD_REOPEN","CHANGED_MATERIAL"):
+                if "WORKFLOW_WITNESS_PHASE="+phase in out.splitlines():status("ORIGINAL_W05_ATLAS_PHASE",phase)
+
     desktop=q.src/"desktop"
     if q.run("DESKTOP_NPM_CI",["npm","ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=600)[0]==0:
         q.run("ATLAS_FRONTEND_REGRESSION",["node","--test","tests/atlas-planning-form.test.mjs","tests/pe04-request-model-guidance.test.mjs","tests/agent05-graph-full-result-readback.test.mjs","tests/agent06-current-google-telegram-accounts.test.mjs","tests/agent06-current-online-accounts.test.mjs","tests/agent062-v8-shell.test.mjs","tests/native-setup-optional-args.test.mjs","tests/program-availability.test.mjs","tests/program-management-model.test.mjs","tests/workspace-navigation-integration.test.mjs","tests/agent-02-navigation.test.mjs","tests/agent062-v8-progressive-ux.test.mjs"],cwd=desktop,timeout=180)
