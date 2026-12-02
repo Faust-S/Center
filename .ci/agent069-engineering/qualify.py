@@ -1,0 +1,61 @@
+"""Exact private Agent source checks. Public output is restricted to bounded codes."""
+import json,os,re,subprocess,sys,tempfile
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
+from qualify import Qualification,cleanup_private,status
+P=json.loads("{\"agent\":\"822dfb4a04153adda30367e056cb4972fc24f6b0\",\"agentTree\":\"afe8c07ba381318d28d614bdea3f179b14332073\",\"scope\":\"ENGINEERING_FIRST_SOURCE_ONLY\",\"installed_accepted\":false}")
+REQUEST=".github/ci-requests/agent069-engineering.json"
+PREFIX="refs/heads/ci/once/agent069-engineering/"
+def git(*args):
+    return subprocess.check_output(["git",*args],stderr=subprocess.DEVNULL).decode().strip()
+def admit():
+    event=json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+    ref=os.environ["GITHUB_REF"]; head=git("rev-parse","HEAD")
+    if os.environ["GITHUB_REPOSITORY"]!="Faust-S/Center" or os.environ["GITHUB_EVENT_NAME"]!="push" or not ref.startswith(PREFIX):
+        return False
+    parent=ref[len(PREFIX):]
+    return (bool(re.fullmatch("[0-9a-f]{40}",parent)) and all(event.get(k) is False for k in ("created","deleted","forced"))
+        and event.get("ref")==ref and event.get("before")==parent and event.get("after")==head==os.environ["GITHUB_SHA"]
+        and git("rev-list","--parents","-n","1",head).split()==[head,parent]
+        and git("diff-tree","--no-commit-id","--name-status","-r",parent,head)=="A\t"+REQUEST
+        and json.loads(Path(REQUEST).read_text(encoding="utf-8"))=={**P,"prepared_sha":parent})
+def run(q,token):
+    if not q.checkout(token,P["agent"],P["agentTree"]):return False
+    desktop=q.src/"desktop"
+    code,_=q.run("DESKTOP_NPM_CI",["npm","ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=600)
+    if code:q.block("ENGINEERING_NODE","ENGINEERING_TYPES")
+    else:
+        code,out=q.run("ENGINEERING_NODE",["node","--test","tests/program-management-model.test.mjs","tests/interaction-response-deadline.test.mjs","tests/session-recovery.test.mjs","tests/owner-action-recovery.test.mjs","tests/pe04-program-dialog-keys.test.mjs","tests/pe04-programs-models-copy.test.mjs"],cwd=desktop,timeout=180)
+        if code:q.node_locations(out)
+        for line in out.splitlines():
+            match=re.fullmatch(r"[ℹ#] (tests|pass|fail|skipped) ([0-9]{1,6})",line.strip())
+            if match:status("NODE_TOTAL_"+match[1].upper(),match[2])
+        code,out=q.run("ENGINEERING_TYPES",["npm","exec","--","tsc","--noEmit"],cwd=desktop,timeout=300)
+        if code:
+            for path,line,col,err in re.findall(r"(src/[^\s(]+)\(([0-9]+),([0-9]+)\): error (TS[0-9]+)",out):
+                location=q.coordinate(path,int(line),int(col),cwd="desktop")
+                if location:status("ENGINEERING_TYPES_LOCATION",location)
+    py=q.venv("engineeringqa",["requirements-ci.txt"])
+    if py is None:q.block("ENGINEERING_CORE_REVISION")
+    else:q.pytest("ENGINEERING_CORE_REVISION",py,[
+        "tests/cells/test_interaction_surface.py::test_command_revision_is_fresh_without_diagnostic_status",
+        "tests/cells/test_interaction_surface.py::test_stale_revision_is_fail_closed"],timeout=180)
+    status("INSTALLED_WINDOWS_GUI","NOT_RUN")
+    return all(q.results.values())
+def main():
+    token=os.environ.pop("IWXA_TEMP_READ_TOKEN","")
+    root=None;good=False
+    try:
+        if not admit():
+            status("EXACT_ADMISSION","FAIL");return 1
+        status("EXACT_ADMISSION","PASS")
+        root=Path(tempfile.mkdtemp(prefix="iwxa-agent065-",dir=os.environ["RUNNER_TEMP"]))
+        good=run(Qualification(root),token)
+    except Exception:
+        status("SOURCE_QUALIFICATION_INTERNAL","FAIL")
+    finally:
+        if root is not None:
+            clean=cleanup_private(root);status("PRIVATE_CLEANUP","PASS" if clean else "FAIL");good=good and clean
+    status("AGENT069_ENGINEERING_SOURCE","PASS" if good else "FAIL")
+    return 0 if good else 1
+if __name__=="__main__":sys.exit(main())
