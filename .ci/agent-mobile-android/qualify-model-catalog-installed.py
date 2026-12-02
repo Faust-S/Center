@@ -441,8 +441,8 @@ def main():
                       "MODEL_ROUTE_DISPOSABLE_TARGET")
                 failures=0
                 allowed={"HOME","NAVIGATION","DOMAINS","MODELS","LOCAL_STATUS","RECOMMENDED_MODELS",
-                         "SAFE_WINDOW_LANDSCAPE","SAFE_WINDOW_PORTRAIT","PERSISTENT_PRODUCT_FRAME","CAPABILITIES_OVERVIEW","CAPABILITIES_NATIVE_STATE","CAPABILITIES_MODEL_ROUTE","CAPABILITIES_BACK","UI_BACK","CATALOG_SEARCH_14B","CATALOG_SEARCH_CLEAR","CATALOG_COMPARE","CATALOG_ARM64_MEMORY","LLAMA_COMPARISON_TEXT","LLAMA_HOME","LLAMA_FIXTURE",
-                         "LLAMA_CONTEXT_SETTINGS","LLAMA_CONTEXT_2048","LLAMA_MEMORY_SETTINGS","LLAMA_MEMORY_MODE","LLAMA_LOAD","LLAMA_GENERATE",
+                         "SAFE_WINDOW_LANDSCAPE","SAFE_WINDOW_PORTRAIT","SAFE_WEB_HEADER","ANDROID_BACK","ANDROID_BACK_PANEL","CHAT_ACTIONS","CHAT_ACTIONS_OPEN","REMOTE_CONNECTION","REMOTE_TOKEN_MASK","REMOTE_WORKS_DISCONNECTED","REMOTE_CHATS_DISCONNECTED","ATTENTION_DISCONNECTED","PROVIDER_CATALOG","DOMAIN_IDENTITIES","LOCAL_IMPORT_CONTROL","PERSISTENT_PRODUCT_FRAME","CAPABILITIES_OVERVIEW","CAPABILITIES_NATIVE_STATE","CAPABILITIES_MODEL_ROUTE","CAPABILITIES_BACK","UI_BACK","CATALOG_SEARCH_14B","CATALOG_SEARCH_CLEAR","CATALOG_COMPARE","CATALOG_ARM64_MEMORY","LLAMA_COMPARISON_TEXT","LLAMA_HOME","LLAMA_FIXTURE",
+                         "LLAMA_CONTEXT_SETTINGS","LLAMA_CONTEXT_2048","LLAMA_MEMORY_SETTINGS","LLAMA_MEMORY_MODE","LLAMA_ACTIVATION_READY","LLAMA_ACTIVATION_CLICK","LLAMA_CONTEXT_PREFERENCE_READY","LLAMA_CONTEXT_PREFERENCE_CHANGE","LLAMA_WORKSPACE_STATE","LLAMA_WORKSPACE_ENTRY","LLAMA_WORKSPACE_BACK","LLAMA_WORKSPACE_DRAFT","LLAMA_LOAD","LLAMA_GENERATE",
                          "LLAMA_SECOND_TURN","IME_OPEN","IME_EDITOR_VISIBLE","IME_DRAFT","IME_BACK","IME_DRAFT_CLEAR","LLAMA_NAVIGATION_DURING_GENERATION","LLAMA_OFFSCREEN_COMPLETION","LLAMA_CONTEXT_PREFERENCE","LLAMA_CONTEXT_UNCHANGED",
                          "LLAMA_PROCESS_RSS","LLAMA_UNLOAD_DRAFT","LLAMA_UNLOAD_OPEN","LLAMA_UNLOAD_CLICK","LLAMA_UNLOAD_ACK","LLAMA_UNLOAD_NATIVE","LLAMA_UNLOAD_CONTINUATION","LLAMA_UNLOAD_MODEL_FILES",
                          "LLAMA_NATIVE_CONTEXT","LLAMA_CONTEXT_RESTORED","LLAMA_RECREATED",
@@ -465,10 +465,14 @@ def main():
                     passed=result.returncode==0 and re.search(rb"(?m)^OK \(1 test\)\s*$",result.stdout) is not None
                     if not passed:
                         failures+=1
+                        route_stages=[x.decode() for x in re.findall(rb"(?m)^INSTRUMENTATION_STATUS: iwxa_route_stage=([A-Z_0-9]+)\r?$",result.stdout) if x.decode() in allowed]
+                        if route_stages:status(label+"_LAST_STAGE",route_stages[-1])
+                        for code in sorted(set(re.findall(rb"(?:AssertionError|AssertionFailedError): ([A-Z_0-9]+)(?=[\s:]|$)",result.stdout))):
+                            if code.decode() in allowed:status(label+"_ASSERTION_STAGE",code.decode())
                         for code in sorted(set(re.findall(rb"INSTALLED_ROUTE_TIMEOUT:([A-Z_0-9]+)",result.stdout))):
                             if code.decode() in allowed:status(label+"_FAILED_STAGE",code.decode())
                         if label=="INSTALLED_T3_SHARED_CONTEXT":
-                            t3_allowed={"HOME","MORE","MOBILE_WORKSPACE_LIGHT","MOBILE_WORKSPACE_HEADER","MOBILE_WORKSPACE_MENU","MOBILE_WORKSPACE_RETURN","MOBILE_CREATE_INLINE","MOBILE_CREATE_BACK","MOBILE_MATERIALS_DEFAULT","MOBILE_TOOLS","MOBILE_TOOLS_BACK","T3_DRAFT_RETURN","T3_RESIDENT_KEEP","T3_RESIDENT_HISTORY","T3_EXPLICIT_RELEASE","T3_CONTEXT_SETTINGS","MODEL_FIELD","T3_SECTION","T3_OPEN",
+                            t3_allowed={"HOME","MORE","MOBILE_WORKSPACE_LIGHT","MOBILE_WORKSPACE_HEADER","MOBILE_WORKSPACE_MENU","MOBILE_WORKSPACE_RETURN","MOBILE_CREATE_INLINE","MOBILE_CREATE_BACK","MOBILE_MATERIALS_DEFAULT","MOBILE_TOOLS","MOBILE_TOOLS_BACK","T3_DRAFT_RETURN","T3_MEMORY_ACTION_RETURN","T3_ENTRY_BACK","ANDROID_BACK","T3_RESIDENT_KEEP","T3_RESIDENT_HISTORY","T3_EXPLICIT_RELEASE","T3_CONTEXT_SETTINGS","MODEL_FIELD","T3_SECTION","T3_OPEN",
                                 "CATALOG","T3_ENTRY_RESIDENCY","EMPTY_ORIGINAL_STORE","NEW_WORKSPACE","CONFIRM_CREATE",
                                 "CREATED_ROUTE","CREATED_ID","CREATE_READBACK","NATIVE_LAUNCHER","NATIVE_PANEL",
                                 "NATIVE_WORKSPACE_OPTION","NATIVE_WORKSPACE_SELECT","NATIVE_WORKSPACE_SELECTED",
@@ -485,12 +489,27 @@ def main():
                         for code in ("CATALOG_COMPARE","CATALOG_ARM64_MEMORY","LLAMA_COMPARISON_TEXT","LLAMA_PROCESS_RSS","LLAMA_UNLOAD_DRAFT","LLAMA_UNLOAD_OPEN","LLAMA_UNLOAD_CLICK","LLAMA_UNLOAD_ACK","LLAMA_UNLOAD_NATIVE","LLAMA_UNLOAD_CONTINUATION","LLAMA_UNLOAD_MODEL_FILES"):
                             if re.search(rb"\b"+code.encode()+rb"\b",result.stdout):status(label+"_FAILED_STAGE",code)
                         diagnose(label,result.stdout)
-                    if label=="INSTALLED_CATALOG":
-                        for code in sorted(set(re.findall(rb"SAFE_WINDOW:(HOME|LANDSCAPE|PORTRAIT_RETURN|REMOTE_CONNECTION|IME_OPEN|IME_CLOSED):",result.stdout))):
-                            status("SAFE_WINDOW_FAILED_STAGE",code.decode())
-                        if b"SAFE_WEB_HEADER" in result.stdout and not passed:status("SAFE_WEB_HEADER","FAIL")
-                        status("SAFE_WINDOW_NATIVE_GEOMETRY","PASS" if passed else "FAIL")
-                        if passed:status("SAFE_WINDOW_CUTOUT_GEOMETRY","PASS" if has_cutout else "NOT_RUN")
+                    if label in {"INSTALLED_CATALOG","INSTALLED_MODEL_CONTEXT"}:
+                        safe_expected={"HOME","LANDSCAPE","PORTRAIT_RETURN","REMOTE_CONNECTION"} if label=="INSTALLED_CATALOG" else {"IME_OPEN","IME_CLOSED"}
+                        safe_pass={code.decode() for code in re.findall(rb"(?m)^INSTRUMENTATION_STATUS: iwxa_safe_window_pass=([A-Z_0-9]+)\r?$",result.stdout)} & safe_expected
+                        safe_fail={code.decode() for code in re.findall(rb"SAFE_WINDOW:(HOME|LANDSCAPE|PORTRAIT_RETURN|REMOTE_CONNECTION|IME_OPEN|IME_CLOSED):",result.stdout)} & safe_expected
+                        for code in sorted(safe_pass):status("SAFE_WINDOW_PASSED_STAGE",code)
+                        for code in sorted(safe_fail):status("SAFE_WINDOW_FAILED_STAGE",code)
+                        geometry="FAIL" if safe_fail else "PASS" if safe_pass==safe_expected else "PARTIAL" if safe_pass else "NOT_RUN"
+                        key="SAFE_WINDOW_NATIVE_GEOMETRY" if label=="INSTALLED_CATALOG" else "SAFE_WINDOW_IME_GEOMETRY"
+                        status(key,geometry)
+                        if label=="INSTALLED_CATALOG":
+                            if b"SAFE_WEB_HEADER" in result.stdout and not passed:status("SAFE_WEB_HEADER","FAIL")
+                            status("SAFE_WINDOW_CUTOUT_GEOMETRY",geometry if has_cutout else "NOT_RUN")
+                        if passed and geometry!="PASS":passed=False;failures+=1
+                    if label=="INSTALLED_MODEL_CONTEXT":
+                        history=re.search(rb"(?m)^INSTRUMENTATION_STATUS: iwxa_workspace_history=PASS\r?$",result.stdout) is not None
+                        status("WORKSPACE_NATIVE_HISTORY_RETURN","PASS" if history else "NOT_CONFIRMED")
+                        if passed and not history:passed=False;failures+=1
+                    if label=="INSTALLED_T3_SHARED_CONTEXT":
+                        retained=re.search(rb"(?m)^INSTRUMENTATION_STATUS: iwxa_workspace_resident=PASS\r?$",result.stdout) is not None
+                        status("WORKSPACE_NATIVE_RESIDENT_RETURN","PASS" if retained else "NOT_CONFIRMED")
+                        if passed and not retained:passed=False;failures+=1
                     status(label,"PASS" if passed else "FAIL")
                 check(failures==0,"MODEL_ROUTE_INSTALLED")
             status("MODEL_ROUTE_APK","PASS")

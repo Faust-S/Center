@@ -1,4 +1,4 @@
-name: IWXA Mobile 0.5.0-dev.10 native model retention during Workspace qualification
+name: IWXA Mobile 0.5.0-dev.11 installed return and model history qualification
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     env:
-      PRIVATE_PIN: '57797df5ba1caccffb127237888732de0d593f47'
-      PRIVATE_TREE: '79b1b6b9c57610faf646efb8e4c625b91fd95828'
+      PRIVATE_PIN: '4d30dc510d399cbc91fd3710dafbfb504f363e83'
+      PRIVATE_TREE: '9aeecdf03c825040edf7eabccaffb5238110d5b3'
       T3_PIN: 'faac32e2e0974426269a63ca2f18d0d956290928'
       T3_TREE: '7c5a2823ab03171ace5fecef90aed9b6aa5ffca4'
     steps:
