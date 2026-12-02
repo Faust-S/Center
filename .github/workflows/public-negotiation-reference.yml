@@ -1,0 +1,44 @@
+name: Public negotiation and supply chain reference
+on:
+  push:
+    branches: [work/2026-12-02-public-negotiation-reference]
+permissions:
+  contents: read
+jobs:
+  original:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      MPLBACKEND: Agg
+      NEGMAS_AUTO_INSTALL_CHROME: '0'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Public original negotiation engines
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$PWD/public-negotiation"
+          fetch() {
+            git init -q "$1"
+            git -C "$1" remote add origin "https://github.com/$2.git"
+            git -C "$1" fetch -q --depth=1 origin "$3"
+            git -C "$1" checkout -q --detach FETCH_HEAD
+            test "$(git -C "$1" rev-parse HEAD)" = "$3"
+          }
+          fetch negmas-upstream yasserfarouk/negmas 343748017e4468e08a2c8fd5110fcd1ef188b780
+          fetch scml-upstream yasserfarouk/scml 4ab6bbfe62959dfb3dc5629d27793da8e2e9c230
+          python -m pip install ./negmas-upstream ./scml-upstream 'pytest>=8.3.3' hypothesis pytest-check pytest-timeout
+          (cd negmas-upstream && python -m pytest -o addopts='' -q tests/core/test_sao_negotiators.py)
+          python "$root/negmas_check.py"
+          (cd scml-upstream && python -m pytest -o addopts='' -q tests/oneshot/test_oneshot_do_nothing.py tests/oneshot/test_scml2023oneshot.py -k 'do_nothing_gets_no_contracts or test_equal_exogenous_supply or test_equal_exogenous_supply_stepping')
+          python "$root/scml_check.py"
+          python -m pip freeze
+          echo PUBLIC_NEGOTIATION_REFERENCE_COMPLETE
