@@ -95,7 +95,14 @@ def audit():
 pred,gt,counts=audit()
 write('reference_trace.jsonl',pred)
 released_map,released_rows=load_ground_truth_lines(released)
-released_score=run_evaluation_for_file(Path('reference_trace.jsonl'),released_map,released_rows,{})['metrics']
+released_report=run_evaluation_for_file(Path('reference_trace.jsonl'),released_map,released_rows,{})
+released_score=released_report['metrics']
+released_mismatch_fields={}
+for row in released_report['mismatches']:
+    for key in ('cancel_scene','buyer_cancel_reason','warehouse_order_status'):
+        if row['ground_truth'].get(key)!=row['predict'].get(key):
+            released_mismatch_fields[key]=released_mismatch_fields.get(key,0)+1
+print('RELEASED_MISMATCH_FIELDS',json.dumps(released_mismatch_fields,sort_keys=True))
 # Use original generator, but independent table join for the reference rows.
 generate_data.generate_synthetic_data(num_trades=100,cancel_rate=.15,error_rate=.1,seed=42)
 pred,gt,counts2=audit()
@@ -126,4 +133,4 @@ badmetric=score(bad)
 assert badmetric==correct
 assert oracle.get_results_standard('no order id')['fulfillment_orders']==[]
 assert oracle.get_results_standard('T99999999')['warehouse_orders']==[]
-print('PUBLIC_RESULT',json.dumps(dict(scope='original_oracle_and_evaluator_not_llm',released=counts,released_metric=released_score,released_reference_rows=len(released_rows),generated=counts2,correct=correct,missing_status=missing,wrong_buyer_fulfillment_and_error=badmetric,missing_and_unknown_id_checks=2,null_repairs_across_serializations=null_repairs),sort_keys=True))
+print('PUBLIC_RESULT',json.dumps(dict(scope='original_oracle_and_evaluator_not_llm',released=counts,released_metric=released_score,released_reference_rows=len(released_rows),released_mismatch_fields=released_mismatch_fields,generated=counts2,correct=correct,missing_status=missing,wrong_buyer_fulfillment_and_error=badmetric,missing_and_unknown_id_checks=2,null_repairs_across_serializations=null_repairs),sort_keys=True))
