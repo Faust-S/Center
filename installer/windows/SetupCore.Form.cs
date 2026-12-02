@@ -468,9 +468,14 @@ namespace IwxaSetup
                         StringComparison.OrdinalIgnoreCase);
                 if (moving)
                 {
-                    DialogResult approve = MessageBox.Show(this,
-                        T("Скопировать данные в выбранные папки, проверить каждую копию и переключить хранилища? Исходные папки останутся на месте. Перед переносом закройте программу.",
-                          "Copy data to the new folders, verify each copy, then switch storage? The original folders will be kept. Close the application first."),
+                    string transferPrompt = T(
+                        "Скопировать данные в выбранные папки, проверить каждую копию и переключить хранилища? Исходные папки останутся на месте. Перед переносом закройте программу.",
+                        "Copy data to the new folders, verify each copy, then switch storage? The original folders will be kept. Close the application first.");
+                    if (info.Id == "iwxa.personal-agent")
+                        transferPrompt += Environment.NewLine + Environment.NewLine + T(
+                            "Завершите выполняемые задачи. После закрытия окна Setup Core завершит работу оставшегося ядра Agent и собственного сервера Ollama.",
+                            "Finish running tasks. After you close the window, Setup Core will stop the remaining Agent Core and its own Ollama server.");
+                    DialogResult approve = MessageBox.Show(this, transferPrompt,
                         T("Подтвердить перенос", "Confirm storage relocation"),
                         MessageBoxButtons.YesNo, MessageBoxIcon.Question,
                         MessageBoxDefaultButton.Button2);
@@ -660,6 +665,12 @@ namespace IwxaSetup
                 return T("На выбранном диске недостаточно места для переноса. Исходные данные сохранены.",
                     "The selected drive does not have enough space. The original data was preserved.");
             }
+            if (raw == "SETUP_AGENT_BACKGROUND_PROCESS_STILL_RUNNING")
+                return T("Не удалось завершить работу фонового ядра Agent или его собственного сервера Ollama. Проверьте их состояние и повторите перенос. Исходные файлы сохранены.",
+                    "Agent Core or its own Ollama server could not be stopped. Check their status and retry the transfer. Original files were preserved.");
+            if (raw == "SETUP_APP_STILL_RUNNING" || raw == "SETUP_CANNOT_CONFIRM_APPLICATION_CLOSED")
+                return T("Закройте Agent и завершите его задачи, затем повторите перенос.",
+                    "Close Agent and finish its tasks, then retry the transfer.");
             if (raw == "SETUP_STORAGE_TARGET_NOT_EMPTY_OR_EXISTS")
                 return T("В папке назначения уже есть данные. Выберите новую папку: существующие файлы не будут заменены.",
                     "The destination folder already exists. Choose a new folder; existing files will not be replaced.");

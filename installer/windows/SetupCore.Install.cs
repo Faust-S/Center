@@ -508,6 +508,13 @@ namespace IwxaSetup
             SetupLocations requested, CancellationToken cancellation,
             Action<long, long> progress)
         {
+            return RelocateStorageCore(info, requested, cancellation, progress, false);
+        }
+
+        private static SetupLocations RelocateStorageCore(BundleInfo info,
+            SetupLocations requested, CancellationToken cancellation,
+            Action<long, long> progress, bool stopDetachedAgentRuntime)
+        {
             cancellation.ThrowIfCancellationRequested();
             SetupLocations chosen = ValidateLocations(info, requested, false);
             using (var mutex = new System.Threading.Mutex(false,
@@ -520,7 +527,11 @@ namespace IwxaSetup
                     string root = RootFor(info);
                     BundleInfo owned = ReadOwnedRelease(root, root, info.Id);
                     RequireRegistryOwnership(info.Id, root, owned);
-                    AssertNotRunning(owned, root);
+                    bool agentMaintenance = stopDetachedAgentRuntime && info.Id == PersonalAgentId;
+                    if (agentMaintenance)
+                        AssertVisibleLauncherNotRunning(owned, root);
+                    else
+                        AssertNotRunning(owned, root);
                     SetupLocations before = InstalledLocations(info);
                     if (!SamePath(before.ProgramRoot, chosen.ProgramRoot))
                         throw new InvalidOperationException(
@@ -561,6 +572,23 @@ namespace IwxaSetup
                     // registry preferences when the selected drives are too full.
                     StorageSpaceBudget budget =
                         RequireStorageMoveSpace(moved, cancellation);
+                    if (agentMaintenance && moved.Count != 0)
+                    {
+                        cancellation.ThrowIfCancellationRequested();
+                        AssertVisibleLauncherNotRunning(owned, root);
+                        // The installed runtime's existing stop controller
+                        // also stops its owned private Ollama. A new install
+                        // that has never run has no derived runtime authority.
+                        string runtimeAuthority = Path.Combine(
+                            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                            "IWXA", "PersonalAgent", "storage-authority.json");
+                        if (File.Exists(runtimeAuthority) &&
+                            !StopOwnedAgentRuntimeBeforeUninstall(owned, root, ReadReceipt(root)))
+                            throw new InvalidOperationException(
+                                "SETUP_AGENT_BACKGROUND_PROCESS_STILL_RUNNING");
+                        AssertNotRunning(owned, root);
+                        cancellation.ThrowIfCancellationRequested();
+                    }
                     long bytesCopied = 0;
                     if (progress != null) progress(0, budget.Bytes);
                     try
@@ -673,7 +701,7 @@ namespace IwxaSetup
                 !SamePath(before.ModelsRoot, desired.ModelsRoot) ||
                 !SamePath(before.CacheRoot, desired.CacheRoot);
             if (moving)
-                RelocateStorage(info, desired, cancellation, progress);
+                RelocateStorageCore(info, desired, cancellation, progress, true);
 
             // RelocateStorage has already published the new locations at this
             // point. Cancellation is deliberately no longer consulted.
@@ -1287,21 +1315,21 @@ namespace IwxaSetup
             return false;
         }
 
-        private static void StopOwnedAgentRuntimeBeforeUninstall(
+        private static bool StopOwnedAgentRuntimeBeforeUninstall(
             BundleInfo info, string root, IDictionary<string, object> owned)
         {
-            if (info.Id != "iwxa.personal-agent") return;
+            if (info.Id != "iwxa.personal-agent") return false;
             string controllerRelative = "tools/iwxa_windows_user_control.py";
             string productReceiptRelative = "explorer-install-receipt.json";
             if (!ReceiptOwnsFile(owned, controllerRelative) ||
                 !ReceiptOwnsFile(owned, productReceiptRelative))
-                return;
+                return false;
 
             string controller = Path.Combine(root,
                 controllerRelative.Replace('/', Path.DirectorySeparatorChar));
             string receiptPath = Path.Combine(root, productReceiptRelative);
             if (!File.Exists(controller) || !File.Exists(receiptPath))
-                return;
+                return false;
             // The Python command is loaded only from the installed, owned
             // product tree; never from a PATH lookup or a user-selected data
             // root. A damaged optional runtime must not block uninstall when
@@ -1319,7 +1347,7 @@ namespace IwxaSetup
             {
                 if (ex is IOException || ex is UnauthorizedAccessException ||
                     ex is ArgumentException || ex is InvalidOperationException)
-                    return;
+                    return false;
                 throw;
             }
             if (product == null || !product.ContainsKey("schema") ||
@@ -1329,31 +1357,31 @@ namespace IwxaSetup
                     "IWXA_EXPLORER_INSTALL_RECEIPT/1.1.0" ||
                 Convert.ToString(product["status"]) !=
                     "INSTALLED_GENERIC_STATE_READY")
-                return;
+                return false;
             var managed = product["managed_runtime"] as
                 IDictionary<string, object>;
             if (managed == null || !managed.ContainsKey("runtime_mode") ||
                 !managed.ContainsKey("python_executable") ||
                 Convert.ToString(managed["runtime_mode"]) !=
                     "PRODUCT_MANAGED")
-                return;
+                return false;
             string raw = Convert.ToString(managed["python_executable"]);
-            if (String.IsNullOrWhiteSpace(raw)) return;
+            if (String.IsNullOrWhiteSpace(raw)) return false;
             string relative;
             try { relative = BundleReader.SafePath(raw); }
-            catch (InvalidDataException) { return; }
+            catch (InvalidDataException) { return false; }
             if (!relative.StartsWith("managed-runtime/",
                     StringComparison.OrdinalIgnoreCase) ||
                 !String.Equals(Path.GetFileName(relative), "python.exe",
                     StringComparison.OrdinalIgnoreCase) ||
                 !ReceiptOwnsFile(owned, relative))
-                return;
+                return false;
             string binary = Path.GetFullPath(Path.Combine(root,
                 relative.Replace('/', Path.DirectorySeparatorChar)));
             if (!binary.StartsWith(root + Path.DirectorySeparatorChar,
                     StringComparison.OrdinalIgnoreCase) ||
                 !File.Exists(binary))
-                return;
+                return false;
             RequireUninstallTargetsReady(root,
                 new List<string> {controller, receiptPath, binary});
 
@@ -1373,21 +1401,23 @@ namespace IwxaSetup
                 };
                 using (Process stop = Process.Start(psi))
                 {
-                    if (stop == null) return;
+                    if (stop == null) return false;
                     if (!stop.WaitForExit(45000))
                     {
                         try { stop.Kill(); }
                         catch (InvalidOperationException) { }
                         try { stop.WaitForExit(3000); }
                         catch (InvalidOperationException) { }
+                        return false;
                     }
+                    return stop.ExitCode == 0;
                 }
             }
             catch (Exception ex)
             {
                 if (ex is Win32Exception || ex is IOException ||
                     ex is UnauthorizedAccessException ||
-                    ex is InvalidOperationException) return;
+                    ex is InvalidOperationException) return false;
                 throw;
             }
         }
