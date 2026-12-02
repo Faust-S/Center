@@ -1,0 +1,11 @@
+{
+  "candidate": "d1faed8d4edaa17a2bd4a8ce7a2b6c419c831cb7",
+  "tree": "9c1948d6fffbb83a6c216470d3618f909ac90f3c",
+  "original_t3": "faac32e2e0974426269a63ca2f18d0d956290928",
+  "original_t3_tree": "7c5a2823ab03171ace5fecef90aed9b6aa5ffca4",
+  "scope": "MOBILE_0_5_0_DEV_5_INDEPENDENT_NAVIGATION",
+  "reason": "QUALIFY_NAVIGATION_DURING_GENERATION_AND_MODEL_INSTALL_WITH_ORIGINAL_T3",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "5c2bdfc4f347f9ed90d9e18c7b92c78fd4d6f505"
+}
