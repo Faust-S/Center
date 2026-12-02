@@ -2,7 +2,7 @@
 Reuse original Setup Core, the original unified build-only admission, and the
 private installed witness. Never publish private product files or logs.
 """
-import hashlib,json,os,re,shutil,subprocess,sys,tempfile,zipfile
+import hashlib,json,os,re,shutil,subprocess,sys,tempfile,time,zipfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
@@ -51,13 +51,21 @@ def require_source_qualification(token):
     # Public GitHub Actions metadata only, before any private checkout.
     require(bool(token),"SOURCE_QUALIFICATION")
     env={**os.environ,"GH_TOKEN":token}
-    proc=subprocess.run(["gh","api","repos/Faust-S/Center/actions/runs/"+str(P["sourceRun"])],
-        env=env,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=60,check=True)
-    source=json.loads(proc.stdout)
-    require(source.get("id")==P["sourceRun"] and source.get("head_sha")==P["sourceRequest"]
-        and source.get("path")==".github/workflows/agent-atlas013-source.yml"
-        and source.get("status")=="completed" and source.get("conclusion")=="success",
-        "SOURCE_QUALIFICATION")
+    # A queued exact source run may finish while Windows starts. Wait only
+    # for this fixed run; no private checkout/build until its success.
+    deadline=time.monotonic()+300
+    while True:
+        proc=subprocess.run(["gh","api","repos/Faust-S/Center/actions/runs/"+str(P["sourceRun"])],
+            env=env,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=60,check=True)
+        source=json.loads(proc.stdout)
+        require(source.get("id")==P["sourceRun"] and source.get("head_sha")==P["sourceRequest"]
+            and source.get("path")==".github/workflows/agent-atlas013-source.yml","SOURCE_QUALIFICATION")
+        if source.get("status")=="completed":
+            require(source.get("conclusion")=="success","SOURCE_QUALIFICATION")
+            break
+        require(source.get("status") in ("queued","pending","in_progress","requested","waiting")
+            and time.monotonic()<deadline,"SOURCE_QUALIFICATION")
+        time.sleep(10)
     status("EXACT_SOURCE_QUALIFICATION","PASS")
 
 def verify_exact_setup_build(out):
