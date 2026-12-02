@@ -8,7 +8,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
 from release_gate import verify_receipt_preflight,read_json
 
-P=json.loads("{\"agent\":\"671537c082c08d0e9c28552ecfccb599b333ce4b\",\"agentTree\":\"5db7b86db709d052382d81058f709e02a8158e87\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"atlasArtifact\":15526982950,\"atlasRun\":46716434076,\"atlasArchiveSha256\":\"7d251d3e68abfa91efafb0e35ff2eb469488810d9fec193213b6f305d2b8da6e\",\"atlasSetupSha256\":\"4091a1fd0f27340c172f0b3f459f11fbaef998edcaa4df5e89790d4c328c5efb\",\"knowledge\":\"d6f96faed5d52241b2b525561118e1849c15d74e\",\"knowledgeTree\":\"b7fba2715726ee6ffc02087b2b9f92eeb7eac586\",\"scope\":\"INSTALLED_CORE_ATLAS_UI_REAL_MODEL_GRAPH_TASK\",\"productionAccepted\":false,\"setup\":\"5fb1b1c0ebb40bac0a75fea801f6cc4ecc10d7ac\",\"setupTree\":\"682b47a73d5bb4eb7f0c4e24586027209a48ad49\",\"agentVersion\":\"0.6.9\",\"sourceRun\":46839434727,\"sourceRequest\":\"504b0003e4c7fab653b21595c4894f9b6c7ff51f\",\"kernelCandidateActivated\":false}")
+P=json.loads("{\"agent\":\"e5330ab3452e74e752a0d6c29ef49c2c5241d697\",\"agentTree\":\"485d914e942272c1a9a1696693647e85446543db\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"atlasArtifact\":15526982950,\"atlasRun\":46716434076,\"atlasArchiveSha256\":\"7d251d3e68abfa91efafb0e35ff2eb469488810d9fec193213b6f305d2b8da6e\",\"atlasSetupSha256\":\"4091a1fd0f27340c172f0b3f459f11fbaef998edcaa4df5e89790d4c328c5efb\",\"knowledge\":\"d6f96faed5d52241b2b525561118e1849c15d74e\",\"knowledgeTree\":\"b7fba2715726ee6ffc02087b2b9f92eeb7eac586\",\"scope\":\"INSTALLED_CORE_ATLAS_UI_REAL_MODEL_GRAPH_TASK\",\"productionAccepted\":false,\"setup\":\"5fb1b1c0ebb40bac0a75fea801f6cc4ecc10d7ac\",\"setupTree\":\"682b47a73d5bb4eb7f0c4e24586027209a48ad49\",\"agentVersion\":\"0.6.9\",\"sourceRun\":46839649951,\"sourceRequest\":\"7ddc6a333268f8fa15854f5eb63070573ebfdb76\",\"kernelCandidateActivated\":false}")
 REQUEST=".github/ci-requests/agent-atlas013-installed.json"
 PREFIX="refs/heads/ci/once/agent067-unified/"
 STAGES=("INSTALL_OWNER","ATLAS_IMPORT","AGENT_COLD_LAUNCH","NATIVE_READ","NATIVE_COMPARE",
@@ -208,8 +208,8 @@ def run(q,token,artifact_token):
         args=[ps,"-NoLogo","-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass",
             "-File",owner/"installer/windows/qualify-local-bundle.ps1","-Setup",agent_setup,
             "-ProductId","iwxa.personal-agent","-SandboxRoot",fixture,"-SourceCommit",P["agent"],
-            "-WitnessScript",q.src/"qualification/atlas013/witness.ps1","-WitnessTimeoutSeconds","5400"]
-        code,data=q.run("INSTALLED_PAIR",args,env=env,report=False,timeout=6000)
+            "-WitnessScript",q.src/"qualification/atlas013/witness.ps1","-WitnessTimeoutSeconds","3600"]
+        code,data=q.run("INSTALLED_PAIR",args,env=env,report=False,timeout=4200)
         witness=None
         try:witness=read_json(fixture/"installed-witness.json")
         except (OSError,ValueError):pass
