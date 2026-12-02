@@ -6,6 +6,8 @@ using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Security.Cryptography;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -46,11 +48,84 @@ namespace IwxaSetup
         private const string RegistryProducts = @"Software\IWXA\SetupCore\Products\";
         private const string WindowsUninstall = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\IWXA.SetupCore.";
 
-        internal static string DefaultRootFor(BundleInfo info)
+        private const string PersonalAgentId = "iwxa.personal-agent";
+
+        private static string LegacyDefaultRootFor(BundleInfo info)
         {
             return Path.GetFullPath(Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "Programs", info.InstallDir));
+        }
+
+        internal static string AgentProfileBase()
+        {
+            return Path.Combine(Environment.GetFolderPath(
+                Environment.SpecialFolder.UserProfile), "IWXA");
+        }
+
+        // Read-only selection. Do not create folders while displaying Setup.
+        // Do not propose another Windows user's existing personal data.
+        private static bool CanProposeAgentBase(string candidate)
+        {
+            try
+            {
+                candidate = ValidateInstallRoot(candidate);
+                string personal = ValidateInstallRoot(
+                    Path.Combine(candidate, "Personal data Agent"));
+                if (!Directory.Exists(personal)) return true;
+                using (WindowsIdentity identity = WindowsIdentity.GetCurrent())
+                {
+                    SecurityIdentifier owner = (SecurityIdentifier)
+                        Directory.GetAccessControl(personal, AccessControlSections.Owner)
+                            .GetOwner(typeof(SecurityIdentifier));
+                    return identity.User != null && identity.User.Equals(owner);
+                }
+            }
+            catch (IOException) { return false; }
+            catch (UnauthorizedAccessException) { return false; }
+            catch (System.Security.SecurityException) { return false; }
+            catch (InvalidOperationException) { return false; }
+            catch (ArgumentException) { return false; }
+            catch (NotSupportedException) { return false; }
+        }
+
+        private static string AgentPreferredBase()
+        {
+            string drive = Path.GetPathRoot(Environment.GetFolderPath(
+                Environment.SpecialFolder.Windows));
+            if (!String.IsNullOrWhiteSpace(drive))
+            {
+                string candidate = Path.Combine(drive, "IWXA");
+                if (CanProposeAgentBase(candidate)) return candidate;
+            }
+            return AgentProfileBase();
+        }
+
+        internal static SetupLocations AgentLocationsAt(string baseRoot)
+        {
+            string root = ValidateInstallRoot(baseRoot);
+            string personal = Path.Combine(root, "Personal data Agent");
+            return new SetupLocations {
+                ProgramRoot = Path.Combine(root, "Agent"),
+                DataRoot = Path.Combine(personal, "Data"),
+                SoftwareRoot = Path.Combine(personal, "Software"),
+                ModelsRoot = Path.Combine(personal, "Models"),
+                CacheRoot = Path.Combine(personal, "Cache"),
+                StartWithWindows = false
+            };
+        }
+
+        internal static string DefaultRootFor(BundleInfo info)
+        {
+            string legacy = LegacyDefaultRootFor(info);
+            if (info.Id != PersonalAgentId) return legacy;
+            // Preserve detection of an unregistered old program or rollback.
+            // RootFor still gives an existing registration absolute priority.
+            if (Directory.Exists(legacy) || File.Exists(legacy) ||
+                Directory.Exists(legacy + ".iwxa-previous") ||
+                File.Exists(legacy + ".iwxa-previous"))
+                return legacy;
+            return AgentLocationsAt(AgentPreferredBase()).ProgramRoot;
         }
 
         // After first install the registered location is authoritative for
@@ -114,7 +189,7 @@ namespace IwxaSetup
             return root;
         }
 
-        internal static SetupLocations DefaultLocations(BundleInfo info)
+        private static SetupLocations LegacyDefaultLocations(BundleInfo info)
         {
             string shared = Path.Combine(Environment.GetFolderPath(
                 Environment.SpecialFolder.LocalApplicationData), "IWXA");
@@ -128,6 +203,26 @@ namespace IwxaSetup
                 CacheRoot = Path.Combine(shared, "Cache"),
                 StartWithWindows = false
             };
+        }
+
+        internal static SetupLocations DefaultLocations(BundleInfo info)
+        {
+            SetupLocations legacy = LegacyDefaultLocations(info);
+            if (info.Id != PersonalAgentId) return legacy;
+            using (var owner = Registry.CurrentUser.OpenSubKey(
+                RegistryProducts + info.Id))
+            {
+                // Old registered installations without storage fields used
+                // the original AppData defaults. Never reinterpret them.
+                if (owner != null) return legacy;
+            }
+            // Keep an old retained data directory available without migration.
+            if (SamePath(legacy.ProgramRoot, LegacyDefaultRootFor(info)) ||
+                Directory.Exists(legacy.DataRoot) || File.Exists(legacy.DataRoot))
+                return legacy;
+            SetupLocations preferred = AgentLocationsAt(AgentPreferredBase());
+            preferred.ProgramRoot = legacy.ProgramRoot;
+            return preferred;
         }
 
         internal static SetupLocations InstalledLocations(BundleInfo info)
@@ -148,6 +243,43 @@ namespace IwxaSetup
             }
             defaults.StartWithWindows = StartupEnabled(info);
             return ValidateLocations(info, defaults, false);
+        }
+
+        // Create only the approved, new common personal container. Its four
+        // independent roots remain owned by the original Storage Authority.
+        // Do not change ACLs on a user's existing directory or custom layout.
+        internal static void PrepareAgentPersonalStorage(BundleInfo info, SetupLocations paths)
+        {
+            if (info.Id != PersonalAgentId || paths == null) return;
+            string parent = Path.GetDirectoryName(paths.DataRoot);
+            if (String.IsNullOrWhiteSpace(parent) ||
+                !String.Equals(Path.GetFileName(parent), "Personal data Agent",
+                    StringComparison.OrdinalIgnoreCase) ||
+                !SamePath(paths.DataRoot, Path.Combine(parent, "Data")) ||
+                !SamePath(paths.SoftwareRoot, Path.Combine(parent, "Software")) ||
+                !SamePath(paths.ModelsRoot, Path.Combine(parent, "Models")) ||
+                !SamePath(paths.CacheRoot, Path.Combine(parent, "Cache")))
+                return;
+            parent = ValidateInstallRoot(parent);
+            if (Directory.Exists(parent)) return;
+            using (WindowsIdentity identity = WindowsIdentity.GetCurrent())
+            {
+                if (identity.User == null)
+                    throw new UnauthorizedAccessException("SETUP_PERSONAL_STORAGE_USER_UNAVAILABLE");
+                var security = new DirectorySecurity();
+                security.SetOwner(identity.User);
+                security.SetAccessRuleProtection(true, false);
+                foreach (SecurityIdentifier sid in new [] {
+                    identity.User,
+                    new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
+                    new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null)
+                })
+                    security.AddAccessRule(new FileSystemAccessRule(sid,
+                        FileSystemRights.FullControl,
+                        InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+                        PropagationFlags.None, AccessControlType.Allow));
+                Directory.CreateDirectory(parent, security);
+            }
         }
 
         private static bool PathOverlap(string a, string b)
@@ -753,6 +885,7 @@ namespace IwxaSetup
             // relocation run BEFORE creating any installed application files.
             RequireStorageMoveSpace(pending, cancellation);
             cancellation.ThrowIfCancellationRequested();
+            PrepareAgentPersonalStorage(info, desired);
             InstallOutcome installed = InstallFreshVerified(bundle, info, initial);
             try
             {
@@ -871,6 +1004,7 @@ namespace IwxaSetup
                     if (!String.IsNullOrWhiteSpace(unavailable))
                         throw new IOException("SETUP_STORAGE_VOLUME_UNAVAILABLE_" +
                             unavailable);
+                    PrepareAgentPersonalStorage(info, locations);
                 }
 
                 // Windows FolderBrowserDialog returns an already-created

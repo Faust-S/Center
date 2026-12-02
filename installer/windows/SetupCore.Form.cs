@@ -1223,6 +1223,21 @@ namespace IwxaSetup
                             "Повторите установку или выберите автономный файл Microsoft. Приложение не изменено.",
                             "Retry or select Microsoft's offline installer. Application files were not changed.");
                 }
+                else if (operation == SetupOperation.Install &&
+                         inspectedBundle != null &&
+                         inspectedBundle.Id == "iwxa.personal-agent" &&
+                         (failure is UnauthorizedAccessException ||
+                          failure is System.Security.SecurityException))
+                {
+                    status.Text = T("Нет доступа к выбранной папке",
+                        "Selected folder is not writable");
+                    string alternative = SetupInstallation.AgentProfileBase();
+                    packageDetails.Text = T(
+                        "Измените расположение программы и личных данных. Можно использовать папку ",
+                        "Choose another application and personal storage location. You can use ") +
+                        alternative + T(". Прежние данные не перемещаются.",
+                        ". Existing data is not moved.");
+                }
                 else if (failure is OperationCanceledException)
                 {
                     status.Text = T("Операция отменена", "Operation cancelled");
