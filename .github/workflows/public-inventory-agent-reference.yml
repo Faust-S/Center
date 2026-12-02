@@ -1,0 +1,40 @@
+name: Public original inventory-agent baseline
+on:
+  push:
+    branches: [work/2026-12-02-public-inventory-agent-reference]
+permissions:
+  contents: read
+jobs:
+  original:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      PYTHONUNBUFFERED: '1'
+      RAY_USAGE_STATS_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Execute original environment and fixed policies
+        shell: bash
+        run: |
+          set -euo pipefail
+          export BENCH="$PWD/public-inventory/check.py"
+          git init -q upstream
+          git -C upstream remote add origin https://github.com/zefang-liu/InvAgent.git
+          git -C upstream fetch -q --depth=1 origin 7a8d20ef5fca278e8181a74953cc3c576f26e3d6
+          git -C upstream checkout -q --detach FETCH_HEAD
+          test "$(git -C upstream rev-parse HEAD)" = 7a8d20ef5fca278e8181a74953cc3c576f26e3d6
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.2.2
+          python -m pip install 'ray[rllib]==2.24.0' gym==0.26.2 gymnasium==0.28.1 numpy==1.26.4 scipy==1.13.1 pyarrow==16.1.0 pandas==2.2.3
+          cd upstream
+          export PYTHONPATH="$PWD/src"
+          python "$BENCH"
+          python -m pip freeze
+          echo PUBLIC_INVAGENT_REFERENCE_PASS
