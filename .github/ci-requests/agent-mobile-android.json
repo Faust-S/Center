@@ -1,0 +1,11 @@
+{
+  "candidate": "bed508ad4c58e26a4a7dd68a88b33bdbc9497741",
+  "tree": "ee86f485d739bac6f8228c78fa841cea5662a6ba",
+  "original_t3": "faac32e2e0974426269a63ca2f18d0d956290928",
+  "original_t3_tree": "7c5a2823ab03171ace5fecef90aed9b6aa5ffca4",
+  "scope": "MOBILE_0_5_0_DEV_12_CATALOG_BACK",
+  "reason": "QUALIFY_DETERMINISTIC_NATIVE_BACK_AFTER_REPEATED_WORKSPACE_VISITS",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "861779fc06387a0db48cfd3720870b1d2f6b836e"
+}
