@@ -1,7 +1,7 @@
-name: Public local model tool-use evaluation
+name: Public typed action selection benchmark
 on:
   push:
-    branches: [work/2026-12-02-public-local-model-tool-use]
+    branches: [work/2026-12-03-public-typed-tool-use]
 permissions:
   contents: read
 jobs:
@@ -37,4 +37,4 @@ jobs:
           export PYTHONPATH="$PWD"
           python "$root/check.py"
           python -m pip freeze
-          echo PUBLIC_LOCAL_MODEL_BENCHMARK_COMPLETE
+          echo PUBLIC_TYPED_TOOL_BENCHMARK_COMPLETE
