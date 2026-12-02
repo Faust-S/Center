@@ -19,7 +19,7 @@ import get_results as oracle
 from scripts.evaluation import run_evaluation_for_file, load_ground_truth_lines
 
 MODEL="Qwen/Qwen3-1.7B"
-REV="70d244c"
+REV="70d244cc86ccca08cf5af4e1e306ecf908b1ad5e"
 torch.set_num_threads(4)
 torch.set_num_interop_threads(1)
 torch.manual_seed(77)
@@ -34,15 +34,25 @@ def clean(x):
 def dumps(x): return json.dumps(clean(x),ensure_ascii=False,allow_nan=False,sort_keys=True)
 def key(name,args): return name+":"+dumps(args)
 local=Path(snapshot_download(MODEL,revision=REV,allow_patterns=["*.json","*.safetensors","*.txt","LICENSE"]))
-assert local.name.startswith(REV)
+assert local.name==REV
 REV=local.name
-weights=local/"model.safetensors"
-assert weights.stat().st_size>1_000_000_000
-with weights.open("rb") as f: digest=hashlib.file_digest(f,"sha256").hexdigest()
+# The larger checkpoint is sharded; verify all indexed original weights.
+index=json.loads((local/"model.safetensors.index.json").read_text())
+names=sorted(set(index["weight_map"].values()))
+weights=[]
+for name in names:
+    f=local/name
+    assert f.is_file() and f.stat().st_size>0
+    with f.open("rb") as src:
+        weights.append(dict(file=name,bytes=f.stat().st_size,sha256=hashlib.file_digest(src,"sha256").hexdigest()))
+assert set(names)=={x.name for x in local.glob("*.safetensors")}
+weights_bytes=sum(w["bytes"] for w in weights)
+assert weights_bytes>3_000_000_000
+digest=hashlib.sha256(dumps(weights).encode()).hexdigest()
 tok=AutoTokenizer.from_pretrained(local,local_files_only=True,trust_remote_code=False)
 model=AutoModelForCausalLM.from_pretrained(local,local_files_only=True,trust_remote_code=False,use_safetensors=True,torch_dtype=torch.float32)
 model.eval()
-print("MODEL_LOADED",dumps(dict(model=MODEL,revision=REV,sha256=digest,bytes=weights.stat().st_size,parameters=sum(p.numel() for p in model.parameters()),device=str(model.device))))
+print("MODEL_LOADED",dumps(dict(model=MODEL,revision=REV,manifest_sha256=digest,shards=weights,bytes=weights_bytes,parameters=sum(p.numel() for p in model.parameters()),device=str(model.device))))
 
 # Deterministic minimum-sized cases, one normal, one canceled, one error.
 # Select on public table only; do not disclose the answer or related IDs to the model.
@@ -162,4 +172,4 @@ write("local_reference.jsonl",gt)
 gmap,glines=load_ground_truth_lines(Path("local_reference.jsonl"))
 score=run_evaluation_for_file(Path("local_predictions.jsonl"),gmap,glines,{})["counts"]
 assert len(records)==3 and sum(len(r["decisions"]) for r in records)>0
-print("PUBLIC_LARGER_RESULT",dumps(dict(scope="larger_checkpoint_same_typed_choice_and_triage",model=MODEL,revision=REV,weights_sha256=digest,required=sum(r["required_calls"] for r in records),retrieved=sum(r["retrieved_required"] for r in records),complete=sum(r["complete"] for r in records),extras=sum(r["extra_calls"] for r in records),hybrid_correct=sum(r["hybrid"]["correct"] for r in records),original_metric=score,records=records)))
+print("PUBLIC_LARGER_RESULT",dumps(dict(scope="larger_checkpoint_same_typed_choice_and_triage",model=MODEL,revision=REV,weights_manifest_sha256=digest,weight_shards=weights,weights_bytes=weights_bytes,parameters=sum(p.numel() for p in model.parameters()),required=sum(r["required_calls"] for r in records),retrieved=sum(r["retrieved_required"] for r in records),complete=sum(r["complete"] for r in records),extras=sum(r["extra_calls"] for r in records),hybrid_correct=sum(r["hybrid"]["correct"] for r in records),original_metric=score,records=records)))
