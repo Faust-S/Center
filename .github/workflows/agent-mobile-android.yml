@@ -1,4 +1,4 @@
-name: IWXA Mobile 0.5.0-dev.8 capabilities and exact APK inventory qualification
+name: IWXA Mobile 0.5.0-dev.9 IME and chat viewport qualification
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     env:
-      PRIVATE_PIN: '2c078c60702fb16ce3e61e179552bc34efd4303d'
-      PRIVATE_TREE: '74c12b4d808e189669ea80bcd618e126fa32d3de'
+      PRIVATE_PIN: '2aafa66c23a47eeb0c20f8968f1a4a43d2fee8da'
+      PRIVATE_TREE: '84f777c114ad17c677e9f320ce99cae8fd20b948'
       T3_PIN: 'faac32e2e0974426269a63ca2f18d0d956290928'
       T3_TREE: '7c5a2823ab03171ace5fecef90aed9b6aa5ffca4'
     steps:
