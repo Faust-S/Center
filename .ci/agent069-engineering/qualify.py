@@ -3,7 +3,7 @@ import json,math,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"47baaacd6e4e8f50b6547815e33f019f879ffee3\",\"agentTree\":\"86f30a316ad7ee63493a8b45c2eaada41dfb1476\",\"scope\":\"ENGINEERING_SESSION_CELL_COMPATIBILITY\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"956de26a7002d9edd6a195fc6de75413c827aa72\",\"agentTree\":\"c3c29cdf79a0ade1b9439b70699b8b6e823d4b5b\",\"scope\":\"ENGINEERING_DESKTOP_STARTUP_CHUNKS\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/agent069-engineering.json"
 PREFIX="refs/heads/ci/once/agent069-engineering/"
 def git(*args):
@@ -87,14 +87,32 @@ def report_route_metrics(q,out):
         for key,value in emitted:status(key,value)
     q.results["ENGINEERING_ROUTE_METRICS"]=good
     status("ENGINEERING_ROUTE_METRICS","PASS" if good else "FAIL")
+def report_startup_bundle(q,desktop):
+    # Report only numerical measurements, not module paths or generated code.
+    try:
+        row=json.loads((desktop/"dist-core-check"/"startup-bundle-report.json").read_text(encoding="utf-8"))
+        assert row["schema"]=="IWXA_AGENT_STARTUP_BUNDLE/1"
+        keys=("initial_js_chunks","initial_js_bytes","initial_js_gzip_bytes","all_js_chunks","all_js_bytes","optional_total","optional_deferred","optional_eager","optional_missing")
+        assert all(type(row[key]) is int and 0<=row[key]<1e10 for key in keys)
+        assert 0<row["initial_js_chunks"]<=row["all_js_chunks"]
+        assert 0<row["initial_js_gzip_bytes"]<=row["initial_js_bytes"]<=row["all_js_bytes"]
+        assert row["optional_total"]==14
+        assert row["optional_deferred"]+row["optional_eager"]+row["optional_missing"]==14
+        assert len(row["eager_modules"])==row["optional_eager"] and len(row["missing_modules"])==row["optional_missing"]
+        for key in keys:status("STARTUP_"+key.upper(),row[key])
+        good=row["optional_eager"]==row["optional_missing"]==0
+    except (OSError,ValueError,TypeError,KeyError,AssertionError):
+        good=False
+    q.results["ENGINEERING_STARTUP_BUNDLE"]=good
+    status("ENGINEERING_STARTUP_BUNDLE","PASS" if good else "FAIL")
 def run(q,token):
     if not q.checkout(token,P["agent"],P["agentTree"]):return False
     desktop=q.src/"desktop"
     q.run("ENGINEERING_PYTHON_SYNTAX",[sys.executable,"-m","py_compile","runtime/provider_registry.py","providers/local_inference_registry.py","runtime/programs_install.py","runtime/storage_overview.py","runtime/setup_core_install_bridge.py","runtime/daily_driver_engine.py","runtime/personal_agent.py","runtime/session_runtime.py","cells/session.py","runtime/durable_automation.py","runtime/goal_runtime.py","runtime/work_board.py","runtime/structured_memory.py","runtime/tool_runtime.py","cells/tool_execution.py","tools/measure_agent069_core_routes.py","tools/build_explorer_package.py","surfaces/user_setup.py","surfaces/pc3_software_lifecycle.py","surfaces/public_programs.py","cells/interaction_surface.py"],timeout=90)
     code,_=q.run("DESKTOP_NPM_CI",["npm","ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=600)
-    if code:q.block("ENGINEERING_NODE","ENGINEERING_TYPES","ENGINEERING_CORE_BUILD")
+    if code:q.block("ENGINEERING_NODE","ENGINEERING_TYPES","ENGINEERING_CORE_BUILD","ENGINEERING_STARTUP_BUNDLE")
     else:
-        code,out=q.run("ENGINEERING_NODE",["node","--test","tests/storage-overview-model.test.mjs","tests/program-management-model.test.mjs","tests/interaction-response-deadline.test.mjs","tests/session-recovery.test.mjs","tests/owner-action-recovery.test.mjs","tests/interactive-task-completed-readback.test.mjs","tests/interactive-task-restart-observation.test.mjs","tests/interactive-task-terminal-reconcile.test.mjs","tests/interactive-terminal-result-reconciliation.test.mjs"],cwd=desktop,timeout=180)
+        code,out=q.run("ENGINEERING_NODE",["node","--test","tests/storage-overview-model.test.mjs","tests/program-management-model.test.mjs","tests/interaction-response-deadline.test.mjs","tests/session-recovery.test.mjs","tests/owner-action-recovery.test.mjs","tests/interactive-task-completed-readback.test.mjs","tests/interactive-task-restart-observation.test.mjs","tests/interactive-task-terminal-reconcile.test.mjs","tests/interactive-terminal-result-reconciliation.test.mjs","tests/product-experience-startup.test.mjs","tests/workspace-navigation-integration.test.mjs","tests/files-navigation.test.mjs","scripts/startup-bundle-report.test.mjs"],cwd=desktop,timeout=180)
         if code:q.node_locations(out)
         for line in out.splitlines():
             match=re.fullmatch(r"[ℹ#] (tests|pass|fail|skipped) ([0-9]{1,6})",line.strip())
@@ -109,8 +127,11 @@ def run(q,token):
             # Report bounded diagnostic categories, not private source or full diagnostic messages.
             for label,phrase in [("MISSING_PROPERTY","is missing in type"),("UNKNOWN_PROPERTY","does not exist on type"),("NOT_ASSIGNABLE","is not assignable to type"),("INVALID_JSX","cannot be used as a JSX component"),("REQUIRED_PROPERTY","is required in type"),("MODULE_NOT_FOUND","Cannot find module")]:
                 if phrase in out:status("TYPES_CATEGORY",label)
-        if code:q.block("ENGINEERING_CORE_BUILD")
-        else:q.run("ENGINEERING_CORE_BUILD",["npm","run","build:core"],cwd=desktop,timeout=300)
+        if code:q.block("ENGINEERING_CORE_BUILD","ENGINEERING_STARTUP_BUNDLE")
+        else:
+            code,_=q.run("ENGINEERING_CORE_BUILD",["npm","run","build:core"],cwd=desktop,timeout=300)
+            if code:q.block("ENGINEERING_STARTUP_BUNDLE")
+            else:report_startup_bundle(q,desktop)
     py=q.venv("engineeringqa",["requirements-ci.txt"])
     if py is None:q.block("ENGINEERING_STORAGE","ENGINEERING_OBSERVATIONS","ENGINEERING_PROVIDER_PROJECTION","ENGINEERING_PROFESSIONAL","ENGINEERING_TASK_HISTORY","ENGINEERING_COMMAND_HISTORY","ENGINEERING_GOAL_BOARD","ENGINEERING_MEASUREMENT_HELPERS","ENGINEERING_ROUTE_MEASUREMENT","ENGINEERING_ROUTE_METRICS","ENGINEERING_INTEGRATION_PROJECTION","ENGINEERING_CORE_HISTORY","ENGINEERING_SESSION_HISTORY")
     else:
