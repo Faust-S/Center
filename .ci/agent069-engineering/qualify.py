@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"ea9c9a8f8222b137307e5591109a479acd7e8a37\",\"agentTree\":\"ce07b54c21b136d52a4eb7771b220d7251799bfc\",\"scope\":\"ENGINEERING_PROGRAM_OBSERVATIONS\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"c08ed7b8e0f55f97a9a707589f5a27d4033db2aa\",\"agentTree\":\"38fa35a220b7192cd3578aaae5133cab6b30fd01\",\"scope\":\"ENGINEERING_PROVIDER_SLOT_PROJECTION\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/agent069-engineering.json"
 PREFIX="refs/heads/ci/once/agent069-engineering/"
 def git(*args):
@@ -22,7 +22,7 @@ def admit():
 def run(q,token):
     if not q.checkout(token,P["agent"],P["agentTree"]):return False
     desktop=q.src/"desktop"
-    q.run("ENGINEERING_PYTHON_SYNTAX",[sys.executable,"-m","py_compile","runtime/programs_install.py","runtime/storage_overview.py","runtime/setup_core_install_bridge.py","runtime/daily_driver_engine.py","surfaces/user_setup.py","cells/interaction_surface.py"],timeout=90)
+    q.run("ENGINEERING_PYTHON_SYNTAX",[sys.executable,"-m","py_compile","runtime/provider_registry.py","providers/local_inference_registry.py","runtime/programs_install.py","runtime/storage_overview.py","runtime/setup_core_install_bridge.py","runtime/daily_driver_engine.py","surfaces/user_setup.py","cells/interaction_surface.py"],timeout=90)
     code,_=q.run("DESKTOP_NPM_CI",["npm","ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=600)
     if code:q.block("ENGINEERING_NODE","ENGINEERING_TYPES","ENGINEERING_CORE_BUILD")
     else:
@@ -44,10 +44,11 @@ def run(q,token):
         if code:q.block("ENGINEERING_CORE_BUILD")
         else:q.run("ENGINEERING_CORE_BUILD",["npm","run","build:core"],cwd=desktop,timeout=300)
     py=q.venv("engineeringqa",["requirements-ci.txt"])
-    if py is None:q.block("ENGINEERING_STORAGE","ENGINEERING_OBSERVATIONS","ENGINEERING_PROFESSIONAL")
+    if py is None:q.block("ENGINEERING_STORAGE","ENGINEERING_OBSERVATIONS","ENGINEERING_PROVIDER_PROJECTION","ENGINEERING_PROFESSIONAL")
     else:
         q.pytest("ENGINEERING_STORAGE",py,["tests/test_storage_overview.py","tests/test_setup_core_maintenance.py","tests/test_setup_core_install_bridge.py","tests/test_setup_core_release.py","tests/cells/test_interaction_surface.py::test_storage_overview_reads_effective_paths_without_global_revision","tests/cells/test_interaction_surface.py::test_storage_open_is_local_and_bound_to_the_current_path","tests/cells/test_interaction_surface.py::test_storage_maintenance_launch_uses_installed_owner_without_global_revision"],timeout=300)
         q.pytest("ENGINEERING_OBSERVATIONS",py,["tests/cells/test_interaction_surface.py::test_management_observation_keeps_owner_read_and_skips_global_revision"],timeout=300)
+        q.pytest("ENGINEERING_PROVIDER_PROJECTION",py,["tests/test_fc3_provider_registry.py","tests/cells/test_interaction_surface.py::test_user_setup_requests_only_compatible_provider_rows"],timeout=300)
         q.pytest("ENGINEERING_PROFESSIONAL",py,["tests/test_agent067_professional_install.py"],timeout=600)
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
     return all(q.results.values())
