@@ -1,0 +1,11 @@
+{
+  "candidate": "cbe11c8f24d211fe8f5311a067ec89b3d092f16e",
+  "tree": "5e70569d991b24210ba390c471ac9d121b13e478",
+  "original_t3": "faac32e2e0974426269a63ca2f18d0d956290928",
+  "original_t3_tree": "7c5a2823ab03171ace5fecef90aed9b6aa5ffca4",
+  "scope": "MOBILE_0_5_0_DEV_13_INDEPENDENT_CATALOG",
+  "reason": "QUALIFY_READ_ONLY_CATALOG_SEARCH_COMPARISON_AND_ALL_CONFIRMED_NATIVE_WORKSPACE_ROUTES",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "0af6bd209f32b086f75c837bd0529597e3d2376f"
+}
