@@ -1,0 +1,31 @@
+name: Public decision and inventory benchmarks
+on:
+  push:
+    branches: [work/2026-12-02-public-ai-logistics-benchmarks]
+permissions:
+  contents: read
+jobs:
+  original:
+    name: Original ${{ matrix.family }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        family: [pyepo, inventory-rl, supchain]
+    env:
+      MPLBACKEND: Agg
+      PYTHONHASHSEED: '0'
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Execute public upstream benchmarks
+        run: bash public-ai/run.sh "${{ matrix.family }}"
