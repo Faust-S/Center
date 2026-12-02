@@ -1,0 +1,11 @@
+{
+  "candidate": "14dcbc04a40f833928d8da13b10cfcd8cec5126e",
+  "tree": "bd617f4be0307f5df3b13ebedf160ac0237b6cf6",
+  "original_t3": "faac32e2e0974426269a63ca2f18d0d956290928",
+  "original_t3_tree": "7c5a2823ab03171ace5fecef90aed9b6aa5ffca4",
+  "scope": "MOBILE_0_5_0_DEV_4_WORKSPACE_AND_BACK",
+  "reason": "QUALIFY_MATERIALS_FIRST_INLINE_CREATION_AND_ANDROID_BACK_WITH_ORIGINAL_T3",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "ceeef8c4a7f7a4d135b0d16a7dfb9e0a3654d595"
+}
