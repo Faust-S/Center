@@ -1,4 +1,4 @@
-name: IWXA Mobile Agent 0.5.0-dev.13 ARM64 one-time private transfer
+name: IWXA Mobile Agent 0.5.0-dev.13 ARM64 one-time chat decryption transfer
 on:
   push:
     branches:
@@ -119,8 +119,8 @@ jobs:
       - name: Upload only encrypted APK
         uses: actions/upload-artifact@v4
         with:
-          name: IWXA-Mobile-Agent-ARM64-dev13-cbe11c8f-2c03dba8-encrypted
-          path: ${{ runner.temp }}/iwxa-mobile-owner-cipher/IWXA-Mobile-Agent-ARM64-dev13-cbe11c8f-2c03dba8.apk.iwxae
+          name: IWXA-Mobile-Agent-ARM64-dev13-cbe11c8f-25cd5b91-encrypted
+          path: ${{ runner.temp }}/iwxa-mobile-owner-cipher/IWXA-Mobile-Agent-ARM64-dev13-cbe11c8f-25cd5b91.apk.iwxae
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
