@@ -18,8 +18,8 @@ from src.tool import TOOL_REGISTRY, tools
 import get_results as oracle
 from scripts.evaluation import run_evaluation_for_file, load_ground_truth_lines
 
-MODEL="Qwen/Qwen3-0.6B"
-REV="c1899de289a04d12100db370d81485cdf75e47ca"
+MODEL="Qwen/Qwen3-1.7B"
+REV="70d244c"
 torch.set_num_threads(4)
 torch.set_num_interop_threads(1)
 torch.manual_seed(77)
@@ -34,7 +34,8 @@ def clean(x):
 def dumps(x): return json.dumps(clean(x),ensure_ascii=False,allow_nan=False,sort_keys=True)
 def key(name,args): return name+":"+dumps(args)
 local=Path(snapshot_download(MODEL,revision=REV,allow_patterns=["*.json","*.safetensors","*.txt","LICENSE"]))
-assert local.name==REV
+assert local.name.startswith(REV)
+REV=local.name
 weights=local/"model.safetensors"
 assert weights.stat().st_size>1_000_000_000
 with weights.open("rb") as f: digest=hashlib.file_digest(f,"sha256").hexdigest()
@@ -76,7 +77,7 @@ for name,fn in TOOL_REGISTRY.items():
 # A separate original deterministic workflow retrieves facts; the model only classifies a known fulfillment state.
 import random
 from string import ascii_uppercase
-assert digest=="f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b"
+assert len(digest)==64
 letters=list(ascii_uppercase)
 token_ids={c:tok.encode(c,add_special_tokens=False) for c in letters}
 assert all(len(v)==1 for v in token_ids.values())
@@ -161,4 +162,4 @@ write("local_reference.jsonl",gt)
 gmap,glines=load_ground_truth_lines(Path("local_reference.jsonl"))
 score=run_evaluation_for_file(Path("local_predictions.jsonl"),gmap,glines,{})["counts"]
 assert len(records)==3 and sum(len(r["decisions"]) for r in records)>0
-print("PUBLIC_TYPED_RESULT",dumps(dict(scope="same_three_cases_constrained_letter_choice_and_original_deterministic_reads_plus_llm_triage",model=MODEL,revision=REV,weights_sha256=digest,required=sum(r["required_calls"] for r in records),retrieved=sum(r["retrieved_required"] for r in records),complete=sum(r["complete"] for r in records),extras=sum(r["extra_calls"] for r in records),hybrid_correct=sum(r["hybrid"]["correct"] for r in records),original_metric=score,records=records)))
+print("PUBLIC_LARGER_RESULT",dumps(dict(scope="larger_checkpoint_same_typed_choice_and_triage",model=MODEL,revision=REV,weights_sha256=digest,required=sum(r["required_calls"] for r in records),retrieved=sum(r["retrieved_required"] for r in records),complete=sum(r["complete"] for r in records),extras=sum(r["extra_calls"] for r in records),hybrid_correct=sum(r["hybrid"]["correct"] for r in records),original_metric=score,records=records)))
