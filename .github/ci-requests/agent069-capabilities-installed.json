@@ -1,0 +1,17 @@
+{
+  "agent": "f47d632b5befd63fb5d7a2cdef4aad80c076a317",
+  "agentTree": "812f79a4bf68d8c99f75966d4fec6309372e67cd",
+  "atlas": "6a8526b407416539646b32f9e253c7f0afee0d29",
+  "atlasTree": "66f9eee3b21c5dac4801409321126212c509025d",
+  "knowledge": "d6f96faed5d52241b2b525561118e1849c15d74e",
+  "knowledgeTree": "b7fba2715726ee6ffc02087b2b9f92eeb7eac586",
+  "setup": "5fb1b1c0ebb40bac0a75fea801f6cc4ecc10d7ac",
+  "setupTree": "682b47a73d5bb4eb7f0c4e24586027209a48ad49",
+  "agentVersion": "0.6.9",
+  "sourceRun": 46834896082,
+  "sourceRequest": "00ca2fd5f9d441c13c0697d18cf4083bb56cbd44",
+  "scope": "INSTALLED_CAPABILITIES_NATIVE_UI_ONLY",
+  "productionAccepted": false,
+  "kernelCandidateActivated": false,
+  "prepared_sha": "42589d0e6f888d47c84fd3cf10f6aaeb3f7e0fcb"
+}
