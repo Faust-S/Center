@@ -1,4 +1,4 @@
-name: IWXA Mobile 0.5.0-dev.4 mobile Workspace and Back qualification
+name: IWXA Mobile 0.5.0-dev.5 navigation during Agent operations qualification
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     env:
-      PRIVATE_PIN: '14dcbc04a40f833928d8da13b10cfcd8cec5126e'
-      PRIVATE_TREE: 'bd617f4be0307f5df3b13ebedf160ac0237b6cf6'
+      PRIVATE_PIN: 'd1faed8d4edaa17a2bd4a8ce7a2b6c419c831cb7'
+      PRIVATE_TREE: '9c1948d6fffbb83a6c216470d3618f909ac90f3c'
       T3_PIN: 'faac32e2e0974426269a63ca2f18d0d956290928'
       T3_TREE: '7c5a2823ab03171ace5fecef90aed9b6aa5ffca4'
     steps:

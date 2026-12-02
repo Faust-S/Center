@@ -279,7 +279,7 @@ def main():
                 fail=re.match(r"not ok ([0-9]+)(?: |$)",line)
                 if fail:status("M0502_NODE_FAILED_INDEX",fail[1])
             for key,value in sorted(counts.items()):status("M0502_NODE_"+key.upper(),value)
-            check(js.returncode==0 and counts.get("tests")==113 and counts.get("pass")==113 and
+            check(js.returncode==0 and counts.get("tests")==114 and counts.get("pass")==114 and
                   counts.get("fail")==0 and counts.get("skipped")==0,"M0502_NODE_REGRESSION")
             raw=stage("NATIVE_ROLLBACK",["node","mobile/qualification/run-llama-load-rollback.mjs"],timeout=120)
             check(b"ROLLBACK_FAULT_MATRIX=12/12" in raw and b"CONTEXT_ALLOCATION_MATRIX=10/10" in raw and b"MEMORY_MODE_MATRIX=8/8" in raw,"M3413_CONTEXT_MEMORY_MATRIX")
@@ -435,7 +435,7 @@ def main():
                 allowed={"HOME","NAVIGATION","DOMAINS","MODELS","LOCAL_STATUS","RECOMMENDED_MODELS",
                          "SAFE_WINDOW_LANDSCAPE","SAFE_WINDOW_PORTRAIT","UI_BACK","CATALOG_SEARCH_14B","CATALOG_SEARCH_CLEAR","CATALOG_COMPARE","CATALOG_ARM64_MEMORY","LLAMA_COMPARISON_TEXT","LLAMA_HOME","LLAMA_FIXTURE",
                          "LLAMA_CONTEXT_SETTINGS","LLAMA_CONTEXT_2048","LLAMA_MEMORY_SETTINGS","LLAMA_MEMORY_MODE","LLAMA_LOAD","LLAMA_GENERATE",
-                         "LLAMA_SECOND_TURN","LLAMA_CONTEXT_PREFERENCE","LLAMA_CONTEXT_UNCHANGED",
+                         "LLAMA_SECOND_TURN","LLAMA_NAVIGATION_DURING_GENERATION","LLAMA_OFFSCREEN_COMPLETION","LLAMA_CONTEXT_PREFERENCE","LLAMA_CONTEXT_UNCHANGED",
                          "LLAMA_PROCESS_RSS","LLAMA_UNLOAD_DRAFT","LLAMA_UNLOAD_OPEN","LLAMA_UNLOAD_CLICK","LLAMA_UNLOAD_ACK","LLAMA_UNLOAD_NATIVE","LLAMA_UNLOAD_CONTINUATION","LLAMA_UNLOAD_MODEL_FILES",
                          "LLAMA_NATIVE_CONTEXT","LLAMA_CONTEXT_RESTORED","LLAMA_RECREATED",
                          "LLAMA_NATIVE_CANCEL_RECOVERY","LLAMA_NATIVE_REFRESH","LLAMA_PICKER_CANCEL",
