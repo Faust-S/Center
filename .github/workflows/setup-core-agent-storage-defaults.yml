@@ -1,0 +1,25 @@
+name: Setup Core Agent first-install defaults
+on:
+  push:
+    branches: ['work/2026-12-02-setup-core-agent-storage-defaults']
+    paths:
+      - 'installer/windows/SetupCore.*.cs'
+      - 'installer/windows/qualify-agent-default-locations.ps1'
+      - '.github/workflows/setup-core-agent-storage-defaults.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Build original Setup Core
+        shell: powershell
+        run: .\installer\windows\build-stub.ps1 -Output artifacts/iwxa-setup-core-storage-test.exe
+      - name: Verify first-install defaults and existing path preservation
+        shell: powershell
+        run: .\installer\windows\qualify-agent-default-locations.ps1 -Stub artifacts/iwxa-setup-core-storage-test.exe
