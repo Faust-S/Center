@@ -1,0 +1,11 @@
+{
+  "candidate": "261e247046f17fcbf37e4bd3953abdfeaf5d711a",
+  "tree": "075f57b29811819d10fc464f323c3711c8888308",
+  "original_t3": "faac32e2e0974426269a63ca2f18d0d956290928",
+  "original_t3_tree": "7c5a2823ab03171ace5fecef90aed9b6aa5ffca4",
+  "scope": "MOBILE_0_5_1_CUMULATIVE_SOURCE_REGRESSION",
+  "reason": "QUALIFY_ALL_ORDINARY_MOBILE_SOURCE_SUITES_AND_SOURCE_CONTRACTS",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "c7fc723961a34a94347788c8efb2f388fcfb0973"
+}
