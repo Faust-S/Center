@@ -3,7 +3,7 @@ import json,math,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"423df1fc0ac1baa2f3416e0d6236379984ec04b4\",\"agentTree\":\"35e820ce384fee62b39dea2d771a6c13f5803ff2\",\"scope\":\"ENGINEERING_REVISION_OWNER_PROFILE\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"5bbeb1612e819bdba94eaa27652ea00164f6a7e2\",\"agentTree\":\"3a3f469886713e0ae21dbdd88978ff0353728a5c\",\"scope\":\"ENGINEERING_REVISION_LAYER_PROFILE_AND_PROGRESS\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/agent069-engineering.json"
 PREFIX="refs/heads/ci/once/agent069-engineering/"
 def git(*args):
@@ -52,7 +52,8 @@ def report_route_metrics(q,out):
             assert profile["samples"]==3
             owners=profile["owners"]
             labels=("tasks","goals","boards","automations","tool_plans","tool_approvals","tool_repairs","tool_receipts","memory_integrity","providers")
-            assert set(owners) in (set(labels),set(labels)|{"software_lifecycle"})
+            labels=(*labels,"user_setup_snapshot","local_ai_setup","operational_control","user_instructions","node_topology","mcp_user_tools","runtime_adoption")
+            assert set(owners)==set(labels)|{"software_lifecycle"}
             for label in (*labels,"software_lifecycle"):
                 if label not in owners:continue
                 metric=owners[label]
@@ -61,6 +62,21 @@ def report_route_metrics(q,out):
                 assert 0<=metric["self_ms_per_revision"]<=metric["inclusive_ms_per_revision"]
                 for key in ("calls","self_ms_per_revision","inclusive_ms_per_revision"):
                     values["PROFILE_"+label.upper()+"_"+key.upper()]=metric[key]
+            layers=profile["layers"]
+            layer_names=("lifecycle_revision","user_setup","exit_readiness","binding_evidence","mobile_projection","integration_control","graph_control","data_plane","lifecycle_projection","base_owners")
+            assert set(layers)==set(layer_names)
+            total=profile["revision_total_ms_per_revision"]
+            values["PROFILE_REVISION_TOTAL_MS"]=total
+            layer_total=0
+            for label in layer_names:
+                metric=layers[label]
+                assert set(metric)=={"calls","inclusive_ms_per_revision","own_layer_ms_per_revision"}
+                assert type(metric["calls"]) is int and metric["calls"]==3
+                assert 0<=metric["own_layer_ms_per_revision"]<=metric["inclusive_ms_per_revision"]<=total
+                layer_total+=metric["own_layer_ms_per_revision"]
+                for key in ("own_layer_ms_per_revision","inclusive_ms_per_revision"):
+                    values["LAYER_"+label.upper()+"_"+key.upper()]=metric[key]
+            assert abs(layer_total-layers["lifecycle_revision"]["inclusive_ms_per_revision"])<=0.02
             for key,value in values.items():
                 assert type(value) in (int,float) and math.isfinite(value) and 0<=value<1e10
                 emitted.append((prefix+key,value))
@@ -99,7 +115,7 @@ def run(q,token):
     if py is None:q.block("ENGINEERING_STORAGE","ENGINEERING_OBSERVATIONS","ENGINEERING_PROVIDER_PROJECTION","ENGINEERING_PROFESSIONAL","ENGINEERING_TASK_HISTORY","ENGINEERING_COMMAND_HISTORY","ENGINEERING_GOAL_BOARD","ENGINEERING_MEASUREMENT_HELPERS","ENGINEERING_ROUTE_MEASUREMENT","ENGINEERING_ROUTE_METRICS")
     else:
         q.pytest("ENGINEERING_STORAGE",py,["tests/test_storage_overview.py","tests/test_setup_core_maintenance.py","tests/test_setup_core_install_bridge.py","tests/test_setup_core_release.py","tests/cells/test_interaction_surface.py::test_storage_overview_reads_effective_paths_without_global_revision","tests/cells/test_interaction_surface.py::test_storage_open_is_local_and_bound_to_the_current_path","tests/cells/test_interaction_surface.py::test_storage_maintenance_launch_uses_installed_owner_without_global_revision"],timeout=300)
-        q.pytest("ENGINEERING_OBSERVATIONS",py,["tests/cells/test_interaction_surface.py::test_management_observation_keeps_owner_read_and_skips_global_revision","tests/cells/test_interaction_surface.py::test_knowledge_management_observation_preserves_owner_and_file_count","tests/test_public_program_composition.py"],timeout=300)
+        q.pytest("ENGINEERING_OBSERVATIONS",py,["tests/cells/test_interaction_surface.py::test_management_observation_keeps_owner_read_and_skips_global_revision","tests/cells/test_interaction_surface.py::test_knowledge_management_observation_preserves_owner_and_file_count","tests/cells/test_interaction_surface.py::test_interactive_progress_observation_uses_original_job_without_global_revision","tests/test_public_program_composition.py"],timeout=300)
         q.pytest("ENGINEERING_PROVIDER_PROJECTION",py,["tests/test_fc3_provider_registry.py","tests/test_provider_connection_usage.py","tests/cells/test_model_provider_routing.py","tests/cells/test_interaction_surface.py::test_user_setup_requests_only_compatible_provider_rows","tests/cells/test_interaction_surface.py::test_user_setup_reuses_verified_usage_binding_read"],timeout=300)
         q.pytest("ENGINEERING_TASK_HISTORY",py,["tests/test_agent069_task_history_projection.py","tests/test_interactive_task_list_status.py","tests/test_work_areas_interaction.py::test_area_tasks_filter_before_global_limit","tests/test_work_areas_interaction.py::test_two_areas_tasks_goal_edit_and_restart","tests/test_work_areas_interaction.py::test_exact_workspace_task_readback_restores_old_work_without_exposing_other_area","tests/test_work_areas_interaction.py::test_task_search_before_limit_uses_existing_task_reader"],timeout=300)
         q.pytest("ENGINEERING_COMMAND_HISTORY",py,["tests/test_durable_automation_retry_budget.py","tests/test_tool_execution_intent_claim_recovery.py","tests/test_structured_memory.py::test_create_requires_review_and_retrieval_persists_evidence","tests/test_structured_memory.py::test_reject_never_mutates_memory","tests/test_structured_memory.py::test_correct_preserves_metadata_by_default_and_retract_is_nonreactivating","tests/test_structured_memory.py::test_forget_erases_all_lineage_payloads_and_is_terminal","tests/test_structured_memory.py::test_recovery_applies_approved_review_after_crash","tests/test_structured_memory.py::test_forget_barrier_blocks_retrieval_until_recovery_completes","tests/test_structured_memory.py::test_head_tamper_fails_closed","tests/test_structured_memory.py::test_integrity_reuses_verified_proposal_and_payload_digests_only_within_read","tests/cells/test_task_goal_board_automation_session_skill.py::test_specific_automation_job_lookup_survives_restart_and_checks_identity","tests/cells/test_task_goal_board_automation_session_skill.py::test_automation_run_history_reopens_after_restart_without_reexecution","tests/cells/test_task_goal_board_automation_session_skill.py::test_scheduled_followup_preserves_accepted_task_lineage_after_restart_and_edit"],timeout=300)
