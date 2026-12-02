@@ -17,7 +17,7 @@ stockpyl)
   cd upstream
   export PYTHONPATH="$PWD/src"
   python "$script" stockpyl
-  python -m unittest -v tests.test_eoq.TestEconomicOrderQuantity tests.test_ssm_serial.TestOptimizeBaseStockLevels.test_example_6_1 tests.test_ssm_serial.TestOptimizeBaseStockLevels.test_example_6_1_from_network tests.test_ssm_serial.TestOptimizeBaseStockLevels.test_example_6_1_alternate_indexing
+  python -m unittest -v tests.test_eoq.TestEconomicOrderQuantity tests.test_ssm_serial.TestOptimizeBaseStockLevels.test_example_6_1 tests.test_ssm_serial.TestOptimizeBaseStockLevels.test_example_6_1_from_network tests.test_ssm_serial.TestOptimizeBaseStockLevels.test_example_6_1_alternate_indexing tests.test_ssm_serial.TestNewsvendorHeuristic.test_example_6_1 tests.test_ssm_serial.TestNewsvendorHeuristic.test_example_6_1_from_network
   ;;
 supplynetpy)
   fetch SupplyChainSimulation/SupplyNetPy c4a61632a80d5eaea130e0142e89ea5f123f2868

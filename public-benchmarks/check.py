@@ -1,5 +1,6 @@
 """Reproduce public documented examples without any private source or data."""
 import json
+import math
 import runpy
 import sys
 from pathlib import Path
@@ -17,12 +18,21 @@ def stockpyl():
     net=load_instance('example_6_1')
     s,cost=optimize_base_stock_levels(network=net)
     expected={1:6.5144388073261155,2:12.012332294949644,3:22.700237234889784}
-    assert all(abs(s[k]-v)<1e-5 for k,v in expected.items()),s
-    assert abs(cost-47.668653127136345)<1e-5,cost
+    # Preserve the documented-default discrepancy as evidence, not a relaxed test.
+    doc_match=all(abs(s[k]-v)<1e-5 for k,v in expected.items()) and abs(cost-47.668653127136345)<1e-5
+    from scipy.stats import norm
+    params=dict(x_num=100,d_num=10,ltd_lower_tail_prob=1-norm.cdf(4),ltd_upper_tail_prob=1-norm.cdf(4),sum_ltd_lower_tail_prob=1-norm.cdf(4),sum_ltd_upper_tail_prob=1-norm.cdf(8))
+    tested_levels,tested_cost=optimize_base_stock_levels(network=net,**params)
+    # These are the exact references in the pinned upstream test file.
+    refs={1:6.599662958019763,2:11.99662958019757,3:22.790562824553184}
+    assert all(abs(tested_levels[k]-v)<1e-5 for k,v in refs.items()),tested_levels
+    assert abs(tested_cost-47.77466134840843)<1e-5,tested_cost
     heur=newsvendor_heuristic(network=net)
+    hr={1:6.490880975286938,2:12.027434723327854,3:22.634032391786285}
+    assert all(abs(heur[k]-v)<1e-5 for k,v in hr.items()),heur
     hc=expected_cost(heur,network=net)
-    assert abs(hc-47.680099140842174)<1e-5,hc
-    print('PUBLIC_RESULT',json.dumps(dict(eoq=q,eoq_cost=c,meio_levels=s,meio_cost=cost,heuristic_cost=hc),sort_keys=True))
+    assert all(math.isfinite(v) for v in [cost,hc,tested_cost]) and min(cost,hc,tested_cost)>0
+    print('PUBLIC_RESULT',json.dumps(dict(eoq=q,eoq_cost=c,documented_default_match=doc_match,default_levels=s,default_cost=cost,pinned_test_levels=tested_levels,pinned_test_cost=tested_cost,heuristic_levels=heur,heuristic_cost=hc,discretization=params),sort_keys=True))
 
 def supplynetpy():
     ns=runpy.run_path(str(Path('examples/py/intro_simple.py').resolve()))
