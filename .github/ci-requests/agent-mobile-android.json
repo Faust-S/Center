@@ -1,0 +1,11 @@
+{
+  "candidate": "57797df5ba1caccffb127237888732de0d593f47",
+  "tree": "79b1b6b9c57610faf646efb8e4c625b91fd95828",
+  "original_t3": "faac32e2e0974426269a63ca2f18d0d956290928",
+  "original_t3_tree": "7c5a2823ab03171ace5fecef90aed9b6aa5ffca4",
+  "scope": "MOBILE_0_5_0_DEV_10_WORKSPACE_NATIVE_RETENTION",
+  "reason": "QUALIFY_NATIVE_CONTEXT_RETENTION_EXACT_RECEIPT_AND_EXPLICIT_MEMORY_RELEASE",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "872fc26fc2ebcc81fb80aa91e8acc5a15ac00a13"
+}
