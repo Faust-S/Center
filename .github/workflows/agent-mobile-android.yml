@@ -1,4 +1,4 @@
-name: IWXA Mobile 0.5.0-dev.11 final navigation qualification
+name: IWXA Mobile 0.5.0-dev.12 repeated Workspace return qualification
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     env:
-      PRIVATE_PIN: 'f04ddbf61b47a96126a3b923d1c0c0b42653f6a4'
-      PRIVATE_TREE: '005f97b61b939434947f04aa05b259dfc597fcd8'
+      PRIVATE_PIN: 'bed508ad4c58e26a4a7dd68a88b33bdbc9497741'
+      PRIVATE_TREE: 'ee86f485d739bac6f8228c78fa841cea5662a6ba'
       T3_PIN: 'faac32e2e0974426269a63ca2f18d0d956290928'
       T3_TREE: '7c5a2823ab03171ace5fecef90aed9b6aa5ffca4'
     steps:
