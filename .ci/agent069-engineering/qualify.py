@@ -3,7 +3,7 @@ import json,math,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"091057340920d024c9fd15f83ba39935f5f7529f\",\"agentTree\":\"19bbaeac5bba16563ffdb18ecd4e873f89821ecb\",\"scope\":\"ENGINEERING_CORE_ROUTE_MEASUREMENT\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"423df1fc0ac1baa2f3416e0d6236379984ec04b4\",\"agentTree\":\"35e820ce384fee62b39dea2d771a6c13f5803ff2\",\"scope\":\"ENGINEERING_REVISION_OWNER_PROFILE\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/agent069-engineering.json"
 PREFIX="refs/heads/ci/once/agent069-engineering/"
 def git(*args):
@@ -48,6 +48,19 @@ def report_route_metrics(q,out):
                 for key in ("median_ms","p95_ms","max_ms","cpu_median_ms","response_bytes_median"):
                     values[name.upper()+"_"+key.upper()]=metric[key]
                 assert metric["median_ms"]<=metric["p95_ms"]<=metric["max_ms"]
+            profile=row["revision_profile"]
+            assert profile["samples"]==3
+            owners=profile["owners"]
+            labels=("tasks","goals","boards","automations","tool_plans","tool_approvals","tool_repairs","tool_receipts","memory_integrity","providers")
+            assert set(owners) in (set(labels),set(labels)|{"software_lifecycle"})
+            for label in (*labels,"software_lifecycle"):
+                if label not in owners:continue
+                metric=owners[label]
+                assert set(metric)=={"calls","self_ms_per_revision","inclusive_ms_per_revision"}
+                assert type(metric["calls"]) is int and (metric["calls"]>=3 or label=="software_lifecycle")
+                assert 0<=metric["self_ms_per_revision"]<=metric["inclusive_ms_per_revision"]
+                for key in ("calls","self_ms_per_revision","inclusive_ms_per_revision"):
+                    values["PROFILE_"+label.upper()+"_"+key.upper()]=metric[key]
             for key,value in values.items():
                 assert type(value) in (int,float) and math.isfinite(value) and 0<=value<1e10
                 emitted.append((prefix+key,value))
@@ -65,7 +78,7 @@ def run(q,token):
     code,_=q.run("DESKTOP_NPM_CI",["npm","ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=600)
     if code:q.block("ENGINEERING_NODE","ENGINEERING_TYPES","ENGINEERING_CORE_BUILD")
     else:
-        code,out=q.run("ENGINEERING_NODE",["node","--test","tests/storage-overview-model.test.mjs","tests/program-management-model.test.mjs","tests/interaction-response-deadline.test.mjs","tests/session-recovery.test.mjs","tests/owner-action-recovery.test.mjs"],cwd=desktop,timeout=180)
+        code,out=q.run("ENGINEERING_NODE",["node","--test","tests/storage-overview-model.test.mjs","tests/program-management-model.test.mjs","tests/interaction-response-deadline.test.mjs","tests/session-recovery.test.mjs","tests/owner-action-recovery.test.mjs","tests/interactive-task-completed-readback.test.mjs","tests/interactive-task-restart-observation.test.mjs","tests/interactive-task-terminal-reconcile.test.mjs","tests/interactive-terminal-result-reconciliation.test.mjs"],cwd=desktop,timeout=180)
         if code:q.node_locations(out)
         for line in out.splitlines():
             match=re.fullmatch(r"[ℹ#] (tests|pass|fail|skipped) ([0-9]{1,6})",line.strip())
