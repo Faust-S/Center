@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"f510ad22e3fcdec93286c6e4da7a907e75b0b9d9\",\"agentTree\":\"39d733fb96ba12872eff337f383e59b1f0748b38\",\"scope\":\"MANAGEMENT_SOURCE_ONLY\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"a285016849a9c9c254b3e1f80f553713296f675b\",\"agentTree\":\"a4f0b6e20117155c48256d180bebc3872a9d6d43\",\"scope\":\"MANAGEMENT_SOURCE_ONLY\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/agent069-management.json"
 PREFIX="refs/heads/ci/once/agent069-management/"
 def git(*args):
@@ -26,6 +26,9 @@ def run(q,token):
         q.block("MANAGEMENT_NODE","DESKTOP_NODE","DESKTOP_CORE_BUILD")
         return False
     q.run("MANAGEMENT_NODE",["node","--test","tests/program-management-model.test.mjs"],cwd=desktop,timeout=120)
+    if q.run("MODELING_NATIVE_NPM_CI",["npm","run","modeling:ci"],cwd=desktop,timeout=600)[0]:
+        q.block("DESKTOP_NODE","DESKTOP_CORE_BUILD","DESKTOP_FULL_BUILD")
+        return False
     code,node_out=q.run("DESKTOP_NODE",["npm","test"],cwd=desktop,timeout=480)
     if code:q.node_locations(node_out)
     for line in node_out.splitlines():
@@ -40,6 +43,7 @@ def run(q,token):
             else:
                 location=q.coordinate(path,int(line),int(col),cwd="desktop")
                 if location:status("DESKTOP_CORE_BUILD_LOCATION",location)
+    q.run("DESKTOP_FULL_BUILD",["npm","run","build"],cwd=desktop,timeout=600)
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
     return all(q.results.values())
 def main():
