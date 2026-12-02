@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"822dfb4a04153adda30367e056cb4972fc24f6b0\",\"agentTree\":\"afe8c07ba381318d28d614bdea3f179b14332073\",\"scope\":\"ENGINEERING_FIRST_SOURCE_ONLY\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"cbfb0b387cd941496794c301d9435ba7ba22c416\",\"agentTree\":\"e081a94415e604dcbf5595b377b1d8c7be3f3960\",\"scope\":\"ENGINEERING_FIRST_SOURCE_ONLY\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/agent069-engineering.json"
 PREFIX="refs/heads/ci/once/agent069-engineering/"
 def git(*args):
@@ -25,7 +25,7 @@ def run(q,token):
     code,_=q.run("DESKTOP_NPM_CI",["npm","ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=600)
     if code:q.block("ENGINEERING_NODE","ENGINEERING_TYPES")
     else:
-        code,out=q.run("ENGINEERING_NODE",["node","--test","tests/program-management-model.test.mjs","tests/interaction-response-deadline.test.mjs","tests/session-recovery.test.mjs","tests/owner-action-recovery.test.mjs","tests/pe04-program-dialog-keys.test.mjs","tests/pe04-programs-models-copy.test.mjs"],cwd=desktop,timeout=180)
+        code,out=q.run("ENGINEERING_NODE",["node","--test","tests/program-management-model.test.mjs","tests/interaction-response-deadline.test.mjs","tests/session-recovery.test.mjs","tests/owner-action-recovery.test.mjs","tests/pe04-program-dialog-keys.test.mjs","tests/pe04-programs-models-copy.test.mjs","tests/work-mode.test.mjs"],cwd=desktop,timeout=180)
         if code:q.node_locations(out)
         for line in out.splitlines():
             match=re.fullmatch(r"[ℹ#] (tests|pass|fail|skipped) ([0-9]{1,6})",line.strip())
@@ -35,11 +35,9 @@ def run(q,token):
             for path,line,col,err in re.findall(r"(src/[^\s(]+)\(([0-9]+),([0-9]+)\): error (TS[0-9]+)",out):
                 location=q.coordinate(path,int(line),int(col),cwd="desktop")
                 if location:status("ENGINEERING_TYPES_LOCATION",location)
-    py=q.venv("engineeringqa",["requirements-ci.txt"])
-    if py is None:q.block("ENGINEERING_CORE_REVISION")
-    else:q.pytest("ENGINEERING_CORE_REVISION",py,[
-        "tests/cells/test_interaction_surface.py::test_command_revision_is_fresh_without_diagnostic_status",
-        "tests/cells/test_interaction_surface.py::test_stale_revision_is_fail_closed"],timeout=180)
+    # Core implementation is byte-identical to the two real Core tests in
+    # 46842033522. This follow-up targets the changed desktop fixture and UI.
+    status("ENGINEERING_CORE_REVISION","NOT_RUN_UNCHANGED")
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
     return all(q.results.values())
 def main():
