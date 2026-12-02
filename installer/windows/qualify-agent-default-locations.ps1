@@ -9,13 +9,30 @@ $bundle=$assembly.GetType('IwxaSetup.BundleInfo',$true)
 $flags=[Reflection.BindingFlags]'Static,Public,NonPublic'
 $instanceFlags=[Reflection.BindingFlags]'Instance,Public,NonPublic'
 function SetField($value,[string]$name,$fieldValue) {
-    $value.GetType().GetField($name,$instanceFlags).SetValue($value,$fieldValue)
+    $value=$value.PSObject.BaseObject
+    $field=$value.GetType().GetField($name,$instanceFlags)
+    if ($field.FieldType -eq [string]) {
+        $field.SetValue($value,[string]$fieldValue)
+    } else {
+        $field.SetValue($value,$fieldValue.PSObject.BaseObject)
+    }
 }
 function Field($value,[string]$name) {
+    $value=$value.PSObject.BaseObject
     return $value.GetType().GetField($name,$instanceFlags).GetValue($value)
 }
 function InvokeEngine([string]$method,[object[]]$arguments) {
-    return $engine.GetMethod($method,$flags).Invoke($null,$arguments)
+    $target=$engine.GetMethod($method,$flags)
+    $parameters=$target.GetParameters()
+    $raw=New-Object 'object[]' $arguments.Length
+    for ($i=0;$i -lt $arguments.Length;$i++) {
+        if ($parameters[$i].ParameterType -eq [string]) {
+            $raw[$i]=[string]$arguments[$i]
+        } else {
+            $raw[$i]=$arguments[$i].PSObject.BaseObject
+        }
+    }
+    return $target.Invoke($null,$raw)
 }
 function AssertEqual($actual,$expected,[string]$code) {
     if ($actual -cne $expected) { throw $code }
@@ -57,7 +74,8 @@ try {
     $custom=InvokeEngine 'AgentLocationsAt' @((Join-Path $base 'custom'))
     SetField $custom 'ModelsRoot' (Join-Path $base 'custom-models')
     $null=InvokeEngine 'PrepareAgentPersonalStorage' @($agent,$custom)
-    if (Test-Path -LiteralPath (Join-Path $base 'custom')) { throw 'CUSTOM_LAYOUT_CHANGED' }
+    if (!(Test-Path -LiteralPath (Join-Path $base 'custom\Personal data Agent'))) { throw 'CUSTOM_PERSONAL_CONTAINER_MISSING' }
+    if (Test-Path -LiteralPath (Join-Path $base 'custom-models')) { throw 'CUSTOM_MODELS_CREATED' }
     $otherDefaults=InvokeEngine 'DefaultLocations' @($other)
     AssertEqual (Field $otherDefaults 'ProgramRoot') (Join-Path (Join-Path $env:LOCALAPPDATA 'Programs') 'Other fixture') 'OTHER_PROGRAM'
     AssertEqual (Field $otherDefaults 'DataRoot') (Join-Path $env:LOCALAPPDATA 'ru.iwxa.fixture.other') 'OTHER_DATA'

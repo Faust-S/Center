@@ -247,7 +247,8 @@ namespace IwxaSetup
 
         // Create only the approved, new common personal container. Its four
         // independent roots remain owned by the original Storage Authority.
-        // Do not change ACLs on a user's existing directory or custom layout.
+        // Do not change ACLs on an existing directory. A custom model or
+        // software location does not change ownership of the personal folder.
         internal static void PrepareAgentPersonalStorage(BundleInfo info, SetupLocations paths)
         {
             if (info.Id != PersonalAgentId || paths == null) return;
@@ -255,10 +256,7 @@ namespace IwxaSetup
             if (String.IsNullOrWhiteSpace(parent) ||
                 !String.Equals(Path.GetFileName(parent), "Personal data Agent",
                     StringComparison.OrdinalIgnoreCase) ||
-                !SamePath(paths.DataRoot, Path.Combine(parent, "Data")) ||
-                !SamePath(paths.SoftwareRoot, Path.Combine(parent, "Software")) ||
-                !SamePath(paths.ModelsRoot, Path.Combine(parent, "Models")) ||
-                !SamePath(paths.CacheRoot, Path.Combine(parent, "Cache")))
+                !SamePath(paths.DataRoot, Path.Combine(parent, "Data")))
                 return;
             parent = ValidateInstallRoot(parent);
             if (Directory.Exists(parent)) return;
