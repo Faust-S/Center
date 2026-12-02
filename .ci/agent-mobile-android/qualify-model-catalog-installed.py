@@ -288,7 +288,7 @@ def main():
                 fail=re.match(r"not ok ([0-9]+)(?: |$)",line)
                 if fail:status("M0502_NODE_FAILED_INDEX",fail[1])
             for key,value in sorted(counts.items()):status("M0502_NODE_"+key.upper(),value)
-            check(js.returncode==0 and counts.get("tests",0)>=121 and counts.get("pass")==counts.get("tests") and
+            check(js.returncode==0 and counts.get("tests",0)>=122 and counts.get("pass")==counts.get("tests") and
                   counts.get("fail")==0 and counts.get("skipped")==0,"M0502_NODE_REGRESSION")
             raw=stage("NATIVE_ROLLBACK",["node","mobile/qualification/run-llama-load-rollback.mjs"],timeout=120)
             check(b"ROLLBACK_FAULT_MATRIX=12/12" in raw and b"CONTEXT_ALLOCATION_MATRIX=10/10" in raw and b"MEMORY_MODE_MATRIX=8/8" in raw,"M3413_CONTEXT_MEMORY_MATRIX")
@@ -468,7 +468,7 @@ def main():
                         for code in sorted(set(re.findall(rb"INSTALLED_ROUTE_TIMEOUT:([A-Z_0-9]+)",result.stdout))):
                             if code.decode() in allowed:status(label+"_FAILED_STAGE",code.decode())
                         if label=="INSTALLED_T3_SHARED_CONTEXT":
-                            t3_allowed={"HOME","MORE","MOBILE_WORKSPACE_LIGHT","MOBILE_WORKSPACE_HEADER","MOBILE_WORKSPACE_MENU","MOBILE_WORKSPACE_RETURN","MOBILE_CREATE_INLINE","MOBILE_CREATE_BACK","MOBILE_MATERIALS_DEFAULT","MOBILE_TOOLS","MOBILE_TOOLS_BACK","T3_DRAFT_RETURN","T3_CONTEXT_SETTINGS","MODEL_FIELD","T3_SECTION","T3_OPEN",
+                            t3_allowed={"HOME","MORE","MOBILE_WORKSPACE_LIGHT","MOBILE_WORKSPACE_HEADER","MOBILE_WORKSPACE_MENU","MOBILE_WORKSPACE_RETURN","MOBILE_CREATE_INLINE","MOBILE_CREATE_BACK","MOBILE_MATERIALS_DEFAULT","MOBILE_TOOLS","MOBILE_TOOLS_BACK","T3_DRAFT_RETURN","T3_RESIDENT_KEEP","T3_RESIDENT_HISTORY","T3_EXPLICIT_RELEASE","T3_CONTEXT_SETTINGS","MODEL_FIELD","T3_SECTION","T3_OPEN",
                                 "CATALOG","T3_ENTRY_RESIDENCY","EMPTY_ORIGINAL_STORE","NEW_WORKSPACE","CONFIRM_CREATE",
                                 "CREATED_ROUTE","CREATED_ID","CREATE_READBACK","NATIVE_LAUNCHER","NATIVE_PANEL",
                                 "NATIVE_WORKSPACE_OPTION","NATIVE_WORKSPACE_SELECT","NATIVE_WORKSPACE_SELECTED",

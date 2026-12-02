@@ -1,9 +1,9 @@
 {
-  "candidate": "2aafa66c23a47eeb0c20f8968f1a4a43d2fee8da",
-  "tree": "84f777c114ad17c677e9f320ce99cae8fd20b948",
+  "candidate": "57797df5ba1caccffb127237888732de0d593f47",
+  "tree": "79b1b6b9c57610faf646efb8e4c625b91fd95828",
   "original_t3": "faac32e2e0974426269a63ca2f18d0d956290928",
   "original_t3_tree": "7c5a2823ab03171ace5fecef90aed9b6aa5ffca4",
-  "scope": "MOBILE_0_5_0_DEV_9_IME_AND_VIEWPORT",
-  "reason": "QUALIFY_REAL_ANDROID_KEYBOARD_INPUT_SAFE_VIEWPORT_AND_BACK_WITH_PERSISTENT_CHAT",
+  "scope": "MOBILE_0_5_0_DEV_10_WORKSPACE_NATIVE_RETENTION",
+  "reason": "QUALIFY_NATIVE_CONTEXT_RETENTION_EXACT_RECEIPT_AND_EXPLICIT_MEMORY_RELEASE",
   "physical": "NOT_RUN"
 }
