@@ -1,4 +1,4 @@
-name: IWXA Mobile 0.5.0-dev.3 Android Back and chat continuity qualification
+name: IWXA Mobile 0.5.0-dev.4 mobile Workspace and Back qualification
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -15,10 +15,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     env:
-      PRIVATE_PIN: '608281aabb6600c0e7bbe164bd443e81de057ccc'
-      PRIVATE_TREE: 'b40fbc7f32381d0e6a0df13b91d8049354ddc662'
-      T3_PIN: '36f3165901625851b91af344529c67d81cd4acf8'
-      T3_TREE: '7a41adc7b80b8e4f6c01d96706d4f22ab0159aef'
+      PRIVATE_PIN: '14dcbc04a40f833928d8da13b10cfcd8cec5126e'
+      PRIVATE_TREE: 'bd617f4be0307f5df3b13ebedf160ac0237b6cf6'
+      T3_PIN: 'faac32e2e0974426269a63ca2f18d0d956290928'
+      T3_TREE: '7c5a2823ab03171ace5fecef90aed9b6aa5ffca4'
     steps:
       - uses: actions/checkout@v4
         with:

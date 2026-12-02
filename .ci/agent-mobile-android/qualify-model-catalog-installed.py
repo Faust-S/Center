@@ -279,7 +279,7 @@ def main():
                 fail=re.match(r"not ok ([0-9]+)(?: |$)",line)
                 if fail:status("M0502_NODE_FAILED_INDEX",fail[1])
             for key,value in sorted(counts.items()):status("M0502_NODE_"+key.upper(),value)
-            check(js.returncode==0 and counts.get("tests")==112 and counts.get("pass")==112 and
+            check(js.returncode==0 and counts.get("tests")==113 and counts.get("pass")==113 and
                   counts.get("fail")==0 and counts.get("skipped")==0,"M0502_NODE_REGRESSION")
             raw=stage("NATIVE_ROLLBACK",["node","mobile/qualification/run-llama-load-rollback.mjs"],timeout=120)
             check(b"ROLLBACK_FAULT_MATRIX=12/12" in raw and b"CONTEXT_ALLOCATION_MATRIX=10/10" in raw and b"MEMORY_MODE_MATRIX=8/8" in raw,"M3413_CONTEXT_MEMORY_MATRIX")
