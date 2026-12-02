@@ -1,9 +1,9 @@
 {
-  "candidate": "6ca1bdcf8b14e6c0c2bef515d7d67f4ed4d70e88",
-  "tree": "b79332bb9a467d29e6d87f5635d35be4f2bfd77a",
+  "candidate": "2c078c60702fb16ce3e61e179552bc34efd4303d",
+  "tree": "74c12b4d808e189669ea80bcd618e126fa32d3de",
   "original_t3": "faac32e2e0974426269a63ca2f18d0d956290928",
   "original_t3_tree": "7c5a2823ab03171ace5fecef90aed9b6aa5ffca4",
-  "scope": "MOBILE_0_5_0_DEV_7_PERSISTENT_FRAME",
-  "reason": "QUALIFY_PERSISTENT_NAVIGATION_FRAME_AND_REMOVE_CATALOG_READ_FROM_CHAT",
+  "scope": "MOBILE_0_5_0_DEV_8_CAPABILITIES",
+  "reason": "QUALIFY_EXISTING_OWNER_CAPABILITIES_AND_EXACT_T3_APK_INVENTORY",
   "physical": "NOT_RUN"
 }

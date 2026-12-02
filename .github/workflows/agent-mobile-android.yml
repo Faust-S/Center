@@ -1,4 +1,4 @@
-name: IWXA Mobile 0.5.0-dev.7 persistent mobile frame qualification
+name: IWXA Mobile 0.5.0-dev.8 capabilities and exact APK inventory qualification
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     env:
-      PRIVATE_PIN: '6ca1bdcf8b14e6c0c2bef515d7d67f4ed4d70e88'
-      PRIVATE_TREE: 'b79332bb9a467d29e6d87f5635d35be4f2bfd77a'
+      PRIVATE_PIN: '2c078c60702fb16ce3e61e179552bc34efd4303d'
+      PRIVATE_TREE: '74c12b4d808e189669ea80bcd618e126fa32d3de'
       T3_PIN: 'faac32e2e0974426269a63ca2f18d0d956290928'
       T3_TREE: '7c5a2823ab03171ace5fecef90aed9b6aa5ffca4'
     steps:
@@ -60,7 +60,9 @@ jobs:
           echo PUBLIC_WHEELHOUSE=PASS
       - name: Verify bounded public Gradle rate-limit retry policy
         run: python3 .ci/agent-mobile-android/test_gradle_retry.py
-      - name: Qualify screen return, Workspace presentation, native system areas and existing model routes
+      - name: Verify variable exact T3 asset inventory
+        run: python3 .ci/agent-mobile-android/test_apk_t3_inventory.py
+      - name: Qualify capabilities, screen return, Workspace presentation and installed model routes
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
         run: python3 .ci/agent-mobile-android/qualify-model-catalog-installed.py
