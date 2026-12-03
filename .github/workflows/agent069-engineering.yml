@@ -1,4 +1,4 @@
-name: Agent 0.6.9 engineering first focused source qualification
+name: Agent 0.6.9 history link regression
 on:
   push:
     branches: ['ci/once/agent069-engineering/**']
@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Verify exact candidate, run frontend checks and clean private workspace
+      - name: Verify exact candidate, run history regression and clean private workspace
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
         run: python .ci/agent069-engineering/qualify.py
