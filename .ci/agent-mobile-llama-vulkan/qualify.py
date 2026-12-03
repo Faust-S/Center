@@ -63,12 +63,27 @@ def main():
                     status(label + "_" + line.split()[1].upper(), line.split()[2])
                 if re.fullmatch(r"(?:LLAMA_AAR_BUILT|LLAMA_ADAPTER_APPLIED)=[0-9a-f]{64}", line):
                     print(line, flush=True)
-                if line in ("LLAMA_EXECUTION_WITNESS_ASSEMBLED", "CMAKE_VULKAN_INPUT_MATRIX=18/18",
+                if line in ("LLAMA_EXECUTION_WITNESS_ASSEMBLED", "CMAKE_VULKAN_INPUT_MATRIX=41/41",
                             "ROLLBACK_FAULT_MATRIX=12/12", "CONTEXT_ALLOCATION_MATRIX=10/10",
                             "MEMORY_MODE_MATRIX=8/8", "EXECUTION_SELECTION_MATRIX=18/18",
                             "EXECUTION_OBSERVATION_MATRIX=28/28"):
                     print(line, flush=True)
                 # Fixed diagnostic identifiers only.
+                for code in ("NDK_LOADER", "GLSLC", "VULKAN_HEADERS", "SPIRV_HEADERS"):
+                    if "IWXA_VULKAN_INPUT_MISSING:" + code in line:
+                        seen.add("failure:VULKAN_" + code + "_MISSING")
+                for name, pattern in (
+                    ("CMAKE_FIND_VULKAN", r"Could NOT find Vulkan"),
+                    ("CMAKE_FIND_SPIRV_HEADERS", r"Could not find a package configuration file provided by .SPIRV-Headers"),
+                    ("NATIVE_COMPILATION", r"fatal error:|(?:^|:\s)error:"),
+                    ("NATIVE_LINK", r"ld\.lld: error:|undefined reference|undefined symbol"),
+                    ("KOTLIN_COMPILATION", r"^e: .*|Compilation error\. See log"),
+                    ("GRADLE_DEPENDENCY", r"Could not resolve all (?:files|dependencies)|Could not resolve "),
+                    ("GRADLE_JVM", r"Unsupported class file major version|UnsupportedClassVersionError"),
+                    ("RESOURCE_EXHAUSTED", r"No space left on device|Killed signal terminated program|out of memory"),
+                ):
+                    if re.search(pattern, line, re.IGNORECASE):
+                        seen.add("failure:" + name)
                 for fixed in ("VULKAN_SDK_PATH_REQUIRED", "VULKAN_SDK_INPUT_MISSING",
                               "IWXA_VULKAN_ANDROID_TARGET_REQUIRED", "IWXA_VULKAN_INPUT_MISSING",
                               "LLAMA_AAR_EXECUTION_PROFILE_MISMATCH", "LLAMA_ADAPTER_BASE_MISMATCH",
@@ -108,7 +123,7 @@ def main():
                                      "qualification/native-wiring.test.mjs", "qualification/model-catalog-view.test.mjs",
                                      "qualification/model-state.test.mjs"], 180, ()),
             ("VULKAN_CMAKE_MATRIX", ["python3", "qualification/test_llama_vulkan_cmake.py"], 180,
-             (r"CMAKE_VULKAN_INPUT_MATRIX=18/18",)),
+             (r"CMAKE_VULKAN_INPUT_MATRIX=41/41",)),
             ("NATIVE_LOAD_ROLLBACK", ["node", "qualification/run-llama-load-rollback.mjs"], 180,
              (r"ROLLBACK_FAULT_MATRIX=12/12", r"CONTEXT_ALLOCATION_MATRIX=10/10", r"MEMORY_MODE_MATRIX=8/8", r"EXECUTION_SELECTION_MATRIX=18/18")),
             ("NATIVE_EXECUTION_OBSERVATION", ["node", "qualification/run-llama-execution-observation.mjs"], 180,
