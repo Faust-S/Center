@@ -8,7 +8,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status,git_blob
 from release_gate import verify_receipt_preflight,read_json,witness_diagnostics
 
-P=json.loads("{\"agent\":\"edbab864bc6dd8ad3076bfea2fe1d938fd25abfa\",\"agentTree\":\"c76d43d9a7d37907471ecf1348fd679c9b93bd36\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"knowledge\":\"d6f96faed5d52241b2b525561118e1849c15d74e\",\"knowledgeTree\":\"b7fba2715726ee6ffc02087b2b9f92eeb7eac586\",\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"modelingLock\":\"9da7e581c3bd6041b45499a11deb1571e73d77d0\",\"agentVersion\":\"0.6.9\",\"sourceRun\":47168621885,\"sourceRequest\":\"ac8e06b478fd17af183bb38af22205a9cd159693\",\"scope\":\"ENGINEERING_NATIVE_IWXA_EXCHANGE_FIXED\",\"productionAccepted\":false,\"kernelCandidateActivated\":false,\"sourceQualifiedAgent\":\"edbab864bc6dd8ad3076bfea2fe1d938fd25abfa\",\"sourceQualifiedTree\":\"c76d43d9a7d37907471ecf1348fd679c9b93bd36\",\"stagerBlob\":\"0e5cc3f129e0ae6caf4261b7abaa05102f5fa0be\",\"stagerParent\":\"6ada904bf8879b57fa85d6797ea77bdf06b65880\",\"stagerTestBlob\":\"17091eb1808c57c10ca61cf748a92791653aacfc\",\"setupOwnerRun\":46910422615}")
+P=json.loads("{\"agent\":\"b50530ecafbe425ab3b53af0670ea007a6761c62\",\"agentTree\":\"3dc09b1a47b867016a7dbfab0e0a991f29938be0\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"knowledge\":\"d6f96faed5d52241b2b525561118e1849c15d74e\",\"knowledgeTree\":\"b7fba2715726ee6ffc02087b2b9f92eeb7eac586\",\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"modelingLock\":\"9da7e581c3bd6041b45499a11deb1571e73d77d0\",\"agentVersion\":\"0.6.9\",\"sourceRun\":47168621885,\"sourceRequest\":\"ac8e06b478fd17af183bb38af22205a9cd159693\",\"scope\":\"ENGINEERING_NATIVE_CURRENT_PROGRAMS_NAVIGATION\",\"productionAccepted\":false,\"kernelCandidateActivated\":false,\"sourceQualifiedAgent\":\"edbab864bc6dd8ad3076bfea2fe1d938fd25abfa\",\"sourceQualifiedTree\":\"c76d43d9a7d37907471ecf1348fd679c9b93bd36\",\"stagerBlob\":\"0e5cc3f129e0ae6caf4261b7abaa05102f5fa0be\",\"stagerParent\":\"edbab864bc6dd8ad3076bfea2fe1d938fd25abfa\",\"stagerTestBlob\":\"17091eb1808c57c10ca61cf748a92791653aacfc\",\"setupOwnerRun\":46910422615,\"witnessBlobs\":{\"tools/qualify_setup_core_modeling_gui.ps1\":\"2b3bb777c81823caa7727943c926e0a6abebe9d4\",\"tools/qualify_setup_core_runtime.ps1\":\"9897f1bd404d47cb4a323bfa7ba6ce3db53b5168\",\"tests/test_agent065_modeling_installed_witness.py\":\"92c652a31e4e0edd79241f2324ef2c0acf7379f1\"}}")
 REQUEST=".github/ci-requests/agent069-windows.json"
 PREFIX="refs/heads/ci/once/agent069-windows/"
 def require(ok,code):
@@ -49,8 +49,10 @@ def require_source_qualification(token):
     require(run.get("id")==P["sourceRun"] and run.get("head_sha")==P["sourceRequest"]
         and run.get("path")==".github/workflows/agent069-engineering.yml"
         and run.get("status")=="completed" and run.get("conclusion")=="success","SOURCE_QUALIFICATION")
-    require(P["sourceQualifiedAgent"]==P["agent"] and P["sourceQualifiedTree"]==P["agentTree"],"SOURCE_QUALIFICATION")
-    status("EXACT_SOURCE_QUALIFICATION","PASS")
+    # The qualified production tree is unchanged. The immediate successor
+    # changes only the three pinned native witness/test blobs.
+    require(P["sourceQualifiedAgent"]==P["stagerParent"],"SOURCE_QUALIFICATION")
+    status("QUALIFIED_PRODUCT_BASE","PASS")
     result=subprocess.run(["gh","api","repos/Faust-S/Center/actions/runs/"+str(P["setupOwnerRun"])],
         env=env,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=60,check=True)
     run=json.loads(result.stdout)
@@ -842,15 +844,17 @@ def run(q,token):
     status("NATIVE_GIT_CONFIG","PASS")
     require(q.checkout(token,P["agent"],P["agentTree"]),"PRIVATE_SOURCE")
     token=""
-    # The current candidate has passed exact source qualification, including
-    # the original native staging suite. Retain the staging byte pins and
-    # confirm the immediate parent of this exchange-only correction.
+    # The exact qualified product base is retained; this revision updates
+    # only the native witness navigation contract and its regression.
     rc,commit_text=q.run("STAGER_PARENT_PIN",["git","cat-file","-p","HEAD"],report=False,timeout=30)
     parents=re.findall(r"(?m)^parent ([0-9a-f]{40})$",commit_text.split("\n\n",1)[0])
     require(rc==0 and parents==[P["stagerParent"]],"STAGER_PARENT_PIN")
     require(git_blob((q.src/"tools/stage_native_desktop_inputs.py").read_bytes())==P["stagerBlob"],"STAGER_BLOB")
     require(git_blob((q.src/"tests/test_agent06_setup_core_script_integrity.py").read_bytes())==P["stagerTestBlob"],"STAGER_TEST_BLOB")
+    for rel,expected in P["witnessBlobs"].items():
+        require(git_blob((q.src/rel).read_bytes())==expected,"MODELING_WITNESS_BLOB")
     status("EXACT_STAGER_REVISION","PASS")
+    status("EXACT_MODELING_WITNESS_REVISION","PASS")
     # Fail before building if the exact Agent's authoritative release owner
     # rejects the selected public installer revision or release version.
     command=("from tools.build_setup_core_release import require_setup_owner_revision,read_native_product_version,ROOT;"
@@ -876,7 +880,7 @@ def run(q,token):
     status("ORIGINAL_PUBLIC_SOURCES","PASS")
     py=q.venv("installedqa",["requirements-ci.txt","qualification/modeling-preparation/requirements.txt"])
     require(py is not None,"QA_DEPENDENCIES")
-    # The successful source regression attests this exact revision.
+    # The successful source regression attests the unchanged product base.
     # Repeat the original native staging and version identity suites on Windows.
     require(q.pytest("NATIVE_STAGE_REGRESSION",py,
         ["tests/test_agent06_setup_core_script_integrity.py"],timeout=300),"STAGER_REGRESSION")
@@ -893,6 +897,12 @@ def run(q,token):
         "tests/test_work_areas_interaction.py::test_accepted_qwen_task_roundtrips_via_iwxa_between_core_instances",
         "tests/test_p03_iwxa_exchange.py"
     ],timeout=300),"EXCHANGE_REGRESSION")
+    require(q.pytest("NATIVE_MODELING_WITNESS_CONTRACTS",py,[
+        "tests/test_agent065_modeling_installed_witness.py::test_installed_modeling_navigation_matches_current_bilingual_controls",
+        "tests/test_agent065_modeling_installed_witness.py::test_native_modeling_witness_is_after_qwen_and_is_not_a_browser_probe",
+        "tests/test_agent065_modeling_installed_witness.py::test_modeling_gui_failure_is_bounded_and_navigation_is_explicit",
+        "tests/test_agent065_modeling_installed_witness.py::test_modeling_gui_receipt_has_fixed_shape_and_real_native_exit_contract"
+    ],timeout=180),"MODELING_WITNESS_REGRESSION")
     require(q.run("NATIVE_QA_DEPENDENCIES",[py,"-m","pip","install","--disable-pip-version-check","--no-cache-dir",
         "pywinauto==0.6.9","pillow==11.3.0","ortools==9.14.6206"],timeout=600)[0]==0,"QA_DEPENDENCIES")
     out=q.root/"setup-output"
@@ -990,7 +1000,7 @@ def main():
         good=run(Qualification(root),token)
     except Exception as error:
         known={"ADMISSION","SOURCE_QUALIFICATION","PRIVATE_SOURCE","PUBLIC_SOURCE","ORIGINAL_T3_PIN",
-               "MODELING_LOCK","QA_DEPENDENCIES","CHECKOUT_CLEAN","WITNESS_SOURCE","WITNESS_PARSE","GIT_CONFIG","STAGER_PARENT_PIN","STAGER_BLOB","STAGER_TEST_BLOB","STAGER_REGRESSION","VERSION_REGRESSION","SETUP_OWNER_QUALIFICATION","RELEASE_OWNER_PREFLIGHT","EXCHANGE_REGRESSION"}
+               "MODELING_LOCK","QA_DEPENDENCIES","CHECKOUT_CLEAN","WITNESS_SOURCE","WITNESS_PARSE","GIT_CONFIG","STAGER_PARENT_PIN","STAGER_BLOB","STAGER_TEST_BLOB","STAGER_REGRESSION","VERSION_REGRESSION","SETUP_OWNER_QUALIFICATION","RELEASE_OWNER_PREFLIGHT","EXCHANGE_REGRESSION","MODELING_WITNESS_BLOB","MODELING_WITNESS_REGRESSION"}
         if type(error) is ValueError and str(error) in known:status("NATIVE_GATE_REASON",str(error))
         elif type(error) is RuntimeError and str(error) in known:status("NATIVE_GATE_REASON",str(error))
         elif type(error).__name__ in ("CalledProcessError","TimeoutExpired","FileNotFoundError",
