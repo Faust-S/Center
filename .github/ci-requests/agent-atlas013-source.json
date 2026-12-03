@@ -1,0 +1,11 @@
+{
+  "agent": "86ceb5cec4eba6125dfb705d619468d0213d9208",
+  "agentTree": "40c3ba6ba774c99d032906a4e817e94d244dee63",
+  "atlas": "6a8526b407416539646b32f9e253c7f0afee0d29",
+  "atlasTree": "66f9eee3b21c5dac4801409321126212c509025d",
+  "scope": "SOURCE_CORE_FRONTEND_W05_ATLAS_MATERIAL_ONLY",
+  "installed_accepted": false,
+  "knowledge": "d6f96faed5d52241b2b525561118e1849c15d74e",
+  "knowledgeTree": "b7fba2715726ee6ffc02087b2b9f92eeb7eac586",
+  "prepared_sha": "fdc35f5c64726103b2c178701c80b0bd92421c3d"
+}
