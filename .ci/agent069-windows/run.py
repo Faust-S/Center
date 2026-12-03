@@ -8,7 +8,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status,git_blob
 from release_gate import verify_receipt_preflight,read_json,witness_diagnostics
 
-P=json.loads("{\"agent\":\"1b4cf890982b478b9fff3c39680004fa34f8b405\",\"agentTree\":\"983fd0e2b5358a7f7591e900e20fc76908ce41a0\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"knowledge\":\"d6f96faed5d52241b2b525561118e1849c15d74e\",\"knowledgeTree\":\"b7fba2715726ee6ffc02087b2b9f92eeb7eac586\",\"setup\":\"5fb1b1c0ebb40bac0a75fea801f6cc4ecc10d7ac\",\"setupTree\":\"682b47a73d5bb4eb7f0c4e24586027209a48ad49\",\"modelingLock\":\"9da7e581c3bd6041b45499a11deb1571e73d77d0\",\"agentVersion\":\"0.6.9\",\"sourceRun\":47104928850,\"sourceRequest\":\"d527376b6202562cc182c041bc36b5cb78f79b86\",\"scope\":\"ENGINEERING_NATIVE_CLEAN_INSTALL_QWEN_GUI_REPAIR_ROLLBACK\",\"productionAccepted\":false,\"kernelCandidateActivated\":false}")
+P=json.loads("{\"agent\":\"1b4cf890982b478b9fff3c39680004fa34f8b405\",\"agentTree\":\"983fd0e2b5358a7f7591e900e20fc76908ce41a0\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"knowledge\":\"d6f96faed5d52241b2b525561118e1849c15d74e\",\"knowledgeTree\":\"b7fba2715726ee6ffc02087b2b9f92eeb7eac586\",\"setup\":\"5fb1b1c0ebb40bac0a75fea801f6cc4ecc10d7ac\",\"setupTree\":\"682b47a73d5bb4eb7f0c4e24586027209a48ad49\",\"modelingLock\":\"9da7e581c3bd6041b45499a11deb1571e73d77d0\",\"agentVersion\":\"0.6.9\",\"sourceRun\":47104928850,\"sourceRequest\":\"d527376b6202562cc182c041bc36b5cb78f79b86\",\"scope\":\"ENGINEERING_NATIVE_CLEAN_INSTALL_QWEN_GUI_REPAIR_ROLLBACK_PREFLIGHT_DIAGNOSTICS\",\"productionAccepted\":false,\"kernelCandidateActivated\":false}")
 REQUEST=".github/ci-requests/agent069-windows.json"
 PREFIX="refs/heads/ci/once/agent069-windows/"
 def require(ok,code):
@@ -65,6 +65,110 @@ def verify_exact_setup_build(out):
         return False
 
 
+# Publish only fixed diagnostic labels and file-presence booleans.
+SETUP_FAILURE_MARKERS=(
+    "original_t3_04_stable_platform_identity_changed",
+    "original_t3_04_platform_archive_hash_changed",
+    "original_t3_04_platform_input_missing",
+    "original_t3_g4_exact_qualified_t2_archive_required",
+    "original_t3_04_platform_manifest_identity_changed",
+    "private_setup_windows_required",
+    "private_setup_output_inside_source_repository_forbidden",
+    "private_setup_core_revision_invalid",
+    "private_setup_output_must_be_empty",
+    "original_t3_platform_archive_requires_pinned_auto_build",
+    "original_t3_setup_requires_one_complete_original_input_mode",
+    "private_setup_privacy_build_scope_denied",
+    "private_setup_upgrade_build_scope_denied",
+    "original_t3_g4_candidate_requires_one_core_dist_and_witness",
+    "original_t3_g4_native_owner_checkout_required",
+    "original_protected_activation_requires_explicit_original_kernel_and_native_owner",
+    "original_t3_candidate_disposable_public_qualification_required",
+    "private_setup_windows_powershell_missing",
+    "private_setup_witness_source_missing",
+    "private_setup_witness_powershell_parse_failed",
+    "private_setup_git_identity_failed",
+    "private_setup_invalid_checkout_identity",
+    "private_setup_checkout_not_clean",
+    "private_setup_core_checkout_not_pinned_and_clean",
+    "private_setup_core_expected_agent06_consistent_version",
+    "private_setup_witness_modeling_receipt_preflight_failed",
+    "original_t3_qualified_product_builder_unavailable",
+    "original_t3_g4_pinned_one_core_source_required",
+    "original_t3_g4_one_core_dependencies_failed",
+    "original_t3_g4_compiled_signed_ui_failed",
+    "original_t3_g4_compiled_workspace_missing",
+    "original_t3_owning_agent_product_profile_missing",
+    "original_t3_qualified_product_one_dist_build_failed",
+    "original_t3_qualified_product_build_identity_invalid",
+    "private_setup_native_product_package_build_failed",
+    "private_setup_native_product_package_result_invalid",
+    "private_setup_product_package_missing",
+    "original_t3_g4_package_manifest_missing",
+    "original_t3_g4_candidate_not_installed",
+    "private_setup_managed_python_missing",
+    "private_setup_core_package_build_failed",
+    "private_setup_core_native_package_identity_invalid",
+    "private_setup_privacy_native_build_unverified",
+    "private_setup_core_local_acceptance_missing",
+    "private_setup_core_runtime_witness_missing",
+    "private_setup_clean_phase_invalid",
+    "private_setup_core_local_acceptance_failed",
+    "private_setup_core_local_acceptance_not_confirmed",
+    "private_setup_core_uninstall_left_program_root",
+    "private_setup_core_qualification_scope_invalid",
+    "private_setup_core_qualification_scope_readback_invalid",
+    "private_setup_core_installed_runtime_not_verified",
+    "private_setup_core_installed_personal_workspace_not_verified",
+    "private_setup_core_installed_personal_method_preview_not_verified",
+    "private_setup_core_installed_personal_saved_method_not_verified",
+    "private_setup_core_installed_modeling_not_verified",
+    "private_setup_core_rollback_script_missing",
+    "private_setup_core_rollback_failed",
+    "private_setup_core_rollback_receipt_missing",
+    "private_setup_core_rollback_proof_invalid",
+    "private_setup_core_package_version_changed",
+)
+def report_setup_failure(out,data,code):
+    status("NATIVE_SETUP_EXIT",code if type(code) is int else -1)
+    for key,present in (
+        ("OUTPUT_DIRECTORY_CREATED",out.is_dir()),
+        ("BUILD_DIRECTORY_CREATED",(out/"build").is_dir()),
+        ("LOG_DIRECTORY_CREATED",(out/"logs").is_dir()),
+        ("RECEIPT_PREFLIGHT_LOG_PRESENT",(out/"logs/modeling-receipt-preflight.status").is_file()),
+        ("T3_DEPENDENCIES_LOG_PRESENT",(out/"logs/original-t3-dependencies.log").is_file()),
+        ("T3_BUILD_LOG_PRESENT",(out/"logs/original-t3-compiled-host.log").is_file()),
+        ("PACKAGE_BUILD_LOG_PRESENT",(out/"logs/private-build-result.json").is_file()),
+        ("SETUP_BUILD_RECEIPT_PRESENT",(out/"logs/private-setup-core-build.json").is_file())):
+        status(key,"YES" if present else "NO")
+    matched=False
+    for marker in SETUP_FAILURE_MARKERS:
+        if marker in data:
+            status("NATIVE_FAILURE_CODE",marker.upper())
+            matched=True
+    for marker in ("ParserError","NativeCommandError","CommandNotFoundException",
+        "PathTooLongException","UnauthorizedAccessException","ParameterBindingException",
+        "NamedParameterNotFound","DirectoryNotFoundException","FileNotFoundException",
+        "CouldNotAutoloadMatchingModule","UnexpectedToken","InvalidOperation",
+        "MethodInvocationException","PropertyNotFoundStrict","ApplicationFailedException"):
+        if marker in data:status("POWERSHELL_FAILURE_CLASS",marker)
+    if not matched:status("SETUP_FIXED_FAILURE_CODE","NOT_IDENTIFIED")
+    preflight=out/"logs/modeling-receipt-preflight.status"
+    if preflight.is_file():
+        try:
+            raw=preflight.read_bytes()
+            if len(raw)<=65536:
+                value=raw.decode("utf-16" if raw.startswith((b"\xff\xfe",b"\xfe\xff")) else "utf-8-sig")
+                status("PREFLIGHT_PASS_MARKER_PRESENT","YES" if "MODELING_RECEIPT_PREFLIGHT=PASS" in value.splitlines() else "NO")
+        except (OSError,UnicodeError):
+            status("PREFLIGHT_RECEIPT_DECODE","FAIL")
+
+def verify_clean_checkout(q,root,label,env):
+    code,data=q.run(label,["git","status","--porcelain","--untracked-files=all"],cwd=root,env=env,report=False,timeout=90)
+    good=code==0 and not data.strip()
+    status(label,"PASS" if good else "FAIL")
+    return good
+
 def run(q,token):
     require(q.checkout(token,P["agent"],P["agentTree"]),"PRIVATE_SOURCE")
     token=""
@@ -91,6 +195,23 @@ def run(q,token):
     env.pop("CARGO_TARGET_DIR",None)
     env.pop("PSModulePath",None)
     ps=Path(os.environ["SystemRoot"])/"System32/WindowsPowerShell/v1.0/powershell.exe"
+    require(verify_clean_checkout(q,q.src,"AGENT_CHECKOUT_CLEAN",env),"CHECKOUT_CLEAN")
+    require(verify_clean_checkout(q,owner,"SETUP_CHECKOUT_CLEAN",env),"CHECKOUT_CLEAN")
+    require(verify_clean_checkout(q,atlas,"ATLAS_CHECKOUT_CLEAN",env),"CHECKOUT_CLEAN")
+    require(verify_clean_checkout(q,core,"T3_CHECKOUT_CLEAN",env),"CHECKOUT_CLEAN")
+    scripts=("build_setup_core_windows_candidate.ps1","qualify_setup_core_runtime.ps1",
+        "qualify_setup_core_native_gui.ps1","qualify_setup_core_modeling_gui.ps1",
+        "qualify_setup_core_full_product.ps1","qualify_setup_core_browser_gui.ps1",
+        "qualify_setup_core_modeling_receipt_preflight.ps1")
+    for i,name in enumerate(scripts,1):
+        target=q.src/"tools"/name
+        require(target.is_file(),"WITNESS_SOURCE")
+        parse_env={**env,"IWXA_QA_PARSE_FILE":str(target)}
+        check="$t=$null;$e=$null;[void][System.Management.Automation.Language.Parser]::ParseFile($env:IWXA_QA_PARSE_FILE,[ref]$t,[ref]$e);if(@($e).Count -ne 0){exit 1}"
+        result,_=q.run("POWERSHELL_PARSE_"+str(i),[ps,"-NoLogo","-NoProfile","-NonInteractive",
+            "-Command",check],env=parse_env,report=False,timeout=60)
+        status("POWERSHELL_PARSE_"+str(i),"PASS" if result==0 else "FAIL")
+        require(result==0,"WITNESS_PARSE")
     # Do not select build-only, privacy-only or protected-candidate modes.
     # The original script must run its full native installation, Qwen, GUI,
     # repair/uninstall and rollback checks on this exact build.
@@ -136,14 +257,7 @@ def run(q,token):
             if phase in ("LOCAL_ACCEPTANCE","LOCAL_ACCEPTANCE_READBACK","NATIVE_RUNTIME_READBACK",
                     "ROLLBACK","ROLLBACK_READBACK","FINAL_RECEIPT"):status("CLEAN_SETUP_PHASE",phase)
         except (OSError,ValueError):pass
-        for marker in (
-            "native_candidate_tauri_build_failed","native_candidate_modeling_dependencies_failed",
-            "private_setup_native_product_package_build_failed","private_setup_core_package_build_failed",
-            "original_t3_qualified_product_one_dist_build_failed","private_setup_core_local_acceptance_failed",
-            "private_setup_core_installed_runtime_not_verified","private_setup_core_installed_modeling_not_verified",
-            "private_setup_core_rollback_failed","private_setup_core_rollback_proof_invalid",
-            "private_setup_core_local_acceptance_not_confirmed"):
-            if marker in data:status("NATIVE_FAILURE_CODE",marker.upper())
+        report_setup_failure(out,data,code)
         q.diagnostics("ORIGINAL_SETUP_AND_INSTALLED",data)
     status("NATIVE_CLEAN_INSTALL_QWEN_GUI_REPAIR_ROLLBACK","PASS" if accepted else "NOT_CONFIRMED")
     return accepted
@@ -157,11 +271,11 @@ def main():
         status("EXACT_ADMISSION","PASS")
         require_source_qualification(api_token)
         api_token=""
-        root=Path(tempfile.mkdtemp(prefix="iwxa-agent065-engineering-windows-",dir=os.environ["RUNNER_TEMP"]))
+        root=Path(tempfile.mkdtemp(prefix="iwxa-agent065-w69-",dir=os.environ["RUNNER_TEMP"]))
         good=run(Qualification(root),token)
     except Exception as error:
         known={"ADMISSION","SOURCE_QUALIFICATION","PRIVATE_SOURCE","PUBLIC_SOURCE","ORIGINAL_T3_PIN",
-               "MODELING_LOCK","QA_DEPENDENCIES"}
+               "MODELING_LOCK","QA_DEPENDENCIES","CHECKOUT_CLEAN","WITNESS_SOURCE","WITNESS_PARSE"}
         if type(error) is ValueError and str(error) in known:status("NATIVE_GATE_REASON",str(error))
         elif type(error) is RuntimeError and str(error) in known:status("NATIVE_GATE_REASON",str(error))
         elif type(error).__name__ in ("CalledProcessError","TimeoutExpired","FileNotFoundError",
