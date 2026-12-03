@@ -1,0 +1,41 @@
+name: Agent 0.6.9 native installation and engineering qualification
+on:
+  push:
+    branches: ['ci/once/agent069-windows/*']
+    paths: ['.github/ci-requests/agent069-windows.json']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: iwxa-agent069-windows
+  cancel-in-progress: false
+jobs:
+  installed:
+    if: ${{ github.event_name == 'push' && github.event.created == false && github.event.deleted == false && github.event.forced == false }}
+    runs-on: windows-2022
+    timeout-minutes: 280
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Qualify exact native product with original installer and remove private workspace
+        shell: bash
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: python .ci/agent069-windows/run.py
