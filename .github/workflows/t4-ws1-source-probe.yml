@@ -1,0 +1,15 @@
+name: T4 WS1 one-shot public source probe
+on:
+  push:
+    branches: [work/2026-12-03-t4-search-source-probe]
+    paths: [".github/workflows/t4-ws1-source-probe.yml", "t4-ws1/**"]
+permissions:
+  contents: read
+jobs:
+  discovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run bounded source probe
+        run: python3 t4-ws1/probe.py
