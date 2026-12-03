@@ -1,0 +1,18 @@
+{
+  "agent": "bf0cb35862dcc763783fcd814bf224a780352ff1",
+  "agentTree": "5a52579fa7654bfc6b2cda9c17eff93abb0ad0e2",
+  "atlas": "6a8526b407416539646b32f9e253c7f0afee0d29",
+  "atlasTree": "66f9eee3b21c5dac4801409321126212c509025d",
+  "knowledge": "d6f96faed5d52241b2b525561118e1849c15d74e",
+  "knowledgeTree": "b7fba2715726ee6ffc02087b2b9f92eeb7eac586",
+  "setup": "5fb1b1c0ebb40bac0a75fea801f6cc4ecc10d7ac",
+  "setupTree": "682b47a73d5bb4eb7f0c4e24586027209a48ad49",
+  "modelingLock": "9da7e581c3bd6041b45499a11deb1571e73d77d0",
+  "agentVersion": "0.6.9",
+  "sourceRun": 47133955926,
+  "sourceRequest": "14886a885c80bc356b2d414ca92bc94c523c4a74",
+  "scope": "ENGINEERING_NATIVE_CLEAN_INSTALL_QWEN_GUI_REPAIR_ROLLBACK_NESTED_DIAGNOSTICS",
+  "productionAccepted": false,
+  "kernelCandidateActivated": false,
+  "prepared_sha": "96cfdd2dbde893851bdfe5351fc4a24d7593b341"
+}
