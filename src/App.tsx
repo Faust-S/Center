@@ -984,7 +984,7 @@ export default function App() {
             {org.participants.map(person=><React.Fragment key={person.id}>
               <div><strong>{person.name}</strong><small>{person.roleLabel||'Функция не указана'}</small></div>
               <div>{person.personalAgentPlan==='PLANNED'?'Место запланировано':'Место не запланировано'}</div>
-              <div>По этому черновику не подтверждено</div>
+              <div>{org.managementIdentityLinks?.some(link=>link.participantId===person.id)?'Связь задана в плане; проверьте исходный реестр':'Связь с исходным подключением не задана'}</div>
             </React.Fragment>)}
             {!org.participants.length&&<p className="muted">Добавьте сотрудников, чтобы появилась матрица ролей.</p>}
           </div>
