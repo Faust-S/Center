@@ -1,4 +1,4 @@
-name: Agent 0.6.9 engineering scale qualification
+name: Agent 0.6.9 cross-version durable history qualification
 on:
   push:
     branches: ['ci/once/agent069-engineering/**']
@@ -11,7 +11,7 @@ concurrency:
 jobs:
   source:
     runs-on: ubuntu-24.04
-    timeout-minutes: 150
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Verify exact candidate, measure accumulated task history and clean private workspace
+      - name: Qualify frozen baseline history on the new Core and clean private workspace
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
         run: python .ci/agent069-engineering/qualify.py
