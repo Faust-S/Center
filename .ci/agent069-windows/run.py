@@ -8,7 +8,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status,git_blob
 from release_gate import verify_receipt_preflight,read_json,witness_diagnostics
 
-P=json.loads("{\"agent\":\"6ada904bf8879b57fa85d6797ea77bdf06b65880\",\"agentTree\":\"6078f7ee30535afe92462bb4b860d885fe747950\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"knowledge\":\"d6f96faed5d52241b2b525561118e1849c15d74e\",\"knowledgeTree\":\"b7fba2715726ee6ffc02087b2b9f92eeb7eac586\",\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"modelingLock\":\"9da7e581c3bd6041b45499a11deb1571e73d77d0\",\"agentVersion\":\"0.6.9\",\"sourceRun\":47133955926,\"sourceRequest\":\"14886a885c80bc356b2d414ca92bc94c523c4a74\",\"scope\":\"ENGINEERING_NATIVE_INSTALL_RECEIPT_DIAGNOSTICS\",\"productionAccepted\":false,\"kernelCandidateActivated\":false,\"sourceQualifiedAgent\":\"bf0cb35862dcc763783fcd814bf224a780352ff1\",\"sourceQualifiedTree\":\"5a52579fa7654bfc6b2cda9c17eff93abb0ad0e2\",\"stagerBlob\":\"0e5cc3f129e0ae6caf4261b7abaa05102f5fa0be\",\"stagerParent\":\"534d04a346f9ddeaed557e9a23243642ad6297ed\",\"stagerTestBlob\":\"17091eb1808c57c10ca61cf748a92791653aacfc\",\"setupOwnerRun\":46910422615}")
+P=json.loads("{\"agent\":\"6ada904bf8879b57fa85d6797ea77bdf06b65880\",\"agentTree\":\"6078f7ee30535afe92462bb4b860d885fe747950\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"knowledge\":\"d6f96faed5d52241b2b525561118e1849c15d74e\",\"knowledgeTree\":\"b7fba2715726ee6ffc02087b2b9f92eeb7eac586\",\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"modelingLock\":\"9da7e581c3bd6041b45499a11deb1571e73d77d0\",\"agentVersion\":\"0.6.9\",\"sourceRun\":47133955926,\"sourceRequest\":\"14886a885c80bc356b2d414ca92bc94c523c4a74\",\"scope\":\"ENGINEERING_NATIVE_QWEN_EXACT_FAILURE_SIDECARS\",\"productionAccepted\":false,\"kernelCandidateActivated\":false,\"sourceQualifiedAgent\":\"bf0cb35862dcc763783fcd814bf224a780352ff1\",\"sourceQualifiedTree\":\"5a52579fa7654bfc6b2cda9c17eff93abb0ad0e2\",\"stagerBlob\":\"0e5cc3f129e0ae6caf4261b7abaa05102f5fa0be\",\"stagerParent\":\"534d04a346f9ddeaed557e9a23243642ad6297ed\",\"stagerTestBlob\":\"17091eb1808c57c10ca61cf748a92791653aacfc\",\"setupOwnerRun\":46910422615}")
 REQUEST=".github/ci-requests/agent069-windows.json"
 PREFIX="refs/heads/ci/once/agent069-windows/"
 def require(ok,code):
@@ -657,6 +657,175 @@ def test_local_acceptance_diagnostics():
         assert secret not in output
     status("LOCAL_ACCEPTANCE_DIAGNOSTICS_SELFTEST","PASS")
 
+# Preserve only finite diagnostics emitted by the exact installed probe.
+QWEN_FAILURE_CODES={
+    "CORE_NOT_READY",
+    "DOWNLOAD_MODE",
+    "EXCHANGE_EXPORT",
+    "HTTP_400",
+    "HTTP_401",
+    "HTTP_403",
+    "HTTP_404",
+    "HTTP_409",
+    "HTTP_422",
+    "HTTP_429",
+    "HTTP_500",
+    "HTTP_502",
+    "HTTP_503",
+    "HTTP_504",
+    "INFERENCE",
+    "MODEL_ALREADY_BUSY",
+    "MODEL_BINARY_CHANGED",
+    "MODEL_CLI_ARGUMENT_INVALID",
+    "MODEL_CLI_EXIT_1",
+    "MODEL_CLI_EXIT_2",
+    "MODEL_CLI_INPUT_UNAVAILABLE",
+    "MODEL_DOWNLOAD",
+    "MODEL_EFFORT_INVALID",
+    "MODEL_FINAL_OUTPUT_EMPTY",
+    "MODEL_FINAL_OUTPUT_UNAVAILABLE",
+    "MODEL_LOAD_FAILED",
+    "MODEL_NATIVE_CRASH",
+    "MODEL_NATIVE_DEPENDENCY_UNAVAILABLE",
+    "MODEL_NATIVE_INSTRUCTION_UNSUPPORTED",
+    "MODEL_NATIVE_MEMORY_UNAVAILABLE",
+    "MODEL_NOT_READY",
+    "MODEL_PLAN",
+    "MODEL_PROCESS_FAILED",
+    "MODEL_PROMPT_INVALID",
+    "MODEL_REASONING_MARKERS_INVALID",
+    "MODEL_REASONING_UNFINISHED",
+    "MODEL_START_FAILED",
+    "MODEL_TIMED_OUT",
+    "MODEL_TOKEN_LIMIT_INVALID",
+    "MODEL_TRANSCRIPT_FRAME_CHANGED",
+    "OTHER",
+    "OTHER_HTTP",
+    "OTHER_KEY",
+    "OTHER_NETWORK",
+    "OTHER_OS",
+    "OTHER_RUNTIME",
+    "OTHER_TIMEOUT",
+    "OTHER_TYPE",
+    "OTHER_VALUE",
+    "PREFS_NOT_CONFIRMED",
+    "PREFS_READBACK",
+    "PROOF_EXISTS",
+    "RESULT_READBACK",
+    "REVIEW_READBACK",
+    "RUNTIME_PLAN",
+    "TASK_STOPPED",
+    "TASK_SUBMIT",
+    "TASK_TIMEOUT",
+}
+QWEN_OPERATION_CODES={
+    "UI_PREFS_READ",
+    "UI_PREFS_SAVE",
+    "RUNTIME_PLAN",
+    "RUNTIME_INSTALL",
+    "MODEL_PLAN",
+    "MODEL_DOWNLOAD",
+    "MODEL_SELECT",
+    "MODEL_CONTROL",
+    "PROVIDER_SWITCH",
+    "PROVIDER_LIMITS",
+    "MODEL_STATUS",
+    "MODEL_TRY",
+    "WORK_AREAS",
+    "TASK_SUBMIT",
+    "TASK_POLL",
+    "TASK_READ",
+    "TASKS_READ",
+    "HUMAN_REVIEW",
+    "EXCHANGE_PREVIEW",
+    "EXCHANGE_EXPORT",
+    "EXCHANGE_INSPECT",
+    "SNAPSHOT",
+}
+QWEN_CHECKPOINTS={
+    "AGENT_REAL_QWEN_CORE_SESSION_READY",
+    "AGENT_REAL_QWEN_DOWNLOAD_MODE_READY",
+    "AGENT_REAL_QWEN_INFERENCE_PASS",
+    "AGENT_REAL_QWEN_IWXA_EXPORT_INSPECT_PASS",
+    "AGENT_REAL_QWEN_MODEL_ACTIVE_READY",
+    "AGENT_REAL_QWEN_MODEL_PLAN_READY",
+    "AGENT_REAL_QWEN_RESULT_IMPORTED",
+    "AGENT_REAL_QWEN_TASK_ACCEPTED",
+    "AGENT_REAL_QWEN_TASK_HUMAN_REVIEW_PASS",
+    "AGENT_REAL_QWEN_USER_SELECTED_NONTHINKING_PASS",
+    "AGENT_REAL_QWEN_VERIFIED_RUNTIME_READY",
+    "AGENT_REAL_QWEN_VERIFIED_WEIGHTS_READY",
+    "NONE_OBSERVED",
+}
+
+def report_qwen_failure(out):
+    root=out/"temporary-installed-fixture"
+    raw=_local_text(root/"installed-witness.json")
+    if raw is None:return
+    try:
+        receipt=json.loads(raw)
+    except (TypeError,ValueError):return
+    if type(receipt) is not dict or receipt.get("status")!="FAIL" or receipt.get("phase")!="QWEN_EXECUTE":
+        return
+    def finite_value(field,filename,allowed,label):
+        from_receipt=receipt.get(field)
+        sidecar=_local_text(root/filename)
+        observed=sidecar.strip() if sidecar is not None else None
+        if type(from_receipt) is not str or from_receipt not in allowed:
+            from_receipt=None
+        if observed not in allowed:observed=None
+        if from_receipt and observed and from_receipt!=observed:
+            status(label,"INCONSISTENT")
+        else:
+            status(label,observed or from_receipt or "NOT_OBSERVED")
+        return observed or from_receipt
+    finite_value("failure_code","installed-real-qwen.failure-code",QWEN_FAILURE_CODES,"QWEN_FAILURE_CODE")
+    finite_value("last_operation","installed-real-qwen.last-operation",QWEN_OPERATION_CODES,"QWEN_LAST_OPERATION")
+    checkpoint=receipt.get("last_checkpoint")
+    if type(checkpoint) is not str or checkpoint not in QWEN_CHECKPOINTS:checkpoint="NONE_OBSERVED"
+    content=_local_text(root/"installed-real-qwen.status",tail=True)
+    if content is not None:
+        for item in content.splitlines():
+            marker=item.strip()
+            if marker in QWEN_CHECKPOINTS:checkpoint=marker
+    status("QWEN_LAST_CHECKPOINT",checkpoint)
+    status("QWEN_PROBE_LOG_PRESENT","YES" if content is not None else "NO")
+    # A missing sidecar can indicate a failure before the probe's guarded
+    # main() ran. Report only known exception class labels, never traceback.
+    if content is not None:
+        for value in ("ModuleNotFoundError","ImportError","SyntaxError","IndentationError",
+                      "FileNotFoundError","PermissionError","UnicodeDecodeError","NativeCommandError"):
+            if value+":" in content:status("QWEN_PROBE_ERROR_CLASS",value)
+
+def test_qwen_failure_diagnostics():
+    from contextlib import redirect_stdout
+    from io import StringIO
+    with tempfile.TemporaryDirectory(prefix="iwxa-w69-qwen-diag-") as tmp:
+        root=Path(tmp);sandbox=root/"temporary-installed-fixture";sandbox.mkdir()
+        secret="PRIVATE_QWEN_RESPONSE_SENTINEL"
+        receipt=sandbox/"installed-witness.json"
+        receipt.write_text(json.dumps({"status":"FAIL","phase":"QWEN_EXECUTE",
+            "last_checkpoint":"AGENT_REAL_QWEN_MODEL_ACTIVE_READY","failure_code":secret}),encoding="utf-8")
+        (sandbox/"installed-real-qwen.failure-code").write_text("MODEL_REASONING_UNFINISHED\n",encoding="ascii")
+        (sandbox/"installed-real-qwen.last-operation").write_text("MODEL_TRY\n",encoding="ascii")
+        (sandbox/"installed-real-qwen.status").write_text(
+            secret+"\nAGENT_REAL_QWEN_MODEL_ACTIVE_READY\n",encoding="utf-16")
+        output=StringIO()
+        with redirect_stdout(output):report_qwen_failure(root)
+        observed=output.getvalue()
+        assert secret not in observed
+        assert "QWEN_FAILURE_CODE=MODEL_REASONING_UNFINISHED" in observed
+        assert "QWEN_LAST_OPERATION=MODEL_TRY" in observed
+        assert "QWEN_LAST_CHECKPOINT=AGENT_REAL_QWEN_MODEL_ACTIVE_READY" in observed
+        (sandbox/"installed-real-qwen.failure-code").write_text(secret,encoding="ascii")
+        (sandbox/"installed-real-qwen.last-operation").write_text(secret,encoding="ascii")
+        output=StringIO()
+        with redirect_stdout(output):report_qwen_failure(root)
+        observed=output.getvalue()
+        assert secret not in observed
+        assert "QWEN_FAILURE_CODE=NOT_OBSERVED" in observed and "QWEN_LAST_OPERATION=NOT_OBSERVED" in observed
+    status("QWEN_DIAGNOSTICS_SELFTEST","PASS")
+
 def verify_clean_checkout(q,root,label,env):
     code,data=q.run(label,["git","status","--porcelain","--untracked-files=all"],cwd=root,env=env,report=False,timeout=90)
     good=code==0 and not data.strip()
@@ -793,6 +962,7 @@ def run(q,token):
         report_setup_failure(out,data,code)
         report_native_failure(out,data)
         report_local_acceptance(out)
+        report_qwen_failure(out)
         q.diagnostics("ORIGINAL_SETUP_AND_INSTALLED",data)
     status("NATIVE_CLEAN_INSTALL_QWEN_GUI_REPAIR_ROLLBACK","PASS" if accepted else "NOT_CONFIRMED")
     return accepted
@@ -807,6 +977,7 @@ def main():
         require_source_qualification(api_token)
         test_nested_diagnostics()
         test_local_acceptance_diagnostics()
+        test_qwen_failure_diagnostics()
         api_token=""
         root=Path(tempfile.mkdtemp(prefix="iwxa-agent065-w69-",dir=os.environ["RUNNER_TEMP"]))
         good=run(Qualification(root),token)
