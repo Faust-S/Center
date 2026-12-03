@@ -1,0 +1,68 @@
+name: Agent 0.6.10 Desktop regression differential
+on:
+  push:
+    branches: ['ci/once/agent0610-office-baseline-comparison/fb5f1f6b']
+    paths: ['.github/workflows/agent0610-office-baseline-comparison.yml']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: accepted_069
+            source: b50530ecafbe425ab3b53af0670ea007a6761c62
+            tree: 3dc09b1a47b867016a7dbfab0e0a991f29938be0
+          - label: candidate_0610
+            source: fb5f1f6bdbdfac57137094fe27ff84d131a1683b
+            tree: 1f6a99058d5ad9d5ec30e36fac40f758374d65bc
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: ${{ matrix.source }}
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-agent
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compare exact source and desktop test outcomes
+        working-directory: private-agent/desktop
+        shell: bash
+        env:
+          LABEL: ${{ matrix.label }}
+          PIN: ${{ matrix.source }}
+          TREE: ${{ matrix.tree }}
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "$PIN"
+          test "$(git rev-parse HEAD^{tree})" = "$TREE"
+          echo "${LABEL}_EXACT_SOURCE=PASS"
+          npm ci --no-audit --no-fund > "$RUNNER_TEMP/office-npm.log" 2>&1 || { echo DEPENDENCIES=FAIL; exit 1; }
+          npx --no-install tsc --noEmit > "$RUNNER_TEMP/office-tsc.log" 2>&1 || { echo TYPECHECK=FAIL; exit 1; }
+          echo TYPECHECK=PASS
+          set +e
+          npm test > "$RUNNER_TEMP/office-node.log" 2>&1
+          rc=$?
+          set -e
+          grep -E '^# (tests|suites|pass|fail|cancelled|skipped|todo) [0-9]+$' "$RUNNER_TEMP/office-node.log" || true
+          # Counts and test names only, never source, diffs or document contents.
+          grep -E '^not ok [0-9]+' "$RUNNER_TEMP/office-node.log" | cut -c 1-180 || true
+          if [ "$LABEL" = "candidate_0610" ]; then
+            node --test tests/office-pdf-conversion.test.mjs tests/office-pdf-ocr-proposal.test.mjs tests/office-pdf-ocr-readback.test.mjs > "$RUNNER_TEMP/office-targeted.log" 2>&1 || { echo OFFICE_TARGETED=FAIL; grep -E '^# (pass|fail|tests) [0-9]+$' "$RUNNER_TEMP/office-targeted.log" || true; exit 1; }
+            grep -E '^# (pass|fail|tests) [0-9]+$' "$RUNNER_TEMP/office-targeted.log" || true
+            echo OFFICE_TARGETED=PASS
+          fi
+          echo "NODE_EXIT_CODE=$rc"
+          # This is comparative diagnosis, not a successful qualification
+          # of the whole product if the original suite has failures.
+      - name: Remove private checkout and diagnostic files
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$GITHUB_WORKSPACE/private-agent"
+          rm -f "$RUNNER_TEMP/office-npm.log" "$RUNNER_TEMP/office-tsc.log" "$RUNNER_TEMP/office-node.log" "$RUNNER_TEMP/office-targeted.log"
