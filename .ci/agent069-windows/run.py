@@ -8,7 +8,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status,git_blob
 from release_gate import verify_receipt_preflight,read_json,witness_diagnostics
 
-P=json.loads("{\"agent\":\"1b4cf890982b478b9fff3c39680004fa34f8b405\",\"agentTree\":\"983fd0e2b5358a7f7591e900e20fc76908ce41a0\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"knowledge\":\"d6f96faed5d52241b2b525561118e1849c15d74e\",\"knowledgeTree\":\"b7fba2715726ee6ffc02087b2b9f92eeb7eac586\",\"setup\":\"5fb1b1c0ebb40bac0a75fea801f6cc4ecc10d7ac\",\"setupTree\":\"682b47a73d5bb4eb7f0c4e24586027209a48ad49\",\"modelingLock\":\"9da7e581c3bd6041b45499a11deb1571e73d77d0\",\"agentVersion\":\"0.6.9\",\"sourceRun\":47104928850,\"sourceRequest\":\"d527376b6202562cc182c041bc36b5cb78f79b86\",\"scope\":\"ENGINEERING_NATIVE_CLEAN_INSTALL_QWEN_GUI_REPAIR_ROLLBACK_PREFLIGHT_DIAGNOSTICS\",\"productionAccepted\":false,\"kernelCandidateActivated\":false}")
+P=json.loads("{\"agent\":\"bf0cb35862dcc763783fcd814bf224a780352ff1\",\"agentTree\":\"5a52579fa7654bfc6b2cda9c17eff93abb0ad0e2\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"knowledge\":\"d6f96faed5d52241b2b525561118e1849c15d74e\",\"knowledgeTree\":\"b7fba2715726ee6ffc02087b2b9f92eeb7eac586\",\"setup\":\"5fb1b1c0ebb40bac0a75fea801f6cc4ecc10d7ac\",\"setupTree\":\"682b47a73d5bb4eb7f0c4e24586027209a48ad49\",\"modelingLock\":\"9da7e581c3bd6041b45499a11deb1571e73d77d0\",\"agentVersion\":\"0.6.9\",\"sourceRun\":47133955926,\"sourceRequest\":\"14886a885c80bc356b2d414ca92bc94c523c4a74\",\"scope\":\"ENGINEERING_NATIVE_CLEAN_INSTALL_QWEN_GUI_REPAIR_ROLLBACK_NESTED_DIAGNOSTICS\",\"productionAccepted\":false,\"kernelCandidateActivated\":false}")
 REQUEST=".github/ci-requests/agent069-windows.json"
 PREFIX="refs/heads/ci/once/agent069-windows/"
 def require(ok,code):
@@ -163,6 +163,170 @@ def report_setup_failure(out,data,code):
         except (OSError,UnicodeError):
             status("PREFLIGHT_RECEIPT_DECODE","FAIL")
 
+def report_native_failure(out, data):
+    # Only fixed diagnostic labels and presence of known logs may leave CI.
+    codes={
+        'native_candidate_stub_compile_failed':'STUB_COMPILE',
+        'native_candidate_powershell_missing':'POWERSHELL_MISSING',
+        'native_candidate_npm_missing':'NPM_MISSING',
+        'native_candidate_rust_toolchain_missing':'RUST_MISSING',
+        'native_candidate_node_required_for_u04':'NODE_MISSING',
+        'native_candidate_modeling_stage_identity_invalid':'MODELING_STAGE_IDENTITY',
+        'native_candidate_modeling_inputs_changed':'MODELING_INPUTS_CHANGED',
+        'native_candidate_modeling_dist_missing':'MODELING_DIST_MISSING',
+        'native_candidate_modeling_dist_identity_invalid':'MODELING_DIST_IDENTITY',
+        'native_candidate_tauri_artifacts_missing':'TAURI_ARTIFACTS_MISSING',
+        'native_candidate_package_identity_mismatch':'PACKAGE_IDENTITY',
+        'native_candidate_package_outputs_missing':'PACKAGE_OUTPUTS_MISSING',
+        'native_candidate_atlas_original_not_bundled':'ATLAS_NOT_BUNDLED',
+        'native_candidate_desktop_not_bundled':'DESKTOP_NOT_BUNDLED',
+        'native_candidate_browser_mcp_not_bundled':'BROWSER_MCP_NOT_BUNDLED',
+        'native_candidate_browser_mcp_manifest_entry_missing':'BROWSER_MCP_MEMBER_MISSING',
+        'native_candidate_payload_missing:':'PACKAGE_MEMBER_MISSING',
+        'native_browser_mcp_pins_failed':'BROWSER_MCP_PINS',
+        'phase1_package_runtime_wheel_cache_digest_mismatch':'WHEEL_DIGEST',
+        'phase1_package_runtime_wheel_cache_missing':'WHEEL_MISSING',
+        'phase1_package_runtime_wheel_cache_oversize':'WHEEL_SIZE',
+        'Managed runtime dependency provisioning failed':'RUNTIME_DEPS',
+        'Managed CPython capsule build failed':'PYTHON_CAPSULE',
+        'K03 pinned owner source preparation failed':'K03_OWNER',
+        'U01 pinned owner source preparation failed':'U01_OWNER',
+        'Stable core package A build failed':'CORE_PACKAGE_A',
+        'Required package member missing:':'CORE_PACKAGE_MEMBER',
+        'No space left on device':'DISK_SPACE',
+        'There is not enough space on the disk':'DISK_SPACE_WINDOWS',
+        'ENOSPC':'DISK_SPACE_NODE',
+        'failed to download':'DEPENDENCY_DOWNLOAD',
+        'could not compile':'RUST_COMPILE',
+        'native_setup_compile_failed':'STUB_COMPILER',
+        'native_setup_csc_missing':'STUB_CSC_MISSING',
+        'native_setup_reference_missing':'STUB_REFERENCE_MISSING',
+        'native_candidate_test_python_failed':'PYTHON_BOOTSTRAP',
+        'native_candidate_test_python_missing':'PYTHON_MISSING',
+        'windows_runtime_wheel_fetch_failed':'WHEEL_FETCH',
+        'windows_runtime_wheel_requirements_mismatch':'WHEEL_MANIFEST',
+        'windows_python_release_digest_mismatch':'PYTHON_DIGEST',
+        'windows_release_pinned_download_failed':'PINNED_DOWNLOAD',
+        'windows_python_release_post_provision_verification_failed':'PYTHON_READBACK',
+        'native_candidate_desktop_source_stage_failed':'DESKTOP_STAGE',
+        'native_candidate_desktop_source_stage_identity_invalid':'DESKTOP_STAGE_IDENTITY',
+        'desktop_source_member_invalid':'DESKTOP_SOURCE_MEMBER',
+        'desktop_source_member_duplicate':'DESKTOP_SOURCE_DUPLICATE',
+        'desktop_source_incomplete':'DESKTOP_SOURCE_INCOMPLETE',
+        'native_candidate_rc_icon_conversion_failed':'ICON',
+        'native_candidate_modeling_stage_failed':'MODELING_STAGE',
+        'native_candidate_u04_sources_failed':'U04_FETCH',
+        'native_candidate_u04_stage_failed':'U04_STAGE',
+        'native_candidate_activity_sources_failed':'ACTIVITY_STAGE',
+        'native_candidate_frontend_dependencies_failed':'FRONTEND_DEPS',
+        'native_candidate_modeling_dependencies_failed':'MODELING_DEPS',
+        'native_candidate_tauri_build_failed':'TAURI_BUILD',
+        'native_candidate_rust_test_compile_failed':'RUST_TEST_COMPILE',
+        'native_candidate_package_build_failed':'PACKAGE_BUILD',
+        'native_candidate_setup_build_failed':'SETUP_BUNDLE',
+        'CommandNotFoundException':'COMMAND_NOT_FOUND',
+        'NativeCommandError':'NATIVE_STDERR',
+        'UnauthorizedAccessException':'ACCESS_DENIED',
+        'PathTooLongException':'PATH_TOO_LONG',
+        'CouldNotAutoloadMatchingModule':'MODULE_AUTOLOAD',
+        'Could not find a part of the path':'PATH_COMPONENT_MISSING',
+    }
+    stages={
+        'private-build-result.json':'NATIVE_PACKAGE_RESULT',
+        'activity-source-preparation.json':'ACTIVITY_STAGE',
+        'native-modeling-stage-verified.json':'MODELING_STAGE_VERIFY',
+        'package/runtime-wheelhouse.json':'WHEELHOUSE',
+        'package/managed-runtime-dependencies.json':'RUNTIME_DEPS',
+        'package/capsule.json':'CAPSULE',
+        'package/k03-owner-source-preparation.json':'K03_OWNER',
+        'package/u01-owner-source-preparation.json':'U01_OWNER',
+        'package/browser-mcp-pins.json':'BROWSER_MCP_PINS',
+        'package/package-a.log':'CORE_PACKAGE_A',
+        'package/package-gate-failure.json':'PACKAGE_GATE_FAILURE',
+        'native-setup-build.json':'STUB',
+        'test-python-bootstrap.log':'PYTHON',
+        'native-desktop-source-stage.json':'DESKTOP_STAGE',
+        'native-desktop-icon.json':'ICON',
+        'native-modeling-stage.json':'MODELING_STAGE',
+        'u04-source-preparation.json':'U04_FETCH',
+        'u04-stage.json':'U04_STAGE',
+        'native-desktop-dependencies.log':'FRONTEND_DEPS',
+        'native-modeling-dependencies.log':'MODELING_DEPS',
+        'native-desktop-build.log':'TAURI',
+        'native-rust-test-compile.log':'RUST_TEST',
+        'package-build-only.json':'PACKAGE',
+        'setup-build.json':'BUNDLE',
+    }
+    texts=[data]
+    for filename,label in stages.items():
+        for suffix in ('','.stderr'):
+            file=out/'logs'/(filename+suffix)
+            if not file.is_file() or file.is_symlink():continue
+            try:
+                with file.open('rb') as stream:
+                    prefix=stream.read(2)
+                    size=file.stat().st_size
+                    offset=max(0,size-262144)
+                    if prefix in (b'\xff\xfe',b'\xfe\xff'):offset-=offset%2
+                    stream.seek(offset)
+                    raw=stream.read(262144)
+                encoding='utf-16-le' if prefix==b'\xff\xfe' else 'utf-16-be' if prefix==b'\xfe\xff' else 'utf-8'
+                texts.append(raw.decode(encoding,errors='replace'))
+                status('OWNER_NATIVE_LOG_PRESENT',label+('_STDERR' if suffix else ''))
+            except OSError:
+                status('OWNER_NATIVE_LOG_READ_FAILED',label)
+    joined='\n'.join(texts)
+    for marker,label in codes.items():
+        if marker in joined:status('OWNER_NATIVE_REASON',label)
+
+    # Reuse the existing package owner's private structured failure receipt.
+    # Accept only its exact schema, failed state, and enumerated stage.
+    gate=out/'logs'/'package'/'package-gate-failure.json'
+    allowed_stages={'bootstrap','release_manifest','source_identity','python_bootstrap',
+        'runtime_dependencies','k03_public_owner','u01_public_owner','package_build','package_extract'}
+    try:
+        if gate.is_file() and not gate.is_symlink() and gate.stat().st_size<=262144:
+            receipt=json.loads(gate.read_text(encoding='utf-8-sig'))
+            stage=receipt.get('stage')
+            if (receipt.get('schema')=='IWXA_WINDOWS_PHASE1_PACKAGE_GATE_FAILURE/1.0.0'
+                    and receipt.get('status')=='FAIL' and type(stage) is str and stage in allowed_stages):
+                status('OWNER_PACKAGE_GATE_STAGE',stage.upper())
+    except (OSError,ValueError,TypeError,AttributeError):
+        status('OWNER_PACKAGE_GATE_RECEIPT','INVALID')
+
+
+def test_nested_diagnostics():
+    from contextlib import redirect_stdout
+    from io import StringIO
+    with tempfile.TemporaryDirectory(prefix='iwxa-w69-diagnostic-') as tmp:
+        root=Path(tmp);logs=root/'logs';package=logs/'package'
+        package.mkdir(parents=True)
+        secret='PRIVATE_TEST_SENTINEL_NOT_FOR_PUBLIC_OUTPUT'
+        (logs/'native-desktop-build.log.stderr').write_text(
+            secret+'\nnative_candidate_tauri_build_failed',encoding='utf-16')
+        (logs/'private-build-result.json').write_text(
+            secret+'\nnative_candidate_package_build_failed',encoding='utf-8')
+        (package/'package-gate-failure.json').write_text(json.dumps({
+            'schema':'IWXA_WINDOWS_PHASE1_PACKAGE_GATE_FAILURE/1.0.0',
+            'status':'FAIL','stage':'package_build','error_code':secret,
+        }),encoding='utf-8-sig')
+        result=StringIO()
+        with redirect_stdout(result):report_native_failure(root,secret)
+        output=result.getvalue()
+        assert secret not in output
+        assert 'OWNER_NATIVE_LOG_PRESENT=TAURI_STDERR' in output
+        assert 'OWNER_NATIVE_REASON=TAURI_BUILD' in output
+        assert 'OWNER_NATIVE_REASON=PACKAGE_BUILD' in output
+        assert 'OWNER_PACKAGE_GATE_STAGE=PACKAGE_BUILD' in output
+        (package/'package-gate-failure.json').write_text(json.dumps({
+            'schema':'IWXA_WINDOWS_PHASE1_PACKAGE_GATE_FAILURE/1.0.0',
+            'status':'FAIL','stage':secret}),encoding='utf-8-sig')
+        result=StringIO()
+        with redirect_stdout(result):report_native_failure(root,secret)
+        assert secret not in result.getvalue() and 'OWNER_PACKAGE_GATE_STAGE=' not in result.getvalue()
+    status('NESTED_DIAGNOSTICS_SELFTEST','PASS')
+
+
 def verify_clean_checkout(q,root,label,env):
     code,data=q.run(label,["git","status","--porcelain","--untracked-files=all"],cwd=root,env=env,report=False,timeout=90)
     good=code==0 and not data.strip()
@@ -170,6 +334,12 @@ def verify_clean_checkout(q,root,label,env):
     return good
 
 def run(q,token):
+    # Follow the existing native delivery owner: preserve exact repository
+    # bytes and long-path support on this disposable Windows runner only.
+    for key,value in (("core.autocrlf","false"),("core.longpaths","true")):
+        require(q.run("NATIVE_GIT_CONFIG",["git","config","--global",key,value],
+            cwd=q.root,report=False,timeout=30)[0]==0,"GIT_CONFIG")
+    status("NATIVE_GIT_CONFIG","PASS")
     require(q.checkout(token,P["agent"],P["agentTree"]),"PRIVATE_SOURCE")
     token=""
     owner=public_checkout(q,"Center",P["setup"],P["setupTree"],"setup-owner")
@@ -258,6 +428,7 @@ def run(q,token):
                     "ROLLBACK","ROLLBACK_READBACK","FINAL_RECEIPT"):status("CLEAN_SETUP_PHASE",phase)
         except (OSError,ValueError):pass
         report_setup_failure(out,data,code)
+        report_native_failure(out,data)
         q.diagnostics("ORIGINAL_SETUP_AND_INSTALLED",data)
     status("NATIVE_CLEAN_INSTALL_QWEN_GUI_REPAIR_ROLLBACK","PASS" if accepted else "NOT_CONFIRMED")
     return accepted
@@ -270,12 +441,13 @@ def main():
         admit()
         status("EXACT_ADMISSION","PASS")
         require_source_qualification(api_token)
+        test_nested_diagnostics()
         api_token=""
         root=Path(tempfile.mkdtemp(prefix="iwxa-agent065-w69-",dir=os.environ["RUNNER_TEMP"]))
         good=run(Qualification(root),token)
     except Exception as error:
         known={"ADMISSION","SOURCE_QUALIFICATION","PRIVATE_SOURCE","PUBLIC_SOURCE","ORIGINAL_T3_PIN",
-               "MODELING_LOCK","QA_DEPENDENCIES","CHECKOUT_CLEAN","WITNESS_SOURCE","WITNESS_PARSE"}
+               "MODELING_LOCK","QA_DEPENDENCIES","CHECKOUT_CLEAN","WITNESS_SOURCE","WITNESS_PARSE","GIT_CONFIG"}
         if type(error) is ValueError and str(error) in known:status("NATIVE_GATE_REASON",str(error))
         elif type(error) is RuntimeError and str(error) in known:status("NATIVE_GATE_REASON",str(error))
         elif type(error).__name__ in ("CalledProcessError","TimeoutExpired","FileNotFoundError",
