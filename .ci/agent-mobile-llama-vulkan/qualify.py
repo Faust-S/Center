@@ -81,6 +81,12 @@ def main():
              (r"# tests 135", r"# pass 135", r"# fail 0")),
             ("CATALOG_WITNESS_SOURCE", ["node", "--test", "qualification/llama-catalog-witness.test.mjs"], 180,
              (r"# tests 9", r"# pass 9", r"# fail 0")),
+            ("WITNESS_BUNDLE_SOURCE", ["node", "--test", "qualification/llama-witness-bundle.test.mjs"], 180,
+             (r"# tests 7", r"# pass 7", r"# fail 0")),
+            ("WITNESS_DEVICE_SOURCE", ["node", "--test", "qualification/llama-witness-device.test.mjs"], 180,
+             (r"# tests 6", r"# pass 6", r"# fail 0")),
+            ("HEXAGON_DRIVER_ABI", ["python3", "qualification/test_hexagon_access.py"], 180,
+             (r"HEXAGON_DRIVER_ABI_MATRIX=21/21",)),
             ("VULKAN_CMAKE_MATRIX", ["python3", "qualification/test_llama_vulkan_cmake.py"], 180,
              (r"CMAKE_VULKAN_INPUT_MATRIX=41/41",)),
             ("NATIVE_LOAD_ROLLBACK", ["node", "qualification/run-llama-load-rollback.mjs"], 180,
@@ -89,7 +95,7 @@ def main():
              (r"EXECUTION_OBSERVATION_MATRIX=28/28",)),
             ("VULKAN_ANDROID_ASSEMBLY", ["node", "scripts/prepare-llama.mjs", "--fetch",
                                          "--vulkan-experiment", "--assemble-execution-witness"], 6600,
-             (r"LLAMA_AAR_BUILT=[0-9a-f]{64}", r"CATALOG_WITNESS_APK_VERIFIED", r"LLAMA_EXECUTION_WITNESS_ASSEMBLED")),
+             (r"LLAMA_AAR_BUILT=[0-9a-f]{64}", r"CATALOG_WITNESS_APK_VERIFIED", r"WITNESS_HEXAGON_MANIFEST_VERIFIED", r"WITNESS_BUNDLE_SAVED", r"WITNESS_APK_SHA256=[0-9a-f]{64}", r"WITNESS_INPUTS_SHA256=[0-9a-f]{64}", r"LLAMA_EXECUTION_WITNESS_ASSEMBLED")),
         ]
         for label, command, timeout, required in checks:
             if not stage(label, command, timeout, required):
