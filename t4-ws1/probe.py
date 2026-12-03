@@ -14,7 +14,7 @@ CASES = json.loads((ROOT / "cases.json").read_text(encoding="utf-8"))["cases"]
 ORIGIN = "https://uslugovod.ru"
 SOURCES = {
     "mwmbl_research_only": ("https://api.mwmbl.org/api/v2/search/", "q", 1.2),
-    "wiby": ("https://wiby.me/json/", "q", 2.0),
+    "freeserp_research_only": ("https://freeserp.ai/api.php?index=web&size=10", "q", 1.2),
 }
 MAX_BYTES = 524288
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -67,7 +67,7 @@ def counts(items, markers):
             matches.append(False)
             continue
         seen.add(u)
-        text = normalized(" ".join(text_value(r.get(k)) for k in ("title","Title","description","Description","snippet","Snippet","extract","Extract","body")))
+        text = normalized(" ".join(text_value(r.get(k)) for k in ("title","Title","description","Description","snippet","Snippet","content","extract","Extract","body")))
         matches.append(all(normalized(m) in text for m in markers))
     return {"returned_top10":min(len(items),10),"unique_urls":len(seen),"duplicate_urls":duplicates,
             "invalid_urls":invalid,"lexical_matches_top5":sum(matches[:5]),"lexical_matches_top10":sum(matches)}
@@ -85,7 +85,7 @@ def probe(name, spec):
         start = time.monotonic()
         row = {"id":case["id"]}
         try:
-            url = endpoint + "?" + urllib.parse.urlencode({param:case["query"]})
+            url = endpoint + ("&" if "?" in endpoint else "?") + urllib.parse.urlencode({param:case["query"]})
             request = urllib.request.Request(url, headers={"Accept":"application/json","Origin":ORIGIN,
                 "User-Agent":"IWXA-WS1-Research/0.1","Accept-Encoding":"identity"})
             with opener.open(request,timeout=8) as response:
@@ -145,6 +145,7 @@ def self_test():
        {"url":"https://example.org/a","title":"Электрощит Казань"},
        {"url":"file:///a","title":"Электрощит Казань"}]
     assert counts(f,["электрощит","казан"])=={"returned_top10":3,"unique_urls":1,"duplicate_urls":1,"invalid_urls":1,"lexical_matches_top5":1,"lexical_matches_top10":1}
+    assert counts([{"url":"https://example.org","title":"Электрощит","content":"Услуги в Казани"}],["электрощит","казан"])["lexical_matches_top10"]==1
     assert extract({"results":[]})==[]
     try:
         extract({"error":"not results"})
@@ -157,8 +158,8 @@ if __name__=="__main__":
     self_test()
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
         results=list(pool.map(lambda item:probe(*item),SOURCES.items()))
-    print(json.dumps({"kind":"WS1_DISCOVERY_PROBE_ONLY",
+    print(json.dumps({"kind":"WS1_DISCOVERY_PROBE_V2",
         "utc":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),
         "limitations":["lexical proxy, not judged precision","no primary pages fetched","no raw result data retained",
-                       "CORS header observation, not browser acceptance","Mwmbl research only; no commercial reuse",
+                       "CORS header observation, not browser acceptance","Mwmbl and FreeSerp research only; commercial rights not cleared",
                        "body bytes exclude headers, DNS and TLS"],"sources":results},ensure_ascii=False))
