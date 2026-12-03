@@ -1,0 +1,82 @@
+name: Public Office MCP original catalog qualification
+on:
+  push:
+    branches: ['ci/once/agent0610-public-office-mcp-catalogs']
+    paths: ['.github/workflows/agent0610-public-office-mcp-catalogs.yml']
+permissions:
+  contents: read
+jobs:
+  catalog:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - kind: word
+            repository: ykarapazar/word-mcp-live
+            pin: 9d5324a2b884149e76d05026615ca60a084396cf
+          - kind: excel
+            repository: sbroenne/mcp-server-excel
+            pin: 074f465a3ee34eae95f14cf912e1c09b96af4d13
+          - kind: powerpoint
+            repository: sbroenne/mcp-server-powerpoint
+            pin: ef33cb810a967cb7fc2272f51ec0f579e684d6d4
+    env:
+      EXCELMCP_TELEMETRY_MODE: 'off'
+      APPINSIGHTS_CONNECTION_STRING: ''
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ matrix.repository }}
+          ref: ${{ matrix.pin }}
+          path: candidate
+          persist-credentials: false
+      - name: Check exact public source
+        shell: pwsh
+        run: |
+          $actual = git -C candidate rev-parse HEAD
+          if ($actual -ne '${{ matrix.pin }}') { throw 'SOURCE_PIN_MISMATCH' }
+          if (-not (Test-Path candidate/LICENSE)) { throw 'LICENSE_NOT_PRESENT' }
+          Write-Host "PUBLIC_SOURCE=PASS"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@v6
+        if: matrix.kind == 'word'
+      - name: Build Word from original locked dependencies
+        if: matrix.kind == 'word'
+        working-directory: candidate
+        shell: pwsh
+        run: |
+          uv --version
+          uv sync --locked --no-dev --python 3.12
+          if ($LASTEXITCODE -ne 0) { throw 'WORD_LOCKED_BUILD_FAILED' }
+      - uses: actions/setup-dotnet@v4
+        if: matrix.kind != 'word'
+        with:
+          dotnet-version: '10.0.x'
+          global-json-file: candidate/global.json
+      - name: Build original Excel or PowerPoint server
+        if: matrix.kind != 'word'
+        working-directory: candidate
+        shell: pwsh
+        run: |
+          $project = if ('${{ matrix.kind }}' -eq 'excel') {'src/ExcelMcp.McpServer/ExcelMcp.McpServer.csproj'} else {'src/PowerPointMcp.McpServer/PowerPointMcp.McpServer.csproj'}
+          dotnet --version
+          dotnet build $project -c Release
+          if ($LASTEXITCODE -ne 0) { throw 'DOTNET_BUILD_FAILED' }
+      - name: Original MCP initialize and complete tools list only
+        shell: pwsh
+        run: |
+          python .ci/agent0610-office/probe_public_mcp.py '${{ matrix.kind }}' candidate
+          if ($LASTEXITCODE -ne 0) { throw 'MCP_CATALOG_PROBE_FAILED' }
+      - name: Remove disposable public candidate
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path candidate) { Remove-Item candidate -Recurse -Force }
