@@ -3,7 +3,7 @@ import json,math,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"e32111186898c598940481412eaa4a174dc639d8\",\"agentTree\":\"598fd8a90060ae18675b5918aa38553b5a310b31\",\"baseline\":\"d822ca50d676db8cfade2ada2f9865a153388979\",\"baselineTree\":\"dce6befdb18746d79a880a1a7b64f00deccb242d\",\"scope\":\"ENGINEERING_RELEASE_068_069_ABBA_100\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"adb2b9e1702a36f2b353acad1b3d8c3e807c8d0d\",\"agentTree\":\"886205f313e1ca4f89d40ec06a7c83d9ce9818c4\",\"scope\":\"ENGINEERING_SCALE_10000_EXACT_HEADS\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/agent069-engineering.json"
 PREFIX="refs/heads/ci/once/agent069-engineering/"
 def git(*args):
@@ -55,60 +55,73 @@ def release_metrics(out, profile, scale):
     return emitted
 
 
+def scale_progress_metrics(out):
+    prefix = 'AGENT069_SCALE_PROGRESS '
+    rows = []
+    for line in out.splitlines():
+        if line.startswith(prefix):
+            rows.append(json.loads(line.removeprefix(prefix)))
+    assert len(rows) <= 10
+    previous = {'elapsed_ms': 0, 'chat_ms': 0, 'readback_ms': 0, 'peak_rss_mib': 0}
+    keys = tuple(previous)
+    emitted = []
+    for index, row in enumerate(rows, 1):
+        completed = index*1000
+        assert type(row) is dict and set(row) == {'completed', *keys}
+        assert type(row['completed']) is int and row['completed'] == completed
+        for key in keys:
+            value = row[key]
+            assert type(value) in (int, float) and math.isfinite(value) and previous[key] <= value < 1e10
+            emitted.append((f'SCALE_SEED_{completed}_'+key.upper(), value))
+        assert row['elapsed_ms'] > 0 and row['peak_rss_mib'] > 0
+        assert row['chat_ms'] + row['readback_ms'] <= row['elapsed_ms'] + .002
+        previous = row
+    return len(rows)*1000, emitted
+
+
 def run(q,token):
-    base_root=q.root/'baseline'
-    base_root.mkdir()
-    baseline=Qualification(base_root)
-    if not baseline.checkout(token,P['baseline'],P['baselineTree'],status_prefix='STABLE_'):
+    if not q.checkout(token,P['agent'],P['agentTree']):
         return False
-    if not q.checkout(token,P['agent'],P['agentTree'],status_prefix='CANDIDATE_'):
+    rel='tools/measure_agent069_core_routes.py'
+    if q.run('SCALE_PYTHON_SYNTAX',[sys.executable,'-m','py_compile',rel],timeout=90)[0]:
         return False
-    rel=Path('tools/measure_agent069_core_routes.py')
-    source=q.src/rel
-    dest=baseline.src/rel
-    if dest.exists() or (baseline.src/'requirements-ci.txt').read_bytes()!=(q.src/'requirements-ci.txt').read_bytes():
-        status('RELEASE_INPUT_IDENTITY','FAIL')
-        return False
-    # Both runs execute exactly the same development-only harness. The
-    # baseline's tracked product files are not modified; this temporary copy
-    # stays inside the private disposable checkout.
-    dest.write_bytes(source.read_bytes())
-    if dest.read_bytes()!=source.read_bytes():
-        return False
-    if baseline.run('STABLE_TRACKED_SOURCE_UNCHANGED',['git','diff','--exit-code','HEAD','--'],timeout=60)[0]:
-        return False
-    status('RELEASE_INPUT_IDENTITY','PASS')
-    py=q.venv('releaseqa',['requirements-ci.txt'])
+    py=q.venv('engineeringqa',['requirements-ci.txt'])
     if py is None:
         return False
-    if not q.pytest('RELEASE_MEASUREMENT_HELPERS',py,['tests/test_agent069_route_measurement.py'],timeout=180):
+    if not q.pytest('SCALE_MEASUREMENT_HELPERS',py,['tests/test_agent069_route_measurement.py'],timeout=180):
         return False
-    rounds=((('stable',baseline),('candidate',q)),
-            (('candidate',q),('stable',baseline)))
-    for round_no,order in enumerate(rounds,1):
-        for position,(profile,owner) in enumerate(order,1):
-            label=f'RELEASE_R{round_no}_{profile.upper()}'
-            status(label+'_ORDER',position)
-            code,output=owner.run(label,['timeout','--kill-after=30s','1800s',py,'-B',str(rel),
-                '--scales','100','--samples','7','--reopens','2','--release-profile',profile],timeout=1860)
-            if code:
-                for line in output.splitlines():
-                    if line.startswith('AGENT069_ROUTE_FAILURE '):
-                        reason=line.removeprefix('AGENT069_ROUTE_FAILURE ')
-                        if re.fullmatch(r'(WORKER_[A-Z_]{1,90}|DEMO_BINDING_REQUIRED|MEASUREMENT_FAILED|MEASUREMENT_RANGE_INVALID)',reason):
-                            status(label+'_FAILURE',reason)
-                return False
-            try:
-                metrics=release_metrics(output,profile,100)
-            except (ValueError,TypeError,KeyError,AssertionError):
-                status(label+'_METRICS','FAIL')
-                return False
-            for key,value in metrics:
-                status(label+'_'+key,value)
-            status(label+'_METRICS','PASS')
-    status('RELEASE_PAIR_COMPLETE','PASS')
+    # Run the exact original Task, Context, Session and Result owners.
+    # The inner timeout is shorter than the job; reserve time for cleanup.
+    code,output=q.run('ENGINEERING_SCALE_10000',['timeout','--kill-after=30s','17100s',
+        py,'-B',rel,'--scales','10000','--samples','7','--reopens','2',
+        '--release-profile','candidate'],timeout=17160)
+    try:
+        reached,progress=scale_progress_metrics(output)
+    except (ValueError,TypeError,KeyError,AssertionError):
+        status('SCALE_PROGRESS','FAIL')
+        return False
+    for key,value in progress:
+        status(key,value)
+    status('SCALE_REACHED_TASKS',reached)
+    status('SCALE_PROGRESS','PASS' if reached==10000 else 'PARTIAL')
+    if code or reached!=10000:
+        for line in output.splitlines():
+            if line.startswith('AGENT069_ROUTE_FAILURE '):
+                reason=line.removeprefix('AGENT069_ROUTE_FAILURE ')
+                if re.fullmatch(r'(WORKER_[A-Z_]{1,90}|DEMO_BINDING_REQUIRED|MEASUREMENT_FAILED|MEASUREMENT_RANGE_INVALID|LARGE_SCALE_PROGRESS_INVALID|LARGE_SCALE_PROGRESS_INCOMPLETE)',reason):
+                    status('SCALE_FAILURE',reason)
+        status('ENGINEERING_SCALE_10000_METRICS','NOT_COMPLETE')
+        return False
+    try:
+        metrics=release_metrics(output,'candidate',10000)
+    except (ValueError,TypeError,KeyError,AssertionError):
+        status('ENGINEERING_SCALE_10000_METRICS','FAIL')
+        return False
+    for key,value in metrics:
+        status(key,value)
+    status('ENGINEERING_SCALE_10000_METRICS','PASS')
     status('INSTALLED_WINDOWS_GUI','NOT_RUN')
-    return all(q.results.values()) and all(baseline.results.values())
+    return all(q.results.values())
 
 
 def main():
