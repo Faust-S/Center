@@ -7,9 +7,9 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status,git_blob
 from release_gate import verify_receipt_preflight,read_json,witness_diagnostics
-from delivery_crypto import encrypt_file
+from delivery_crypto import encrypt_file,HEADER,MAGIC,MAX_SIZE
 
-P=json.loads("{\"agent\":\"b50530ecafbe425ab3b53af0670ea007a6761c62\",\"agentTree\":\"3dc09b1a47b867016a7dbfab0e0a991f29938be0\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"knowledge\":\"d6f96faed5d52241b2b525561118e1849c15d74e\",\"knowledgeTree\":\"b7fba2715726ee6ffc02087b2b9f92eeb7eac586\",\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"modelingLock\":\"9da7e581c3bd6041b45499a11deb1571e73d77d0\",\"agentVersion\":\"0.6.9\",\"sourceRun\":47168621885,\"sourceRequest\":\"ac8e06b478fd17af183bb38af22205a9cd159693\",\"scope\":\"STABLE_069_OWNER_RELEASE_ENCRYPTED\",\"productionAccepted\":false,\"kernelCandidateActivated\":false,\"sourceQualifiedAgent\":\"edbab864bc6dd8ad3076bfea2fe1d938fd25abfa\",\"sourceQualifiedTree\":\"c76d43d9a7d37907471ecf1348fd679c9b93bd36\",\"stagerBlob\":\"0e5cc3f129e0ae6caf4261b7abaa05102f5fa0be\",\"stagerParent\":\"edbab864bc6dd8ad3076bfea2fe1d938fd25abfa\",\"stagerTestBlob\":\"17091eb1808c57c10ca61cf748a92791653aacfc\",\"setupOwnerRun\":46910422615,\"witnessBlobs\":{\"tools/qualify_setup_core_modeling_gui.ps1\":\"2b3bb777c81823caa7727943c926e0a6abebe9d4\",\"tools/qualify_setup_core_runtime.ps1\":\"9897f1bd404d47cb4a323bfa7ba6ce3db53b5168\",\"tests/test_agent065_modeling_installed_witness.py\":\"92c652a31e4e0edd79241f2324ef2c0acf7379f1\"},\"ownerStableDecision\":true,\"nativeAcceptedRun\":47179908506,\"nativeAcceptedRequest\":\"9ad98cad8c773955b70e6f9d48cb68078737a807\",\"upgradeRequired\":false,\"recipientKeyBlob\":\"f1aabf29c0fc8e0a6eac73beedddcf9553fd1acc\"}")
+P=json.loads("{\"agent\":\"b50530ecafbe425ab3b53af0670ea007a6761c62\",\"agentTree\":\"3dc09b1a47b867016a7dbfab0e0a991f29938be0\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"knowledge\":\"d6f96faed5d52241b2b525561118e1849c15d74e\",\"knowledgeTree\":\"b7fba2715726ee6ffc02087b2b9f92eeb7eac586\",\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"modelingLock\":\"9da7e581c3bd6041b45499a11deb1571e73d77d0\",\"agentVersion\":\"0.6.9\",\"sourceRun\":47168621885,\"sourceRequest\":\"ac8e06b478fd17af183bb38af22205a9cd159693\",\"scope\":\"STABLE_069_OWNER_RELEASE_EXISTING_DECRYPTOR\",\"productionAccepted\":false,\"kernelCandidateActivated\":false,\"sourceQualifiedAgent\":\"edbab864bc6dd8ad3076bfea2fe1d938fd25abfa\",\"sourceQualifiedTree\":\"c76d43d9a7d37907471ecf1348fd679c9b93bd36\",\"stagerBlob\":\"0e5cc3f129e0ae6caf4261b7abaa05102f5fa0be\",\"stagerParent\":\"edbab864bc6dd8ad3076bfea2fe1d938fd25abfa\",\"stagerTestBlob\":\"17091eb1808c57c10ca61cf748a92791653aacfc\",\"setupOwnerRun\":46910422615,\"witnessBlobs\":{\"tools/qualify_setup_core_modeling_gui.ps1\":\"2b3bb777c81823caa7727943c926e0a6abebe9d4\",\"tools/qualify_setup_core_runtime.ps1\":\"9897f1bd404d47cb4a323bfa7ba6ce3db53b5168\",\"tests/test_agent065_modeling_installed_witness.py\":\"92c652a31e4e0edd79241f2324ef2c0acf7379f1\"},\"ownerStableDecision\":true,\"nativeAcceptedRun\":47179908506,\"nativeAcceptedRequest\":\"9ad98cad8c773955b70e6f9d48cb68078737a807\",\"upgradeRequired\":false,\"recipientKeyBlob\":\"bfa7c11398b322563a5211366645193bcd3e31ca\",\"recipientKeySha256\":\"b9f6f34b406311981ccf68184c1eb7ca958d2893357879f201739195f0e22b60\",\"priorOwnerDeliveryRun\":46504717474}")
 REQUEST=".github/ci-requests/agent069-windows.json"
 PREFIX="refs/heads/ci/once/agent069-windows/"
 def require(ok,code):
@@ -846,12 +846,44 @@ def verify_clean_checkout(q,root,label,env):
 def delivery_root():
     return Path(os.environ["RUNNER_TEMP"])/"iwxa-agent069-stable-delivery"
 
+def read_delivery_recipient():
+    # The final W08.67 delivery for the existing owner decryptor succeeded
+    # with this exact original LF PEM; the earlier unified preview used a
+    # different key. Checkout on Windows may have converted LF to CRLF.
+    pem=Path(__file__).resolve().parents[1]/"agent066-browser-source"/"delivery-recipient.pem"
+    key=pem.read_bytes().replace(b"\r\n",b"\n")
+    require(git_blob(key)==P["recipientKeyBlob"]
+        and hashlib.sha256(key).hexdigest()==P["recipientKeySha256"],"DELIVERY_KEY_PIN")
+    return key
+
+def verify_delivery_envelope(envelope,setup,installer_sha,cipher_sha):
+    with envelope.open("rb") as f:
+        magic,pin,tree,size,digest,nonce,wrapped=HEADER.unpack(f.read(HEADER.size))
+    require(magic==MAGIC and pin==P["agent"].encode() and tree==P["agentTree"].encode()
+        and size==setup.stat().st_size and 1<=size<=MAX_SIZE
+        and digest.hex()==installer_sha==sha(setup)
+        and envelope.stat().st_size==HEADER.size+size+16
+        and cipher_sha==sha(envelope),"DELIVERY_ENVELOPE")
+
+def preflight_owner_delivery():
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    key=read_delivery_recipient()
+    recipient=serialization.load_pem_public_key(key)
+    require(isinstance(recipient,rsa.RSAPublicKey) and recipient.key_size==3072,"DELIVERY_KEY_PIN")
+    root=delivery_root()
+    require(not root.exists() and not root.is_symlink(),"DELIVERY_CONTENTS")
+    with tempfile.TemporaryDirectory(prefix="iwxa-w69-envelope-preflight-") as tmp:
+        fixture=Path(tmp)/"fixture"
+        encrypted=Path(tmp)/"fixture.iwxae"
+        fixture.write_bytes(b"IWXA 0.6.9 delivery preflight")
+        plain,sealed=encrypt_file(fixture,encrypted,key)
+        verify_delivery_envelope(encrypted,fixture,plain,sealed)
+    status("OWNER_DELIVERY_PREFLIGHT","PASS")
+
 def deliver_qualified_setup(out):
-    # Reuse the prior owner recipient and established IWXAENC1 envelope.
     # Never include plaintext installers, receipts or private diagnostics.
-    pem=Path(__file__).resolve().parents[1]/"agent067-unified"/"delivery-recipient.pem"
-    key=pem.read_bytes()
-    require(git_blob(key)==P["recipientKeyBlob"],"DELIVERY_KEY_PIN")
+    key=read_delivery_recipient()
     setup=out/"IWXA-Private-SetupCore-Candidate.exe"
     receipt=read_json(out/"logs"/"private-setup-core-build.json")
     require(receipt.get("setup_bytes")==setup.stat().st_size,"DELIVERY_SETUP_SIZE")
@@ -861,7 +893,10 @@ def deliver_qualified_setup(out):
     installer_sha,cipher_sha=encrypt_file(setup,envelope,key)
     require(installer_sha==receipt["setup_sha256"]==sha(setup)
         and cipher_sha==sha(envelope),"DELIVERY_DIGEST")
+    verify_delivery_envelope(envelope,setup,installer_sha,cipher_sha)
+    (delivery/(envelope.name+".sha256")).write_text(cipher_sha+"\n",encoding="ascii")
     metadata={
+        "schema":"IWXA_AGENT069_OWNER_ENCRYPTED_INSTALLER_V1",
         "version":"0.6.9","status":"STABLE_OWNER_RELEASE",
         "source_commit":P["agent"],"source_tree":P["agentTree"],
         "stable_ref":"stable/0.6.9","setup_core_commit":P["setup"],
@@ -873,10 +908,11 @@ def deliver_qualified_setup(out):
         "source_regression":"PASS","native_clean_install_qwen_gui_repair_rollback":"PASS",
         "native_upgrade":"NOT_REQUIRED_OWNER_DECISION","independent_final_acceptance":"NOT_RUN",
         "protected_kernel_candidate_activated":False,
-        "production_accepted":False,"owner_stable_release":True,
+        "recipient_sha256":P["recipientKeySha256"],"prior_owner_delivery_run":P["priorOwnerDeliveryRun"],
+        "plaintext_uploaded":False,"production_accepted":False,"owner_stable_release":True,
     }
     (delivery/"metadata.json").write_text(json.dumps(metadata,indent=2)+"\n",encoding="utf-8")
-    require({p.name for p in delivery.iterdir()}=={envelope.name,"metadata.json"},"DELIVERY_CONTENTS")
+    require({p.name for p in delivery.iterdir()}=={envelope.name,envelope.name+".sha256","metadata.json"},"DELIVERY_CONTENTS")
     status("STABLE_INSTALLER_SHA256",installer_sha)
     status("STABLE_ENVELOPE_SHA256",cipher_sha)
     status("STABLE_ENCRYPTED_DELIVERY","PASS")
@@ -1042,12 +1078,13 @@ def main():
         test_nested_diagnostics()
         test_local_acceptance_diagnostics()
         test_qwen_failure_diagnostics()
+        preflight_owner_delivery()
         api_token=""
         root=Path(tempfile.mkdtemp(prefix="iwxa-agent065-w69-",dir=os.environ["RUNNER_TEMP"]))
         good=run(Qualification(root),token)
     except Exception as error:
         known={"ADMISSION","SOURCE_QUALIFICATION","PRIVATE_SOURCE","PUBLIC_SOURCE","ORIGINAL_T3_PIN",
-               "MODELING_LOCK","QA_DEPENDENCIES","CHECKOUT_CLEAN","WITNESS_SOURCE","WITNESS_PARSE","GIT_CONFIG","STAGER_PARENT_PIN","STAGER_BLOB","STAGER_TEST_BLOB","STAGER_REGRESSION","VERSION_REGRESSION","SETUP_OWNER_QUALIFICATION","RELEASE_OWNER_PREFLIGHT","EXCHANGE_REGRESSION","MODELING_WITNESS_BLOB","MODELING_WITNESS_REGRESSION","STABLE_NATIVE_EVIDENCE","DELIVERY_KEY_PIN","DELIVERY_SETUP_SIZE","DELIVERY_DIGEST","DELIVERY_CONTENTS"}
+               "MODELING_LOCK","QA_DEPENDENCIES","CHECKOUT_CLEAN","WITNESS_SOURCE","WITNESS_PARSE","GIT_CONFIG","STAGER_PARENT_PIN","STAGER_BLOB","STAGER_TEST_BLOB","STAGER_REGRESSION","VERSION_REGRESSION","SETUP_OWNER_QUALIFICATION","RELEASE_OWNER_PREFLIGHT","EXCHANGE_REGRESSION","MODELING_WITNESS_BLOB","MODELING_WITNESS_REGRESSION","STABLE_NATIVE_EVIDENCE","DELIVERY_KEY_PIN","DELIVERY_SETUP_SIZE","DELIVERY_DIGEST","DELIVERY_CONTENTS","DELIVERY_ENVELOPE"}
         if type(error) is ValueError and str(error) in known:status("NATIVE_GATE_REASON",str(error))
         elif type(error) is RuntimeError and str(error) in known:status("NATIVE_GATE_REASON",str(error))
         elif type(error).__name__ in ("CalledProcessError","TimeoutExpired","FileNotFoundError",

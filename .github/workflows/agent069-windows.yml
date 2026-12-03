@@ -47,6 +47,7 @@ jobs:
           name: IWXA-Agent-0.6.9-b50530ec-encrypted
           path: |
             ${{ runner.temp }}/iwxa-agent069-stable-delivery/IWXA-Personal-Agent-0.6.9-b50530ec.iwxae
+            ${{ runner.temp }}/iwxa-agent069-stable-delivery/IWXA-Personal-Agent-0.6.9-b50530ec.iwxae.sha256
             ${{ runner.temp }}/iwxa-agent069-stable-delivery/metadata.json
           retention-days: 7
           if-no-files-found: error
