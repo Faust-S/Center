@@ -25,20 +25,42 @@ def properties(path):
         return {}
 
 
+def package_problem(root, package):
+    kind, version = package.split(";", 1)
+    path = root / kind / version
+    if not path.is_dir():
+        return "DIRECTORY_MISSING"
+    props = {k.strip(): v.strip() for k, v in properties(path / "source.properties").items()}
+    if not props:
+        return "METADATA_MISSING"
+    if kind == "platforms":
+        if props.get("AndroidVersion.ApiLevel") != "36":
+            return "REVISION_MISMATCH"
+        return None if (path / "android.jar").is_file() else "INPUT_MISSING"
+    revision = props.get("Pkg.Revision")
+    # Google publishes this exact package as r29-beta1. The SDK package ID
+    # uses the base revision, but source.properties has a preview suffix.
+    # Accept the documented alias only, not arbitrary preview revisions.
+    if kind == "ndk" and version == "29.0.13113456":
+        if revision == version + "-beta1":
+            if props.get("Pkg.BaseRevision") != version or props.get("Pkg.ReleaseName") != "r29-beta1":
+                return "REVISION_MISMATCH"
+        elif revision != version or props.get("Pkg.BaseRevision", version) != version or props.get("Pkg.ReleaseName", "r29-beta1") != "r29-beta1":
+            return "REVISION_MISMATCH"
+    elif revision != version:
+        return "REVISION_MISMATCH"
+    program = {"build-tools": "aapt2", "ndk": "toolchains/llvm/prebuilt/linux-x86_64/bin/clang", "cmake": "bin/cmake"}[kind]
+    return None if executable(path / program) else "INPUT_MISSING"
+
+
 def missing_packages(root):
-    missing = []
+    return [package for package in PACKAGES if package_problem(root, package)]
+
+
+def report_packages(root, phase):
     for package in PACKAGES:
-        kind, version = package.split(";", 1)
-        path = root / kind / version
-        props = {k.strip(): v.strip() for k, v in properties(path / "source.properties").items()}
-        if kind == "platforms":
-            valid = props.get("AndroidVersion.ApiLevel") == "36" and (path / "android.jar").is_file()
-        else:
-            program = {"build-tools": "aapt2", "ndk": "toolchains/llvm/prebuilt/linux-x86_64/bin/clang", "cmake": "bin/cmake"}[kind]
-            valid = props.get("Pkg.Revision") == version and executable(path / program)
-        if not valid:
-            missing.append(package)
-    return missing
+        key = package.split(";", 1)[0].upper().replace("-", "_")
+        status("ANDROID_" + phase + "_" + key, package_problem(root, package) or "PASS")
 
 
 def sdkmanager(root, env):
@@ -82,6 +104,7 @@ def prepare(env, run=subprocess.run):
         status("ANDROID_GRADLE_JAVA17", "MISSING")
         return 1
     missing = missing_packages(root)
+    report_packages(root, "BEFORE")
     status("ANDROID_BUILD_INPUTS_MISSING", len(missing))
     if missing:
         if not executable(java21 / "bin/java"):
@@ -111,6 +134,7 @@ def prepare(env, run=subprocess.run):
             if code != "PASS":
                 status(label + "_EXIT", result.returncode)
                 return 1
+    report_packages(root, "AFTER")
     if missing_packages(root):
         status("ANDROID_SDK_PIN", "FAIL")
         return 1

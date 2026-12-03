@@ -37,6 +37,8 @@ class PrepareTest(unittest.TestCase):
             kind, version = package.split(";")
             p = self.root / kind / version
             prop = "AndroidVersion.ApiLevel = 36" if kind == "platforms" else "Pkg.Revision = " + version
+            if kind == "ndk":
+                prop = "Pkg.Desc = Android NDK\nPkg.Revision = 29.0.13113456-beta1\nPkg.BaseRevision = 29.0.13113456\nPkg.ReleaseName = r29-beta1\n"
             self.touch(p / "source.properties", prop)
             self.touch(p / {"platforms": "android.jar", "build-tools": "aapt2", "ndk": "toolchains/llvm/prebuilt/linux-x86_64/bin/clang", "cmake": "bin/cmake"}[kind])
 
@@ -123,6 +125,49 @@ class PrepareTest(unittest.TestCase):
         def fail(args, **kw):
             raise FileNotFoundError()
         self.assertIn("ANDROID_SDKMANAGER_VERSION=START_FAILED", self.prepare(fail)[1])
+
+    def test_exact_ndk_preview_metadata_and_normalized_revision(self):
+        self.install()
+        path = self.root / "ndk/29.0.13113456/source.properties"
+        self.assertIsNone(sdk.package_problem(self.root, sdk.PACKAGES[2]))
+        self.touch(path, "Pkg.Revision = 29.0.13113456\n")
+        self.assertIsNone(sdk.package_problem(self.root, sdk.PACKAGES[2]))
+
+    def test_reject_other_preview_or_conflicting_metadata(self):
+        self.install()
+        path = self.root / "ndk/29.0.13113456/source.properties"
+        for metadata in (
+            "Pkg.Revision = 29.0.13113456-beta2\nPkg.BaseRevision = 29.0.13113456\nPkg.ReleaseName = r29-beta2\n",
+            "Pkg.Revision = 29.0.13113456-beta1\n",
+            "Pkg.Revision = 29.0.13113456-beta1\nPkg.BaseRevision = 29.0.13113457\nPkg.ReleaseName = r29-beta1\n",
+            "Pkg.Revision = 29.0.13113456-beta1\nPkg.BaseRevision = 29.0.13113456\nPkg.ReleaseName = r29-beta2\n",
+            "Pkg.Revision = 29.0.13113456\nPkg.BaseRevision = 29.0.13113457\n",
+            "Pkg.Revision = 29.0.13113456\nPkg.ReleaseName = r29\n",
+        ):
+            with self.subTest(metadata=metadata):
+                self.touch(path, metadata)
+                self.assertEqual(sdk.package_problem(self.root, sdk.PACKAGES[2]), "REVISION_MISMATCH")
+
+    def test_per_package_diagnostics_distinguish_failures(self):
+        self.install()
+        (self.root / "platforms/android-36/android.jar").unlink()
+        (self.root / "build-tools/36.0.0/source.properties").unlink()
+        self.touch(self.root / "cmake/3.31.6/source.properties", "Pkg.Revision = 3.31.5")
+        code, out = self.prepare(lambda args, **kw: subprocess.CompletedProcess(args, 0, "ok"))
+        self.assertEqual(code, 1)
+        for phase in ("BEFORE", "AFTER"):
+            for label, value in (("PLATFORMS", "INPUT_MISSING"), ("BUILD_TOOLS", "METADATA_MISSING"), ("NDK", "PASS"), ("CMAKE", "REVISION_MISMATCH")):
+                self.assertIn(f"ANDROID_{phase}_{label}={value}", out)
+        self.assertNotIn(str(self.root), out)
+
+    def test_missing_directory_distinguished_from_metadata_and_executable(self):
+        self.assertEqual(sdk.package_problem(self.root, sdk.PACKAGES[2]), "DIRECTORY_MISSING")
+        path = self.root / "ndk/29.0.13113456"
+        path.mkdir(parents=True)
+        self.assertEqual(sdk.package_problem(self.root, sdk.PACKAGES[2]), "METADATA_MISSING")
+        self.install()
+        (path / "toolchains/llvm/prebuilt/linux-x86_64/bin/clang").chmod(0o644)
+        self.assertEqual(sdk.package_problem(self.root, sdk.PACKAGES[2]), "INPUT_MISSING")
 
 
 if __name__ == "__main__":
