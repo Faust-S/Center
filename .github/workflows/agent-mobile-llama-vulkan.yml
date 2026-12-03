@@ -1,0 +1,37 @@
+name: IWXA Android Vulkan assembly qualification
+on:
+  push:
+    branches:
+      - 'ci/once/agent-mobile-llama-vulkan/*'
+    paths:
+      - '.github/ci-requests/agent-mobile-llama-vulkan.json'
+permissions:
+  contents: read
+concurrency:
+  group: iwxa-agent-mobile-llama-vulkan-qualification
+  cancel-in-progress: false
+jobs:
+  qualify:
+    if: ${{ github.event.created == false && github.event.deleted == false && github.event.forced == false }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 140
+    steps:
+      - name: Check out exact public request
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Admit intentional request
+        run: python3 .ci/agent-mobile-llama-vulkan/admit.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Prepare pinned public build dependencies
+        shell: bash
+        run: bash .ci/agent-mobile-llama-vulkan/prepare-sdk.sh
+      - name: Qualify one private candidate without publication
+        shell: bash
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python3 .ci/agent-mobile-llama-vulkan/qualify.py
