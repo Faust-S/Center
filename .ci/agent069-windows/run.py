@@ -8,7 +8,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status,git_blob
 from release_gate import verify_receipt_preflight,read_json,witness_diagnostics
 
-P=json.loads("{\"agent\":\"6ada904bf8879b57fa85d6797ea77bdf06b65880\",\"agentTree\":\"6078f7ee30535afe92462bb4b860d885fe747950\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"knowledge\":\"d6f96faed5d52241b2b525561118e1849c15d74e\",\"knowledgeTree\":\"b7fba2715726ee6ffc02087b2b9f92eeb7eac586\",\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"modelingLock\":\"9da7e581c3bd6041b45499a11deb1571e73d77d0\",\"agentVersion\":\"0.6.9\",\"sourceRun\":47133955926,\"sourceRequest\":\"14886a885c80bc356b2d414ca92bc94c523c4a74\",\"scope\":\"ENGINEERING_NATIVE_QWEN_EXACT_FAILURE_SIDECARS\",\"productionAccepted\":false,\"kernelCandidateActivated\":false,\"sourceQualifiedAgent\":\"bf0cb35862dcc763783fcd814bf224a780352ff1\",\"sourceQualifiedTree\":\"5a52579fa7654bfc6b2cda9c17eff93abb0ad0e2\",\"stagerBlob\":\"0e5cc3f129e0ae6caf4261b7abaa05102f5fa0be\",\"stagerParent\":\"534d04a346f9ddeaed557e9a23243642ad6297ed\",\"stagerTestBlob\":\"17091eb1808c57c10ca61cf748a92791653aacfc\",\"setupOwnerRun\":46910422615}")
+P=json.loads("{\"agent\":\"edbab864bc6dd8ad3076bfea2fe1d938fd25abfa\",\"agentTree\":\"c76d43d9a7d37907471ecf1348fd679c9b93bd36\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"knowledge\":\"d6f96faed5d52241b2b525561118e1849c15d74e\",\"knowledgeTree\":\"b7fba2715726ee6ffc02087b2b9f92eeb7eac586\",\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"modelingLock\":\"9da7e581c3bd6041b45499a11deb1571e73d77d0\",\"agentVersion\":\"0.6.9\",\"sourceRun\":47168621885,\"sourceRequest\":\"ac8e06b478fd17af183bb38af22205a9cd159693\",\"scope\":\"ENGINEERING_NATIVE_IWXA_EXCHANGE_FIXED\",\"productionAccepted\":false,\"kernelCandidateActivated\":false,\"sourceQualifiedAgent\":\"edbab864bc6dd8ad3076bfea2fe1d938fd25abfa\",\"sourceQualifiedTree\":\"c76d43d9a7d37907471ecf1348fd679c9b93bd36\",\"stagerBlob\":\"0e5cc3f129e0ae6caf4261b7abaa05102f5fa0be\",\"stagerParent\":\"6ada904bf8879b57fa85d6797ea77bdf06b65880\",\"stagerTestBlob\":\"17091eb1808c57c10ca61cf748a92791653aacfc\",\"setupOwnerRun\":46910422615}")
 REQUEST=".github/ci-requests/agent069-windows.json"
 PREFIX="refs/heads/ci/once/agent069-windows/"
 def require(ok,code):
@@ -49,7 +49,8 @@ def require_source_qualification(token):
     require(run.get("id")==P["sourceRun"] and run.get("head_sha")==P["sourceRequest"]
         and run.get("path")==".github/workflows/agent069-engineering.yml"
         and run.get("status")=="completed" and run.get("conclusion")=="success","SOURCE_QUALIFICATION")
-    status("BASE_SOURCE_QUALIFICATION","PASS")
+    require(P["sourceQualifiedAgent"]==P["agent"] and P["sourceQualifiedTree"]==P["agentTree"],"SOURCE_QUALIFICATION")
+    status("EXACT_SOURCE_QUALIFICATION","PASS")
     result=subprocess.run(["gh","api","repos/Faust-S/Center/actions/runs/"+str(P["setupOwnerRun"])],
         env=env,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=60,check=True)
     run=json.loads(result.stdout)
@@ -841,9 +842,9 @@ def run(q,token):
     status("NATIVE_GIT_CONFIG","PASS")
     require(q.checkout(token,P["agent"],P["agentTree"]),"PRIVATE_SOURCE")
     token=""
-    # The qualified base differs only by the stager and its tests; the
-    # immediate parent is the qualified base plus the pinned stager fix.
-    # Confirm the exact parent and locally verified staging input on this runner.
+    # The current candidate has passed exact source qualification, including
+    # the original native staging suite. Retain the staging byte pins and
+    # confirm the immediate parent of this exchange-only correction.
     rc,commit_text=q.run("STAGER_PARENT_PIN",["git","cat-file","-p","HEAD"],report=False,timeout=30)
     parents=re.findall(r"(?m)^parent ([0-9a-f]{40})$",commit_text.split("\n\n",1)[0])
     require(rc==0 and parents==[P["stagerParent"]],"STAGER_PARENT_PIN")
@@ -875,9 +876,8 @@ def run(q,token):
     status("ORIGINAL_PUBLIC_SOURCES","PASS")
     py=q.venv("installedqa",["requirements-ci.txt","qualification/modeling-preparation/requirements.txt"])
     require(py is not None,"QA_DEPENDENCIES")
-    # The previous successful full source regression attests the parent.
-    # Execute the complete original staging/Setup script contract suite
-    # against the exact corrected candidate before the native build.
+    # The successful source regression attests this exact revision.
+    # Repeat the original native staging and version identity suites on Windows.
     require(q.pytest("NATIVE_STAGE_REGRESSION",py,
         ["tests/test_agent06_setup_core_script_integrity.py"],timeout=300),"STAGER_REGRESSION")
     require(q.pytest("NATIVE_VERSION_REGRESSION",py,[
@@ -886,6 +886,13 @@ def run(q,token):
         "tests/test_setup_core_release.py::PrivateReleasePackagingTests::test_native_product_rejects_drift_in_each_manifest_and_lock_root",
         "tests/test_setup_core_release.py::PrivateReleasePackagingTests::test_native_product_rejects_foreign_identity_and_invalid_version"
     ],timeout=120),"VERSION_REGRESSION")
+    # Exercise the real lifecycle and archive adapter on Windows before the
+    # installed Qwen witness. This test uses a synthetic inference response,
+    # never replacing the original installed model execution requirement.
+    require(q.pytest("WINDOWS_EXCHANGE_REAL_CORE",py,[
+        "tests/test_work_areas_interaction.py::test_accepted_qwen_task_roundtrips_via_iwxa_between_core_instances",
+        "tests/test_p03_iwxa_exchange.py"
+    ],timeout=300),"EXCHANGE_REGRESSION")
     require(q.run("NATIVE_QA_DEPENDENCIES",[py,"-m","pip","install","--disable-pip-version-check","--no-cache-dir",
         "pywinauto==0.6.9","pillow==11.3.0","ortools==9.14.6206"],timeout=600)[0]==0,"QA_DEPENDENCIES")
     out=q.root/"setup-output"
@@ -983,7 +990,7 @@ def main():
         good=run(Qualification(root),token)
     except Exception as error:
         known={"ADMISSION","SOURCE_QUALIFICATION","PRIVATE_SOURCE","PUBLIC_SOURCE","ORIGINAL_T3_PIN",
-               "MODELING_LOCK","QA_DEPENDENCIES","CHECKOUT_CLEAN","WITNESS_SOURCE","WITNESS_PARSE","GIT_CONFIG","STAGER_PARENT_PIN","STAGER_BLOB","STAGER_TEST_BLOB","STAGER_REGRESSION","VERSION_REGRESSION","SETUP_OWNER_QUALIFICATION","RELEASE_OWNER_PREFLIGHT"}
+               "MODELING_LOCK","QA_DEPENDENCIES","CHECKOUT_CLEAN","WITNESS_SOURCE","WITNESS_PARSE","GIT_CONFIG","STAGER_PARENT_PIN","STAGER_BLOB","STAGER_TEST_BLOB","STAGER_REGRESSION","VERSION_REGRESSION","SETUP_OWNER_QUALIFICATION","RELEASE_OWNER_PREFLIGHT","EXCHANGE_REGRESSION"}
         if type(error) is ValueError and str(error) in known:status("NATIVE_GATE_REASON",str(error))
         elif type(error) is RuntimeError and str(error) in known:status("NATIVE_GATE_REASON",str(error))
         elif type(error).__name__ in ("CalledProcessError","TimeoutExpired","FileNotFoundError",
