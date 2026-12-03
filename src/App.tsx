@@ -9,6 +9,7 @@ import CorporatePanel from './CorporatePanel';
 import ManagerContextPanel from './ManagerContextPanel';
 import ManagementStructurePanel,{type ManagementPlan} from './ManagementStructurePanel';
 import CorporateTeamReadback from './CorporateTeamReadback';
+import type {IdentityLink} from './management-identity-links.mjs';
 import AdminDashboard, {AdminCompanyStructure} from './AdminDashboard';
 import AdminResultRoute from './AdminResultRoute';
 import {retainSignedWorkspaceForPage,mayOpenSignedWorkspaceOnPage} from './signed-workspace-navigation.mjs';
@@ -25,7 +26,7 @@ type Participant = {id: string; name: string; roleLabel: string; credentialState
 type AtlasRef = {projectId:string;revision:string;workId?:string};
 type SourceResultRef={organizationId:string;workspaceId:string;taskId:string;taskRevisionId:string;resultRevisionId:string;acceptanceId:string;applicationRevisionIds?:ReadonlyArray<string>};
 type Assignment = {sourceResultRef?:SourceResultRef|null;id: string; title: string; workspaceId: string; assigneeId: string | null; reviewerId: string | null; description: string; criteria: string; dueDate: string; priority: string; editNumber: number; status: string; atlasRef: AtlasRef|null; createdAt: string; updatedAt: string};
-type Organization = {id: string; name: string; kind: string; workspaces: {id: string; name: string; atlasRef?: AtlasRef|null}[]; participants: Participant[]; assignments: Assignment[];atlasResourceBindings?:{resourceId:string;participantId:string}[];managementPlan?:ManagementPlan};
+type Organization = {id: string; name: string; kind: string; workspaces: {id: string; name: string; atlasRef?: AtlasRef|null}[]; participants: Participant[]; assignments: Assignment[];atlasResourceBindings?:{resourceId:string;participantId:string}[];managementPlan?:ManagementPlan;managementIdentityLinks?:IdentityLink[]};
 type Draft = {format: string; version: number; organizations: Organization[]; activeOrganizationId: string | null; updatedAt: string};
 type AtlasPortfolioView = {source:string;revision:string;authorization:string;mode:string;projects:Array<{id:string;name:string;status:string;owner:string;dueDate:string;total:number;done:number;blocked:number;progress:number|null;stages:number;workItems:Array<{id:string;title:string;state:string;dueDate:string;priority:string;assignee:string;resourceId:string|null;resourceLabel:string;allocationPct:number|null}>}>;dependencies:Array<{from:string;to:string;kind:string}>};
 type AtlasCopyDelta={previousRevision:string;revision:string;sharedProjects:number;addedProjects:number;removedProjects:number;changedProjects:number;addedWorks:number;removedWorks:number;changedWorks:number;changedDependencies:number;revisionRelation:string;contentChanged:boolean};
@@ -43,6 +44,9 @@ const workStatusLabels:Record<string,string>={
 };
 const initialEditor = (org: Organization): Editor => ({title:'', workspaceId: org.workspaces[0]?.id ?? '', assigneeId: org.participants[0]?.id ?? '', reviewerId: org.participants[1]?.id ?? org.participants[0]?.id ?? '', description:'', criteria:'', dueDate:'', priority:'normal',atlasRef:org.workspaces[0]?.atlasRef??null,sourceResultRef:null});
 const errors: Record<string,string> = {
+  MANAGEMENT_IDENTITY_LINK_INVALID:'Проверьте связь контакта и исходного подключения.',
+  MANAGEMENT_IDENTITY_LINK_CONFLICT:'Контакт, сотрудник или подключение уже связаны в этой рабочей области. Сначала уберите прежнюю связь.',
+  MANAGEMENT_IDENTITY_LINK_CHANGED:'Связь изменилась. Выберите её заново.',
   MANAGEMENT_PLAN_INVALID:'Проверьте сохранённый план структуры организации.',
   MANAGEMENT_UNIT_INVALID:'Проверьте название и состав подразделения.',
   MANAGEMENT_UNIT_NOT_FOUND:'Подразделение не найдено в этой организации.',
@@ -970,7 +974,7 @@ export default function App() {
              onEnrollEmployee={openEmployeeConnection} onOpenDepartment={openManagementUnit}
              onOpenAssignment={id=>{const task=org.assignments.find(item=>item.id===id);if(task)startAssignment(task);}}/>
         </section>
-        <CorporateTeamReadback key={org.id+'|'+signedWorkspaceGeneration} organizationId={org.id} invoke={nativeHost?nativeInvoke:null}
+        <CorporateTeamReadback key={org.id+'|'+signedWorkspaceGeneration} organizationId={org.id} organization={org} command={command} invoke={nativeHost?nativeInvoke:null}
           sourceGeneration={signedWorkspaceGeneration} onOpenSeats={openCorporateSeats}/>
         <section className="card v8-people-structure"><h2>Матрица сотрудников и подключений</h2>
           <div className="v8-role-grid">

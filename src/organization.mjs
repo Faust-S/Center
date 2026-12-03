@@ -1,3 +1,4 @@
+import {validateManagementIdentityLinks,applyManagementIdentityLink} from './management-identity-links.mjs';
 // Product preparation model. It cannot issue grants, sign transfers or accept results.
 export const DRAFT_FORMAT = 'iwxa.admin-center.draft';
 const clone = value => structuredClone(value);
@@ -180,6 +181,7 @@ export function validateDraft(state) {
     }
     for (const assignment of org.assignments) validateAssignment(org, assignment);
     validateManagementPlan(org);
+    validateManagementIdentityLinks(org);
   }
   requireValue(state.activeOrganizationId === null || state.organizations.some(org => org.id === state.activeOrganizationId), 'ACTIVE_ORGANIZATION_INVALID');
   return state;
@@ -274,6 +276,8 @@ export function applyDraftCommand(current, command, {id = () => crypto.randomUUI
       const next=(org.atlasResourceBindings??[]).filter(row=>row.resourceId!==resourceId);
       if(command.participantId!==null)next.push({resourceId,participantId:command.participantId});
       org.atlasResourceBindings=next;
+    } else if (['LINK_MANAGEMENT_IDENTITY','UNLINK_MANAGEMENT_IDENTITY'].includes(command.type)) {
+      applyManagementIdentityLink(org,command);
     } else if (['SAVE_MANAGEMENT_UNIT','REMOVE_MANAGEMENT_UNIT','SAVE_MANAGEMENT_APPOINTMENT','REMOVE_MANAGEMENT_APPOINTMENT'].includes(command.type)) {
       updateManagementPlan(org,command,id);
     } else if (command.type === 'SAVE_ASSIGNMENT') {

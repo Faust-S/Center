@@ -1,8 +1,12 @@
 import {useEffect,useRef,useState} from 'react';
+import ManagementIdentityPanel from './ManagementIdentityPanel';
+import {prepareManagementIdentityLink,projectManagementIdentityLinks,type IdentityLink} from './management-identity-links.mjs';
+import type {ManagementPlan} from './ManagementStructurePanel';
 import {prepareOriginalTeamRead,readOriginalSeatView,prepareOriginalManagementRead,readOriginalManagementGrantView,prepareOriginalManagementRightsRead,readOriginalManagementRightsView,prepareOriginalManagementRightsIssue,prepareOriginalManagementInvitationExport,readOriginalManagementInvitationReceipt,prepareOriginalDelegatedTaskData,readOriginalDelegatedTaskData} from '../runtime/cen03-corporate-seats.mjs';
 
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
-type Props={organizationId:string;invoke:Invoke|null;sourceGeneration:number;onOpenSeats:()=>void};
+type IdentityOrganization={id:string;participants:{id:string;name:string}[];workspaces:{id:string;name:string}[];managementPlan?:ManagementPlan;managementIdentityLinks?:IdentityLink[]};
+type Props={organizationId:string;organization:IdentityOrganization;command:(value:unknown)=>boolean;invoke:Invoke|null;sourceGeneration:number;onOpenSeats:()=>void};
 type Observation={view:any;observedAt:string;actorId:string;contextId:string;contextEpoch:number;managementAvailable:boolean};
 const labels:Record<string,string>={ACTIVE:'Действующее место',SUSPENDED:'Приостановлено',REVOKED:'Отозвано',SUPERSEDED:'Заменено'};
 
@@ -34,7 +38,9 @@ const actionLabels:Record<string,string>={
  'object.write':'Сохранение объекта','package.export':'Подписанная передача пакета',
  'grant.issue':'Выдача полномочий','grant.revoke':'Отзыв полномочий'
 };
-export default function CorporateTeamReadback({organizationId,invoke,sourceGeneration,onOpenSeats}:Props){
+export default function CorporateTeamReadback({organizationId,organization,command,invoke,sourceGeneration,onOpenSeats}:Props){
+ const [linkBusy,setLinkBusy]=useState(false),[linkNotice,setLinkNotice]=useState('');
+ const latestPlan=useRef({organization,command});latestPlan.current={organization,command};
  const [observation,setObservation]=useState<Observation|null>(null);
  const [phase,setPhase]=useState<'IDLE'|'READING'|'READY'|'UNAVAILABLE'|'FAILED'|'CHANGED'>('IDLE');
  const [grantView,setGrantView]=useState<any>(null);
@@ -52,7 +58,7 @@ export default function CorporateTeamReadback({organizationId,invoke,sourceGener
  const active=useRef({organizationId,sourceGeneration});
  active.current={organizationId,sourceGeneration};
  useEffect(()=>{
-   request.current++;setObservation(null);setPhase('IDLE');
+   request.current++;setObservation(null);setPhase('IDLE');setLinkBusy(false);setLinkNotice('');
    setGrantView(null);setGrantTarget('');setGrantPhase('IDLE');setGroups([]);setTtl(0);setGrantNotice('');setDelegateRecipient('');setDelegateView(null);setDelegateAvailable(false);
    managementBusy.current=false;
    return()=>{request.current++;managementBusy.current=false};
@@ -62,7 +68,7 @@ export default function CorporateTeamReadback({organizationId,invoke,sourceGener
    const seq=++request.current,expected=employeeOffset?observation:null;
    if(employeeOffset&&!expected)return;
    const current=()=>seq===request.current&&active.current.organizationId===organizationId&&active.current.sourceGeneration===sourceGeneration;
-   setObservation(null);setPhase('READING');
+   setObservation(null);setPhase('READING');setLinkNotice('');
    setGrantView(null);setGrantTarget('');setGrantPhase('IDLE');setGroups([]);setTtl(0);setGrantNotice('');setDelegateRecipient('');setDelegateView(null);setDelegateAvailable(false);
    try{
      const owner=await invoke('center_corporate_state',{organizationId});
@@ -186,10 +192,40 @@ export default function CorporateTeamReadback({organizationId,invoke,sourceGener
        setGrantNotice('Состояние отдельного права не подтверждено. Сначала перечитайте исходные полномочия.');}
    }finally{if(current())managementBusy.current=false;}
  };
+ const linkContact=async(participantId:string,personId:string)=>{
+   if(!invoke||!observation||phase!=='READY'||grantPhase==='READING'||managementBusy.current)return;
+   const prior=observation,seq=++request.current;
+   const current=()=>seq===request.current&&active.current.organizationId===organizationId&&active.current.sourceGeneration===sourceGeneration;
+   managementBusy.current=true;setLinkBusy(true);setLinkNotice('');
+   setGrantView(null);setGrantTarget('');setGrantPhase('IDLE');setGroups([]);setTtl(0);setGrantNotice('');setDelegateRecipient('');setDelegateView(null);setDelegateAvailable(false);
+   try{
+     const owner=await invoke('center_corporate_state',{organizationId});
+     if(!current())return;
+     const args=prepareOriginalTeamRead(owner,organizationId,prior.view.employeeOffset);
+     if(args.binding.workspaceId!==prior.view.workspaceId||args.binding.actorId!==prior.actorId||
+       args.binding.contextId!==prior.contextId||args.binding.contextEpoch!==prior.contextEpoch)throw Error('MANAGEMENT_IDENTITY_SOURCE_CHANGED');
+     const v=readOriginalSeatView(await invoke('center_corporate_action',args),organizationId,args.binding.workspaceId);
+     if(!current())return;
+     const fresh={view:v,observedAt:new Date().toISOString(),actorId:args.binding.actorId,
+       contextId:args.binding.contextId,contextEpoch:args.binding.contextEpoch,
+       managementAvailable:owner.snapshot.d3EmployeeManagementGrantReadbackAvailable===true};
+     const next=prepareManagementIdentityLink({organization:latestPlan.current.organization,prior,fresh,participantId,personId});
+     if(!current())return;
+     setObservation(fresh);
+     if(latestPlan.current.command(next))setLinkNotice('Связь добавлена в план. Сохраните изменения организации.');
+   }catch{if(current()){setObservation(null);setPhase('CHANGED');setLinkNotice('Связь не изменена. Обновите исходный реестр и проверьте выбранный контакт.');}}
+   finally{if(current()){managementBusy.current=false;setLinkBusy(false);}}
+ };
+ const unlinkContact=(link:IdentityLink)=>{
+   if(linkBusy||managementBusy.current||phase!=='READY'||!observation||link.workspaceId!==observation.view.workspaceId)return;
+   if(latestPlan.current.command({type:'UNLINK_MANAGEMENT_IDENTITY',organizationId,...link}))
+     setLinkNotice('Связь удалена из плана. Подписанные права не изменены. Сохраните изменения организации.');
+ };
  const v=observation?.view;
+ const identity=projectManagementIdentityLinks(organization,observation);
  return <section className="card padded" data-testid="corporate-team-readback">
    <div className="section-head"><h2>Подключённые сотрудники и Personal Agent</h2>
-     <button type="button" className="secondary" disabled={!invoke||phase==='READING'||grantPhase==='READING'}
+     <button type="button" className="secondary" disabled={!invoke||linkBusy||phase==='READING'||grantPhase==='READING'}
        onClick={()=>void read()}>{phase==='READING'?'Обновляем...':'Обновить подключения'}</button>
    </div>
    <p className="muted">Оригинальный реестр показывает независимо подключённых сотрудников и места организации. Это не список личных моделей, агентов или данных человека.</p>
@@ -204,13 +240,16 @@ export default function CorporateTeamReadback({organizationId,invoke,sourceGener
        <div className="v8-summary-stat"><span>Мест зарезервировано</span><strong>{v.reservedSeats}</strong><small>Не означает, что Agent сейчас онлайн</small></div>
        <div className="v8-summary-stat"><span>Доступных мест</span><strong>{v.licenseState==='VERIFIED_CAPACITY_CANDIDATE'&&v.seatPolicyReady&&v.withinLimits?v.availableSeats:'—'}</strong><small>По исходной лицензии и политике</small></div>
      </div>
+     {identity&&<ManagementIdentityPanel key={JSON.stringify([organizationId,identity.workspaceId,observation?.contextId,observation?.contextEpoch])} data={identity} busy={linkBusy||grantPhase==='READING'||phase!=='READY'} managementAvailable={observation?.managementAvailable===true}
+       onLink={(contact,person)=>void linkContact(contact,person)} onUnlink={unlinkContact} onReadManagement={person=>void readManagement(person)}/>}
      {v.eligibleEmployees.map((employee:any)=>{
        const seat=v.assignments.find((row:any)=>row.personId===employee.personId&&row.enrollmentId===employee.enrollmentId&&row.reserved);
+       const contact=identity?.employees.find(row=>row.personId===employee.personId);
        return <div key={employee.personId} className="simple-row">
-         <div><strong>{employee.personId}</strong><small>Подключение: {employee.enrollmentId}</small></div>
+         <div><strong>{contact?.name||employee.personId}</strong>{contact?.name&&<small style={{overflowWrap:'anywhere'}}>{employee.personId}</small>}<small>Подключение: {employee.enrollmentId}</small></div>
          <span className="status neutral">{seat?labels[seat.status]??'Статус места прочитан':employee.reserved?'Место зарезервировано':'Место не зарезервировано'}</span>
          {observation?.managementAvailable&&<button type="button" className="secondary"
-           data-testid={'employee-management-grants-'+employee.personId} disabled={grantPhase==='READING'}
+           data-testid={'employee-management-grants-'+employee.personId} disabled={linkBusy||grantPhase==='READING'}
            onClick={()=>void readManagement(employee.personId)}>Проверить полномочия</button>}
        </div>;
      })}
@@ -281,13 +320,14 @@ export default function CorporateTeamReadback({organizationId,invoke,sourceGener
        </details>
        <p className="muted">{grantView.groupStates?'Самостоятельный вход доступен в корпоративном режиме. Отзыв прав из этого раздела пока не подключён.':'Самостоятельный управленческий сеанс сотрудника пока не подключён. Для выдачи прав требуется обновлённый оригинальный T3.'}</p>
      </section>}
-     <p className="muted">Локальные имена не сопоставляются с подписанными идентификаторами автоматически. Для настройки используйте оригинальное подключение сотрудника.</p>
+     <p className="muted">Имена показаны только по явно заданной связи плана и совпавшему исходному подключению. Подписанные полномочия проверяются отдельно.</p>
      <div className="actions">
-       <button type="button" className="secondary" disabled={v.employeeOffset===0||phase==='READING'||grantPhase==='READING'} onClick={()=>void read(Math.max(0,v.employeeOffset-64))}>Предыдущие</button>
+       <button type="button" className="secondary" disabled={linkBusy||v.employeeOffset===0||phase==='READING'||grantPhase==='READING'} onClick={()=>void read(Math.max(0,v.employeeOffset-64))}>Предыдущие</button>
        <span>{v.employeeTotal?String(v.employeeOffset+1)+'–'+String(v.employeeOffset+v.eligibleEmployees.length)+' из '+String(v.employeeTotal):'0'}</span>
-       <button type="button" className="secondary" disabled={v.employeeNextOffset===null||phase==='READING'||grantPhase==='READING'} onClick={()=>void read(v.employeeNextOffset)}>Следующие</button>
+       <button type="button" className="secondary" disabled={linkBusy||v.employeeNextOffset===null||phase==='READING'||grantPhase==='READING'} onClick={()=>void read(v.employeeNextOffset)}>Следующие</button>
      </div>
    </div>}
-   <div className="actions"><button type="button" className="secondary" onClick={onOpenSeats}>Управление подключениями и местами</button></div>
+   {linkNotice&&<p role="status">{linkNotice}</p>}
+   <div className="actions"><button type="button" className="secondary" disabled={linkBusy} onClick={onOpenSeats}>Управление подключениями и местами</button></div>
  </section>;
 }
