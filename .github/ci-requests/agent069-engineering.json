@@ -1,0 +1,10 @@
+{
+  "agent": "7ef235b37c4dedf4f94f35c3c8cf0b9c4afa4dd8",
+  "agentTree": "23e7fd71032b75fc902a11c64c857336178bae73",
+  "baseline": "d822ca50d676db8cfade2ada2f9865a153388979",
+  "baselineTree": "dce6befdb18746d79a880a1a7b64f00deccb242d",
+  "scope": "ENGINEERING_068_069_DURABLE_HISTORY_MIGRATION",
+  "installed_accepted": false,
+  "product": "b50530ecafbe425ab3b53af0670ea007a6761c62",
+  "prepared_sha": "2d11506c0839dd8cb52b0a410110748e86be3400"
+}
