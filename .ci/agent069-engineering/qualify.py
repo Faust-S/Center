@@ -3,7 +3,7 @@ import json,math,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"3e9c6f74c1f95085bbc33e82019fdd6cde0ba437\",\"agentTree\":\"d0317ce66eca4b84fba48c6de73637408085f862\",\"scope\":\"ENGINEERING_SCALE_1000\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"4f209da29b5bfc075aee00bf5ede915f11bbfa09\",\"agentTree\":\"eb109d73f5ced03a1ea751c603b161287282a512\",\"baseline\":\"9426b2ea5f1184951719d045988a42a32a22cf92\",\"baselineTree\":\"0d3bb89eb8a551c1fe50b282d254e22e801f332c\",\"scope\":\"ENGINEERING_SCALE_1000_PAIRED_ABBA\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/agent069-engineering.json"
 PREFIX="refs/heads/ci/once/agent069-engineering/"
 def git(*args):
@@ -19,7 +19,7 @@ def admit():
         and git("rev-list","--parents","-n","1",head).split()==[head,parent]
         and git("diff-tree","--no-commit-id","--name-status","-r",parent,head)=="A\t"+REQUEST
         and json.loads(Path(REQUEST).read_text(encoding="utf-8"))=={**P,"prepared_sha":parent})
-def report_route_metrics(q,out,scales=(0,100),label='ENGINEERING_ROUTE_METRICS'):
+def report_route_metrics(q,out,scales=(0,100),result_label='ENGINEERING_ROUTE_METRICS',prefix_tag=''):
     # Only known numerical metrics, with exact scale and reopen identity.
     # Never forward arbitrary source output or test data to the public log.
     seen=set()
@@ -29,7 +29,7 @@ def report_route_metrics(q,out,scales=(0,100),label='ENGINEERING_ROUTE_METRICS')
             if line.startswith("AGENT069_ROUTE_FAILURE "):
                 reason=line.removeprefix("AGENT069_ROUTE_FAILURE ")
                 if re.fullmatch(r"(WORKER_[A-Z_]{1,90}|DEMO_BINDING_REQUIRED|MEASUREMENT_FAILED|MEASUREMENT_RANGE_INVALID)",reason):
-                    status("ENGINEERING_ROUTE_FAILURE",reason)
+                    status(prefix_tag+"ENGINEERING_ROUTE_FAILURE",reason)
             if not line.startswith("AGENT069_ROUTE_METRICS "):
                 continue
             row=json.loads(line.removeprefix("AGENT069_ROUTE_METRICS "))
@@ -38,7 +38,7 @@ def report_route_metrics(q,out,scales=(0,100),label='ENGINEERING_ROUTE_METRICS')
             assert (scale,reopen) not in seen and row["active_tasks"]==min(10,scale)
             assert row["schema"]=="IWXA_AGENT069_CORE_ROUTE_MEASUREMENT/1" and row["platform"]=="linux"
             seen.add((scale,reopen))
-            prefix=f"ROUTE_S{scale}_R{reopen}_"
+            prefix=f"{prefix_tag}ROUTE_S{scale}_R{reopen}_"
             values={"IMPORT_MS":row["import_ms"],"CORE_INIT_MS":row["core_init_ms"],"PEAK_RSS_MIB":row["peak_rss_mib"],"SEED_MS":row["seed_ms"]}
             for name in ("ready","ticket","session","workspace","preferences","composer"):
                 values["FIRST_"+name.upper()+"_MS"]=row["first"][name]["wall_ms"]
@@ -85,30 +85,55 @@ def report_route_metrics(q,out,scales=(0,100),label='ENGINEERING_ROUTE_METRICS')
         good=False
     if good:
         for key,value in emitted:status(key,value)
-    q.results[label]=good
-    status(label,"PASS" if good else "FAIL")
+    q.results[result_label]=good
+    status(result_label,"PASS" if good else "FAIL")
 def run(q,token):
-    if not q.checkout(token,P["agent"],P["agentTree"]):return False
-    q.run("ENGINEERING_PYTHON_SYNTAX",[sys.executable,"-m","py_compile","tools/measure_agent069_core_routes.py","runtime/personal_agent.py"],timeout=90)
-    py=q.venv("engineeringqa",["requirements-ci.txt"])
+    base_root=q.root/'baseline'
+    base_root.mkdir()
+    baseline=Qualification(base_root)
+    if not baseline.checkout(token,P['baseline'],P['baselineTree'],status_prefix='BASE_'):
+        return False
+    if not q.checkout(token,P['agent'],P['agentTree'],status_prefix='CANDIDATE_'):
+        return False
+    # The same runner and one actual Python environment serve both revisions.
+    # Refuse different measurement or dependency declarations rather than
+    # comparing different experiments.
+    same_inputs=('requirements-ci.txt','tools/measure_agent069_core_routes.py',
+                 'tests/test_agent069_route_measurement.py')
+    if any((baseline.src/p).read_bytes()!=(q.src/p).read_bytes() for p in same_inputs):
+        status('PAIR_INPUT_IDENTITY','FAIL')
+        return False
+    status('PAIR_INPUT_IDENTITY','PASS')
+    py=q.venv('engineeringqa',['requirements-ci.txt'])
     if py is None:
-        q.block("ENGINEERING_MEASUREMENT_HELPERS","ENGINEERING_SCALE_PREFLIGHT","ENGINEERING_ROUTE_METRICS","ENGINEERING_SCALE_1000","ENGINEERING_SCALE_METRICS")
         return False
-    q.pytest("ENGINEERING_MEASUREMENT_HELPERS",py,["tests/test_agent069_route_measurement.py"],timeout=120)
-    if not all(q.results.values()):
-        q.block("ENGINEERING_SCALE_PREFLIGHT","ENGINEERING_ROUTE_METRICS","ENGINEERING_SCALE_1000","ENGINEERING_SCALE_METRICS")
-        return False
-    _,metrics=q.run("ENGINEERING_SCALE_PREFLIGHT",["timeout","--kill-after=30s","900s",py,"-B","tools/measure_agent069_core_routes.py","--scales","0","100","--samples","7","--reopens","2"],timeout=960)
-    report_route_metrics(q,metrics)
-    if not all(q.results.values()):
-        q.block("ENGINEERING_SCALE_1000","ENGINEERING_SCALE_METRICS")
-        return False
-    # Bound the entire subprocess tree before the outer runner's timeout.
-    # Private fixture state and logs stay in the existing disposable root.
-    _,metrics=q.run("ENGINEERING_SCALE_1000",["timeout","--kill-after=30s","7800s",py,"-B","tools/measure_agent069_core_routes.py","--scales","1000","--samples","7","--reopens","2"],timeout=7900)
-    report_route_metrics(q,metrics,scales=(1000,),label="ENGINEERING_SCALE_METRICS")
-    status("INSTALLED_WINDOWS_GUI","NOT_RUN")
-    return all(q.results.values())
+    for tag,owner in (('BASE',baseline),('CANDIDATE',q)):
+        if owner.run(tag+'_PYTHON_SYNTAX',[sys.executable,'-m','py_compile',
+                'tools/measure_agent069_core_routes.py','runtime/personal_agent.py'],timeout=90)[0]:
+            return False
+        if not owner.pytest(tag+'_MEASUREMENT_HELPERS',py,
+                ['tests/test_agent069_route_measurement.py'],timeout=120):
+            return False
+    rounds=((('BASE',baseline),('CANDIDATE',q)),
+            (('CANDIDATE',q),('BASE',baseline)))
+    for round_no,order in enumerate(rounds,1):
+        for tag,owner in order:
+            label=f'PAIR_R{round_no}_{tag}'
+            status(label+'_ORDER',1 if order[0][0]==tag else 2)
+            code,metrics=owner.run(label,['timeout','--kill-after=30s','1800s',py,'-B',
+                'tools/measure_agent069_core_routes.py','--scales','1000',
+                '--samples','7','--reopens','2'],timeout=1860)
+            if code:
+                return False
+            report_route_metrics(owner,metrics,scales=(1000,),
+                                 result_label=label+'_METRICS',prefix_tag=label+'_')
+            if not owner.results.get(label+'_METRICS'):
+                return False
+    good=all(q.results.values()) and all(baseline.results.values())
+    status('PAIR_COMPLETE','PASS' if good else 'FAIL')
+    status('INSTALLED_WINDOWS_GUI','NOT_RUN')
+    return good
+
 def main():
     token=os.environ.pop("IWXA_TEMP_READ_TOKEN","")
     root=None;good=False
