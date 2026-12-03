@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile,xml.etree.ElementTree as ET
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"8c259dec7ca0e01dceb0766a242fcf726c3367dc\",\"agentTree\":\"cdd37da50b8394053770916a37651a01219714f5\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"scope\":\"SOURCE_CORE_FRONTEND_W05_ATLAS_MATERIAL_ONLY\",\"installed_accepted\":false,\"knowledge\":\"d6f96faed5d52241b2b525561118e1849c15d74e\",\"knowledgeTree\":\"b7fba2715726ee6ffc02087b2b9f92eeb7eac586\"}")
+P=json.loads("{\"agent\":\"a223968540dfcf8e65331e811befa6eb04fc98fa\",\"agentTree\":\"3dcc8ee39d5107c27349d7c767d769cbb132205b\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"scope\":\"SOURCE_CORE_FRONTEND_W05_ATLAS_MATERIAL_ONLY\",\"installed_accepted\":false,\"knowledge\":\"d6f96faed5d52241b2b525561118e1849c15d74e\",\"knowledgeTree\":\"b7fba2715726ee6ffc02087b2b9f92eeb7eac586\"}")
 REQUEST=".github/ci-requests/agent-atlas013-source.json"
 PREFIX="refs/heads/ci/once/agent-atlas013-source/"
 def git(*args):
@@ -64,8 +64,14 @@ def run(q,token):
         q.results["ORIGINAL_W05_ATLAS_MATERIAL_CHAIN"]=good
         status("ORIGINAL_W05_ATLAS_MATERIAL_CHAIN","PASS" if good else "FAIL")
         if not good:
-            for phase in ("SETUP","ORIGINAL_ATLAS_CALCULATION","ROOT_DRAFT","ROOT_REVIEW","NEXT_STAGE","RECOVER","COLD_REOPEN","CHANGED_MATERIAL"):
+            for phase in ("SETUP","ORIGINAL_ATLAS_CALCULATION","ROOT_DRAFT","ROOT_SUBMIT","ROOT_BEFORE_REVIEW","ROOT_REVIEW","ROOT_ACCEPTED_READBACK","NEXT_STAGE","NEXT_SUBMIT","NEXT_REVIEW","RECOVER","COLD_REOPEN","CHANGED_MATERIAL"):
                 if "WORKFLOW_WITNESS_PHASE="+phase in out.splitlines():status("ORIGINAL_W05_ATLAS_PHASE",phase)
+            for code in ("T3_METHOD_PERSONAL_TASK_INPUT_CHANGED","T3_METHOD_PERSONAL_TASK_ACCEPTED_RUN_MISMATCH",
+                         "T3_METHOD_PERSONAL_DRAFT_NATIVE_SCOPE_CHANGED","T3_METHOD_PERSONAL_TASK_MANIFEST_INVALID",
+                         "T3_METHOD_PERSONAL_TASK_MANIFEST_SCOPE_MISMATCH","T3_METHOD_PERSONAL_DRAFT_CONTENT_LIMIT",
+                         "personal_workflow_task_not_human_accepted","model_provider_not_configured"):
+                if "WORKFLOW_WITNESS_CODE="+code in out.splitlines():status("ORIGINAL_W05_ATLAS_CODE",code)
+
 
     desktop=q.src/"desktop"
     if q.run("DESKTOP_NPM_CI",["npm","ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=600)[0]==0:
