@@ -1,0 +1,9 @@
+{
+  "agent": "e32111186898c598940481412eaa4a174dc639d8",
+  "agentTree": "598fd8a90060ae18675b5918aa38553b5a310b31",
+  "baseline": "d822ca50d676db8cfade2ada2f9865a153388979",
+  "baselineTree": "dce6befdb18746d79a880a1a7b64f00deccb242d",
+  "scope": "ENGINEERING_RELEASE_068_069_ABBA_100",
+  "installed_accepted": false,
+  "prepared_sha": "a7f1136cf59fd5d941a0d3c3a3866d27c7da4270"
+}
