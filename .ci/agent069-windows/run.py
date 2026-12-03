@@ -8,7 +8,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status,git_blob
 from release_gate import verify_receipt_preflight,read_json,witness_diagnostics
 
-P=json.loads("{\"agent\":\"bf0cb35862dcc763783fcd814bf224a780352ff1\",\"agentTree\":\"5a52579fa7654bfc6b2cda9c17eff93abb0ad0e2\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"knowledge\":\"d6f96faed5d52241b2b525561118e1849c15d74e\",\"knowledgeTree\":\"b7fba2715726ee6ffc02087b2b9f92eeb7eac586\",\"setup\":\"5fb1b1c0ebb40bac0a75fea801f6cc4ecc10d7ac\",\"setupTree\":\"682b47a73d5bb4eb7f0c4e24586027209a48ad49\",\"modelingLock\":\"9da7e581c3bd6041b45499a11deb1571e73d77d0\",\"agentVersion\":\"0.6.9\",\"sourceRun\":47133955926,\"sourceRequest\":\"14886a885c80bc356b2d414ca92bc94c523c4a74\",\"scope\":\"ENGINEERING_NATIVE_CLEAN_INSTALL_QWEN_GUI_REPAIR_ROLLBACK_NESTED_DIAGNOSTICS\",\"productionAccepted\":false,\"kernelCandidateActivated\":false}")
+P=json.loads("{\"agent\":\"534d04a346f9ddeaed557e9a23243642ad6297ed\",\"agentTree\":\"36bb4d01733ac44932ebfc5bcca1d980606e693c\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"knowledge\":\"d6f96faed5d52241b2b525561118e1849c15d74e\",\"knowledgeTree\":\"b7fba2715726ee6ffc02087b2b9f92eeb7eac586\",\"setup\":\"5fb1b1c0ebb40bac0a75fea801f6cc4ecc10d7ac\",\"setupTree\":\"682b47a73d5bb4eb7f0c4e24586027209a48ad49\",\"modelingLock\":\"9da7e581c3bd6041b45499a11deb1571e73d77d0\",\"agentVersion\":\"0.6.9\",\"sourceRun\":47133955926,\"sourceRequest\":\"14886a885c80bc356b2d414ca92bc94c523c4a74\",\"scope\":\"ENGINEERING_NATIVE_FIXED_STAGE_INPUTS\",\"productionAccepted\":false,\"kernelCandidateActivated\":false,\"sourceQualifiedAgent\":\"bf0cb35862dcc763783fcd814bf224a780352ff1\",\"sourceQualifiedTree\":\"5a52579fa7654bfc6b2cda9c17eff93abb0ad0e2\",\"stagerBlob\":\"0e5cc3f129e0ae6caf4261b7abaa05102f5fa0be\"}")
 REQUEST=".github/ci-requests/agent069-windows.json"
 PREFIX="refs/heads/ci/once/agent069-windows/"
 def require(ok,code):
@@ -49,7 +49,7 @@ def require_source_qualification(token):
     require(run.get("id")==P["sourceRun"] and run.get("head_sha")==P["sourceRequest"]
         and run.get("path")==".github/workflows/agent069-engineering.yml"
         and run.get("status")=="completed" and run.get("conclusion")=="success","SOURCE_QUALIFICATION")
-    status("EXACT_SOURCE_QUALIFICATION","PASS")
+    status("BASE_SOURCE_QUALIFICATION","PASS")
 
 def verify_exact_setup_build(out):
     try:
@@ -342,6 +342,13 @@ def run(q,token):
     status("NATIVE_GIT_CONFIG","PASS")
     require(q.checkout(token,P["agent"],P["agentTree"]),"PRIVATE_SOURCE")
     token=""
+    # The qualified parent differs only by the stager and its tests.
+    # Confirm the exact parent and locally verified staging input on this runner.
+    rc,commit_text=q.run("STAGER_PARENT_PIN",["git","cat-file","-p","HEAD"],report=False,timeout=30)
+    parents=re.findall(r"(?m)^parent ([0-9a-f]{40})$",commit_text.split("\n\n",1)[0])
+    require(rc==0 and parents==[P["sourceQualifiedAgent"]],"STAGER_PARENT_PIN")
+    require(git_blob((q.src/"tools/stage_native_desktop_inputs.py").read_bytes())==P["stagerBlob"],"STAGER_BLOB")
+    status("EXACT_STAGER_REVISION","PASS")
     owner=public_checkout(q,"Center",P["setup"],P["setupTree"],"setup-owner")
     core=public_checkout(q,"knowledge",P["knowledge"],P["knowledgeTree"],"knowledge")/"packages/t3-core"
     atlas=public_checkout(q,"Atlas",P["atlas"],P["atlasTree"],"atlas")
@@ -354,6 +361,11 @@ def run(q,token):
     status("ORIGINAL_PUBLIC_SOURCES","PASS")
     py=q.venv("installedqa",["requirements-ci.txt","qualification/modeling-preparation/requirements.txt"])
     require(py is not None,"QA_DEPENDENCIES")
+    # The previous successful full source regression attests the parent.
+    # Execute the complete original staging/Setup script contract suite
+    # against the exact corrected candidate before the native build.
+    require(q.pytest("NATIVE_STAGE_REGRESSION",py,
+        ["tests/test_agent06_setup_core_script_integrity.py"],timeout=300),"STAGER_REGRESSION")
     require(q.run("NATIVE_QA_DEPENDENCIES",[py,"-m","pip","install","--disable-pip-version-check","--no-cache-dir",
         "pywinauto==0.6.9","pillow==11.3.0","ortools==9.14.6206"],timeout=600)[0]==0,"QA_DEPENDENCIES")
     out=q.root/"setup-output"
@@ -447,7 +459,7 @@ def main():
         good=run(Qualification(root),token)
     except Exception as error:
         known={"ADMISSION","SOURCE_QUALIFICATION","PRIVATE_SOURCE","PUBLIC_SOURCE","ORIGINAL_T3_PIN",
-               "MODELING_LOCK","QA_DEPENDENCIES","CHECKOUT_CLEAN","WITNESS_SOURCE","WITNESS_PARSE","GIT_CONFIG"}
+               "MODELING_LOCK","QA_DEPENDENCIES","CHECKOUT_CLEAN","WITNESS_SOURCE","WITNESS_PARSE","GIT_CONFIG","STAGER_PARENT_PIN","STAGER_BLOB","STAGER_REGRESSION"}
         if type(error) is ValueError and str(error) in known:status("NATIVE_GATE_REASON",str(error))
         elif type(error) is RuntimeError and str(error) in known:status("NATIVE_GATE_REASON",str(error))
         elif type(error).__name__ in ("CalledProcessError","TimeoutExpired","FileNotFoundError",
