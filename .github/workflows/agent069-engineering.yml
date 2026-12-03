@@ -1,4 +1,4 @@
-name: Agent 0.6.9 history link regression
+name: Agent 0.6.9 compact audit history regression
 on:
   push:
     branches: ['ci/once/agent069-engineering/**']

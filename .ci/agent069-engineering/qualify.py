@@ -3,7 +3,7 @@ import json,math,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"1b4cf890982b478b9fff3c39680004fa34f8b405\",\"agentTree\":\"983fd0e2b5358a7f7591e900e20fc76908ce41a0\",\"scope\":\"ENGINEERING_LINK_FILTER\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"bf0cb35862dcc763783fcd814bf224a780352ff1\",\"agentTree\":\"5a52579fa7654bfc6b2cda9c17eff93abb0ad0e2\",\"scope\":\"ENGINEERING_COMPACT_AUDIT_IDENTITIES\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/agent069-engineering.json"
 PREFIX="refs/heads/ci/once/agent069-engineering/"
 def git(*args):
@@ -57,7 +57,7 @@ def release_metrics(out, profile, scale):
 
 def run(q,token):
     if not q.checkout(token,P["agent"],P["agentTree"]):return False
-    q.run("ENGINEERING_PYTHON_SYNTAX",[sys.executable,"-m","py_compile","runtime/session_runtime.py","tests/test_agent069_link_memo.py","tests/test_agent069_task_history_projection.py"],timeout=90)
+    q.run("ENGINEERING_PYTHON_SYNTAX",[sys.executable,"-m","py_compile","runtime/personal_agent.py","runtime/session_runtime.py","tests/test_agent069_audit_memo.py","tests/test_agent069_link_memo.py","tests/test_agent069_task_history_projection.py"],timeout=90)
     py=q.venv("engineeringqa",["requirements-ci.txt"])
     if py is None:return False
     q.pytest("ENGINEERING_TASK_HISTORY",py,["tests/test_agent069_task_history_projection.py","tests/test_agent069_link_memo.py","tests/test_agent069_context_snapshot_memo.py","tests/test_memory_context_integration.py","tests/test_k01_context_currentness.py","tests/test_interactive_task_list_status.py","tests/test_work_areas_interaction.py::test_area_tasks_filter_before_global_limit","tests/test_work_areas_interaction.py::test_two_areas_tasks_goal_edit_and_restart","tests/test_work_areas_interaction.py::test_exact_workspace_task_readback_restores_old_work_without_exposing_other_area","tests/test_work_areas_interaction.py::test_task_search_before_limit_uses_existing_task_reader"],timeout=300)
@@ -65,15 +65,15 @@ def run(q,token):
     q.pytest("ENGINEERING_CORE_HISTORY",py,["tests/test_personal_agent.py","tests/test_agent069_audit_scope.py","tests/test_agent069_audit_memo.py","tests/test_agent069_task_schema_memo.py","tests/test_agent069_diagnostic_ref_scope.py"],timeout=300)
     q.pytest("ENGINEERING_MEASUREMENT_HELPERS",py,["tests/test_agent069_route_measurement.py"],timeout=120)
     if not all(q.results.values()):return False
-    code,out=q.run("ENGINEERING_LINK_ROUTE_100",[py,"-B","tools/measure_agent069_core_routes.py","--scales","100","--samples","7","--reopens","2","--release-profile","candidate"],timeout=900)
+    code,out=q.run("ENGINEERING_AUDIT_ROUTE_100",[py,"-B","tools/measure_agent069_core_routes.py","--scales","100","--samples","7","--reopens","2","--release-profile","candidate"],timeout=900)
     try:
         values=release_metrics(out,"candidate",100)
         if code:raise ValueError()
     except (ValueError,TypeError,KeyError,AssertionError):
-        status("ENGINEERING_LINK_ROUTE_METRICS","FAIL")
+        status("ENGINEERING_AUDIT_ROUTE_METRICS","FAIL")
         return False
     for key,value in values:status(key,value)
-    status("ENGINEERING_LINK_ROUTE_METRICS","PASS")
+    status("ENGINEERING_AUDIT_ROUTE_METRICS","PASS")
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
     return all(q.results.values())
 def main():
