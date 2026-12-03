@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile,xml.etree.ElementTree as ET
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"a223968540dfcf8e65331e811befa6eb04fc98fa\",\"agentTree\":\"3dcc8ee39d5107c27349d7c767d769cbb132205b\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"scope\":\"SOURCE_CORE_FRONTEND_W05_ATLAS_MATERIAL_ONLY\",\"installed_accepted\":false,\"knowledge\":\"d6f96faed5d52241b2b525561118e1849c15d74e\",\"knowledgeTree\":\"b7fba2715726ee6ffc02087b2b9f92eeb7eac586\"}")
+P=json.loads("{\"agent\":\"314ef82f1a7692d8f427aa799b960a82001e2ef5\",\"agentTree\":\"2b2a5d29ff5fd5ed623783fb1eb716df9aae21d8\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"scope\":\"SOURCE_CORE_FRONTEND_W05_ATLAS_MATERIAL_ONLY\",\"installed_accepted\":false,\"knowledge\":\"d6f96faed5d52241b2b525561118e1849c15d74e\",\"knowledgeTree\":\"b7fba2715726ee6ffc02087b2b9f92eeb7eac586\"}")
 REQUEST=".github/ci-requests/agent-atlas013-source.json"
 PREFIX="refs/heads/ci/once/agent-atlas013-source/"
 def git(*args):
@@ -40,6 +40,7 @@ def run(q,token):
     q.env["IWXA_ATLAS_TEST_ROOT"]=str(atlas)
     q.run("PYTHON_COMPILE",[sys.executable,"-m","compileall","-q","runtime","cells","adapters","surfaces"],timeout=180)
     q.run("INSTALLED_PAIR_WITNESS_SYNTAX",[sys.executable,"-m","py_compile","qualification/atlas013/installed_pair.py","qualification/atlas013/real_model_chain.py"],timeout=60)
+    q.run("PERSONAL_NATIVE_WORKFLOW_PORT_SYNTAX",["node","--check","runtime/t3_original_personal_workflow_port.mjs"],timeout=60)
     python=q.venv("atlasqa",["requirements-ci.txt"])
     if python is None:q.block("ATLAS_REGRESSION")
     else:
