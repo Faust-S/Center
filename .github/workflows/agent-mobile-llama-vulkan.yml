@@ -29,6 +29,8 @@ jobs:
           node-version: '22.16.0'
       - name: Verify SDK preparation policy
         run: python3 .ci/agent-mobile-llama-vulkan/test_prepare_android_sdk.py
+      - name: Verify qualification result projection
+        run: python3 .ci/agent-mobile-llama-vulkan/test_stage_report.py
       - name: Prepare exact Android SDK inputs
         run: python3 .ci/agent-mobile-llama-vulkan/prepare-android-sdk.py
       - name: Prepare pinned public Vulkan SDK

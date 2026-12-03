@@ -3,13 +3,13 @@ import base64
 import json
 import os
 import pathlib
-import re
 import signal
 import subprocess
 import sys
 import tempfile
 
 from admit import admit
+from stage_report import assess_stage
 
 
 def status(key, value):
@@ -48,53 +48,9 @@ def main():
             return code, log
 
         def stage(label, args, timeout, required=()):
-            code, log = run(args, source / "mobile", timeout=timeout, label=label)
-            if code is None:
-                status(label, "TIMEOUT")
-                return False
-            # Do not copy raw logs or compiler diagnostics to the public job.
-            seen = set()
-            for line in log.open("r", encoding="utf-8", errors="replace"):
-                line = line.strip()
-                for marker in required:
-                    if re.fullmatch(marker, line):
-                        seen.add(marker)
-                if re.fullmatch(r"# (tests|pass|fail) [0-9]+", line):
-                    status(label + "_" + line.split()[1].upper(), line.split()[2])
-                if re.fullmatch(r"(?:LLAMA_AAR_BUILT|LLAMA_ADAPTER_APPLIED)=[0-9a-f]{64}", line):
-                    print(line, flush=True)
-                if line in ("LLAMA_EXECUTION_WITNESS_ASSEMBLED", "CMAKE_VULKAN_INPUT_MATRIX=41/41",
-                            "ROLLBACK_FAULT_MATRIX=12/12", "CONTEXT_ALLOCATION_MATRIX=10/10",
-                            "MEMORY_MODE_MATRIX=8/8", "EXECUTION_SELECTION_MATRIX=18/18",
-                            "EXECUTION_OBSERVATION_MATRIX=28/28"):
-                    print(line, flush=True)
-                # Fixed diagnostic identifiers only.
-                for code in ("NDK_LOADER", "GLSLC", "VULKAN_HEADERS", "SPIRV_HEADERS"):
-                    if "IWXA_VULKAN_INPUT_MISSING:" + code in line:
-                        seen.add("failure:VULKAN_" + code + "_MISSING")
-                for name, pattern in (
-                    ("CMAKE_FIND_VULKAN", r"Could NOT find Vulkan"),
-                    ("CMAKE_FIND_SPIRV_HEADERS", r"Could not find a package configuration file provided by .SPIRV-Headers"),
-                    ("NATIVE_COMPILATION", r"fatal error:|(?:^|:\s)error:"),
-                    ("NATIVE_LINK", r"ld\.lld: error:|undefined reference|undefined symbol"),
-                    ("KOTLIN_COMPILATION", r"^e: .*|Compilation error\. See log"),
-                    ("GRADLE_DEPENDENCY", r"Could not resolve all (?:files|dependencies)|Could not resolve "),
-                    ("GRADLE_JVM", r"Unsupported class file major version|UnsupportedClassVersionError"),
-                    ("RESOURCE_EXHAUSTED", r"No space left on device|Killed signal terminated program|out of memory"),
-                ):
-                    if re.search(pattern, line, re.IGNORECASE):
-                        seen.add("failure:" + name)
-                for fixed in ("VULKAN_SDK_PATH_REQUIRED", "VULKAN_SDK_INPUT_MISSING",
-                              "IWXA_VULKAN_ANDROID_TARGET_REQUIRED", "IWXA_VULKAN_INPUT_MISSING",
-                              "LLAMA_AAR_EXECUTION_PROFILE_MISMATCH", "LLAMA_ADAPTER_BASE_MISMATCH",
-                              "LLAMA_ADAPTER_ANCHOR_MISMATCH", "LLAMA_PREPARE_FAILED", "QA_MODEL_HASH_MISMATCH"):
-                    if fixed in line:
-                        seen.add("failure:" + fixed)
-            for failure in sorted(x[8:] for x in seen if x.startswith("failure:")):
-                status(label + "_DIAGNOSTIC", failure)
-            ok = code == 0 and all(m in seen for m in required)
-            status(label, "PASS" if ok else "FAIL")
-            return ok
+            exit_code, log = run(args, source / "mobile", timeout=timeout, label=label)
+            with log.open("r", encoding="utf-8", errors="replace") as lines:
+                return assess_stage(label, exit_code, lines, required, emit=lambda line: print(line, flush=True))
 
         code, _ = run(["git", "init", "-q"], label="init")
         if code != 0:
@@ -121,7 +77,8 @@ def main():
         checks = [
             ("MODEL_NATIVE_SOURCE", ["node", "--test", "qualification/llama-adapter.test.mjs",
                                      "qualification/native-wiring.test.mjs", "qualification/model-catalog-view.test.mjs",
-                                     "qualification/model-state.test.mjs"], 180, ()),
+                                     "qualification/model-state.test.mjs"], 180,
+             (r"# tests 135", r"# pass 135", r"# fail 0")),
             ("VULKAN_CMAKE_MATRIX", ["python3", "qualification/test_llama_vulkan_cmake.py"], 180,
              (r"CMAKE_VULKAN_INPUT_MATRIX=41/41",)),
             ("NATIVE_LOAD_ROLLBACK", ["node", "qualification/run-llama-load-rollback.mjs"], 180,
