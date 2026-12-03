@@ -8,7 +8,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status,git_blob
 from release_gate import verify_receipt_preflight,read_json,witness_diagnostics
 
-P=json.loads("{\"agent\":\"6ada904bf8879b57fa85d6797ea77bdf06b65880\",\"agentTree\":\"6078f7ee30535afe92462bb4b860d885fe747950\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"knowledge\":\"d6f96faed5d52241b2b525561118e1849c15d74e\",\"knowledgeTree\":\"b7fba2715726ee6ffc02087b2b9f92eeb7eac586\",\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"modelingLock\":\"9da7e581c3bd6041b45499a11deb1571e73d77d0\",\"agentVersion\":\"0.6.9\",\"sourceRun\":47133955926,\"sourceRequest\":\"14886a885c80bc356b2d414ca92bc94c523c4a74\",\"scope\":\"ENGINEERING_NATIVE_CURRENT_SETUP_OWNER\",\"productionAccepted\":false,\"kernelCandidateActivated\":false,\"sourceQualifiedAgent\":\"bf0cb35862dcc763783fcd814bf224a780352ff1\",\"sourceQualifiedTree\":\"5a52579fa7654bfc6b2cda9c17eff93abb0ad0e2\",\"stagerBlob\":\"0e5cc3f129e0ae6caf4261b7abaa05102f5fa0be\",\"stagerParent\":\"534d04a346f9ddeaed557e9a23243642ad6297ed\",\"stagerTestBlob\":\"17091eb1808c57c10ca61cf748a92791653aacfc\",\"setupOwnerRun\":46910422615}")
+P=json.loads("{\"agent\":\"6ada904bf8879b57fa85d6797ea77bdf06b65880\",\"agentTree\":\"6078f7ee30535afe92462bb4b860d885fe747950\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"knowledge\":\"d6f96faed5d52241b2b525561118e1849c15d74e\",\"knowledgeTree\":\"b7fba2715726ee6ffc02087b2b9f92eeb7eac586\",\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"modelingLock\":\"9da7e581c3bd6041b45499a11deb1571e73d77d0\",\"agentVersion\":\"0.6.9\",\"sourceRun\":47133955926,\"sourceRequest\":\"14886a885c80bc356b2d414ca92bc94c523c4a74\",\"scope\":\"ENGINEERING_NATIVE_INSTALL_RECEIPT_DIAGNOSTICS\",\"productionAccepted\":false,\"kernelCandidateActivated\":false,\"sourceQualifiedAgent\":\"bf0cb35862dcc763783fcd814bf224a780352ff1\",\"sourceQualifiedTree\":\"5a52579fa7654bfc6b2cda9c17eff93abb0ad0e2\",\"stagerBlob\":\"0e5cc3f129e0ae6caf4261b7abaa05102f5fa0be\",\"stagerParent\":\"534d04a346f9ddeaed557e9a23243642ad6297ed\",\"stagerTestBlob\":\"17091eb1808c57c10ca61cf748a92791653aacfc\",\"setupOwnerRun\":46910422615}")
 REQUEST=".github/ci-requests/agent069-windows.json"
 PREFIX="refs/heads/ci/once/agent069-windows/"
 def require(ok,code):
@@ -351,6 +351,312 @@ def test_nested_diagnostics():
     status('NESTED_DIAGNOSTICS_SELFTEST','PASS')
 
 
+# The local acceptance owner has separate private logs and native receipts.
+# Return only fixed labels from the pinned public contract, not raw values.
+LOCAL_CODES=(
+    "IWXA_SETUP_LOCAL_NATIVE_INSTALL_AND_PRESERVE_PASS",
+    "IWXA_SETUP_LOCAL_REPAIR_AND_CONFIRM_PASS",
+    "IWXA_SETUP_LOCAL_RUNTIME_WITNESS_PASS",
+    "SETUP_LOCAL_ACTIVATION_INVALID",
+    "SETUP_LOCAL_EXISTING_PRODUCT_MUST_NOT_BE_REPLACED",
+    "SETUP_LOCAL_LOCATION_READBACK_INVALID",
+    "SETUP_LOCAL_ON_DISK_IDENTITY_INVALID",
+    "SETUP_LOCAL_OPERATION_TIMEOUT",
+    "SETUP_LOCAL_OWNED_INSTALLATION_REQUIRES_INSPECTION",
+    "SETUP_LOCAL_PACKAGE_MISSING",
+    "SETUP_LOCAL_PRODUCT_IDENTITY_INVALID",
+    "SETUP_LOCAL_PRODUCT_ID_INVALID",
+    "SETUP_LOCAL_REPAIR_CONFIRM_OR_USER_DATA_LOST",
+    "SETUP_LOCAL_REPAIR_NOT_ACTIVATED",
+    "SETUP_LOCAL_REPAIR_READBACK_INVALID",
+    "SETUP_LOCAL_SANDBOX_CANNOT_BE_IN_SOURCE_TREE",
+    "SETUP_LOCAL_SANDBOX_CANNOT_BE_VOLUME_ROOT",
+    "SETUP_LOCAL_SANDBOX_MUST_NOT_EXIST",
+    "SETUP_LOCAL_SOURCE_IDENTITY_INVALID",
+    "SETUP_LOCAL_SOURCE_SHA_INVALID",
+    "SETUP_LOCAL_UNINSTALL_OR_DATA_LOSS",
+    "SETUP_LOCAL_WINDOWS_REQUIRED",
+    "SETUP_LOCAL_WITNESS_EXIT_FAILED",
+    "SETUP_LOCAL_WITNESS_FILE_MISSING",
+    "SETUP_LOCAL_WITNESS_READBACK_INVALID",
+    "SETUP_LOCAL_WITNESS_RECEIPT_MISSING",
+    "SETUP_LOCAL_WITNESS_TIMEOUT",
+)
+WITNESS_PHASE_CODES={
+    "CLEAN_STOP",
+    "COLD_CORE_QUERIES",
+    "COLD_GUI_BOOT",
+    "COLD_RESTART",
+    "CORE_QUERIES",
+    "DRAFT_CREATE",
+    "FIRST_CORE",
+    "GUI_COLD_IMPORT",
+    "GUI_COLD_RESTART",
+    "GUI_DRAFT_EDIT",
+    "GUI_DRAFT_READBACK",
+    "GUI_DRAFT_REOPEN",
+    "GUI_HARNESS_MODES",
+    "GUI_RESULT",
+    "GUI_TASK_RESULT",
+    "GUI_TASK_REVIEW",
+    "GUI_TASK_REVIEW_READBACK",
+    "GUI_TASK_SUBMIT",
+    "HARNESS_CLEAN_STOP",
+    "HARNESS_COLD_CORE_READBACK",
+    "HARNESS_COLD_GUI",
+    "HARNESS_COLD_RESTART",
+    "HARNESS_MODE_RECEIPT",
+    "K03_TASK_COLD_READBACK",
+    "K03_TASK_COLD_RESTART",
+    "K03_TASK_EXECUTE",
+    "MODELING_AFTER_GUI_READBACK",
+    "MODELING_COLD_READBACK",
+    "MODELING_COLD_RESTART",
+    "MODELING_EXECUTE",
+    "MODELING_GUI",
+    "MODELING_LIVE_EXECUTE",
+    "MODELING_LIVE_READBACK",
+    "MODELING_LIVE_RESTART",
+    "PERSONAL_COLD_GUI",
+    "PERSONAL_COLD_READBACK",
+    "PERSONAL_COLD_START",
+    "PERSONAL_COMPLETE_STOP",
+    "PERSONAL_GUI_OPEN",
+    "PERSONAL_LOCAL_MODE",
+    "PERSONAL_ORIGINAL_READBACK",
+    "QWEN_COLD_IMPORT",
+    "QWEN_EXECUTE",
+    "SHORTCUT_READBACK",
+    "WITNESS_RECEIPT",
+}
+WITNESS_ERROR_MARKERS=(
+    "agent_installed_modeling_after_gui_readback_failed",
+    "agent_installed_modeling_cold_readback_failed",
+    "agent_installed_modeling_dependency_missing",
+    "agent_installed_modeling_execute_failed",
+    "agent_installed_modeling_gui_completion_marker_missing",
+    "agent_installed_modeling_gui_failed",
+    "agent_installed_modeling_gui_receipt_invalid",
+    "agent_installed_modeling_gui_receipt_missing",
+    "agent_installed_modeling_gui_start_failed",
+    "agent_installed_modeling_gui_stop_failed",
+    "agent_installed_modeling_gui_timeout",
+    "agent_installed_modeling_gui_witness_missing",
+    "agent_installed_modeling_live_failed",
+    "agent_installed_modeling_live_readback_failed",
+    "agent_installed_modeling_live_restart_invalid",
+    "agent_installed_modeling_live_restart_unavailable",
+    "agent_installed_modeling_restart_invalid",
+    "agent_installed_modeling_restart_unavailable",
+    "agent_installed_real_qwen_independent_import_unverified",
+    "agent_installed_real_qwen_result_cold_readback_failed",
+    "agent_installed_real_qwen_task_review_not_accepted",
+    "agent_native_gui_cold_independent_import_unverified",
+    "agent_native_gui_core_cold_restart_invalid",
+    "agent_native_gui_core_second_restart_unavailable",
+    "agent_native_gui_draft_core_readback_failed",
+    "agent_native_gui_draft_receipt_invalid",
+    "agent_native_gui_draft_receipt_missing",
+    "agent_native_gui_qwen_task_result_unverified",
+    "agent_native_gui_real_qwen_result_not_confirmed",
+    "agent_native_gui_real_qwen_result_receipt_invalid",
+    "agent_native_gui_review_core_readback_failed",
+    "agent_native_gui_review_not_confirmed",
+    "agent_native_gui_task_result_identity_invalid",
+    "agent_native_gui_task_submit_receipt_invalid",
+    "agent_native_gui_task_submit_unverified",
+    "agent_native_installed_gui_witness_missing",
+    "agent_native_k03_core_restart_invalid",
+    "agent_native_k03_core_second_restart_unavailable",
+    "agent_native_k03_real_task_review_failed",
+    "agent_native_k03_task_cold_result_unverified",
+    "agent_native_k03_task_witness_missing",
+    "agent_setup_cold_gui_core_already_initialized",
+    "agent_setup_cold_gui_core_not_started",
+    "agent_setup_cold_gui_core_not_stopped",
+    "agent_setup_core_readback_failed",
+    "agent_setup_core_readback_incomplete",
+    "agent_setup_core_readback_script_missing",
+    "agent_setup_core_restart_readback_failed",
+    "agent_setup_core_restart_readback_incomplete",
+    "agent_setup_core_restart_readback_scope_changed",
+    "agent_setup_harness_modes_explicit_opt_in_required",
+    "agent_setup_installed_draft_create_failed",
+    "agent_setup_installed_draft_probe_missing",
+    "agent_setup_installed_draft_restart_readback_failed",
+    "agent_setup_native_desktop_executable_missing",
+    "agent_setup_native_window_exited_before_ready",
+    "agent_setup_native_window_not_observed",
+    "agent_setup_native_window_still_running",
+    "agent_setup_runtime_authority_not_materialized",
+    "agent_setup_runtime_control_missing",
+    "agent_setup_runtime_core_not_started",
+    "agent_setup_runtime_first_ready_invalid",
+    "agent_setup_runtime_install_receipt_invalid",
+    "agent_setup_runtime_install_receipt_missing",
+    "agent_setup_runtime_managed_python_missing",
+    "agent_setup_runtime_managed_python_path_invalid",
+    "agent_setup_runtime_qualification_port_unavailable",
+    "agent_setup_runtime_qualification_scope_invalid",
+    "agent_setup_runtime_restart_invalid",
+    "agent_setup_runtime_sandbox_scope_invalid",
+    "agent_setup_runtime_second_ready_invalid",
+    "agent_setup_runtime_stop_not_confirmed",
+    "agent_setup_runtime_touched_real_current_install",
+    "agent_setup_runtime_touched_real_legacy_current_install",
+    "agent_setup_runtime_touched_real_legacy_storage_authority",
+    "agent_setup_runtime_touched_real_storage_authority",
+    "agent_setup_runtime_windows_required",
+    "agent_setup_start_menu_location_unavailable",
+    "agent_setup_start_menu_shortcut_missing",
+    "agent_setup_start_menu_shortcut_reparse_forbidden",
+    "agent_setup_start_menu_shortcut_wrong_target",
+)
+LOCAL_OPERATIONS=(
+    ("identity.json","INSPECT"),
+    ("preflight.json","PREFLIGHT"),
+    ("installed.json","INSTALL"),
+    ("verified.json","VERIFY_INSTALLED"),
+    ("locations-readback.json","LOCATIONS"),
+    ("installed-witness.json","RUNTIME_WITNESS"),
+    ("repair.json","REPAIR"),
+    ("verified-after-repair.json","VERIFY_REPAIR"),
+    ("confirmed.json","CONFIRM_REPAIR"),
+    ("removed.json","UNINSTALL"),
+)
+LOCAL_STATUSES={
+    "VERIFIED","ERROR","READY_FOR_FIRST_INSTALL","ARCHITECTURE_UNSUPPORTED",
+    "UPGRADE_RECOVERY_REQUIRED","EXISTING_INSTALLATION","INSTALL_ROOT_NOT_EMPTY",
+    "LEGACY_INSTALLATION","START_MENU_SHORTCUT_CONFLICT","WEBVIEW2_MISSING",
+    "INSTALLED_NOT_LAUNCHED","OWNED_FILES_VERIFIED","LOCATIONS_VERIFIED",
+    "PASS","FAIL","REPAIRED_BACKUP_RETAINED","REPAIR_PENDING_CONFIRMATION_NO_ROLLBACK",
+    "UPGRADE_CONFIRMED_OLD_RELEASE_REMOVED","UNINSTALLED_USER_DATA_PRESERVED",
+}
+LOCAL_EXCEPTION_CLASSES={"PATH_TOO_LONG","ACCESS_DENIED","COM","REFLECTION","SECURITY",
+    "INVALID_DATA","IO","INVALID_OPERATION","ARGUMENT","NOT_SUPPORTED","OTHER"}
+LOCAL_INSTALL_PHASES={"STAGE_EXTRACTION","STORAGE_VALIDATION","ACTIVATION","REGISTRATION",
+    "SHORTCUT","SHORTCUT_FOLDER","SHORTCUT_STAGE_CREATE","SHORTCUT_CREATE_COM","SHORTCUT_TARGET",
+    "SHORTCUT_WORKING_DIR","SHORTCUT_DESCRIPTION","SHORTCUT_SAVE","SHORTCUT_READBACK",
+    "SHORTCUT_CLAIM","REQUEST_OR_PREFLIGHT"}
+LOCAL_UNOWNED_CATEGORIES={"WEBVIEW2_PROFILE","PYTHON_BYTECODE","DESKTOP_RUNTIME",
+    "PYTHON_OR_MODEL_RUNTIME","APPLICATION_STATE","OTHER"}
+LOCAL_NATIVE_REASONS={
+    "SETUP_INSTALL_ROOT_INVALID","SETUP_INSTALL_ROOT_VOLUME_ROOT","SETUP_INSTALL_ROOT_SYSTEM_FOLDER",
+    "SETUP_INSTALL_ROOT_PARENT_FILE","SETUP_INSTALL_ROOT_LINK","SETUP_LOCATIONS_NOT_SPECIFIED",
+    "SETUP_LOCATIONS_SCHEMA_INVALID","SETUP_LOCATIONS_STARTUP_MODE_INVALID",
+    "SETUP_BLOCKED_WEBVIEW2_MISSING","SETUP_BLOCKED_EXISTING_INSTALLATION",
+    "SETUP_BLOCKED_LEGACY_INSTALLATION","SETUP_BLOCKED_START_MENU_SHORTCUT_CONFLICT",
+    "SETUP_BLOCKED_INSTALL_ROOT_NOT_EMPTY","SETUP_INSTALL_ALREADY_RUNNING","SETUP_INSTALL_ALREADY_EXISTS",
+    "SETUP_UPGRADE_PENDING_RESOLUTION","SETUP_OWNERSHIP_MISMATCH","SETUP_INSTALL_AUTHORITY_MISSING",
+    "SETUP_RECEIPT_FILES_INVALID","SETUP_RECEIPT_FILE_INVALID","SETUP_RECEIPT_DUPLICATE_FILE",
+    "SETUP_RECEIPT_ROOT_ESCAPE","SETUP_APP_STILL_RUNNING","SETUP_AGENT_BACKGROUND_PROCESS_STILL_RUNNING",
+    "SETUP_PACKAGE_CHANGED_DURING_STAGE","SETUP_ENTRYPOINT_NOT_STAGED","SETUP_RESERVED_FILE_COLLISION",
+    "SETUP_PERSONAL_STORAGE_USER_UNAVAILABLE","SETUP_UNINSTALL_DATA_CLEANUP_INCOMPLETE",
+    "SETUP_UNINSTALL_SHARED_STORAGE_PROTECTED","SETUP_UNINSTALL_OTHER_PRODUCT_STORAGE",
+}
+def _local_text(path, *, tail=False):
+    if not path.is_file() or path.is_symlink():
+        return None
+    try:
+        with path.open("rb") as stream:
+            prefix=stream.read(2)
+            size=path.stat().st_size
+            if not tail and size>262144:return None
+            offset=max(0,size-262144)
+            if prefix in (b'\xff\xfe',b'\xfe\xff'):offset-=offset%2
+            stream.seek(offset)
+            raw=stream.read(262144)
+        encoding="utf-16-le" if prefix==b'\xff\xfe' else "utf-16-be" if prefix==b'\xfe\xff' else "utf-8-sig"
+        return raw.decode(encoding,errors="replace").lstrip("\ufeff")
+    except OSError:
+        return None
+
+def report_local_acceptance(out):
+    sandbox=out/"temporary-installed-fixture"
+    logs=out/"logs"
+    for filename,label in (("public-test-local-result.txt","STDOUT"),
+                           ("public-test-local-stderr.txt","STDERR")):
+        content=_local_text(logs/filename,tail=True)
+        status("LOCAL_ACCEPTANCE_"+label+"_PRESENT","YES" if content is not None else "NO")
+        if content is None:continue
+        for marker in LOCAL_CODES:
+            if marker in content:status("LOCAL_ACCEPTANCE_CODE",marker)
+        for mode,label in (("--inspect-file","INSPECT"),("--preflight-file","PREFLIGHT"),
+                           ("--install-locations-file","INSTALL"),("--verify-installed-file","VERIFY_INSTALLED"),
+                           ("--locations-file","LOCATIONS"),("--repair-file","REPAIR"),
+                           ("--confirm-upgrade-file","CONFIRM_REPAIR"),("--uninstall-file","UNINSTALL")):
+            for marker in ("SETUP_LOCAL_NATIVE_FAILED_","SETUP_LOCAL_NATIVE_RECEIPT_MISSING_"):
+                if marker+mode in content:
+                    status("LOCAL_ACCEPTANCE_NATIVE_OPERATION",label)
+                    status("LOCAL_ACCEPTANCE_NATIVE_FAILURE",marker.rstrip("_"))
+        for marker in WITNESS_ERROR_MARKERS:
+            if marker in content:status("LOCAL_WITNESS_ERROR",marker.upper())
+        for marker in ("SETUP_LOCAL_WITNESS_EXIT_FAILED","SETUP_LOCAL_WITNESS_TIMEOUT",
+                       "SETUP_LOCAL_WITNESS_RECEIPT_MISSING","SETUP_LOCAL_WITNESS_READBACK_INVALID"):
+            if marker in content:status("LOCAL_ACCEPTANCE_WITNESS",marker)
+    for filename,label in LOCAL_OPERATIONS:
+        text=_local_text(sandbox/filename)
+        if text is None:
+            status("LOCAL_"+label,"NO_RECEIPT")
+            continue
+        try:
+            receipt=json.loads(text)
+            if type(receipt) is not dict:raise ValueError()
+        except (ValueError,TypeError):
+            status("LOCAL_"+label,"INVALID_RECEIPT")
+            continue
+        observed=receipt.get("status")
+        status("LOCAL_"+label,observed if type(observed) is str and observed in LOCAL_STATUSES else "UNCLASSIFIED")
+        for key,allowed,suffix in (
+            ("exceptionClass",LOCAL_EXCEPTION_CLASSES,"EXCEPTION"),
+            ("installPhase",LOCAL_INSTALL_PHASES,"PHASE"),
+            ("unownedCategory",LOCAL_UNOWNED_CATEGORIES,"UNOWNED_CATEGORY"),
+            ("phase",WITNESS_PHASE_CODES,"WITNESS_PHASE"),
+            ("reason",LOCAL_NATIVE_REASONS,"REASON")):
+            value=receipt.get(key)
+            if type(value) is str and value in allowed:
+                status("LOCAL_"+label+"_"+suffix,value)
+        if observed=="ERROR":
+            reason=receipt.get("reason")
+            if type(reason) is str and reason not in LOCAL_NATIVE_REASONS:
+                kind="UNCLASSIFIED"
+                if re.search(r"path too long|too long|MAX_PATH|PathTooLong",reason,re.I):
+                    kind="PATH_TOO_LONG"
+                elif re.search(r"access is denied|UnauthorizedAccess",reason,re.I):
+                    kind="ACCESS_DENIED"
+                elif re.search(r"not enough space|disk full|no space",reason,re.I):
+                    kind="DISK_SPACE"
+                status("LOCAL_"+label+"_REASON_CLASS",kind)
+
+def test_local_acceptance_diagnostics():
+    from contextlib import redirect_stdout
+    from io import StringIO
+    with tempfile.TemporaryDirectory(prefix="iwxa-w69-local-diag-") as tmp:
+        root=Path(tmp);logs=root/"logs";sandbox=root/"temporary-installed-fixture"
+        logs.mkdir();sandbox.mkdir()
+        secret="PRIVATE_LOCAL_RECEIPT_SENTINEL"
+        (logs/"public-test-local-stderr.txt").write_text(
+            "SETUP_LOCAL_NATIVE_FAILED_--install-locations-file_"+secret,encoding="utf-16")
+        (sandbox/"identity.json").write_text(json.dumps({
+            "status":"VERIFIED","sourceCommit":secret}),encoding="utf-8-sig")
+        (sandbox/"preflight.json").write_text(json.dumps({
+            "status":"READY_FOR_FIRST_INSTALL"}),encoding="utf-8")
+        (sandbox/"installed.json").write_text(json.dumps({
+            "status":"ERROR","exceptionClass":"ACCESS_DENIED","installPhase":"SHORTCUT_SAVE",
+            "reason":secret,"programRoot":secret}),encoding="utf-8")
+        (sandbox/"locations-readback.json").write_text(json.dumps({
+            "status":secret}),encoding="utf-8")
+        result=StringIO()
+        with redirect_stdout(result):report_local_acceptance(root)
+        output=result.getvalue()
+        for expected in ("LOCAL_INSPECT=VERIFIED","LOCAL_PREFLIGHT=READY_FOR_FIRST_INSTALL",
+            "LOCAL_INSTALL=ERROR","LOCAL_INSTALL_EXCEPTION=ACCESS_DENIED","LOCAL_INSTALL_PHASE=SHORTCUT_SAVE",
+            "LOCAL_INSTALL_REASON_CLASS=UNCLASSIFIED","LOCAL_LOCATIONS=UNCLASSIFIED",
+            "LOCAL_RUNTIME_WITNESS=NO_RECEIPT","LOCAL_ACCEPTANCE_NATIVE_OPERATION=INSTALL"):
+            assert expected in output
+        assert secret not in output
+    status("LOCAL_ACCEPTANCE_DIAGNOSTICS_SELFTEST","PASS")
+
 def verify_clean_checkout(q,root,label,env):
     code,data=q.run(label,["git","status","--porcelain","--untracked-files=all"],cwd=root,env=env,report=False,timeout=90)
     good=code==0 and not data.strip()
@@ -486,6 +792,7 @@ def run(q,token):
         except (OSError,ValueError):pass
         report_setup_failure(out,data,code)
         report_native_failure(out,data)
+        report_local_acceptance(out)
         q.diagnostics("ORIGINAL_SETUP_AND_INSTALLED",data)
     status("NATIVE_CLEAN_INSTALL_QWEN_GUI_REPAIR_ROLLBACK","PASS" if accepted else "NOT_CONFIRMED")
     return accepted
@@ -499,6 +806,7 @@ def main():
         status("EXACT_ADMISSION","PASS")
         require_source_qualification(api_token)
         test_nested_diagnostics()
+        test_local_acceptance_diagnostics()
         api_token=""
         root=Path(tempfile.mkdtemp(prefix="iwxa-agent065-w69-",dir=os.environ["RUNNER_TEMP"]))
         good=run(Qualification(root),token)
