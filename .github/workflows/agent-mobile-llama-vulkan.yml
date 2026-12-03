@@ -27,7 +27,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
-      - name: Prepare pinned public build dependencies
+      - name: Verify SDK preparation policy
+        run: python3 .ci/agent-mobile-llama-vulkan/test_prepare_android_sdk.py
+      - name: Prepare exact Android SDK inputs
+        run: python3 .ci/agent-mobile-llama-vulkan/prepare-android-sdk.py
+      - name: Prepare pinned public Vulkan SDK
         shell: bash
         run: bash .ci/agent-mobile-llama-vulkan/prepare-sdk.sh
       - name: Qualify one private candidate without publication

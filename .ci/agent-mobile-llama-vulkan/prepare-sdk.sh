@@ -27,17 +27,3 @@ if ! LD_LIBRARY_PATH="$sdk/lib" "$sdk/bin/glslc" --version >"$root/glslc.log" 2>
 fi
 echo 'VULKAN_SDK_LAYOUT=PASS'
 printf '%s\n' "VULKAN_SDK=$sdk" "IWXA_SPIRV_HEADERS_DIR=$(dirname "${configs[0]}")" >>"$GITHUB_ENV"
-if [ -z "${JAVA_HOME_17_X64:-}" ] || [ -z "${ANDROID_SDK_ROOT:-}" ]; then
-  echo 'ANDROID_BUILD_ENVIRONMENT=FAIL'; exit 1
-fi
-export JAVA_HOME="$JAVA_HOME_17_X64"
-export PATH="$JAVA_HOME/bin:$PATH"
-if ! sdkmanager --install 'platforms;android-36' 'build-tools;36.0.0' 'ndk;29.0.13113456' 'cmake;3.31.6' >"$root/android-sdk.log" 2>&1; then
-  echo 'ANDROID_SDK_PREPARE=FAIL'; exit 1
-fi
-if [ ! -d "$ANDROID_SDK_ROOT/ndk/29.0.13113456" ] || [ ! -x "$ANDROID_SDK_ROOT/cmake/3.31.6/bin/cmake" ]; then
-  echo 'ANDROID_SDK_PIN=FAIL'; exit 1
-fi
-printf '%s\n' "JAVA_HOME=$JAVA_HOME" >>"$GITHUB_ENV"
-printf '%s\n' "$JAVA_HOME/bin" >>"$GITHUB_PATH"
-echo 'ANDROID_SDK_PREPARE=PASS'
