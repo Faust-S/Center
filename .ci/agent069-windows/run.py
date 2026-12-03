@@ -2,13 +2,14 @@
 Reuse the original installer, native UI witness and rollback owner.
 No product bytes, private logs, or raw diagnostics leave the runner.
 """
-import hashlib,json,os,re,subprocess,sys,tempfile
+import hashlib,json,os,re,shutil,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status,git_blob
 from release_gate import verify_receipt_preflight,read_json,witness_diagnostics
+from delivery_crypto import encrypt_file
 
-P=json.loads("{\"agent\":\"b50530ecafbe425ab3b53af0670ea007a6761c62\",\"agentTree\":\"3dc09b1a47b867016a7dbfab0e0a991f29938be0\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"knowledge\":\"d6f96faed5d52241b2b525561118e1849c15d74e\",\"knowledgeTree\":\"b7fba2715726ee6ffc02087b2b9f92eeb7eac586\",\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"modelingLock\":\"9da7e581c3bd6041b45499a11deb1571e73d77d0\",\"agentVersion\":\"0.6.9\",\"sourceRun\":47168621885,\"sourceRequest\":\"ac8e06b478fd17af183bb38af22205a9cd159693\",\"scope\":\"ENGINEERING_NATIVE_CURRENT_PROGRAMS_NAVIGATION\",\"productionAccepted\":false,\"kernelCandidateActivated\":false,\"sourceQualifiedAgent\":\"edbab864bc6dd8ad3076bfea2fe1d938fd25abfa\",\"sourceQualifiedTree\":\"c76d43d9a7d37907471ecf1348fd679c9b93bd36\",\"stagerBlob\":\"0e5cc3f129e0ae6caf4261b7abaa05102f5fa0be\",\"stagerParent\":\"edbab864bc6dd8ad3076bfea2fe1d938fd25abfa\",\"stagerTestBlob\":\"17091eb1808c57c10ca61cf748a92791653aacfc\",\"setupOwnerRun\":46910422615,\"witnessBlobs\":{\"tools/qualify_setup_core_modeling_gui.ps1\":\"2b3bb777c81823caa7727943c926e0a6abebe9d4\",\"tools/qualify_setup_core_runtime.ps1\":\"9897f1bd404d47cb4a323bfa7ba6ce3db53b5168\",\"tests/test_agent065_modeling_installed_witness.py\":\"92c652a31e4e0edd79241f2324ef2c0acf7379f1\"}}")
+P=json.loads("{\"agent\":\"b50530ecafbe425ab3b53af0670ea007a6761c62\",\"agentTree\":\"3dc09b1a47b867016a7dbfab0e0a991f29938be0\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"knowledge\":\"d6f96faed5d52241b2b525561118e1849c15d74e\",\"knowledgeTree\":\"b7fba2715726ee6ffc02087b2b9f92eeb7eac586\",\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"modelingLock\":\"9da7e581c3bd6041b45499a11deb1571e73d77d0\",\"agentVersion\":\"0.6.9\",\"sourceRun\":47168621885,\"sourceRequest\":\"ac8e06b478fd17af183bb38af22205a9cd159693\",\"scope\":\"STABLE_069_OWNER_RELEASE_ENCRYPTED\",\"productionAccepted\":false,\"kernelCandidateActivated\":false,\"sourceQualifiedAgent\":\"edbab864bc6dd8ad3076bfea2fe1d938fd25abfa\",\"sourceQualifiedTree\":\"c76d43d9a7d37907471ecf1348fd679c9b93bd36\",\"stagerBlob\":\"0e5cc3f129e0ae6caf4261b7abaa05102f5fa0be\",\"stagerParent\":\"edbab864bc6dd8ad3076bfea2fe1d938fd25abfa\",\"stagerTestBlob\":\"17091eb1808c57c10ca61cf748a92791653aacfc\",\"setupOwnerRun\":46910422615,\"witnessBlobs\":{\"tools/qualify_setup_core_modeling_gui.ps1\":\"2b3bb777c81823caa7727943c926e0a6abebe9d4\",\"tools/qualify_setup_core_runtime.ps1\":\"9897f1bd404d47cb4a323bfa7ba6ce3db53b5168\",\"tests/test_agent065_modeling_installed_witness.py\":\"92c652a31e4e0edd79241f2324ef2c0acf7379f1\"},\"ownerStableDecision\":true,\"nativeAcceptedRun\":47179908506,\"nativeAcceptedRequest\":\"9ad98cad8c773955b70e6f9d48cb68078737a807\",\"upgradeRequired\":false,\"recipientKeyBlob\":\"f1aabf29c0fc8e0a6eac73beedddcf9553fd1acc\"}")
 REQUEST=".github/ci-requests/agent069-windows.json"
 PREFIX="refs/heads/ci/once/agent069-windows/"
 def require(ok,code):
@@ -60,6 +61,13 @@ def require_source_qualification(token):
         and run.get("path")==".github/workflows/setup-core-agent-storage-defaults.yml"
         and run.get("status")=="completed" and run.get("conclusion")=="success","SETUP_OWNER_QUALIFICATION")
     status("EXACT_SETUP_OWNER_QUALIFICATION","PASS")
+    result=subprocess.run(["gh","api","repos/Faust-S/Center/actions/runs/"+str(P["nativeAcceptedRun"])],
+        env=env,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=60,check=True)
+    run=json.loads(result.stdout)
+    require(run.get("id")==P["nativeAcceptedRun"] and run.get("head_sha")==P["nativeAcceptedRequest"]
+        and run.get("path")==".github/workflows/agent069-windows.yml"
+        and run.get("status")=="completed" and run.get("conclusion")=="success","STABLE_NATIVE_EVIDENCE")
+    status("STABLE_NATIVE_EVIDENCE","PASS")
 
 def verify_exact_setup_build(out):
     try:
@@ -835,6 +843,44 @@ def verify_clean_checkout(q,root,label,env):
     status(label,"PASS" if good else "FAIL")
     return good
 
+def delivery_root():
+    return Path(os.environ["RUNNER_TEMP"])/"iwxa-agent069-stable-delivery"
+
+def deliver_qualified_setup(out):
+    # Reuse the prior owner recipient and established IWXAENC1 envelope.
+    # Never include plaintext installers, receipts or private diagnostics.
+    pem=Path(__file__).resolve().parents[1]/"agent067-unified"/"delivery-recipient.pem"
+    key=pem.read_bytes()
+    require(git_blob(key)==P["recipientKeyBlob"],"DELIVERY_KEY_PIN")
+    setup=out/"IWXA-Private-SetupCore-Candidate.exe"
+    receipt=read_json(out/"logs"/"private-setup-core-build.json")
+    require(receipt.get("setup_bytes")==setup.stat().st_size,"DELIVERY_SETUP_SIZE")
+    delivery=delivery_root()
+    delivery.mkdir(exist_ok=False)
+    envelope=delivery/"IWXA-Personal-Agent-0.6.9-b50530ec.iwxae"
+    installer_sha,cipher_sha=encrypt_file(setup,envelope,key)
+    require(installer_sha==receipt["setup_sha256"]==sha(setup)
+        and cipher_sha==sha(envelope),"DELIVERY_DIGEST")
+    metadata={
+        "version":"0.6.9","status":"STABLE_OWNER_RELEASE",
+        "source_commit":P["agent"],"source_tree":P["agentTree"],
+        "stable_ref":"stable/0.6.9","setup_core_commit":P["setup"],
+        "workspace_knowledge":P["knowledge"],"atlas_commit":P["atlas"],
+        "platform_version":"0.4.0","native_qualification_run":P["nativeAcceptedRun"],
+        "delivery_qualification_run":int(os.environ["GITHUB_RUN_ID"]),
+        "installer_sha256":installer_sha,"installer_bytes":setup.stat().st_size,
+        "encrypted_sha256":cipher_sha,"encrypted_bytes":envelope.stat().st_size,
+        "source_regression":"PASS","native_clean_install_qwen_gui_repair_rollback":"PASS",
+        "native_upgrade":"NOT_REQUIRED_OWNER_DECISION","independent_final_acceptance":"NOT_RUN",
+        "protected_kernel_candidate_activated":False,
+        "production_accepted":False,"owner_stable_release":True,
+    }
+    (delivery/"metadata.json").write_text(json.dumps(metadata,indent=2)+"\n",encoding="utf-8")
+    require({p.name for p in delivery.iterdir()}=={envelope.name,"metadata.json"},"DELIVERY_CONTENTS")
+    status("STABLE_INSTALLER_SHA256",installer_sha)
+    status("STABLE_ENVELOPE_SHA256",cipher_sha)
+    status("STABLE_ENCRYPTED_DELIVERY","PASS")
+
 def run(q,token):
     # Follow the existing native delivery owner: preserve exact repository
     # bytes and long-path support on this disposable Windows runner only.
@@ -982,6 +1028,7 @@ def run(q,token):
         report_qwen_failure(out)
         q.diagnostics("ORIGINAL_SETUP_AND_INSTALLED",data)
     status("NATIVE_CLEAN_INSTALL_QWEN_GUI_REPAIR_ROLLBACK","PASS" if accepted else "NOT_CONFIRMED")
+    if accepted:deliver_qualified_setup(out)
     return accepted
 
 def main():
@@ -1000,7 +1047,7 @@ def main():
         good=run(Qualification(root),token)
     except Exception as error:
         known={"ADMISSION","SOURCE_QUALIFICATION","PRIVATE_SOURCE","PUBLIC_SOURCE","ORIGINAL_T3_PIN",
-               "MODELING_LOCK","QA_DEPENDENCIES","CHECKOUT_CLEAN","WITNESS_SOURCE","WITNESS_PARSE","GIT_CONFIG","STAGER_PARENT_PIN","STAGER_BLOB","STAGER_TEST_BLOB","STAGER_REGRESSION","VERSION_REGRESSION","SETUP_OWNER_QUALIFICATION","RELEASE_OWNER_PREFLIGHT","EXCHANGE_REGRESSION","MODELING_WITNESS_BLOB","MODELING_WITNESS_REGRESSION"}
+               "MODELING_LOCK","QA_DEPENDENCIES","CHECKOUT_CLEAN","WITNESS_SOURCE","WITNESS_PARSE","GIT_CONFIG","STAGER_PARENT_PIN","STAGER_BLOB","STAGER_TEST_BLOB","STAGER_REGRESSION","VERSION_REGRESSION","SETUP_OWNER_QUALIFICATION","RELEASE_OWNER_PREFLIGHT","EXCHANGE_REGRESSION","MODELING_WITNESS_BLOB","MODELING_WITNESS_REGRESSION","STABLE_NATIVE_EVIDENCE","DELIVERY_KEY_PIN","DELIVERY_SETUP_SIZE","DELIVERY_DIGEST","DELIVERY_CONTENTS"}
         if type(error) is ValueError and str(error) in known:status("NATIVE_GATE_REASON",str(error))
         elif type(error) is RuntimeError and str(error) in known:status("NATIVE_GATE_REASON",str(error))
         elif type(error).__name__ in ("CalledProcessError","TimeoutExpired","FileNotFoundError",
@@ -1012,9 +1059,13 @@ def main():
         if root is not None:
             clean=cleanup_private(root);status("PRIVATE_CLEANUP","PASS" if clean else "FAIL")
             good=good and clean
-    status("UPGRADE_FROM_068","NOT_RUN")
+        if not good:
+            delivery=delivery_root()
+            if delivery.is_dir():shutil.rmtree(delivery,ignore_errors=True)
+    status("UPGRADE_FROM_068","NOT_REQUIRED_OWNER_DECISION")
     status("INDEPENDENT_FINAL_ACCEPTANCE","NOT_RUN")
     status("PROTECTED_KERNEL_CANDIDATE_ACTIVATED","false")
+    status("OWNER_STABLE_RELEASE","PASS" if good else "DELIVERY_NOT_CONFIRMED")
     status("PRODUCT_ACCEPTED","false")
     status("AGENT069_WINDOWS_ENGINEERING","PASS" if good else "FAIL")
     return 0 if good else 1
