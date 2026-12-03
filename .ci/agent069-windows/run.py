@@ -9,7 +9,7 @@ from qualify import Qualification,cleanup_private,status,git_blob
 from release_gate import verify_receipt_preflight,read_json,witness_diagnostics
 from delivery_crypto import encrypt_file,HEADER,MAGIC,MAX_SIZE
 
-P=json.loads("{\"agent\":\"b50530ecafbe425ab3b53af0670ea007a6761c62\",\"agentTree\":\"3dc09b1a47b867016a7dbfab0e0a991f29938be0\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"knowledge\":\"d6f96faed5d52241b2b525561118e1849c15d74e\",\"knowledgeTree\":\"b7fba2715726ee6ffc02087b2b9f92eeb7eac586\",\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"modelingLock\":\"9da7e581c3bd6041b45499a11deb1571e73d77d0\",\"agentVersion\":\"0.6.9\",\"sourceRun\":47168621885,\"sourceRequest\":\"ac8e06b478fd17af183bb38af22205a9cd159693\",\"scope\":\"STABLE_069_OWNER_RELEASE_EXISTING_DECRYPTOR\",\"productionAccepted\":false,\"kernelCandidateActivated\":false,\"sourceQualifiedAgent\":\"edbab864bc6dd8ad3076bfea2fe1d938fd25abfa\",\"sourceQualifiedTree\":\"c76d43d9a7d37907471ecf1348fd679c9b93bd36\",\"stagerBlob\":\"0e5cc3f129e0ae6caf4261b7abaa05102f5fa0be\",\"stagerParent\":\"edbab864bc6dd8ad3076bfea2fe1d938fd25abfa\",\"stagerTestBlob\":\"17091eb1808c57c10ca61cf748a92791653aacfc\",\"setupOwnerRun\":46910422615,\"witnessBlobs\":{\"tools/qualify_setup_core_modeling_gui.ps1\":\"2b3bb777c81823caa7727943c926e0a6abebe9d4\",\"tools/qualify_setup_core_runtime.ps1\":\"9897f1bd404d47cb4a323bfa7ba6ce3db53b5168\",\"tests/test_agent065_modeling_installed_witness.py\":\"92c652a31e4e0edd79241f2324ef2c0acf7379f1\"},\"ownerStableDecision\":true,\"nativeAcceptedRun\":47179908506,\"nativeAcceptedRequest\":\"9ad98cad8c773955b70e6f9d48cb68078737a807\",\"upgradeRequired\":false,\"recipientKeyBlob\":\"bfa7c11398b322563a5211366645193bcd3e31ca\",\"recipientKeySha256\":\"b9f6f34b406311981ccf68184c1eb7ca958d2893357879f201739195f0e22b60\",\"priorOwnerDeliveryRun\":46504717474}")
+P=json.loads("{\"agent\":\"b50530ecafbe425ab3b53af0670ea007a6761c62\",\"agentTree\":\"3dc09b1a47b867016a7dbfab0e0a991f29938be0\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"knowledge\":\"d6f96faed5d52241b2b525561118e1849c15d74e\",\"knowledgeTree\":\"b7fba2715726ee6ffc02087b2b9f92eeb7eac586\",\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"modelingLock\":\"9da7e581c3bd6041b45499a11deb1571e73d77d0\",\"agentVersion\":\"0.6.9\",\"sourceRun\":47168621885,\"sourceRequest\":\"ac8e06b478fd17af183bb38af22205a9cd159693\",\"scope\":\"STABLE_069_CHAT_TEMPORARY_RECIPIENT\",\"productionAccepted\":false,\"kernelCandidateActivated\":false,\"sourceQualifiedAgent\":\"edbab864bc6dd8ad3076bfea2fe1d938fd25abfa\",\"sourceQualifiedTree\":\"c76d43d9a7d37907471ecf1348fd679c9b93bd36\",\"stagerBlob\":\"0e5cc3f129e0ae6caf4261b7abaa05102f5fa0be\",\"stagerParent\":\"edbab864bc6dd8ad3076bfea2fe1d938fd25abfa\",\"stagerTestBlob\":\"17091eb1808c57c10ca61cf748a92791653aacfc\",\"setupOwnerRun\":46910422615,\"witnessBlobs\":{\"tools/qualify_setup_core_modeling_gui.ps1\":\"2b3bb777c81823caa7727943c926e0a6abebe9d4\",\"tools/qualify_setup_core_runtime.ps1\":\"9897f1bd404d47cb4a323bfa7ba6ce3db53b5168\",\"tests/test_agent065_modeling_installed_witness.py\":\"92c652a31e4e0edd79241f2324ef2c0acf7379f1\"},\"ownerStableDecision\":true,\"nativeAcceptedRun\":47179908506,\"nativeAcceptedRequest\":\"9ad98cad8c773955b70e6f9d48cb68078737a807\",\"upgradeRequired\":false,\"recipientKeyBlob\":\"0543ca24d509380708459fc38f7f391760244cdf\",\"recipientKeySha256\":\"b7bcb4a9ad83b6d2f48401ac4bbc4f3f7baa30a671c6948e01fe0dafd22dec22\",\"recipientType\":\"TEMPORARY_CHAT_RSA3072\"}")
 REQUEST=".github/ci-requests/agent069-windows.json"
 PREFIX="refs/heads/ci/once/agent069-windows/"
 def require(ok,code):
@@ -847,10 +847,9 @@ def delivery_root():
     return Path(os.environ["RUNNER_TEMP"])/"iwxa-agent069-stable-delivery"
 
 def read_delivery_recipient():
-    # The final W08.67 delivery for the existing owner decryptor succeeded
-    # with this exact original LF PEM; the earlier unified preview used a
-    # different key. Checkout on Windows may have converted LF to CRLF.
-    pem=Path(__file__).resolve().parents[1]/"agent066-browser-source"/"delivery-recipient.pem"
+    # One-time recipient generated outside the public CI; only its pinned
+    # public PEM is present here. Normalize Windows checkout line endings.
+    pem=Path(__file__).resolve().parent/"temporary-recipient.pem"
     key=pem.read_bytes().replace(b"\r\n",b"\n")
     require(git_blob(key)==P["recipientKeyBlob"]
         and hashlib.sha256(key).hexdigest()==P["recipientKeySha256"],"DELIVERY_KEY_PIN")
@@ -908,7 +907,7 @@ def deliver_qualified_setup(out):
         "source_regression":"PASS","native_clean_install_qwen_gui_repair_rollback":"PASS",
         "native_upgrade":"NOT_REQUIRED_OWNER_DECISION","independent_final_acceptance":"NOT_RUN",
         "protected_kernel_candidate_activated":False,
-        "recipient_sha256":P["recipientKeySha256"],"prior_owner_delivery_run":P["priorOwnerDeliveryRun"],
+        "recipient_sha256":P["recipientKeySha256"],"recipient_type":P["recipientType"],
         "plaintext_uploaded":False,"production_accepted":False,"owner_stable_release":True,
     }
     (delivery/"metadata.json").write_text(json.dumps(metadata,indent=2)+"\n",encoding="utf-8")

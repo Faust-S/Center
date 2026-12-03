@@ -1,4 +1,4 @@
-name: Agent 0.6.9 stable encrypted owner delivery
+name: Agent 0.6.9 temporary chat encrypted delivery
 on:
   push:
     branches: ['ci/once/agent069-windows/*']
@@ -44,12 +44,12 @@ jobs:
       - name: Deliver stable owner ciphertext only
         uses: actions/upload-artifact@v4
         with:
-          name: IWXA-Agent-0.6.9-b50530ec-encrypted
+          name: IWXA-Agent-0.6.9-b50530ec-chat-encrypted
           path: |
             ${{ runner.temp }}/iwxa-agent069-stable-delivery/IWXA-Personal-Agent-0.6.9-b50530ec.iwxae
             ${{ runner.temp }}/iwxa-agent069-stable-delivery/IWXA-Personal-Agent-0.6.9-b50530ec.iwxae.sha256
             ${{ runner.temp }}/iwxa-agent069-stable-delivery/metadata.json
-          retention-days: 7
+          retention-days: 3
           if-no-files-found: error
           compression-level: 0
       - name: Remove encrypted delivery staging
