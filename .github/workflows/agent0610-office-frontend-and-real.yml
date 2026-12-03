@@ -1,7 +1,7 @@
-name: Agent 0.6.10 Office desktop and installed conversion
+name: Agent 0.6.10 integrated DOCX and real Office qualification
 on:
   push:
-    branches: ['ci/once/agent0610-office-frontend-and-real/6abe6a13']
+    branches: ['ci/once/agent0610-docx-and-office/231199c6']
     paths: ['.github/workflows/agent0610-office-frontend-and-real.yml']
 permissions:
   contents: read
@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Faust-S/iwxa-personal-agent
-          ref: '6abe6a13aaa7d9696b3da126ed5e780ea44140f5'
+          ref: '231199c6d8aed2b3514153c8fcb1bad13f0b6c69'
           token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
           path: private-agent
           persist-credentials: false
@@ -25,8 +25,8 @@ jobs:
         shell: bash
         run: |
           set -eu
-          test "$(git rev-parse HEAD)" = "6abe6a13aaa7d9696b3da126ed5e780ea44140f5"
-          test "$(git rev-parse HEAD^{tree})" = "a068eb8be7df1ee109bfb84fe149d9e98ddfbbb6"
+          test "$(git rev-parse HEAD)" = "231199c6d8aed2b3514153c8fcb1bad13f0b6c69"
+          test "$(git rev-parse HEAD^{tree})" = "b47a35dab174451e6fac5fd3556bc5cf2c55f3e8"
           echo EXACT_SOURCE=PASS
           if ! npm ci --no-audit --no-fund > "$RUNNER_TEMP/office-npm.log" 2>&1; then
             echo DEPENDENCIES=FAIL
@@ -38,6 +38,102 @@ jobs:
             exit 1
           fi
           echo TYPECHECK=PASS
+          if ! node --test tests/office-pdf-conversion.test.mjs tests/office-docx-append.test.mjs tests/office-pdf-ocr-proposal.test.mjs tests/office-pdf-ocr-readback.test.mjs tests/task-review-readback.test.mjs tests/agent06-files-to-ocr-task.test.mjs > "$RUNNER_TEMP/office-targeted.log" 2>&1; then
+            echo OFFICE_TARGETED=FAIL
+            grep -E '^# (tests|pass|fail|skipped) [0-9]+$|^not ok [0-9]+' "$RUNNER_TEMP/office-targeted.log" | cut -c 1-180 || true
+            exit 1
+          fi
+          grep -E '^# (tests|pass|fail|skipped) [0-9]+
+          npm test > "$RUNNER_TEMP/office-node.log" 2>&1
+          rc=$?
+          set -e
+          grep -E '^# (tests|suites|pass|fail|cancelled|skipped|todo) [0-9]+$' "$RUNNER_TEMP/office-node.log" || true
+          if [ "$rc" -ne 0 ]; then
+            grep -E '^not ok [0-9]+' "$RUNNER_TEMP/office-node.log" | cut -c 1-180 || true
+            exit "$rc"
+          fi
+          echo DESKTOP_TESTS=PASS
+      - name: Remove private checkout and diagnostic files
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$GITHUB_WORKSPACE/private-agent"
+          rm -f "$RUNNER_TEMP/office-npm.log" "$RUNNER_TEMP/office-tsc.log" "$RUNNER_TEMP/office-node.log" "$RUNNER_TEMP/office-targeted.log"
+  real_office:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      IWXA_REAL_OFFICE: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: '231199c6d8aed2b3514153c8fcb1bad13f0b6c69'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-agent
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install real LibreOffice on Linux
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libreoffice-writer libreoffice-calc libreoffice-impress > "$RUNNER_TEMP/office-install.log" 2>&1
+          libreoffice --version
+      - name: Install real LibreOffice on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $lo = Join-Path $env:ProgramFiles 'LibreOffice\program\soffice.com'
+          if (-not (Test-Path $lo)) {
+            choco install libreoffice-fresh --yes --no-progress --limit-output *> "$env:RUNNER_TEMP\office-install.log"
+            if ($LASTEXITCODE -ne 0) { throw 'LIBREOFFICE_INSTALL_FAILED' }
+          }
+          if (-not (Test-Path $lo)) { throw 'LIBREOFFICE_NOT_DISCOVERABLE' }
+          & $lo --version
+      - name: Real converter Task and two process-cold readbacks
+        working-directory: private-agent
+        shell: bash
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "231199c6d8aed2b3514153c8fcb1bad13f0b6c69"
+          test "$(git rev-parse HEAD^{tree})" = "b47a35dab174451e6fac5fd3556bc5cf2c55f3e8"
+          echo EXACT_SOURCE=PASS
+          if ! python -m pip install -r requirements-ci.txt python-docx openpyxl python-pptx > "$RUNNER_TEMP/office-pip.log" 2>&1; then
+            echo REQUIREMENTS=FAIL
+            exit 1
+          fi
+          python - <<'PY'
+          import re,subprocess,sys
+          p=subprocess.run([sys.executable,"-m","pytest","-q","tests/test_agent0610_real_office_conversion.py","tests/test_agent0610_docx_append_e2e.py","--tb=no"],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=420)
+          counts={}
+          for k in ("passed","failed","errors","skipped"):
+              hits=re.findall(r"\b(\d+) "+k+r"\b",p.stdout)
+              counts[k]=int(hits[-1]) if hits else 0
+          ok=p.returncode==0 and counts["passed"]==12 and counts["skipped"]==0
+          print("REAL_OFFICE_AND_DOCX="+("PASS" if ok else "FAIL")+" "+" ".join(k+"="+str(v) for k,v in counts.items()))
+          if not ok:
+              for line in p.stdout.splitlines():
+                  m=re.match(r"^(FAILED|ERROR) (tests/[A-Za-z0-9_./:-]+(?:\[[A-Za-z0-9_-]+\])?)",line)
+                  if m: print(m.group(0))
+          print("NATIVE_AGENT_GUI=NOT_RUN")
+          sys.exit(0 if ok else 1)
+          PY
+      - name: Remove private checkout and logs
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$GITHUB_WORKSPACE/private-agent"
+          rm -f "$RUNNER_TEMP/office-pip.log" "$RUNNER_TEMP/office-install.log"
+ "$RUNNER_TEMP/office-targeted.log"
+          echo OFFICE_TARGETED=PASS
           set +e
           npm test > "$RUNNER_TEMP/office-node.log" 2>&1
           rc=$?
@@ -68,7 +164,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Faust-S/iwxa-personal-agent
-          ref: '6abe6a13aaa7d9696b3da126ed5e780ea44140f5'
+          ref: '231199c6d8aed2b3514153c8fcb1bad13f0b6c69'
           token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
           path: private-agent
           persist-credentials: false
@@ -98,8 +194,8 @@ jobs:
         shell: bash
         run: |
           set -eu
-          test "$(git rev-parse HEAD)" = "6abe6a13aaa7d9696b3da126ed5e780ea44140f5"
-          test "$(git rev-parse HEAD^{tree})" = "a068eb8be7df1ee109bfb84fe149d9e98ddfbbb6"
+          test "$(git rev-parse HEAD)" = "231199c6d8aed2b3514153c8fcb1bad13f0b6c69"
+          test "$(git rev-parse HEAD^{tree})" = "b47a35dab174451e6fac5fd3556bc5cf2c55f3e8"
           echo EXACT_SOURCE=PASS
           if ! python -m pip install -r requirements-ci.txt python-docx openpyxl python-pptx > "$RUNNER_TEMP/office-pip.log" 2>&1; then
             echo REQUIREMENTS=FAIL
