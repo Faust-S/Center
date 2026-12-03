@@ -8,7 +8,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status,git_blob
 from release_gate import verify_receipt_preflight,read_json,witness_diagnostics
 
-P=json.loads("{\"agent\":\"6ada904bf8879b57fa85d6797ea77bdf06b65880\",\"agentTree\":\"6078f7ee30535afe92462bb4b860d885fe747950\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"knowledge\":\"d6f96faed5d52241b2b525561118e1849c15d74e\",\"knowledgeTree\":\"b7fba2715726ee6ffc02087b2b9f92eeb7eac586\",\"setup\":\"5fb1b1c0ebb40bac0a75fea801f6cc4ecc10d7ac\",\"setupTree\":\"682b47a73d5bb4eb7f0c4e24586027209a48ad49\",\"modelingLock\":\"9da7e581c3bd6041b45499a11deb1571e73d77d0\",\"agentVersion\":\"0.6.9\",\"sourceRun\":47133955926,\"sourceRequest\":\"14886a885c80bc356b2d414ca92bc94c523c4a74\",\"scope\":\"ENGINEERING_NATIVE_STAGE_AND_CURRENT_VERSION_CONTRACT\",\"productionAccepted\":false,\"kernelCandidateActivated\":false,\"sourceQualifiedAgent\":\"bf0cb35862dcc763783fcd814bf224a780352ff1\",\"sourceQualifiedTree\":\"5a52579fa7654bfc6b2cda9c17eff93abb0ad0e2\",\"stagerBlob\":\"0e5cc3f129e0ae6caf4261b7abaa05102f5fa0be\",\"stagerParent\":\"534d04a346f9ddeaed557e9a23243642ad6297ed\",\"stagerTestBlob\":\"17091eb1808c57c10ca61cf748a92791653aacfc\"}")
+P=json.loads("{\"agent\":\"6ada904bf8879b57fa85d6797ea77bdf06b65880\",\"agentTree\":\"6078f7ee30535afe92462bb4b860d885fe747950\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"knowledge\":\"d6f96faed5d52241b2b525561118e1849c15d74e\",\"knowledgeTree\":\"b7fba2715726ee6ffc02087b2b9f92eeb7eac586\",\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"modelingLock\":\"9da7e581c3bd6041b45499a11deb1571e73d77d0\",\"agentVersion\":\"0.6.9\",\"sourceRun\":47133955926,\"sourceRequest\":\"14886a885c80bc356b2d414ca92bc94c523c4a74\",\"scope\":\"ENGINEERING_NATIVE_CURRENT_SETUP_OWNER\",\"productionAccepted\":false,\"kernelCandidateActivated\":false,\"sourceQualifiedAgent\":\"bf0cb35862dcc763783fcd814bf224a780352ff1\",\"sourceQualifiedTree\":\"5a52579fa7654bfc6b2cda9c17eff93abb0ad0e2\",\"stagerBlob\":\"0e5cc3f129e0ae6caf4261b7abaa05102f5fa0be\",\"stagerParent\":\"534d04a346f9ddeaed557e9a23243642ad6297ed\",\"stagerTestBlob\":\"17091eb1808c57c10ca61cf748a92791653aacfc\",\"setupOwnerRun\":46910422615}")
 REQUEST=".github/ci-requests/agent069-windows.json"
 PREFIX="refs/heads/ci/once/agent069-windows/"
 def require(ok,code):
@@ -50,6 +50,13 @@ def require_source_qualification(token):
         and run.get("path")==".github/workflows/agent069-engineering.yml"
         and run.get("status")=="completed" and run.get("conclusion")=="success","SOURCE_QUALIFICATION")
     status("BASE_SOURCE_QUALIFICATION","PASS")
+    result=subprocess.run(["gh","api","repos/Faust-S/Center/actions/runs/"+str(P["setupOwnerRun"])],
+        env=env,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=60,check=True)
+    run=json.loads(result.stdout)
+    require(run.get("id")==P["setupOwnerRun"] and run.get("head_sha")==P["setup"]
+        and run.get("path")==".github/workflows/setup-core-agent-storage-defaults.yml"
+        and run.get("status")=="completed" and run.get("conclusion")=="success","SETUP_OWNER_QUALIFICATION")
+    status("EXACT_SETUP_OWNER_QUALIFICATION","PASS")
 
 def verify_exact_setup_build(out):
     try:
@@ -166,6 +173,22 @@ def report_setup_failure(out,data,code):
 def report_native_failure(out, data):
     # Only fixed diagnostic labels and presence of known logs may leave CI.
     codes={
+        'setup_core_owner_revision_required':'SETUP_OWNER_REVISION_REQUIRED',
+        'setup_core_revision_mismatch':'SETUP_OWNER_REVISION_MISMATCH',
+        'setup_core_checkout_not_clean':'SETUP_OWNER_CHECKOUT_DIRTY',
+        'product_checkout_not_clean':'AGENT_CHECKOUT_DIRTY',
+        'private_setup_core_stage_materialize_product':'SETUP_MATERIALIZE_PRODUCT',
+        'private_setup_core_stage_verify_materialization':'SETUP_VERIFY_MATERIALIZATION',
+        'private_setup_core_stage_compile_setup_stub':'SETUP_COMPILE_STUB',
+        'private_setup_core_stage_assemble_setup_bundle':'SETUP_ASSEMBLE_BUNDLE',
+        'private_setup_core_stage_inspect_setup_bundle':'SETUP_INSPECT_BUNDLE',
+        'setup_core_final_native_readback_invalid':'SETUP_NATIVE_READBACK',
+        'private_package_source_revision_mismatch':'PACKAGE_SOURCE_REVISION',
+        'native_product_version_mismatch':'RELEASE_VERSION_MISMATCH',
+        'native_product_identity_invalid':'RELEASE_PRODUCT_IDENTITY',
+        'private_runtime_core_import_not_verified':'SETUP_RUNTIME_IMPORT',
+        'private_install_tree_incomplete':'SETUP_INSTALL_TREE',
+        'private_generated_python_bytecode_forbidden':'SETUP_UNEXPECTED_BYTECODE',
         'native_candidate_stub_compile_failed':'STUB_COMPILE',
         'native_candidate_powershell_missing':'POWERSHELL_MISSING',
         'native_candidate_npm_missing':'NPM_MISSING',
@@ -233,6 +256,7 @@ def report_native_failure(out, data):
     }
     stages={
         'private-build-result.json':'NATIVE_PACKAGE_RESULT',
+        'private-setup-core-build.json':'SETUP_CORE_BUILD',
         'activity-source-preparation.json':'ACTIVITY_STAGE',
         'native-modeling-stage-verified.json':'MODELING_STAGE_VERIFY',
         'package/runtime-wheelhouse.json':'WHEELHOUSE',
@@ -351,6 +375,19 @@ def run(q,token):
     require(git_blob((q.src/"tools/stage_native_desktop_inputs.py").read_bytes())==P["stagerBlob"],"STAGER_BLOB")
     require(git_blob((q.src/"tests/test_agent06_setup_core_script_integrity.py").read_bytes())==P["stagerTestBlob"],"STAGER_TEST_BLOB")
     status("EXACT_STAGER_REVISION","PASS")
+    # Fail before building if the exact Agent's authoritative release owner
+    # rejects the selected public installer revision or release version.
+    command=("from tools.build_setup_core_release import require_setup_owner_revision,read_native_product_version,ROOT;"
+             "import sys;require_setup_owner_revision(sys.argv[1]);"
+             "assert read_native_product_version(ROOT)==sys.argv[2]")
+    rc,data=q.run("NATIVE_RELEASE_OWNER_PREFLIGHT",[sys.executable,"-B","-c",command,P["setup"],P["agentVersion"]],
+        cwd=q.src,report=False,timeout=60)
+    status("NATIVE_RELEASE_OWNER_PREFLIGHT","PASS" if rc==0 else "FAIL")
+    if rc:
+        for marker in ("setup_core_owner_revision_required","native_product_version_mismatch",
+                       "native_product_identity_invalid","product_version_invalid","native_product_manifest_unreadable"):
+            if marker in data:status("NATIVE_RELEASE_OWNER_REASON",marker.upper())
+    require(rc==0,"RELEASE_OWNER_PREFLIGHT")
     owner=public_checkout(q,"Center",P["setup"],P["setupTree"],"setup-owner")
     core=public_checkout(q,"knowledge",P["knowledge"],P["knowledgeTree"],"knowledge")/"packages/t3-core"
     atlas=public_checkout(q,"Atlas",P["atlas"],P["atlasTree"],"atlas")
@@ -369,6 +406,7 @@ def run(q,token):
     require(q.pytest("NATIVE_STAGE_REGRESSION",py,
         ["tests/test_agent06_setup_core_script_integrity.py"],timeout=300),"STAGER_REGRESSION")
     require(q.pytest("NATIVE_VERSION_REGRESSION",py,[
+        "tests/test_setup_core_release.py::PrivateReleasePackagingTests::test_current_setup_core_owner_pinned_to_native_storage_defaults",
         "tests/test_setup_core_release.py::PrivateReleasePackagingTests::test_native_product_identity_uses_all_five_manifests",
         "tests/test_setup_core_release.py::PrivateReleasePackagingTests::test_native_product_rejects_drift_in_each_manifest_and_lock_root",
         "tests/test_setup_core_release.py::PrivateReleasePackagingTests::test_native_product_rejects_foreign_identity_and_invalid_version"
@@ -466,7 +504,7 @@ def main():
         good=run(Qualification(root),token)
     except Exception as error:
         known={"ADMISSION","SOURCE_QUALIFICATION","PRIVATE_SOURCE","PUBLIC_SOURCE","ORIGINAL_T3_PIN",
-               "MODELING_LOCK","QA_DEPENDENCIES","CHECKOUT_CLEAN","WITNESS_SOURCE","WITNESS_PARSE","GIT_CONFIG","STAGER_PARENT_PIN","STAGER_BLOB","STAGER_TEST_BLOB","STAGER_REGRESSION","VERSION_REGRESSION"}
+               "MODELING_LOCK","QA_DEPENDENCIES","CHECKOUT_CLEAN","WITNESS_SOURCE","WITNESS_PARSE","GIT_CONFIG","STAGER_PARENT_PIN","STAGER_BLOB","STAGER_TEST_BLOB","STAGER_REGRESSION","VERSION_REGRESSION","SETUP_OWNER_QUALIFICATION","RELEASE_OWNER_PREFLIGHT"}
         if type(error) is ValueError and str(error) in known:status("NATIVE_GATE_REASON",str(error))
         elif type(error) is RuntimeError and str(error) in known:status("NATIVE_GATE_REASON",str(error))
         elif type(error).__name__ in ("CalledProcessError","TimeoutExpired","FileNotFoundError",
