@@ -1,7 +1,7 @@
-name: Agent 0.6.10 Office source integration
+name: Agent 0.6.10 actual DOCX revision and Office regression
 on:
   push:
-    branches: ['ci/once/agent0610-office-integration/aa2198f8']
+    branches: ['ci/once/agent0610-docx-source/f832e499']
     paths: ['.github/workflows/agent0610-office-integration.yml']
 permissions:
   contents: read
@@ -10,8 +10,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      AGENT_PIN: 'aa2198f83f978ad6697479f4f1786e6718dc7012'
-      AGENT_TREE: '21445ae56de79ce61cc68a37c8dac5980a3575d5'
+      AGENT_PIN: 'f832e499a14e84f43d0de046684e38499854535a'
+      AGENT_TREE: '7b882208c6179c663a6fca9152528fb515ed17b8'
       PYTHONDONTWRITEBYTECODE: '1'
     steps:
       - uses: actions/checkout@v4
@@ -40,6 +40,7 @@ jobs:
           python - <<'PY'
           import re,subprocess,sys
           suites={
+              "DOCX_ACTUAL_U01":["tests/test_agent0610_docx_append_e2e.py"],
               "NEW_CONVERSION":["tests/test_agent0610_office_conversion_preparation.py","tests/test_agent0610_office_conversion_e2e.py"],
               "EXISTING_OCR":["tests/test_agent06_pdf_ocr_combined_e2e.py","tests/test_agent06_pdf_ocr_policy_binding.py","tests/test_agent06_pdf_ocr_local_files_integration.py"],
               "EXISTING_READ":["tests/test_agent06_office_read.py","tests/test_local_document_text_v3.py"],
