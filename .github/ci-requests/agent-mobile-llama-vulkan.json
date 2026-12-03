@@ -1,0 +1,9 @@
+{
+  "candidate": "d45afa4594ec188e11aaac148d91e7f8de408846",
+  "tree": "2568efd18ffad2d16b26171050c4c3e491c79061",
+  "scope": "ANDROID_VULKAN_AAR_AND_INSTRUMENTATION_BUILD",
+  "reason": "ANDROID_SDK_AND_PINNED_VULKAN_SDK_UNAVAILABLE_LOCALLY",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-llama-vulkan",
+  "prepared_sha": "de07982af9fb6dc90b4899339d4804b500d98d1f"
+}
