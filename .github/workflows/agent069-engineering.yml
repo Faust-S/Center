@@ -1,4 +1,4 @@
-name: Agent 0.6.9 engineering scale qualification
+name: Agent 0.6.9 compact audit history at 10000 tasks
 on:
   push:
     branches: ['ci/once/agent069-engineering/**']
