@@ -1,0 +1,154 @@
+[
+  {
+    "id": "G01",
+    "category": "standards",
+    "language": "en",
+    "query": "RFC 9309 Robots Exclusion Protocol",
+    "anchors": [
+      "rfc-editor.org",
+      "ietf.org"
+    ]
+  },
+  {
+    "id": "G02",
+    "category": "software",
+    "language": "en",
+    "query": "Mozilla Readability GitHub documentation",
+    "anchors": [
+      "github.com/mozilla/readability",
+      "developer.mozilla.org"
+    ]
+  },
+  {
+    "id": "G03",
+    "category": "science",
+    "language": "en",
+    "query": "Attention Is All You Need transformer paper 2017",
+    "anchors": [
+      "arxiv.org",
+      "papers.nips.cc",
+      "proceedings.neurips.cc"
+    ]
+  },
+  {
+    "id": "G04",
+    "category": "public_statistics",
+    "language": "ru",
+    "query": "Росстат индекс потребительских цен методология",
+    "anchors": [
+      "rosstat.gov.ru",
+      "rosstat.ru"
+    ]
+  },
+  {
+    "id": "G05",
+    "category": "public_law",
+    "language": "ru",
+    "query": "ФНС налог на профессиональный доход ставки",
+    "anchors": [
+      "nalog.gov.ru",
+      "npd.nalog.ru"
+    ]
+  },
+  {
+    "id": "G06",
+    "category": "education",
+    "language": "en",
+    "query": "Python tutorial official documentation",
+    "anchors": [
+      "docs.python.org"
+    ]
+  },
+  {
+    "id": "G07",
+    "category": "equipment",
+    "language": "en",
+    "query": "Victron MultiPlus II 48 5000 datasheet",
+    "anchors": [
+      "victronenergy.com"
+    ]
+  },
+  {
+    "id": "G08",
+    "category": "logistics",
+    "language": "en",
+    "query": "UNECE ATP agreement carriage perishable foodstuffs",
+    "anchors": [
+      "unece.org"
+    ]
+  },
+  {
+    "id": "G09",
+    "category": "health_information",
+    "language": "en",
+    "query": "WHO physical activity guidelines adults 2020",
+    "anchors": [
+      "who.int"
+    ]
+  },
+  {
+    "id": "G10",
+    "category": "geography",
+    "language": "en",
+    "query": "OpenStreetMap copyright attribution ODbL",
+    "anchors": [
+      "openstreetmap.org",
+      "osmfoundation.org"
+    ]
+  },
+  {
+    "id": "G11",
+    "category": "culture",
+    "language": "fr",
+    "query": "Bibliothèque nationale de France Gallica",
+    "anchors": [
+      "bnf.fr"
+    ]
+  },
+  {
+    "id": "G12",
+    "category": "open_data",
+    "language": "en",
+    "query": "World Bank Open Data API indicators documentation",
+    "anchors": [
+      "worldbank.org"
+    ]
+  },
+  {
+    "id": "G13",
+    "category": "energy",
+    "language": "de",
+    "query": "Fraunhofer ISE Photovoltaics Report",
+    "anchors": [
+      "ise.fraunhofer.de"
+    ]
+  },
+  {
+    "id": "G14",
+    "category": "technical_manual",
+    "language": "ru",
+    "query": "PostgreSQL документация EXPLAIN план выполнения запросов",
+    "anchors": [
+      "postgresql.org",
+      "postgrespro.ru"
+    ]
+  },
+  {
+    "id": "G15",
+    "category": "history",
+    "language": "en",
+    "query": "NASA Apollo 11 mission overview",
+    "anchors": [
+      "nasa.gov"
+    ]
+  },
+  {
+    "id": "G16",
+    "category": "economic_research",
+    "language": "ru",
+    "query": "Банк России обследование финансов домохозяйств",
+    "anchors": [
+      "cbr.ru"
+    ]
+  }
+]
