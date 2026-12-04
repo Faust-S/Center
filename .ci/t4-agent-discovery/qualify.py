@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P={"agent":"7d2997c3fe929283c14805e780bac4937c2a5e42","agentTree":"e46107c3aa43fab9cf5094648d1dbf81d4ada83d","scope":"T4_PUBLICATION_SHORT_CITATIONS_SOURCE","installed_accepted":False}
+P={"agent":"f3aeb8650669701d6455118d29e2c77922c0a7b0","agentTree":"bf25d027b850fde484fd8af607768b1d0160046e","scope":"T4_PUBLICATION_SHORT_CITATIONS_SOURCE","installed_accepted":False}
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
