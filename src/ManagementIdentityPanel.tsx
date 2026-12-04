@@ -1,9 +1,10 @@
 import {useState} from 'react';
 import type {IdentityProjection,IdentityLink} from './management-identity-links.mjs';
-type Props={data:IdentityProjection;busy:boolean;managementAvailable:boolean;
+import type {projectDepartmentAppointments} from './management-department-scope.mjs';
+type Props={data:IdentityProjection;appointments:ReturnType<typeof projectDepartmentAppointments>;busy:boolean;managementAvailable:boolean;
  onLink:(participantId:string,personId:string)=>void;onUnlink:(link:IdentityLink)=>void;onReadManagement:(personId:string)=>void};
 const states={UNLINKED:'Связь не задана',ON_READ_PAGE:'Подключение найдено',ENROLLMENT_CHANGED:'Изменилось подключение',NOT_OBSERVED:'На прочитанной странице не найдено'};
-export default function ManagementIdentityPanel({data,busy,managementAvailable,onLink,onUnlink,onReadManagement}:Props){
+export default function ManagementIdentityPanel({data,appointments,busy,managementAvailable,onLink,onUnlink,onReadManagement}:Props){
  const [contactId,setContactId]=useState(''),[personId,setPersonId]=useState(''),[unitId,setUnitId]=useState('');
  const contact=data.contacts.find(c=>c.participantId===contactId);
  const employee=data.employees.find(e=>e.personId===personId);
@@ -41,6 +42,13 @@ export default function ManagementIdentityPanel({data,busy,managementAvailable,o
          {c.status==='ON_READ_PAGE'&&managementAvailable&&c.link&&<button className="secondary" type="button" disabled={busy} onClick={()=>onReadManagement(c.link!.personId)}>Проверить права</button>}
        </div>)}
        {!members.length&&<p className="muted">В плане нет непосредственно указанных сотрудников.</p>}
+       <h4>Назначенные руководители</h4>
+       {appointments.filter(a=>a.unitIds.includes(unit.id)).map(a=><div className="simple-row" key={a.appointmentId}>
+         <div style={{minWidth:0,flex:1,overflowWrap:'anywhere'}}><strong>{a.name} · {a.title}</strong><small>{a.personId?'Подключение найдено на прочитанной странице':'Подключение руководителя не подтверждено на странице'}</small></div>
+         {unit.workspacePlanned&&a.personId&&managementAvailable&&<button className="secondary" type="button" disabled={busy} onClick={()=>onReadManagement(a.personId!)}>Проверить права</button>}
+       </div>)}
+       {!appointments.some(a=>a.unitIds.includes(unit.id))&&<p className="muted">Руководители подразделения не назначены в плане.</p>}
+       <p className="muted">Назначение в плане не выдаёт права и не ограничивает доступ к общей рабочей области.</p>
      </>}
    </div>}
  </section>;

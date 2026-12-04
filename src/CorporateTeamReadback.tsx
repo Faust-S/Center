@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import ManagementIdentityPanel from './ManagementIdentityPanel';
+import {projectDepartmentAppointments,departmentAppointmentsForGrant} from './management-department-scope.mjs';
 import {prepareManagementIdentityLink,projectManagementIdentityLinks,type IdentityLink} from './management-identity-links.mjs';
 import type {ManagementPlan} from './ManagementStructurePanel';
 import {prepareOriginalTeamRead,readOriginalSeatView,prepareOriginalManagementRead,readOriginalManagementGrantView,prepareOriginalManagementRightsRead,readOriginalManagementRightsView,prepareOriginalManagementRightsIssue,prepareOriginalManagementInvitationExport,readOriginalManagementInvitationReceipt,prepareOriginalDelegatedTaskData,readOriginalDelegatedTaskData} from '../runtime/cen03-corporate-seats.mjs';
@@ -223,6 +224,9 @@ export default function CorporateTeamReadback({organizationId,organization,comma
  };
  const v=observation?.view;
  const identity=projectManagementIdentityLinks(organization,observation);
+ const departmentAppointments=projectDepartmentAppointments(identity,organization.managementPlan);
+ const grantAppointments=departmentAppointmentsForGrant(departmentAppointments,grantView);
+ const plannedRecipients=new Set(grantAppointments.flatMap(a=>a.plannedPersonIds));
  return <section className="card padded" data-testid="corporate-team-readback">
    <div className="section-head"><h2>Подключённые сотрудники и Personal Agent</h2>
      <button type="button" className="secondary" disabled={!invoke||linkBusy||phase==='READING'||grantPhase==='READING'}
@@ -240,7 +244,7 @@ export default function CorporateTeamReadback({organizationId,organization,comma
        <div className="v8-summary-stat"><span>Мест зарезервировано</span><strong>{v.reservedSeats}</strong><small>Не означает, что Agent сейчас онлайн</small></div>
        <div className="v8-summary-stat"><span>Доступных мест</span><strong>{v.licenseState==='VERIFIED_CAPACITY_CANDIDATE'&&v.seatPolicyReady&&v.withinLimits?v.availableSeats:'—'}</strong><small>По исходной лицензии и политике</small></div>
      </div>
-     {identity&&<ManagementIdentityPanel key={JSON.stringify([organizationId,identity.workspaceId,observation?.contextId,observation?.contextEpoch])} data={identity} busy={linkBusy||grantPhase==='READING'||phase!=='READY'} managementAvailable={observation?.managementAvailable===true}
+     {identity&&<ManagementIdentityPanel key={JSON.stringify([organizationId,identity.workspaceId,observation?.contextId,observation?.contextEpoch])} data={identity} appointments={departmentAppointments} busy={linkBusy||grantPhase==='READING'||phase!=='READY'} managementAvailable={observation?.managementAvailable===true}
        onLink={(contact,person)=>void linkContact(contact,person)} onUnlink={unlinkContact} onReadManagement={person=>void readManagement(person)}/>}
      {v.eligibleEmployees.map((employee:any)=>{
        const seat=v.assignments.find((row:any)=>row.personId===employee.personId&&row.enrollmentId===employee.enrollmentId&&row.reserved);
@@ -266,7 +270,13 @@ export default function CorporateTeamReadback({organizationId,organization,comma
        <p className="muted">Рабочая область {grantView.workspaceId}. Сведения на {new Date(grantView.observedAt).toLocaleString('ru-RU')}. Для выполнения операции требуется независимый подписанный сеанс и проверка в момент действия.</p>
        {grantView.groupStates&&<div className="nested-form">
          <h3>Управленческие полномочия</h3>
-         <p className="muted">Выберите только нужные функции в указанной рабочей области. Приёмка не включает применение результата.</p>
+         <p className="muted">Права действуют на указанную рабочую область, а не только на подразделение. Приёмка не включает применение результата.</p>
+         {grantAppointments.map(a=><div key={a.appointmentId} className="inspector-card">
+           <strong>{a.title}: {a.unitNames.join(', ')}</strong>
+           <p>{a.workspacePlanned?'Область указана в плане назначения.':'Область не входит в план этого назначения.'} Подписанное членство подразделения пока не передаётся.</p>
+           {a.otherUnitNames.length>0&&<p>Эта область также указана у других подразделений: {a.otherUnitNames.join(', ')}.</p>}
+           <small>По прочитанной странице: {a.plannedPersonIds.length} исполнителей по плану; {a.unmatchedMembers} контактов плана не сопоставлены на странице; {a.outsideOrUnlinkedOnPage} других или несопоставленных подключений. Это не граница прав.</small>
+         </div>)}
          {managementGroups.filter(group=>Object.hasOwn(grantView.groupStates,group.id)).map(group=><div key={group.id} className="simple-row">
            <label>
              <input type="checkbox" checked={groups.includes(group.id)}
@@ -283,7 +293,7 @@ export default function CorporateTeamReadback({organizationId,organization,comma
              {durationChoices(grantView.maxTtlSeconds).map(n=><option key={n} value={n}>{durationLabel(n)}</option>)}
            </select></label>
            <button type="button" className="primary" data-testid="management-rights-issue"
-             disabled={!groups.length||!ttl} onClick={()=>void changeManagement('ISSUE')}>Выдать права</button>
+             disabled={!groups.length||!ttl} onClick={()=>void changeManagement('ISSUE')}>Выдать права на область</button>
            <button type="button" className="secondary" data-testid="management-invitation-export"
              disabled={!grantView.managementGrantIds.length} onClick={()=>void changeManagement('EXPORT')}>Сохранить приглашение</button>
          </div>
@@ -294,7 +304,7 @@ export default function CorporateTeamReadback({organizationId,organization,comma
              onChange={e=>{setDelegateRecipient(e.target.value);setDelegateView(null);}}>
              <option value="">Выберите сотрудника</option>
              {v.eligibleEmployees.filter((e:any)=>e.personId!==grantView.employeePersonId&&e.personId!==observation?.actorId)
-               .map((e:any)=><option value={e.personId} key={e.personId}>{e.personId}</option>)}
+               .map((e:any)=><option value={e.personId} key={e.personId}>{identity?.employees.find(p=>p.personId===e.personId)?.name??e.personId}{grantAppointments.length?(plannedRecipients.has(e.personId)?' · по плану подразделения':' · вне плана или не сопоставлено'):''}</option>)}
            </select></label><button type="button" className="secondary" disabled={!delegateRecipient}
              onClick={()=>void changeDelegate(false)}>Проверить право</button></div>
            {delegateView&&<div className="simple-row"><div><strong>{({SIGNED_ACTIVE:'Подписано',NOT_ISSUED:'Не выдано',
