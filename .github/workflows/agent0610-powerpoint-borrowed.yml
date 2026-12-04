@@ -1,14 +1,14 @@
-name: Agent 0.6.10 standalone PowerPoint companion delivery measurement
+name: Agent 0.6.10 compact PowerPoint companion package and U01
 on:
   push:
-    branches: ['ci/once/agent0610-powerpoint-standalone/59484b24']
+    branches: ['ci/once/agent0610-powerpoint-bundle/6fc7aa8f']
     paths: ['.github/workflows/agent0610-powerpoint-borrowed.yml']
 permissions:
   contents: read
 jobs:
   borrowed:
     runs-on: windows-2025
-    timeout-minutes: 25
+    timeout-minutes: 35
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
       PYTHONDONTWRITEBYTECODE: '1'
@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Faust-S/iwxa-personal-agent
-          ref: 59484b24ae82ccc018dcea43714860f2b739fdca
+          ref: 6fc7aa8f92663ed8591b1991265ab7c5e808117f
           token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
           path: private-agent
           persist-credentials: false
@@ -37,8 +37,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          if ((git -C private-agent rev-parse HEAD) -ne '59484b24ae82ccc018dcea43714860f2b739fdca') { throw 'AGENT_PIN_MISMATCH' }
-          if ((git -C private-agent rev-parse 'HEAD^{tree}') -ne 'b9ff7e7e51d19ba527cce8720d4f9c4c3aa416c1') { throw 'AGENT_TREE_MISMATCH' }
+          if ((git -C private-agent rev-parse HEAD) -ne '6fc7aa8f92663ed8591b1991265ab7c5e808117f') { throw 'AGENT_PIN_MISMATCH' }
+          if ((git -C private-agent rev-parse 'HEAD^{tree}') -ne 'c02ad7f52caba2ea3c3bb8f6b97ea0e10c0ea0b5') { throw 'AGENT_TREE_MISMATCH' }
           if ((git -C original-powerpoint rev-parse HEAD) -ne '336d827060dd217f27d6e750606329d141f39415') { throw 'OFFICE_PIN_MISMATCH' }
           python private-agent/tools/prepare_agent0610_powerpoint_attach.py original-powerpoint
           if ($LASTEXITCODE -ne 0 -or @(git -C original-powerpoint diff --name-only).Count -ne 3) { throw 'PATCH_SCOPE_MISMATCH' }
@@ -86,13 +86,30 @@ jobs:
           $ErrorActionPreference='Stop'
           $candidate=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-standalone/mcp-powerpoint.exe'
           $log=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-delta.log'
-          python -m tools.measure_agent0610_powerpoint_delta $candidate *> $log
+          $bundle=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-standalone/powerpoint-borrowed.zip'
+          python -m tools.measure_agent0610_powerpoint_delta $candidate --bundle $bundle *> $log
           $rc=$LASTEXITCODE
           Get-Content $log | Where-Object { $_ -match '^POWERPOINT_[A-Z_0-9]+=(PASS|YES|NO|[0-9.]+|[0-9a-f]{64})$' }
           if ($rc -ne 0) {
             [regex]::Matches((Get-Content -Raw $log),'(?i)WinError [0-9]+|powerpoint_delta_[a-z_]+|professional_powerpoint_[a-z_]+|AssertionError|MemoryError|TimeoutError') | ForEach-Object {$_.Value} | Sort-Object -Unique
             throw 'DELTA_MEASUREMENT_FAILED'
           }
+      - name: Existing package builder and actual U01 install
+        working-directory: private-agent
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $env:IWXA_POWERPOINT_ATTACH_CANDIDATE=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-standalone/mcp-powerpoint.exe'
+          $env:IWXA_POWERPOINT_BORROWED_BUNDLE=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-standalone/powerpoint-borrowed.zip'
+          $log=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-u01.log'
+          python -m pytest -q -s tests/test_agent0610_powerpoint_borrowed_bundle.py tests/test_agent0610_powerpoint_install_supply.py tests/test_agent0610_excel_install_supply.py --tb=short *> $log
+          $rc=$LASTEXITCODE
+          $raw=Get-Content $log -Raw
+          [regex]::Matches($raw,'POWERPOINT_BUNDLE_PACKAGE_U01=PASS') | ForEach-Object {Write-Host $_.Value}
+          [regex]::Matches($raw,'(?m)^(?:FAILED|ERROR) tests/[A-Za-z0-9_./:\[\]-]+') | ForEach-Object {Write-Host $_.Value}
+          [regex]::Matches($raw,'(?m)(?:[0-9]+ (?:passed|failed|skipped|errors?)(?:, )?)+ in [0-9.]+s') | ForEach-Object {Write-Host $_.Value}
+          [regex]::Matches($raw,'powerpoint_borrowed_bundle_[a-z_]+|professional_[a-z_]+|AssertionError|ExplorerPackageError|TypeError|FileNotFoundError') | ForEach-Object {$_.Value} | Sort-Object -Unique
+          if ($rc -ne 0) { throw 'POWERPOINT_BUNDLE_U01_FAILED' }
       - name: Remove private code, built candidate and logs
         if: always()
         shell: pwsh
