@@ -53,7 +53,10 @@ def main():
         def diagnose(label,output):
             # Do not reveal private compiler text, test names, payloads or paths.
             text=output.decode("utf-8","replace")
-            if label=="FULL_MOBILE_SOURCE_REGRESSION":source_summary(output)
+            if label=="FULL_MOBILE_SOURCE_REGRESSION":
+                source_summary(output)
+                if "SOURCE_SUITE_INVENTORY_CHANGED" in text:
+                    status(label+"_CODE","SOURCE_SUITE_INVENTORY_CHANGED")
             for key,pattern in (
                 ("GRADLE_CONFIGURATION",r"Could not compile|Could not find method|Could not get unknown property|A problem occurred evaluating"),
                 ("DEPENDENCY_RESOLUTION",r"No matching distribution found|Could not find com\.chaquo|Could not resolve|ResolutionImpossible"),

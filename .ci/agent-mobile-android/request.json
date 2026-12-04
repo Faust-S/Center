@@ -1,9 +1,9 @@
 {
-  "candidate": "26a5d2a90a0ac522ffb8dd1f8c1386f52c412f44",
-  "tree": "5addb096ce9e5b9d92b8ed2fd942ca0cb98573eb",
+  "candidate": "4a3382a1e1ceb7826f7a1e40f6f7b287b7d4f950",
+  "tree": "a5b36e99aa6f1cd60cfac93cfc07735473603952",
   "original_t3": "faac32e2e0974426269a63ca2f18d0d956290928",
   "original_t3_tree": "7c5a2823ab03171ace5fecef90aed9b6aa5ffca4",
   "scope": "MOBILE_0_5_1_RELEASE_CANDIDATE",
-  "reason": "QUALIFY_FULL_SOURCE_ANDROID_BUILD_INSTALLED_ROUTES_AND_LOCAL_APPLICATION_TRANSPORT",
+  "reason": "REQUALIFY_AFTER_DEFERRED_SUITE_INVENTORY_CORRECTION",
   "physical": "NOT_RUN"
 }
