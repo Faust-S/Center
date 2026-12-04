@@ -1,7 +1,7 @@
-name: Agent 0.6.10 original PowerPoint borrowed session qualification
+name: Agent 0.6.10 original PowerPoint borrowed session diagnostic
 on:
   push:
-    branches: ['ci/once/agent0610-powerpoint-borrowed/af1e82d2']
+    branches: ['ci/once/agent0610-powerpoint-borrowed/af1e82d2-diagnostic']
     paths: ['.github/workflows/agent0610-powerpoint-borrowed.yml']
 permissions:
   contents: read
@@ -40,6 +40,16 @@ jobs:
           if ((git -C private-agent rev-parse HEAD) -ne 'af1e82d2bdf0872c4a57a5fffe97b064242f2a92') { throw 'AGENT_PIN_MISMATCH' }
           if ((git -C private-agent rev-parse 'HEAD^{tree}') -ne '68ab52c9676ce618b266408dd3ca36bf4d5e9be1') { throw 'AGENT_TREE_MISMATCH' }
           if ((git -C original-powerpoint rev-parse HEAD) -ne '336d827060dd217f27d6e750606329d141f39415') { throw 'OFFICE_PIN_MISMATCH' }
+          $project='src/PowerPointMcp.McpServer/PowerPointMcp.McpServer.csproj'
+          Push-Location original-powerpoint
+          try {
+            dotnet --version
+            dotnet restore $project
+            if ($LASTEXITCODE -ne 0) { throw 'ORIGINAL_RESTORE_FAILED' }
+            dotnet build $project -c Release --no-restore '-p:Version=0.3.4' '-p:AssemblyVersion=0.3.4.0' '-p:FileVersion=0.3.4.0' '-p:PowerPointMcpSkipCleanup=true'
+            if ($LASTEXITCODE -ne 0) { throw 'ORIGINAL_BUILD_FAILED' }
+          } finally { Pop-Location }
+          Write-Host ORIGINAL_POWERPOINT_BUILD=PASS
           python private-agent/tools/prepare_agent0610_powerpoint_attach.py original-powerpoint --check
           if ($LASTEXITCODE -ne 0) { throw 'PATCH_CHECK_FAILED' }
           python private-agent/tools/prepare_agent0610_powerpoint_attach.py original-powerpoint
@@ -48,11 +58,21 @@ jobs:
           Push-Location original-powerpoint
           try {
             $log=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-build.log'
-            dotnet build src/PowerPointMcp.McpServer/PowerPointMcp.McpServer.csproj -c Release -p:Version=0.3.4 -p:AssemblyVersion=0.3.4.0 -p:FileVersion=0.3.4.0 *> $log
-            if ($LASTEXITCODE -ne 0) {
-              Get-Content $log | Select-String -Pattern 'error (CS|CA|SYSLIB|NU|MSB|NETSDK)[0-9]+' | ForEach-Object {
-                [regex]::Match($_.Line,'error (CS|CA|SYSLIB|NU|MSB|NETSDK)[0-9]+').Value
-              } | Sort-Object -Unique
+            dotnet build $project -c Release --no-restore '-p:Version=0.3.4' '-p:AssemblyVersion=0.3.4.0' '-p:FileVersion=0.3.4.0' '-p:PowerPointMcpSkipCleanup=true' *> $log
+            $rc=$LASTEXITCODE
+            if ($rc -ne 0) {
+              $codes=[regex]::Matches((Get-Content -Raw $log),'(?i)\b(CS|CA|IDE|SYSLIB|NU|MSB|NETSDK|IL|AD)[0-9]+\b') | ForEach-Object {$_.Value} | Sort-Object -Unique
+              Write-Host ('COMPILER_CODES='+($codes -join ','))
+              Get-Content $log | Where-Object { $_ -match '(?i)\berror\b|\bfailed\b|exception' } | Select-Object -Last 20 | ForEach-Object {
+                $line=$_.ToString()
+                $line=$line -replace '(?i)[A-Z]:[\\/][^\r\n]*?(?=\([0-9]+,[0-9]+\)|\s+\[|\s+:\s+|$)','<path>'
+                if ($line -match '(?i)(?:^|:\s*)(?:error|warning)\s+([A-Z]+[0-9]+)?\s*:\s*(.*)$') {
+                  $code=$Matches[1]; $msg=$Matches[2]
+                  $msg=$msg -replace '\[[^\]]*\]','' -replace "'[^']*'","'<symbol>'" -replace '"[^"]*"','"<value>"'
+                  Write-Host ('DIAGNOSTIC='+$code+' '+$msg.Substring(0,[Math]::Min(160,$msg.Length)))
+                }
+              }
+              Write-Host ('CANDIDATE_BUILD_EXIT='+$rc)
               throw 'PATCH_BUILD_FAILED'
             }
           } finally { Pop-Location }
