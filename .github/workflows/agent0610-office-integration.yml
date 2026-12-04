@@ -1,18 +1,20 @@
-name: Agent 0.6.10 shared managed MCP conformance
+name: Agent 0.6.10 original Office schema and managed session conformance
 on:
   push:
-    branches: ['ci/once/agent0610-managed-mcp/a86c6cc2']
+    branches: ['ci/once/agent0610-office-schema-integration/5c7b5e53']
     paths: ['.github/workflows/agent0610-office-integration.yml']
 permissions:
   contents: read
+  actions: read
 jobs:
   source:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      AGENT_PIN: 'a86c6cc289b002813fe5a7b5690228cc5bd781e0'
-      AGENT_TREE: 'b5f8ce984fb8c9af9903e9d10d62deec235dece2'
+      AGENT_PIN: '5c7b5e5309fc54cee24f65a77b5f37eb7267dacc'
+      AGENT_TREE: 'f1c5676ca2ce87e41fb047554760a8729b7f8437'
       PYTHONDONTWRITEBYTECODE: '1'
+      IWXA_OFFICE_MCP_PUBLIC_SCHEMA_DIR: ${{ github.workspace }}/public-catalogs
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,6 +26,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Read only original public MCP schema artifacts
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47289125734
+          pattern: office-public-schema-*
+          merge-multiple: true
+          path: public-catalogs
       - name: Exact candidate and controlled Office regression
         working-directory: private-agent
         shell: bash
@@ -40,6 +50,7 @@ jobs:
           python - <<'PY'
           import re,subprocess,sys
           suites={
+              "ORIGINAL_SCHEMAS":["tests/test_agent0610_actual_office_mcp_schemas.py"],
               "MANAGED_MCP":["tests/test_agent0610_managed_office_mcp.py"],
               "BROWSER_CORE":["tests/test_agent066_browser_core_integration.py","tests/test_browser_mcp_host.py","tests/test_browser_mcp_schema_projection.py"],
               "MCP_STDIO":["tests/test_mcp_stdio_adapter.py","tests/test_agent067_mcp_stdio_port.py","tests/test_shared_browser_mcp.py"],
