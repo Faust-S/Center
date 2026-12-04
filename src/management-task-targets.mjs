@@ -45,7 +45,11 @@ export async function readManagementTaskTargets({view,invoke,isCurrent=()=>true}
  if(!page)throw Error('CEN_MANAGEMENT_TARGETS_REQUIRED');
  return source;
 }
-/** Select only the exact recipient from a freshly read page, never another default. @param {TargetPage|null} page @param {string} requested */
+/** A direct selection is bound to the original enrollment and both grants; a historical followup may identify the executor by person only. @param {TargetPage|null} page @param {TaskTarget|string|null} requested */
 export function managementRequestedRecipient(page,requested){
- return page?.rows.some(r=>r.recipientId===requested)?requested:'';
+ if(!page||!requested)return '';
+ const row=typeof requested==='string'?page.rows.find(r=>r.recipientId===requested):
+   page.rows.find(r=>r.recipientId===requested.recipientId&&r.enrollmentId===requested.enrollmentId&&
+     r.grantId===requested.grantId&&r.assignmentGrantId===requested.assignmentGrantId);
+ return row?.recipientId??'';
 }

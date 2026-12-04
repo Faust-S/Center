@@ -1,7 +1,8 @@
 import {useState} from 'react';
 import type {PeopleView} from './management-people.mjs';
+import type {TaskTarget} from './management-task-targets.mjs';
 type Props={data:PeopleView;busy:boolean;workspaceDisabled:boolean;onOpenTask:(id:string)=>void;
- onOpenRecipient?:(personId:string)=>void;onOpenResult:(hash:string)=>void;onOpenWorkspacePerson:(id:string)=>void;onWorkspacePage:(offset:number)=>void};
+ onOpenRecipient?:(target:TaskTarget)=>void;onOpenResult:(hash:string)=>void;onOpenWorkspacePerson:(id:string)=>void;onWorkspacePage:(offset:number)=>void};
 const decisions={PENDING:'На приёмку',ACCEPTED:'Принят',REJECTED:'Отклонён'};
 const page=(s:PeopleView['tasks'])=>s?`прочитано ${s.examined} из ${s.total}${s.hold?', не подтверждено: '+s.hold:''}`:'не подтверждён';
 export default function ManagementPeoplePanel({data,busy,workspaceDisabled,onOpenTask,onOpenResult,onOpenWorkspacePerson,onWorkspacePage,onOpenRecipient}:Props){
@@ -22,7 +23,7 @@ export default function ManagementPeoplePanel({data,busy,workspaceDisabled,onOpe
        {data.people.map(p=><option key={p.executorId} value={p.executorId}>{p.executorId}{p.results?.some(r=>r.decisionState==='PENDING')?' (на приёмку: '+p.results.filter(r=>r.decisionState==='PENDING').length+')':''}</option>)}
      </select></label>
      <div key={selected.executorId} className="nested-form">
-       {selected.target?<div className="actions"><span>Передача поручений подтверждена на момент чтения.</span>{onOpenRecipient&&<button type="button" className="primary" disabled={busy} onClick={()=>onOpenRecipient(selected.executorId)}>Поручить работу</button>}</div>:<p className="muted">Право передачи поручения этому сотруднику на прочитанной странице не подтверждено.</p>}
+       {selected.target?<div className="actions"><span>Передача поручений подтверждена на момент чтения.</span>{onOpenRecipient&&<button type="button" className="primary" disabled={busy} onClick={()=>onOpenRecipient(selected.target!)}>Поручить работу</button>}</div>:<p className="muted">Право передачи поручения этому сотруднику на прочитанной странице не подтверждено.</p>}
        <dl className="v8-result-progress" aria-label="Сведения по выбранному сотруднику">
          <div><dt>Подписанные поручения на странице</dt><dd>{selected.tasks?.length??'Нет сведений'}</dd></div>
          <div><dt>Пакеты на приёмку / приняты / отклонены</dt><dd>{selected.results===null?'Нет сведений':pending.length+' / '+accepted.length+' / '+rejected.length}</dd></div>

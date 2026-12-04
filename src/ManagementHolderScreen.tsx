@@ -6,6 +6,7 @@ import ManagementReceiptWorkspace from './ManagementReceiptWorkspace';
 import ManagementTaskPanel from './ManagementTaskPanel';
 import ManagementWorkQueue from './ManagementWorkQueue';
 import {useEffect,useRef,useState} from 'react';
+import type {TaskTarget} from './management-task-targets.mjs';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
 type Props={invoke:Invoke;brandMark:string;initial:any;onExit:()=>void};
 const groups=[
@@ -25,7 +26,7 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
  const [section,setSection]=useState<'work'|'access'|'tasks'|'results'>('work');
  const [recoveryByScope,setRecoveryByScope]=useState<Record<string,string>>({});
  const [initialNewTask,setInitialNewTask]=useState(false);
- const [initialRecipient,setInitialRecipient]=useState<{scopeKey:string;personId:string}|null>(null);
+ const [initialRecipient,setInitialRecipient]=useState<{scopeKey:string;target:TaskTarget}|null>(null);
  const [initialTaskRead,setInitialTaskRead]=useState<{scopeKey:string;taskId:string}|null>(null);
  const [initialAnalysis,setInitialAnalysis]=useState<{scopeKey:string;source:ReturnType<typeof prepareManagementAnalysisFollowup>}|null>(null);
  const [initialResultHash,setInitialResultHash]=useState('');
@@ -89,9 +90,9 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
  const rememberTaskId=(id:string)=>{setInitialRecipient(null);setInitialAnalysis(null);setInitialFollowup(null);setInitialNewTask(false);setRecoveryByScope(previous=>({...previous,[scope]:id}));};
  const sectionKey=h?JSON.stringify([scope,h.contextId,h.contextEpoch,connectionGeneration]):'';
  const openTasks=(newTask=false)=>{setInitialRecipient(null);setInitialTaskRead(null);setInitialAnalysis(null);setInitialFollowup(null);setInitialNewTask(newTask);setSection('tasks');};
- const openRecipient=(personId:string)=>{
-   if(recoveryTaskId||!view?.taskAvailable||!personId)return;
-   openTasks(true);setInitialRecipient({scopeKey:sectionKey,personId});
+ const openRecipient=(target:TaskTarget)=>{
+   if(recoveryTaskId||!view?.taskAvailable||!target.recipientId)return;
+   openTasks(true);setInitialRecipient({scopeKey:sectionKey,target});
  };
  const openTask=(taskId:string)=>{
    setInitialRecipient(null);
@@ -192,7 +193,7 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
          onConnectApplication={connectApplication} onConnectProvision={connectProvision} onResultFollowup={openResultFollowup}/>}
        {!shown&&section==='tasks'&&<ManagementTaskPanel key={sectionKey}
          view={view} invoke={invoke} run={run} busy={busy} recoveryTaskId={recoveryTaskId}
-         initialRecipient={initialRecipient?.scopeKey===sectionKey?initialRecipient.personId:''} initialNewTask={initialNewTask} initialTaskRead={initialTaskRead?.scopeKey===sectionKey?initialTaskRead.taskId:''} initialAnalysis={initialAnalysis?.scopeKey===sectionKey?initialAnalysis.source:null}
+         initialRecipient={initialRecipient?.scopeKey===sectionKey?initialRecipient.target:null} initialNewTask={initialNewTask} initialTaskRead={initialTaskRead?.scopeKey===sectionKey?initialTaskRead.taskId:''} initialAnalysis={initialAnalysis?.scopeKey===sectionKey?initialAnalysis.source:null}
          initialResultFollowup={initialFollowup?.scopeKey===sectionKey?initialFollowup.source:null}
          onRememberTaskId={rememberTaskId} onOpenOriginalResult={openResults} onClearInitialAnalysis={()=>{setInitialRecipient(null);setInitialAnalysis(null);setInitialFollowup(null);}}/>}
        {!shown&&section==='work'&&<ManagementWorkQueue key={sectionKey}

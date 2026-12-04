@@ -41,3 +41,22 @@ test('preselection never substitutes a different recipient after refresh',()=>{
  f.source.rows.pop();f.source.total=1;page=projectManagementTaskTargets(f.view,f.source);assert.equal(managementRequestedRecipient(page,'person:2'),'');assert.equal(managementRequestedRecipient(null,'person:1'),'');
  assert.deepEqual(managementTargetBinding(f.view),f.binding);
 });
+test('direct card selection survives only with the same enrollment and grants',()=>{
+ const f=fixture(),before=projectManagementTaskTargets(f.view,f.source).rows[1];
+ assert.equal(managementRequestedRecipient(projectManagementTaskTargets(f.view,f.source),before),'person:2');
+ for(const key of ['enrollmentId','grantId']){
+   const g=fixture();g.source.rows[1][key]+=':replacement';
+   const page=projectManagementTaskTargets(g.view,g.source);assert.ok(page);
+   assert.equal(managementRequestedRecipient(page,before),'');
+   assert.equal(managementRequestedRecipient(page,page.rows[1]),'person:2');
+ }
+ const g=fixture();g.holder.grants[0].grantId='grant:new-assignment';g.source.rows.forEach(r=>r.assignmentGrantId='grant:new-assignment');
+ const page=projectManagementTaskTargets(g.view,g.source);assert.ok(page);assert.equal(managementRequestedRecipient(page,before),'');
+});
+test('same identity with renewed expiry or unrelated registry change does not force another selection',()=>{
+ const f=fixture(),before=projectManagementTaskTargets(f.view,f.source).rows[0];
+ f.source.registryDigest='b'.repeat(64);f.source.rows[0].expiresAt='2027-02-01T00:00:00.000Z';
+ assert.equal(managementRequestedRecipient(projectManagementTaskTargets(f.view,f.source),before),'person:1');
+ assert.equal(managementRequestedRecipient(projectManagementTaskTargets(f.view,f.source),null),'');
+ assert.equal(managementRequestedRecipient(null,before),'');
+});

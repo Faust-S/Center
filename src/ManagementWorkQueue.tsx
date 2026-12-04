@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import ManagementPeoplePanel from './ManagementPeoplePanel';
 import {projectManagementPeople} from './management-people.mjs';
-import {managementTargetBinding,readManagementTaskTargets} from './management-task-targets.mjs';
+import {managementTargetBinding,readManagementTaskTargets,type TaskTarget} from './management-task-targets.mjs';
 import {prepareManagementAnalysisFollowup} from './management-analysis-followup.mjs';
 import {managementEvidenceBreakdown,readManagementOverview} from './management-overview.mjs';
 import {managementCorrectionQueueAvailable,readManagementCorrectionQueue,observedManagementResults,type ActionQueue,type CorrectionQueue} from './management-action-queue.mjs';
@@ -9,7 +9,7 @@ import {prepareWorkspaceResultReview,readWorkspaceResultReview} from './workspac
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
 type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean;
  onOpenWorkspace:()=>void;onRefreshAccess:()=>void;onOpenTasks:()=>void;onOpenTask:(taskId:string)=>void;
- onOpenResults:()=>void;onOpenResult:(packageSha256:string)=>void;onOpenRecipient?:(personId:string)=>void;
+ onOpenResults:()=>void;onOpenResult:(packageSha256:string)=>void;onOpenRecipient?:(target:TaskTarget)=>void;
  onOpenAnalysisFollowup:(source:ReturnType<typeof prepareManagementAnalysisFollowup>)=>void};
 type Filter='ALL'|'REVISION_REVIEW'|'TASK_MISSING'|'RESULT_PRESENT'|'TASK_PRESENT';
 type Query={filter:Filter;executorId:string|null;offset:number;executorOffset:number;

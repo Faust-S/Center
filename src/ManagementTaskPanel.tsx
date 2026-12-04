@@ -3,16 +3,16 @@ import {prepareManagementResultFollowup,recheckManagementResultFollowup,manageme
 type ResultFollowup=NonNullable<ReturnType<typeof prepareManagementResultFollowup>>;
 type AnalysisSource=ReturnType<typeof prepareManagementAnalysisFollowup>;
 import {useEffect,useRef,useState} from 'react';
-import {projectManagementTaskTargets,managementRequestedRecipient} from './management-task-targets.mjs';
+import {projectManagementTaskTargets,managementRequestedRecipient,type TaskTarget} from './management-task-targets.mjs';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
 type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean;
- recoveryTaskId:string;initialRecipient?:string;initialNewTask?:boolean;initialTaskRead?:string;initialAnalysis?:AnalysisSource|null;initialResultFollowup?:ResultFollowup|null;onRememberTaskId:(id:string)=>void;onClearInitialAnalysis?:()=>void;onOpenOriginalResult?:(hash:string)=>void};
-export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId,initialRecipient='',initialNewTask=false,initialTaskRead='',initialAnalysis=null,initialResultFollowup=null,onRememberTaskId,onClearInitialAnalysis=()=>{},onOpenOriginalResult}:Props){
+ recoveryTaskId:string;initialRecipient?:TaskTarget|null;initialNewTask?:boolean;initialTaskRead?:string;initialAnalysis?:AnalysisSource|null;initialResultFollowup?:ResultFollowup|null;onRememberTaskId:(id:string)=>void;onClearInitialAnalysis?:()=>void;onOpenOriginalResult?:(hash:string)=>void};
+export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId,initialRecipient=null,initialNewTask=false,initialTaskRead='',initialAnalysis=null,initialResultFollowup=null,onRememberTaskId,onClearInitialAnalysis=()=>{},onOpenOriginalResult}:Props){
  const [analysis,setAnalysis]=useState<AnalysisSource|null>(initialAnalysis);
  const [followup,setFollowup]=useState<ResultFollowup|null>(initialResultFollowup);
  const [targets,setTargets]=useState<any>(null),[recipient,setRecipient]=useState('');
- const [requestedRecipient,setRequestedRecipient]=useState(initialRecipient);
- const startedTargets=useRef(false);
+ const [requestedRecipient,setRequestedRecipient]=useState<TaskTarget|null>(initialRecipient);
+ const startedTargets=useRef('');
  const [task,setTask]=useState(''),[taskId,setTaskId]=useState(()=>initialAnalysis||initialResultFollowup?'task:'+crypto.randomUUID():initialTaskRead||recoveryTaskId||(initialNewTask?'task:'+crypto.randomUUID():''));
  const [receipt,setReceipt]=useState<any>(null),[notice,setNotice]=useState('');
  const [history,setHistory]=useState<Awaited<ReturnType<typeof readManagementResultFollowupHistory>>>(null);
@@ -50,8 +50,8 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
    setNotice('');await loadInventory(offset,digest);
  });
  useEffect(()=>{
-   if(!initialTaskRead&&!initialRecipient&&view.taskInventoryAvailable===true&&!busy&&!started.current){started.current=true;refreshInventory();}
- },[view.taskInventoryAvailable,busy]);
+   if(mode==='LIST'&&!initialTaskRead&&view.taskInventoryAvailable===true&&!busy&&!started.current){started.current=true;refreshInventory();}
+ },[mode,initialTaskRead,view.taskInventoryAvailable,busy]);
  const loadTargets=()=>void run(async()=>{
    setTargets(null);setRecipient('');setNotice('');
    const result=await command('d3ManagementTaskTargets',{});
@@ -62,21 +62,22 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
    const requested=followup?.row.executorId??requestedRecipient;
    const chosen=managementRequestedRecipient(page,requested);
    setRecipient(chosen);
-   if(requested&&!chosen)setNotice('Право передачи выбранному исполнителю не подтверждено. Проверьте список получателей.');
+   if(requested&&!chosen)setNotice('Подключение или право передачи выбранному исполнителю изменилось либо отсутствует. Выберите получателя из нового списка.');
  });
  useEffect(()=>{
-   if(initialRecipient&&mode==='NEW'&&!busy&&view.taskAvailable===true&&!startedTargets.current){startedTargets.current=true;loadTargets();}
- },[initialRecipient,mode,busy,view.taskAvailable]);
+   if(mode==='NEW'&&taskId&&!attempted&&!busy&&view.taskAvailable===true&&startedTargets.current!==taskId){startedTargets.current=taskId;loadTargets();}
+ },[mode,taskId,attempted,busy,view.taskAvailable]);
  const newTask=()=>{
-   setRequestedRecipient('');
+   setRequestedRecipient(null);setTargets(null);
    // Explicitly start a different task. Never generate a replacement
    // automatically following an unconfirmed original write.
    const id='task:'+crypto.randomUUID();setTaskId(id);setTask('');setAnalysis(null);setFollowup(null);setRecipient('');onClearInitialAnalysis();
    setAttempted(false);setReceipt(null);setMode('NEW');setNotice('');
  };
  const issue=()=>void run(async()=>{
-   const selected=targets?.rows.find((r:any)=>r.recipientId===recipient);
-   if(!selected||!task.trim()||!taskId||attempted)return;
+   const page=projectManagementTaskTargets(view,targets);
+   const selected=page?.rows.find(r=>r.recipientId===recipient);
+   if(!selected||!task.trim()||!taskId||attempted||managementRequestedRecipient(page,followup?.row.executorId??requestedRecipient)!==recipient)return;
    setNotice('');
    if(followup&&recipient!==followup.row.executorId)return;
    const signedTask=followup?managementResultFollowupTaskText(task,followup,recipient,taskId):analysis?managementFollowupTaskText(task,analysis):task;
@@ -140,7 +141,7 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
    {!view.taskAvailable?<div className="card padded">Не подтверждено действующее право назначения поручений.</div>:<>
      <section className="card padded">
        <div className="actions"><button className="primary" disabled={busy} onClick={newTask}>Новое поручение</button>
-         {view.taskInventoryAvailable&&<button className="secondary" disabled={busy} onClick={()=>{setMode('LIST');setAnalysis(null);setFollowup(null);setReceipt(null);setNotice('');onRememberTaskId('');refreshInventory();}}>Выданные поручения</button>}
+         {view.taskInventoryAvailable&&<button className="secondary" disabled={busy} onClick={()=>{setMode('LIST');setAnalysis(null);setFollowup(null);setReceipt(null);setNotice('');onRememberTaskId('');started.current=true;refreshInventory();}}>Выданные поручения</button>}
          <button className="secondary" disabled={busy} onClick={()=>{setMode('READ');setAnalysis(null);setFollowup(null);onClearInitialAnalysis();setReceipt(null);setNotice('');}}>Поиск по идентификатору</button></div>
        {mode==='LIST'&&<div data-testid="management-outgoing-task-inventory">
          <div className="section-head"><h2>Выданные поручения {inventory?('· '+inventory.total):''}</h2>
@@ -180,7 +181,7 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
              onClick={()=>read(recoveryTaskId)}>Прочитать предыдущее поручение</button>}
          </div>}
          <div className="form-grid"><label>Исполнитель <select value={recipient} disabled={busy||attempted||!targets||!!followup}
-           onChange={e=>{setRecipient(e.target.value);setRequestedRecipient(e.target.value);}}>
+           onChange={e=>{const row=projectManagementTaskTargets(view,targets)?.rows.find(r=>r.recipientId===e.target.value);setRecipient(row?.recipientId??'');setRequestedRecipient(row??null);}}>
            <option value="">Выберите получателя</option>{targets?.rows.map((r:any)=><option value={r.recipientId} key={r.recipientId}>{r.recipientId}</option>)}
          </select></label></div>
          {!targets&&<p className="muted">Сначала прочитайте список разрешённых получателей.</p>}
