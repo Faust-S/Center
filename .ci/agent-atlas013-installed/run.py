@@ -8,7 +8,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
 from release_gate import verify_receipt_preflight,read_json
 
-P=json.loads("{\"agent\":\"2a8ff4ab37b63c38fb437d9ae2ffcf5dba59d886\",\"agentTree\":\"91b4f9059a7b04faa72fc0493fc51540e3e548c3\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"atlasArtifact\":15526982950,\"atlasRun\":46716434076,\"atlasArchiveSha256\":\"7d251d3e68abfa91efafb0e35ff2eb469488810d9fec193213b6f305d2b8da6e\",\"atlasSetupSha256\":\"4091a1fd0f27340c172f0b3f459f11fbaef998edcaa4df5e89790d4c328c5efb\",\"knowledge\":\"3c447d440d1b3ae38f686394166cb2f70f935dcd\",\"knowledgeTree\":\"119ea59ba86cd0113d1a93e04e46fd8e4ff766eb\",\"scope\":\"INSTALLED_CORE_ATLAS_REAL_MODEL_GRAPH_TASK_ORIGINAL_WORKSPACE_MATERIAL\",\"productionAccepted\":false,\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"agentVersion\":\"0.6.9\",\"sourceRun\":47300121859,\"sourceRequest\":\"7ea816ab4265af090cf6102ce8e8abbd72c757b8\",\"kernelCandidateActivated\":false}")
+P=json.loads("{\"agent\":\"66a0a72418471e24a5eca54af4e55e5ae6b1afb0\",\"agentTree\":\"1cfda92811b30746c4d0e659f70bcc4f0d9c421f\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"atlasArtifact\":15526982950,\"atlasRun\":46716434076,\"atlasArchiveSha256\":\"7d251d3e68abfa91efafb0e35ff2eb469488810d9fec193213b6f305d2b8da6e\",\"atlasSetupSha256\":\"4091a1fd0f27340c172f0b3f459f11fbaef998edcaa4df5e89790d4c328c5efb\",\"knowledge\":\"3c447d440d1b3ae38f686394166cb2f70f935dcd\",\"knowledgeTree\":\"119ea59ba86cd0113d1a93e04e46fd8e4ff766eb\",\"scope\":\"INSTALLED_CORE_ATLAS_REAL_MODEL_GRAPH_TASK_ORIGINAL_WORKSPACE_MATERIAL\",\"productionAccepted\":false,\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"agentVersion\":\"0.6.10\",\"sourceRun\":47312254626,\"sourceRequest\":\"eb37a8008048bb640621e321e3be7c1517479ccb\",\"kernelCandidateActivated\":false}")
 REQUEST=".github/ci-requests/agent-atlas013-installed.json"
 PREFIX="refs/heads/ci/once/agent067-unified/"
 STAGES=("INSTALL_OWNER","ATLAS_IMPORT","AGENT_COLD_LAUNCH","NATIVE_READ","NATIVE_COMPARE",
@@ -56,7 +56,7 @@ def require_source_qualification(token):
     env={**os.environ,"GH_TOKEN":token}
     # A queued exact source run may finish while Windows starts. Wait only
     # for this fixed run; no private checkout/build until its success.
-    deadline=time.monotonic()+300
+    deadline=time.monotonic()+2700
     while True:
         proc=subprocess.run(["gh","api","repos/Faust-S/Center/actions/runs/"+str(P["sourceRun"])],
             env=env,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=60,check=True)
