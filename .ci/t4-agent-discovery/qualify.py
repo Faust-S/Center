@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P={"agent":"1ab95de06fa1596026468e52d992865bd59362df","agentTree":"4305a7ac358464aa4c24b5b230148d969ed69c5b","scope":"T4_EXTENDED_RECEIPT_ORDINARY_WEB_REAL_MODEL","installed_accepted":False}
+P={"agent":"5c2493c5a51461c8ae26ea53bbffe778365879c9","agentTree":"aefb5d68045ed2a95ac06d0ac3d4ab75666ceca1","scope":"T4_GENERAL_WEB_DISCOVERED_PAGE_REAL_MODEL","installed_accepted":False}
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -29,19 +29,19 @@ def run(q,token):
     if not good:return False
     py=q.venv("t4live",["requirements-ci.txt"])
     if py is None:return False
-    if not q.pytest("T4_SOURCE_LABEL_REGRESSION",py,["tests/test_crossref_agent_tool_runtime.py"],timeout=180):return False
-    q.env.update({"IWXA_T4_LIVE_PUBLIC":"1","IWXA_T4_REAL_MODEL":"1","IWXA_T4_ORDINARY_WEB":"1","IWXA_T4_U01_PUBLIC_ROOT":str(public),
+    if not q.pytest("T4_SOURCE_LABEL_REGRESSION",py,["tests/test_crossref_agent_tool_runtime.py","tests/test_freeserp_agent_preview.py"],timeout=180):return False
+    q.env.update({"IWXA_T4_LIVE_PUBLIC":"1","IWXA_T4_REAL_MODEL":"1","IWXA_T4_GENERAL_WEB":"1","IWXA_T4_U01_PUBLIC_ROOT":str(public),
                   "IWXA_T4_U01_CANDIDATE":str(candidate)})
     code,out=q.run("T4_LIVE_PUBLICATION",[py,"-m","qualification.t4_publication_live"],timeout=2400)
-    stages=("ARTIFACT_PIN_PASS","NATIVE_INSTALL_PASS","BINDINGS_PASS","FIRST_WEB_PAGE_PASS",
-            "SECOND_WEB_PAGE_PASS","NO_DISCOVERY_PROVIDER_PASS","TWO_ATTACHMENTS_PASS","LOCAL_RUNTIME_PASS","LOCAL_MODEL_PIN_PASS",
-            "EXTENDED_RECEIPTS_PASS","COLD_RECEIPTS_PASS","REAL_SMOKE_PASS","COMPACT_VIEW_PASS","EXACT_MODEL_INPUT_PASS",
+    stages=("ARTIFACT_PIN_PASS","NATIVE_INSTALL_PASS","BINDINGS_PASS","GENERAL_DISCOVERY_PASS",
+            "DISCOVERED_SOURCE_SELECTED_PASS","DISCOVERED_PAGE_READ_PASS","TWO_ATTACHMENTS_PASS","LOCAL_RUNTIME_PASS","LOCAL_MODEL_PIN_PASS",
+            "COLD_RECEIPTS_PASS","REAL_SMOKE_PASS","COMPACT_VIEW_PASS","EXACT_MODEL_INPUT_PASS",
             "REAL_RESULT_PASS","ORIGINAL_ATTACHMENTS_INTACT_PASS","REAL_TASK_PROVENANCE_PASS","CLEANUP_PASS")
     observed=[s for s in stages if re.search(r"(?m)^T4_LIVE_STAGE_"+s+r"\r?$",out)]
     for s in observed:status("T4_LIVE_STAGE",s)
     status("T4_LIVE_STAGES",str(len(observed))+"/"+str(len(stages)))
     for line in out.splitlines():
-        if re.fullmatch(r"T4_INPUT_(?:ORIGINAL_BYTES|COMPACT_BYTES|PARTIAL_PAGES|STORED_RECEIPT_BYTES)=\d{1,8}",line.strip()):
+        if re.fullmatch(r"T4_INPUT_(?:ORIGINAL_BYTES|COMPACT_BYTES|PARTIAL_PAGES|STORED_RECEIPT_BYTES|DISCOVERED_RANK)=\d{1,8}",line.strip()):
             print(line.strip(),flush=True)
     if code:
         # Emit only a finite exception type/code and numeric source line,
@@ -53,7 +53,7 @@ def run(q,token):
             m=re.search(r'File "[^"]*t4_publication_live\.py", line (\d{1,5}),',line)
             if m:status("T4_WITNESS_LINE",m[1])
 
-    for marker in ("ANSWER_TOPIC_PRESENT","ANSWER_TOPIC_MISSING","ANSWER_SOURCE_LABELS_PRESENT","ANSWER_SOURCE_LABELS_INCOMPLETE","ANSWER_YEAR_SOURCE_PAIRS_0_OF_2","ANSWER_YEAR_SOURCE_PAIRS_1_OF_2","ANSWER_YEAR_SOURCE_PAIRS_2_OF_2","ANSWER_BOTH_NAMES_PRESENT","ANSWER_BOTH_NAMES_MISSING","ANSWER_UNKNOWN_LABELS_PRESENT","ANSWER_UNKNOWN_LABELS_ABSENT","ANSWER_RETRY_AFTER_PRESENT","ANSWER_RETRY_AFTER_MISSING","ANSWER_OPTIONAL_OBSERVATION_PRESENT","ANSWER_OPTIONAL_OBSERVATION_MISSING"):
+    for marker in ("ANSWER_TOPIC_PRESENT","ANSWER_TOPIC_MISSING","ANSWER_SOURCE_LABELS_PRESENT","ANSWER_SOURCE_LABELS_INCOMPLETE","ANSWER_YEAR_SOURCE_PAIRS_0_OF_2","ANSWER_YEAR_SOURCE_PAIRS_1_OF_2","ANSWER_YEAR_SOURCE_PAIRS_2_OF_2","ANSWER_BOTH_NAMES_PRESENT","ANSWER_BOTH_NAMES_MISSING","ANSWER_UNKNOWN_LABELS_PRESENT","ANSWER_UNKNOWN_LABELS_ABSENT","ANSWER_RETRY_AFTER_PRESENT","ANSWER_RETRY_AFTER_MISSING","ANSWER_OPTIONAL_OBSERVATION_PRESENT","ANSWER_OPTIONAL_OBSERVATION_MISSING","ANSWER_PAGE_CITATION_PRESENT","ANSWER_PAGE_CITATION_MISSING"):
         if re.search(r"(?m)^T4_LIVE_STAGE_"+marker+r"\r?$",out):status("T4_ANSWER_OBSERVATION",marker)
     status("REAL_LOCAL_MODEL","PASS" if "REAL_RESULT_PASS" in observed else "NOT_CONFIRMED")
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
