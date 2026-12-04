@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P={"agent":"0f88a13efeda82833dd110576f456aa437768092","agentTree":"5ffbc6bbcf961c96b511dbed855610616c0569c8","scope":"T4_PUBLICATION_LIVE_NATIVE","installed_accepted":False}
+P={"agent":"24ca66d003ed1a2765d48e2b4a54f0847619e0e0","agentTree":"335089333d6f524a0961ce1a635273a4488b1f13","scope":"T4_PUBLICATION_REAL_LOCAL_MODEL","installed_accepted":False}
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -29,16 +29,20 @@ def run(q,token):
     if not good:return False
     py=q.venv("t4live",["requirements-ci.txt"])
     if py is None:return False
-    q.env.update({"IWXA_T4_LIVE_PUBLIC":"1","IWXA_T4_U01_PUBLIC_ROOT":str(public),
+    q.env.update({"IWXA_T4_LIVE_PUBLIC":"1","IWXA_T4_REAL_MODEL":"1","IWXA_T4_U01_PUBLIC_ROOT":str(public),
                   "IWXA_T4_U01_CANDIDATE":str(candidate)})
-    code,out=q.run("T4_LIVE_PUBLICATION",[py,"-m","qualification.t4_publication_live"],timeout=300)
+    code,out=q.run("T4_LIVE_PUBLICATION",[py,"-m","qualification.t4_publication_live"],timeout=2400)
     stages=("ARTIFACT_PIN_PASS","NATIVE_INSTALL_PASS","BINDINGS_PASS","CROSSREF_HTTP_PASS",
             "EXPECTED_DOI_PASS","DEPOSITED_RESOURCE_PASS","NATIVE_PAGE_PASS",
-            "TWO_ATTACHMENTS_PASS","COLD_RECEIPTS_PASS","DEMO_TASK_PROVENANCE_PASS","CLEANUP_PASS")
-    observed=[s for s in stages if re.search(r"(?m)^T4_LIVE_STAGE_"+s+r"$",out)]
+            "TWO_ATTACHMENTS_PASS","LOCAL_RUNTIME_PASS","LOCAL_MODEL_PIN_PASS",
+            "COLD_RECEIPTS_PASS","REAL_SMOKE_PASS","EXACT_MODEL_INPUT_PASS",
+            "REAL_RESULT_PASS","REAL_TASK_PROVENANCE_PASS","CLEANUP_PASS")
+    observed=[s for s in stages if re.search(r"(?m)^T4_LIVE_STAGE_"+s+r"\r?$",out)]
     for s in observed:status("T4_LIVE_STAGE",s)
     status("T4_LIVE_STAGES",str(len(observed))+"/"+str(len(stages)))
-    status("REAL_LOCAL_MODEL","NOT_RUN")
+    for marker in ("ANSWER_TOPIC_PRESENT","ANSWER_TOPIC_MISSING","ANSWER_FILENAME_CITATIONS_PRESENT","ANSWER_FILENAME_CITATIONS_INCOMPLETE"):
+        if re.search(r"(?m)^T4_LIVE_STAGE_"+marker+r"\r?$",out):status("T4_ANSWER_OBSERVATION",marker)
+    status("REAL_LOCAL_MODEL","PASS" if "REAL_RESULT_PASS" in observed else "NOT_CONFIRMED")
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
     return code==0 and tuple(observed)==stages and all(q.results.values())
 def main():
@@ -55,6 +59,6 @@ def main():
     finally:
         if root is not None:
             clean=cleanup_private(root);status("PRIVATE_CLEANUP","PASS" if clean else "FAIL");good=good and clean
-    status("T4_AGENT_LIVE_NATIVE","PASS" if good else "FAIL")
+    status("T4_AGENT_REAL_LOCAL_MODEL","PASS" if good else "FAIL")
     return 0 if good else 1
 if __name__=="__main__":sys.exit(main())

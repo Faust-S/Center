@@ -1,4 +1,4 @@
-name: T4 Agent real public publication and native reader qualification
+name: T4 Agent real public publication and local model qualification
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
@@ -7,12 +7,12 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: t4-agent-discovery-live
+  group: t4-agent-discovery-real-model
   cancel-in-progress: false
 jobs:
   live:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    runs-on: windows-2022
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
         with:
