@@ -73,6 +73,9 @@ export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspac
  const queueAvailable=scoped?view.taskScopedQueueAvailable===true:view.queueAvailable===true;
  const resetQuery=():Query=>({...fresh,readScope:query.readScope});
  useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
+ useEffect(()=>{
+   if(!queueAvailable){started.current.queue=false;setData(null);}
+ },[queueAvailable]);
  const load=(next:Query,refreshOverview=false,readQueue=true,refreshTargets=false)=>{
    if(busy||reading)return;
    void run(async()=>{
