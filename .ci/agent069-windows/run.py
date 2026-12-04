@@ -8,7 +8,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status,git_blob
 from release_gate import verify_receipt_preflight,read_json,witness_diagnostics
 
-P=json.loads("{\"agent\":\"7bc07c1d9e7aa6c4ad1f3ca50c94472c19f91851\",\"agentTree\":\"ecff5ef3db2a23716f6b9604ba9e46c3a4c833dd\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"knowledge\":\"ce2ad361fc8db2b106062606bd108b76d9058ffe\",\"knowledgeTree\":\"88ccbb96addad54ced121ad008079756810d297e\",\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"modelingLock\":\"9da7e581c3bd6041b45499a11deb1571e73d77d0\",\"agentVersion\":\"0.6.10\",\"sourceRun\":47345016200,\"sourceRequest\":\"00eedcde650c3aa3cc3a582f3c494159c4778363\",\"scope\":\"T4_AGENT0610_NATIVE_INSTALL_BASELINE\",\"productionAccepted\":false,\"kernelCandidateActivated\":false,\"sourceQualifiedAgent\":\"7bc07c1d9e7aa6c4ad1f3ca50c94472c19f91851\",\"sourceQualifiedTree\":\"ecff5ef3db2a23716f6b9604ba9e46c3a4c833dd\",\"stagerBlob\":\"0e5cc3f129e0ae6caf4261b7abaa05102f5fa0be\",\"stagerParent\":\"8f8b2998e65486f7993ae230ea38af4197aab7e4\",\"stagerTestBlob\":\"17091eb1808c57c10ca61cf748a92791653aacfc\",\"setupOwnerRun\":46910422615,\"witnessBlobs\":{\"tools/qualify_setup_core_modeling_gui.ps1\":\"2b3bb777c81823caa7727943c926e0a6abebe9d4\",\"tools/qualify_setup_core_runtime.ps1\":\"9897f1bd404d47cb4a323bfa7ba6ce3db53b5168\",\"tests/test_agent065_modeling_installed_witness.py\":\"92c652a31e4e0edd79241f2324ef2c0acf7379f1\"}}")
+P=json.loads("{\"agent\":\"9ef7743d711dc852f3a90a5aa6e10f47bd75d8b4\",\"agentTree\":\"3d6c86e78f6c552946e4e93a73d1d1be9e4ce7d8\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"knowledge\":\"ce2ad361fc8db2b106062606bd108b76d9058ffe\",\"knowledgeTree\":\"88ccbb96addad54ced121ad008079756810d297e\",\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"modelingLock\":\"9da7e581c3bd6041b45499a11deb1571e73d77d0\",\"agentVersion\":\"0.6.10\",\"scope\":\"T4_AGENT0610_COMBINED_SOURCE_AND_NATIVE_SETUP\",\"productionAccepted\":false,\"kernelCandidateActivated\":false,\"sourceQualifiedAgent\":\"9ef7743d711dc852f3a90a5aa6e10f47bd75d8b4\",\"sourceQualifiedTree\":\"3d6c86e78f6c552946e4e93a73d1d1be9e4ce7d8\",\"stagerBlob\":\"0e5cc3f129e0ae6caf4261b7abaa05102f5fa0be\",\"stagerParent\":\"93f4243ef078f8bd30f169cadb7ea4573f84961e\",\"stagerTestBlob\":\"17091eb1808c57c10ca61cf748a92791653aacfc\",\"setupOwnerRun\":46910422615,\"witnessBlobs\":{\"tools/qualify_setup_core_modeling_gui.ps1\":\"2b3bb777c81823caa7727943c926e0a6abebe9d4\",\"tools/qualify_setup_core_runtime.ps1\":\"9897f1bd404d47cb4a323bfa7ba6ce3db53b5168\",\"tests/test_agent065_modeling_installed_witness.py\":\"92c652a31e4e0edd79241f2324ef2c0acf7379f1\"},\"sourceRunMode\":\"SAME_EXACT_WORKFLOW_SOURCE_JOB\"}")
 REQUEST=".github/ci-requests/agent069-windows.json"
 PREFIX="refs/heads/ci/once/agent069-windows/"
 def require(ok,code):
@@ -43,14 +43,22 @@ def public_checkout(q,repo,pin,tree,name):
 def require_source_qualification(token):
     require(bool(token),"SOURCE_QUALIFICATION")
     env={**os.environ,"GH_TOKEN":token}
-    result=subprocess.run(["gh","api","repos/Faust-S/Center/actions/runs/"+str(P["sourceRun"])],
+    run_id=int(os.environ["GITHUB_RUN_ID"])
+    attempt=int(os.environ["GITHUB_RUN_ATTEMPT"])
+    result=subprocess.run(["gh","api","repos/Faust-S/Center/actions/runs/"+str(run_id)],
         env=env,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=60,check=True)
     run=json.loads(result.stdout)
-    require(run.get("id")==P["sourceRun"] and run.get("head_sha")==P["sourceRequest"]
-        and run.get("path")==".github/workflows/t4-agent-discovery.yml"
-        and run.get("status")=="completed" and run.get("conclusion")=="success","SOURCE_QUALIFICATION")
-    # This candidate has its own exact combined source qualification.
-    require(P["sourceQualifiedAgent"]==P["agent"] and P["sourceQualifiedTree"]==P["agentTree"],"SOURCE_QUALIFICATION")
+    require(run.get("id")==run_id and run.get("head_sha")==os.environ["GITHUB_SHA"]
+        and run.get("path")==".github/workflows/agent069-windows.yml"
+        and run.get("run_attempt")==attempt
+        and P["sourceRunMode"]=="SAME_EXACT_WORKFLOW_SOURCE_JOB"
+        and P["sourceQualifiedAgent"]==P["agent"] and P["sourceQualifiedTree"]==P["agentTree"],"SOURCE_QUALIFICATION")
+    result=subprocess.run(["gh","api","repos/Faust-S/Center/actions/runs/"+str(run_id)+"/attempts/"+str(attempt)+"/jobs"],
+        env=env,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=60,check=True)
+    jobs=json.loads(result.stdout)["jobs"]
+    sources=[j for j in jobs if j.get("name")=="source"]
+    require(len(sources)==1 and sources[0].get("head_sha")==os.environ["GITHUB_SHA"]
+        and sources[0].get("status")=="completed" and sources[0].get("conclusion")=="success","SOURCE_QUALIFICATION")
     status("QUALIFIED_PRODUCT_BASE","PASS")
     result=subprocess.run(["gh","api","repos/Faust-S/Center/actions/runs/"+str(P["setupOwnerRun"])],
         env=env,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=60,check=True)
@@ -164,8 +172,12 @@ def report_setup_failure(out,data,code):
         "PathTooLongException","UnauthorizedAccessException","ParameterBindingException",
         "NamedParameterNotFound","DirectoryNotFoundException","FileNotFoundException",
         "CouldNotAutoloadMatchingModule","UnexpectedToken","InvalidOperation",
-        "MethodInvocationException","PropertyNotFoundStrict","ApplicationFailedException"):
+        "MethodInvocationException","PropertyNotFoundStrict","ApplicationFailedException","TypeNotFound"):
         if marker in data:status("POWERSHELL_FAILURE_CLASS",marker)
+    if "Unable to find type [IO.Compression.ZipFile]" in data:
+        status("SETUP_ZIP_TYPE_UNAVAILABLE","YES")
+    for match in re.finditer(r"build_setup_core_windows_candidate\.ps1:(\d{1,5})\s+char:(\d{1,4})",data,re.I):
+        status("SETUP_FAILURE_COORDINATE",match.group(1)+":"+match.group(2))
     if not matched:status("SETUP_FIXED_FAILURE_CODE","NOT_IDENTIFIED")
     preflight=out/"logs/modeling-receipt-preflight.status"
     if preflight.is_file():
