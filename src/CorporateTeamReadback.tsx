@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import ManagementIdentityPanel from './ManagementIdentityPanel';
+import {prepareDepartmentInvitationPlan} from './management-department-context.mjs';
 import {projectDepartmentAppointments,departmentAppointmentsForGrant} from './management-department-scope.mjs';
 import {prepareManagementIdentityLink,projectManagementIdentityLinks,type IdentityLink} from './management-identity-links.mjs';
 import type {ManagementPlan} from './ManagementStructurePanel';
@@ -120,8 +121,10 @@ export default function CorporateTeamReadback({organizationId,organization,comma
    }catch{if(current())setGrantPhase('FAILED');}
    finally{if(current())managementBusy.current=false;}
  };
- const changeManagement=async(kind:'ISSUE'|'EXPORT')=>{
+ const changeManagement=async(kind:'ISSUE'|'EXPORT',withDepartments=false)=>{
    if(!invoke||!observation||!grantView?.groupStates||grantPhase!=='READY'||managementBusy.current)return;
+   const proposal=withDepartments?prepareDepartmentInvitationPlan({identity:projectManagementIdentityLinks(organization,observation),plan:organization.managementPlan,grant:grantView}):null;
+   if(withDepartments&&!proposal)return;
    managementBusy.current=true;
    const prior=observation,view=grantView,seq=++request.current;
    const current=()=>seq===request.current&&active.current.organizationId===organizationId&&active.current.sourceGeneration===sourceGeneration;
@@ -130,7 +133,7 @@ export default function CorporateTeamReadback({organizationId,organization,comma
      const owner=await invoke('center_corporate_state',{organizationId});
      if(!current())return;
      const args=kind==='ISSUE'?prepareOriginalManagementRightsIssue(owner,prior,view,groups,ttl):
-       prepareOriginalManagementInvitationExport(owner,prior,view);
+       prepareOriginalManagementInvitationExport(owner,prior,view,Date.now(),proposal);
      const result=await invoke('center_corporate_action',args);
      if(!current())return;
      if(result?.status==='CANCELLED'){
@@ -146,7 +149,7 @@ export default function CorporateTeamReadback({organizationId,organization,comma
      }else{
        readOriginalManagementInvitationReceipt(result,args,view);
        setGrantView(view);
-       setGrantNotice('Приглашение сохранено. Передайте файл сотруднику. Получение пока не подтверждено.');
+       setGrantNotice(proposal?'Приглашение со сведениями о подразделениях сохранено. Передайте файл руководителю. Получение пока не подтверждено.':'Приглашение сохранено. Передайте файл сотруднику. Получение пока не подтверждено.');
      }
      setGrantPhase('READY');
    }catch{
@@ -227,6 +230,7 @@ export default function CorporateTeamReadback({organizationId,organization,comma
  const departmentAppointments=projectDepartmentAppointments(identity,organization.managementPlan);
  const grantAppointments=departmentAppointmentsForGrant(departmentAppointments,grantView);
  const plannedRecipients=new Set(grantAppointments.flatMap(a=>a.plannedPersonIds));
+ const departmentProposal=prepareDepartmentInvitationPlan({identity,plan:organization.managementPlan,grant:grantView});
  return <section className="card padded" data-testid="corporate-team-readback">
    <div className="section-head"><h2>Подключённые сотрудники и Personal Agent</h2>
      <button type="button" className="secondary" disabled={!invoke||linkBusy||phase==='READING'||grantPhase==='READING'}
@@ -273,7 +277,7 @@ export default function CorporateTeamReadback({organizationId,organization,comma
          <p className="muted">Права действуют на указанную рабочую область, а не только на подразделение. Приёмка не включает применение результата.</p>
          {grantAppointments.map(a=><div key={a.appointmentId} className="inspector-card">
            <strong>{a.title}: {a.unitNames.join(', ')}</strong>
-           <p>{a.workspacePlanned?'Область указана в плане назначения.':'Область не входит в план этого назначения.'} Подписанное членство подразделения пока не передаётся.</p>
+           <p>{a.workspacePlanned?'Область указана в плане назначения.':'Область не входит в план этого назначения.'} Организационный план не меняет подписанные права.</p>
            {a.otherUnitNames.length>0&&<p>Эта область также указана у других подразделений: {a.otherUnitNames.join(', ')}.</p>}
            <small>По прочитанной странице: {a.plannedPersonIds.length} исполнителей по плану; {a.unmatchedMembers} контактов плана не сопоставлены на странице; {a.outsideOrUnlinkedOnPage} других или несопоставленных подключений. Это не граница прав.</small>
          </div>)}
@@ -296,7 +300,9 @@ export default function CorporateTeamReadback({organizationId,organization,comma
              disabled={!groups.length||!ttl} onClick={()=>void changeManagement('ISSUE')}>Выдать права на область</button>
            <button type="button" className="secondary" data-testid="management-invitation-export"
              disabled={!grantView.managementGrantIds.length} onClick={()=>void changeManagement('EXPORT')}>Сохранить приглашение</button>
+           {departmentProposal&&<button type="button" className="secondary" data-testid="management-department-invitation-export" onClick={()=>void changeManagement('EXPORT',true)}>Сохранить с подразделениями</button>}
          </div>
+         {departmentProposal&&<div className="muted" data-testid="management-department-invitation-preview"><p>В приглашение можно включить подразделения по плану: {departmentProposal.units.map(u=>u.name).join(', ')}.</p><p>Связанных записей сотрудников: {departmentProposal.units.reduce((n,u)=>n+u.members.length,0)}. T3 включит имена только при подтверждении действующих прав передачи поручений. Сохранение обычного приглашения не включает этот снимок.</p></div>}
          {delegateAvailable&&grantView.groupStates.issue==='SIGNED_ACTIVE'&&<div className="nested-form">
            <h3>Кому руководитель может поручать работу</h3>
            <p className="muted">Отдельное право передачи подписанной Task. Выберите независимо подключённого исполнителя в этой рабочей области.</p>

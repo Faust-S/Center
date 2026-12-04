@@ -79,6 +79,30 @@ fn atlas_publication_operation(value:&Value)->bool{
     value.as_str().and_then(|s|s.strip_prefix("admin:t3:atlas:"))
         .is_some_and(|s|validate_hex(Some(s)))
 }
+fn valid_management_department_plan(plan:&Value)->bool{
+    let label=|v:&Value|v.as_str().is_some_and(|s|!s.is_empty()&&s.trim()==s&&
+        s.encode_utf16().count()<=160&&!s.chars().any(|c|c<='\u{1f}'||c=='\u{7f}'));
+    if !plan.as_object().is_some_and(|m|m.len()==1){return false;}
+    let Some(units)=plan["units"].as_array() else{return false;};
+    if units.len()>64{return false;}
+    let mut unit_ids=std::collections::HashSet::new();
+    let mut total=0usize;
+    for unit in units{
+        if !unit.as_object().is_some_and(|m|m.len()==3)||
+           !unit["id"].as_str().is_some_and(|v|t3::valid_identifier(v)&&unit_ids.insert(v))||
+           !label(&unit["name"]){return false;}
+        let Some(members)=unit["members"].as_array() else{return false;};
+        total+=members.len();if total>256{return false;}
+        let mut people=std::collections::HashSet::new();
+        if !members.iter().all(|m|m.as_object().is_some_and(|x|x.len()==3)&&
+            m["personId"].as_str().is_some_and(|v|t3::valid_identifier(v)&&people.insert(v))&&
+            m["enrollmentId"].as_str().is_some_and(t3::valid_identifier)&&label(&m["name"])){
+            return false;
+        }
+    }
+    true
+}
+
 fn check_bound_request(input:&Value,operation:&str)->Result<(),String>{
     if !input.is_object(){return Err("CEN_D3_INPUT_INVALID".into());}
     let sha=input["packageSha256"].as_str();
@@ -224,8 +248,10 @@ fn check_bound_request(input:&Value,operation:&str)->Result<(),String>{
           }
           if operation=="d3EmployeeExportInvite"{
               let extended=input["includeManagementRights"]==true;
-              if !input.as_object().is_some_and(|m|m.len()==if extended{4}else{2})||
-                 (extended&&!validate_hex(input["expectedManagementRegistryDigest"].as_str())){
+              let plan=input.get("managementDepartmentPlan");
+              if !input.as_object().is_some_and(|m|m.len()==if extended{4+usize::from(plan.is_some())}else{2})||
+                 (extended&&!validate_hex(input["expectedManagementRegistryDigest"].as_str()))||
+                 plan.is_some_and(|p|!extended||!valid_management_department_plan(p)){
                   return Err("CEN_D3_MANAGEMENT_INVITATION_INTENT_INVALID".into());
               }
           }
@@ -597,6 +623,8 @@ fn verify_management_invitation_readback(result:&Value,input:&Value,observed:&Va
        result["enrollmentId"]!=input["enrollmentId"]||
        result["workspaceId"]!=observed["snapshot"]["workspaceId"]||
        result["managementRegistryDigest"]!=input["expectedManagementRegistryDigest"]||
+       (if input.get("managementDepartmentPlan").is_some(){!validate_hex(result["managementDepartmentContextDigest"].as_str())}
+         else{result.get("managementDepartmentContextDigest").is_some()})||
        result["managementRightsIncluded"]!=true||result["independentManagementSession"]!=false||
        result["originalSigned"]!=true||result["originalKernelReadback"]!=true||
        result["invitationDelivered"]!=false||result["automaticTransfer"]!=false||

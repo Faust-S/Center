@@ -15,7 +15,7 @@ const order=(a,b)=>a<b?-1:a>b?1:0;
 /** @typedef {{executorId:string,observedTasks:number,resultPresent:number,needsEvidenceReview:number}} WorkspacePerson */
 /** @typedef {{executorId:string,tasks:PeopleTask[]|null,results:PeopleResult[]|null,corrections:PeopleTask[]|null,workspace:WorkspacePerson|null,target:import('./management-task-targets.mjs').TaskTarget|null}} PersonWork */
 /** @typedef {{total:number,examined:number,complete:boolean,hold:number}} Coverage */
-/** @typedef {{people:PersonWork[],targets:{total:number,examined:number,truncated:boolean}|null,tasks:Coverage|null,results:Coverage|null,workspace:{total:number,offset:number,examined:number,ambiguous:number}|null}} PeopleView */
+/** @typedef {{people:PersonWork[],departments:import('./management-department-context.mjs').DepartmentView|null,targets:{total:number,examined:number,truncated:boolean}|null,tasks:Coverage|null,results:Coverage|null,workspace:{total:number,offset:number,examined:number,ambiguous:number}|null}} PeopleView */
 /** Read-only grouping of bounded original observations. No directory, role inference or delivery/execution claim.
  * @param {{view:any,overview:any,workspace?:any,corrections?:any,targets?:any}} options @returns {PeopleView|null} */
 export function projectManagementPeople({view,overview,workspace,corrections,targets}){
@@ -66,6 +66,6 @@ export function projectManagementPeople({view,overview,workspace,corrections,tar
  if(targetPage)for(const row of targetPage.rows)person(row.recipientId).target=row;
  const coverage=(s,hold)=>({total:s.total,examined:s.examined,complete:s.complete,hold});
  const people=[...groups.values()].sort((a,b)=>(b.results?.filter(x=>x.decisionState==='PENDING').length??0)-(a.results?.filter(x=>x.decisionState==='PENDING').length??0)||order(a.executorId,b.executorId));
- return {people,targets:targetPage?{total:targetPage.total,examined:targetPage.rows.length,truncated:targetPage.truncated}:null,tasks:t?coverage(ts,ts.hold):null,results:r?coverage(rs,rs.counts.HOLD):null,
+ return {people,departments:targetPage?.departments??null,targets:targetPage?{total:targetPage.total,examined:targetPage.rows.length,truncated:targetPage.truncated}:null,tasks:t?coverage(ts,ts.hold):null,results:r?coverage(rs,rs.counts.HOLD):null,
    workspace:wValid?{total:w.executorTotal,offset:w.executorOffset,examined:w.executors.length,ambiguous:w.counts.ambiguousExecutorTasks}:null};
 }

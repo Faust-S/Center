@@ -7,7 +7,14 @@ const decisions={PENDING:'На приёмку',ACCEPTED:'Принят',REJECTED:
 const page=(s:PeopleView['tasks'])=>s?`прочитано ${s.examined} из ${s.total}${s.hold?', не подтверждено: '+s.hold:''}`:'не подтверждён';
 export default function ManagementPeoplePanel({data,busy,workspaceDisabled,onOpenTask,onOpenResult,onOpenWorkspacePerson,onWorkspacePage,onOpenRecipient}:Props){
  const [selectedId,setSelectedId]=useState('');
- const selected=data.people.find(p=>p.executorId===selectedId)??data.people[0];
+ const [unitId,setUnitId]=useState('');
+ const unit=data.departments?.units.find(u=>u.id===unitId)??null;
+ const candidates=unit?data.people.filter(p=>unit.members.some(m=>m.executorId===p.executorId)):data.people;
+ const selected=candidates.find(p=>p.executorId===selectedId)??candidates[0];
+ const personLabel=(personId:string)=>{
+   const names=new Set((data.departments?.units??[]).flatMap(u=>u.members.filter(m=>m.executorId===personId).map(m=>m.name)));
+   return names.size===1?[...names][0]+' ('+personId+')':personId;
+ };
  const pending=selected?.results?.filter(r=>r.decisionState==='PENDING')??[];
  const accepted=selected?.results?.filter(r=>r.decisionState==='ACCEPTED')??[];
  const rejected=selected?.results?.filter(r=>r.decisionState==='REJECTED')??[];
@@ -18,9 +25,15 @@ export default function ManagementPeoplePanel({data,busy,workspaceDisabled,onOpe
    <p className="muted">Поручения: {page(data.tasks)}. Пакеты результатов: {page(data.results)}. Записи Workspace: {w?('исполнителей на странице '+w.examined+' из '+w.total):'источник не подтверждён'}.</p>
    <p className="muted">Получатели поручений: {data.targets?('прочитано '+data.targets.examined+' из '+data.targets.total):'не подтверждены'}. Список получателей не равнозначен штатному составу подразделения.</p>
    {w&&w.ambiguous>0&&<p className="muted">Работ с неоднозначным исполнителем: {w.ambiguous}. Они не отнесены к отдельным сотрудникам.</p>}
+   {data.departments&&<div className="nested-form" data-testid="management-department-filter">
+     <label>Подразделение<select value={unit?.id??''} disabled={busy} onChange={e=>{setUnitId(e.target.value);setSelectedId('');}}>
+       <option value="">Все доступные исполнители</option>{data.departments.units.map(u=><option key={u.id} value={u.id}>{u.name} ({u.members.length})</option>)}
+     </select></label>
+     <small>Сведения из приглашения от {new Date(data.departments.observedAt).toLocaleString('ru-RU')}. {unit?'Подтверждено на прочитанной странице: '+unit.members.length+' из '+unit.memberTotal+' связанных записей плана. ':''}Выбор подразделения не меняет полномочия.</small>
+   </div>}
    {selected?<>
      <label>Исполнитель<select value={selected.executorId} disabled={busy} onChange={e=>setSelectedId(e.target.value)}>
-       {data.people.map(p=><option key={p.executorId} value={p.executorId}>{p.executorId}{p.results?.some(r=>r.decisionState==='PENDING')?' (на приёмку: '+p.results.filter(r=>r.decisionState==='PENDING').length+')':''}</option>)}
+       {candidates.map(p=><option key={p.executorId} value={p.executorId}>{personLabel(p.executorId)}{p.results?.some(r=>r.decisionState==='PENDING')?' (на приёмку: '+p.results.filter(r=>r.decisionState==='PENDING').length+')':''}</option>)}
      </select></label>
      <div key={selected.executorId} className="nested-form">
        {selected.target?<div className="actions"><span>Передача поручений подтверждена на момент чтения.</span>{onOpenRecipient&&<button type="button" className="primary" disabled={busy} onClick={()=>onOpenRecipient(selected.target!)}>Поручить работу</button>}</div>:<p className="muted">Право передачи поручения этому сотруднику на прочитанной странице не подтверждено.</p>}
@@ -47,12 +60,12 @@ export default function ManagementPeoplePanel({data,busy,workspaceDisabled,onOpe
        {selected.workspace?<><p>Работ: {selected.workspace.observedTasks}. С записью результата: {selected.workspace.resultPresent}. Требуют уточнения: {selected.workspace.needsEvidenceReview}.</p>
          <button className="secondary" type="button" disabled={busy||workspaceDisabled} onClick={()=>onOpenWorkspacePerson(selected.executorId)}>Показать работы сотрудника</button></>:<p className="muted">Сведения этого исполнителя на текущей странице Workspace не подтверждены.</p>}
      </div>
-   </>:<p className="muted">В подтверждённых прочитанных сведениях исполнители не найдены.</p>}
+   </>:<p className="muted">{unit?'На прочитанной странице нет подтверждённых исполнителей этого подразделения.':'В подтверждённых прочитанных сведениях исполнители не найдены.'}</p>}
    {w&&w.total>16&&<div className="actions" aria-label="Страницы исполнителей Workspace">
      <button className="quiet" type="button" disabled={busy||workspaceDisabled||w.offset===0} onClick={()=>onWorkspacePage(Math.max(0,w.offset-16))}>Назад</button>
      <small>{w.offset+1}–{w.offset+w.examined} из {w.total}</small>
      <button className="quiet" type="button" disabled={busy||workspaceDisabled||w.offset+16>=w.total} onClick={()=>onWorkspacePage(w.offset+16)}>Далее</button>
    </div>}
-   <p className="muted">Исполнители сопоставлены по исходному идентификатору, а не имени или должности. Это не штатный состав, загрузка Agent или показатель завершённости. Подразделения доступны в плане структуры администратора; подтверждённая привязка к ним в этом подключении пока не предоставляется.</p>
+   <p className="muted">Исполнители сопоставлены по исходному идентификатору, а не имени или должности. Это не штатный состав, загрузка Agent или показатель завершённости. Названия и подразделения, если они получены, отражают сведения из подписанного приглашения, а не полный актуальный штат.</p>
  </section>;
 }

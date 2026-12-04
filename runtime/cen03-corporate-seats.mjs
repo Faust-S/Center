@@ -376,12 +376,13 @@ export function prepareOriginalManagementRightsIssue(owner,observation,view,grou
  return {...args,operation:'d3EmployeeManagementRightsIssue',
    input:{...args.input,groups:[...groups],ttlSeconds,expectedRegistryDigest:view.registryDigest,confirmed:true}};
 }
-/** @param {any} owner @param {any} observation @param {any} view @param {number} [now] */
-export function prepareOriginalManagementInvitationExport(owner,observation,view,now=Date.now()){
+/** @param {any} owner @param {any} observation @param {any} view @param {number} [now] @param {import('../src/management-department-context.mjs').DepartmentPlan|null} [departmentPlan] */
+export function prepareOriginalManagementInvitationExport(owner,observation,view,now=Date.now(),departmentPlan=null){
  const args=currentManagementRights(owner,observation,view,now);
  check(view.managementGrantIds.length>0,'CEN_D3_MANAGEMENT_INVITATION_NO_ACTIVE_RIGHTS');
  return {...args,operation:'d3EmployeeExportInvite',
-   input:{...args.input,includeManagementRights:true,expectedManagementRegistryDigest:view.registryDigest}};
+   input:{...args.input,includeManagementRights:true,expectedManagementRegistryDigest:view.registryDigest,
+     ...(departmentPlan?{managementDepartmentPlan:departmentPlan}:{})}};
 }
 /** @param {any} receipt @param {any} args @param {any} view */
 export function readOriginalManagementInvitationReceipt(receipt,args,view){
@@ -389,7 +390,9 @@ export function readOriginalManagementInvitationReceipt(receipt,args,view){
  check(args?.operation==='d3EmployeeExportInvite'&&args.input?.includeManagementRights===true&&
    exactManagement(v,['schema','state','employeePersonId','enrollmentId','recipientId','workspaceId','originalSigned',
      'originalKernelReadback','statusSequence','packageSha256','bytes','invitationDelivered','automaticTransfer',
-     'managementGrantIds','managementRegistryDigest','managementRightsIncluded','independentManagementSession'])&&
+     'managementGrantIds','managementRegistryDigest','managementRightsIncluded','independentManagementSession',
+     ...(args.input.managementDepartmentPlan?['managementDepartmentContextDigest']:[])])&&
+   (!args.input.managementDepartmentPlan||sha(v.managementDepartmentContextDigest))&&
    v.schema==='IWXA_T3_ORIGINAL_EMPLOYEE_INVITATION_EXPORT/1'&&v.state==='SIGNED_INVITATION_EXPORTED_NOT_DELIVERED'&&
    v.employeePersonId===args.input.employeePersonId&&v.recipientId===v.employeePersonId&&
    v.enrollmentId===args.input.enrollmentId&&v.workspaceId===args.binding.workspaceId&&

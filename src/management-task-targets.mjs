@@ -1,10 +1,11 @@
+import {projectDepartmentInvitation} from './management-department-context.mjs';
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,159}$/.test(x);
 const hash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 const fields=['organizationId','workspaceId','actorId','contextId','contextEpoch'];
 const same=(a,b)=>fields.every(k=>a?.[k]===b?.[k]);
 /** @typedef {{recipientId:string,enrollmentId:string,grantId:string,assignmentGrantId:string,expiresAt:string}} TaskTarget */
 /** @typedef {{organizationId:string,workspaceId:string,actorId:string,contextId:string,contextEpoch:number}} Binding */
-/** @typedef {{binding:Binding,registryDigest:string,total:number,truncated:boolean,rows:TaskTarget[]}} TargetPage */
+/** @typedef {{binding:Binding,registryDigest:string,total:number,truncated:boolean,rows:TaskTarget[],departments:import('./management-department-context.mjs').DepartmentView|null}} TargetPage */
 /** @param {any} view @returns {Binding|null} */
 export function managementTargetBinding(view){
  const h=view?.holder;
@@ -34,7 +35,8 @@ export function projectManagementTaskTargets(view,source){
    people.add(r.recipientId);enrollments.add(r.enrollmentId);grants.add(r.grantId);
    rows.push({recipientId:r.recipientId,enrollmentId:r.enrollmentId,grantId:r.grantId,assignmentGrantId:r.assignmentGrantId,expiresAt:r.expiresAt});
  }
- return {binding,registryDigest:source.registryDigest,total:source.total,truncated:source.truncated,rows};
+ return {binding,registryDigest:source.registryDigest,total:source.total,truncated:source.truncated,rows,
+   departments:projectDepartmentInvitation({source,binding,assignmentGrantId:assignment[0].grantId,rows})};
 }
 /** Read only through the existing serialized native command; no new permission. @param {{view:any,invoke:(command:string,args:Record<string,unknown>)=>Promise<any>,isCurrent?:()=>boolean}} args */
 export async function readManagementTaskTargets({view,invoke,isCurrent=()=>true}){
