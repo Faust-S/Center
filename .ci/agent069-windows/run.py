@@ -8,7 +8,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status,git_blob
 from release_gate import verify_receipt_preflight,read_json,witness_diagnostics
 
-P=json.loads("{\"agent\":\"9ef7743d711dc852f3a90a5aa6e10f47bd75d8b4\",\"agentTree\":\"3d6c86e78f6c552946e4e93a73d1d1be9e4ce7d8\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"knowledge\":\"ce2ad361fc8db2b106062606bd108b76d9058ffe\",\"knowledgeTree\":\"88ccbb96addad54ced121ad008079756810d297e\",\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"modelingLock\":\"9da7e581c3bd6041b45499a11deb1571e73d77d0\",\"agentVersion\":\"0.6.10\",\"scope\":\"T4_AGENT0610_COMBINED_SOURCE_AND_NATIVE_SETUP\",\"productionAccepted\":false,\"kernelCandidateActivated\":false,\"sourceQualifiedAgent\":\"9ef7743d711dc852f3a90a5aa6e10f47bd75d8b4\",\"sourceQualifiedTree\":\"3d6c86e78f6c552946e4e93a73d1d1be9e4ce7d8\",\"stagerBlob\":\"0e5cc3f129e0ae6caf4261b7abaa05102f5fa0be\",\"stagerParent\":\"93f4243ef078f8bd30f169cadb7ea4573f84961e\",\"stagerTestBlob\":\"17091eb1808c57c10ca61cf748a92791653aacfc\",\"setupOwnerRun\":46910422615,\"witnessBlobs\":{\"tools/qualify_setup_core_modeling_gui.ps1\":\"2b3bb777c81823caa7727943c926e0a6abebe9d4\",\"tools/qualify_setup_core_runtime.ps1\":\"9897f1bd404d47cb4a323bfa7ba6ce3db53b5168\",\"tests/test_agent065_modeling_installed_witness.py\":\"92c652a31e4e0edd79241f2324ef2c0acf7379f1\"},\"sourceRunMode\":\"SAME_EXACT_WORKFLOW_SOURCE_JOB\"}")
+P=json.loads("{\"agent\":\"c59e8d68c7961348b37617e35d25995bf9431725\",\"agentTree\":\"f385eaeaf9ec1b55ff91c1f3cc4f7d5cd1045317\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"knowledge\":\"ce2ad361fc8db2b106062606bd108b76d9058ffe\",\"knowledgeTree\":\"88ccbb96addad54ced121ad008079756810d297e\",\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"modelingLock\":\"9da7e581c3bd6041b45499a11deb1571e73d77d0\",\"agentVersion\":\"0.6.10\",\"scope\":\"T4_AGENT0610_INSTALLED_WEB_RESEARCH_API\",\"productionAccepted\":false,\"kernelCandidateActivated\":false,\"sourceQualifiedAgent\":\"c59e8d68c7961348b37617e35d25995bf9431725\",\"sourceQualifiedTree\":\"f385eaeaf9ec1b55ff91c1f3cc4f7d5cd1045317\",\"stagerBlob\":\"0e5cc3f129e0ae6caf4261b7abaa05102f5fa0be\",\"stagerParent\":\"53f3354781084ac42a8df5d71d20b267a9c1d90d\",\"stagerTestBlob\":\"17091eb1808c57c10ca61cf748a92791653aacfc\",\"setupOwnerRun\":46910422615,\"witnessBlobs\":{\"tools/qualify_setup_core_modeling_gui.ps1\":\"2b3bb777c81823caa7727943c926e0a6abebe9d4\",\"tools/qualify_setup_core_runtime.ps1\":\"b402ced0a070ab2767ee33d35e063d766e04f267\",\"tests/test_agent065_modeling_installed_witness.py\":\"92c652a31e4e0edd79241f2324ef2c0acf7379f1\",\"tools/qualify_setup_core_web_research.py\":\"1350ec0f791460f5bc53a57bb29fbdfcbdfebbd7\"},\"sourceRunMode\":\"SAME_EXACT_WORKFLOW_SOURCE_JOB\",\"u01BundleRun\":43913122794,\"u01ManifestSha256\":\"d53a21682a174f34f9bbdfbb9214b45b0fec58f489ad12a7dd535e326baaaef5\",\"u01WindowsArchiveSha256\":\"fa25e7b76800faad4f0ca5b8837d03311ff8cd7720f895c495f8c632969157a5\"}")
 REQUEST=".github/ci-requests/agent069-windows.json"
 PREFIX="refs/heads/ci/once/agent069-windows/"
 def require(ok,code):
@@ -926,6 +926,11 @@ def run(q,token):
     env["IWXA_AGENT065_MODELING_PYTHON"]=str(py)
     env["IWXA_AGENT06_QUALIFICATION_SCOPE"]="PERSONAL_RELEASE"
     env["QUALIFICATION_GROUP"]="engineering-installed"
+    env["IWXA_T4_INSTALLED_RESEARCH"]="1"
+    obscura=Path(os.environ["RUNNER_TEMP"])/"t4-u01-candidate"
+    require(sha(obscura/"manifest.candidate.json")==P["u01ManifestSha256"]
+            and sha(obscura/"obscura-windows-x86_64.zip")==P["u01WindowsArchiveSha256"],"U01_BUNDLE_PIN")
+    status("U01_BUNDLE_PIN","PASS")
     env.pop("CARGO_TARGET_DIR",None)
     env.pop("PSModulePath",None)
     ps=Path(os.environ["SystemRoot"])/"System32/WindowsPowerShell/v1.0/powershell.exe"
@@ -953,7 +958,7 @@ def run(q,token):
         "-File",q.src/"tools/build_setup_core_windows_candidate.ps1",
         "-CenterRoot",owner,"-CenterCommit",P["setup"],
         "-ReleaseCacheRoot",q.root/"release-cache","-OutputRoot",out,
-        "-PublicT3CoreRoot",core,"-PublicAtlasRoot",atlas,"-RequireOriginalT3"]
+        "-PublicT3CoreRoot",core,"-PublicAtlasRoot",atlas,"-PublicObscuraCandidate",obscura,"-RequireOriginalT3"]
     code,data=q.run("ORIGINAL_SETUP_AND_INSTALLED",cmd,env=env,report=False,timeout=15000)
     preflight=verify_receipt_preflight(out)
     built=verify_exact_setup_build(out)
@@ -976,10 +981,32 @@ def run(q,token):
     status("EXACT_T4_RESEARCH_PAYLOAD","PASS" if research_payload else "NOT_CONFIRMED")
     unchanged=git_blob(native_lock.read_bytes())==P["modelingLock"]
     status("MODELING_LOCK_UNCHANGED","PASS" if unchanged else "FAIL")
+    research_ok=False
+    try:
+        fixture=out/"temporary-installed-fixture"
+        observed={}
+        for phase in ("install","execute","cold"):
+            log=fixture/("installed-t4-research-"+phase+".status")
+            if not log.is_file():continue
+            raw=log.read_bytes()
+            if len(raw)>65536:continue
+            lines=raw.decode("utf-16" if raw.startswith((b"\xff\xfe",b"\xfe\xff")) else "utf-8-sig").splitlines()
+            observed[phase]=set(lines)
+            for ln in lines:
+                if re.fullmatch(r"T4_INSTALLED_STAGE=(?:OWNER|PLAN|INSTALL|CONNECT|SEARCH_BINDING|SEARCH|SOURCE|CONSENT|READ|DRAFT|ATTACHMENTS|MODEL|SUBMIT|RESULT|REVIEW|COLD)",ln):print(ln,flush=True)
+                elif re.fullmatch(r"T4_INSTALLED_(?:RANK=[1-9]|RANK=10|(?:CITATION|ODBL|ATTRIBUTION)=(?:PRESENT|MISSING)|FAILURE=(?:OWNER|PLAN|INSTALL|CONNECT|SEARCH_BINDING|SEARCH|SOURCE|CONSENT|READ|DRAFT|ATTACHMENTS|MODEL|SUBMIT|RESULT|REVIEW|COLD|PROOF|INTERACTION|OTHER|HTTP_[0-9]{3}))",ln):print(ln,flush=True)
+        required={"install":{"OWNER","PLAN","INSTALL","CONNECT"}, "execute":{"OWNER","SEARCH_BINDING","SEARCH","SOURCE","CONSENT","READ","DRAFT","ATTACHMENTS","MODEL","SUBMIT","RESULT","REVIEW"}, "cold":{"OWNER","COLD"}}
+        proof=read_json(fixture/"installed-t4-research-proof.json")
+        research_ok=(proof.get("schema")=="IWXA_T4_INSTALLED_RESEARCH/1"
+            and len(proof.get("receipts",[]))==2 and len(proof.get("attachment_sha256",[]))==2
+            and all("T4_INSTALLED_PHASE="+phase.upper()+"_PASS" in observed.get(phase,set())
+                and {"T4_INSTALLED_STAGE="+v for v in stages}<=observed.get(phase,set()) for phase,stages in required.items()))
+    except (OSError,ValueError,TypeError,AttributeError,UnicodeError):pass
+    status("INSTALLED_WEB_RESEARCH_LIVE","PASS" if research_ok else "NOT_CONFIRMED")
     accepted=False
     try:
         result=json.loads(data)
-        accepted=(code==0 and preflight and built and payload and research_payload and unchanged
+        accepted=(code==0 and preflight and built and payload and research_payload and research_ok and unchanged
             and result.get("status")=="PRIVATE_NATIVE_WINDOW_CORE_REPAIR_UNINSTALL_PASS"
             and result.get("source_commit")==P["agent"] and result.get("source_tree")==P["agentTree"]
             and result.get("setup_core_commit")==P["setup"] and result.get("version")==P["agentVersion"]
@@ -1023,7 +1050,7 @@ def main():
         good=run(Qualification(root),token)
     except Exception as error:
         known={"ADMISSION","SOURCE_QUALIFICATION","PRIVATE_SOURCE","PUBLIC_SOURCE","ORIGINAL_T3_PIN",
-               "MODELING_LOCK","QA_DEPENDENCIES","CHECKOUT_CLEAN","WITNESS_SOURCE","WITNESS_PARSE","GIT_CONFIG","STAGER_PARENT_PIN","STAGER_BLOB","STAGER_TEST_BLOB","STAGER_REGRESSION","VERSION_REGRESSION","SETUP_OWNER_QUALIFICATION","RELEASE_OWNER_PREFLIGHT","EXCHANGE_REGRESSION","MODELING_WITNESS_BLOB","MODELING_WITNESS_REGRESSION"}
+               "MODELING_LOCK","QA_DEPENDENCIES","CHECKOUT_CLEAN","WITNESS_SOURCE","WITNESS_PARSE","GIT_CONFIG","STAGER_PARENT_PIN","STAGER_BLOB","STAGER_TEST_BLOB","STAGER_REGRESSION","VERSION_REGRESSION","SETUP_OWNER_QUALIFICATION","RELEASE_OWNER_PREFLIGHT","U01_BUNDLE_PIN","EXCHANGE_REGRESSION","MODELING_WITNESS_BLOB","MODELING_WITNESS_REGRESSION"}
         if type(error) is ValueError and str(error) in known:status("NATIVE_GATE_REASON",str(error))
         elif type(error) is RuntimeError and str(error) in known:status("NATIVE_GATE_REASON",str(error))
         elif type(error).__name__ in ("CalledProcessError","TimeoutExpired","FileNotFoundError",
@@ -1037,7 +1064,6 @@ def main():
             good=good and clean
     status("UPGRADE_FROM_069","NOT_RUN")
     status("INSTALLED_WEB_RESEARCH_UI","NOT_RUN")
-    status("INSTALLED_WEB_RESEARCH_LIVE","NOT_RUN")
     status("INDEPENDENT_FINAL_ACCEPTANCE","NOT_RUN")
     status("PROTECTED_KERNEL_CANDIDATE_ACTIVATED","false")
     status("PRODUCT_ACCEPTED","false")

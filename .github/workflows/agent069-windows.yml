@@ -1,4 +1,4 @@
-name: Agent 0.6.10 native installation and T4 research payload qualification
+name: Agent 0.6.10 installed original T4 research qualification
 on:
   push:
     branches: ['ci/once/agent069-windows/*']
@@ -53,6 +53,13 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
+      - uses: actions/download-artifact@v4
+        with:
+          repository: Faust-S/Br-test
+          run-id: 43913122794
+          name: agent06-u01-owner-approved-unsigned-native-bundle
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/t4-u01-candidate
       - name: Qualify exact native product with original installer and remove private workspace
         shell: bash
         env:
