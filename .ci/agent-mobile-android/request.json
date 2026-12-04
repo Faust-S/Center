@@ -1,9 +1,9 @@
 {
-  "candidate": "f193283e5dd76944ec613b88f1ae0ed469f2b22e",
-  "tree": "c5e0b180acbf092de8e9c22052046d35eb81016b",
+  "candidate": "55bc152b0d50aa34658345a4f1e46bfc7c96ed22",
+  "tree": "a43b4de98f3f3a85cd7ad648c4214e45387607ff",
   "original_t3": "faac32e2e0974426269a63ca2f18d0d956290928",
   "original_t3_tree": "7c5a2823ab03171ace5fecef90aed9b6aa5ffca4",
   "scope": "MOBILE_0_5_1_RELEASE_CANDIDATE",
-  "reason": "REQUALIFY_AFTER_UPDATED_SETTINGS_AND_NETWORK_NAVIGATION_WITNESSES",
+  "reason": "REQUALIFY_INSTALLED_PROVIDER_CATALOG_AND_CONTEXT_WITNESSES",
   "physical": "NOT_RUN"
 }
