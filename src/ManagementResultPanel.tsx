@@ -82,7 +82,8 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
  const open=()=>void run(async()=>{
    setNotice('');setRejecting(false);setReason('');
    const result=await command('d3ManagementResultReceive',{});
-   if(!active.current||result.status==='CANCELLED')return;
+   if(!active.current)return;
+   if(result.status==='CANCELLED'){await loadInbox();return;}
    if(result.status==='SOURCE_HOLD'){
      setSelected(null);setResultPages(null);setExportedDecision(null);setAttempted(false);await loadInbox();
      setNotice('Не удалось подтвердить выбранный результат. Проверьте, что он относится к вашему поручению и получены актуальные корпоративные полномочия. Сеанс сохранён.');return;
