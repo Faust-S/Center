@@ -1,0 +1,46 @@
+name: Agent 0.6.10 exact Office navigation regression
+on:
+  push:
+    branches: ['ci/once/agent0610-office-navigation/90e218ac']
+    paths: ['.github/workflows/agent0610-office-navigation.yml']
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: '90e218ace44a4c4821fc9b6c65ae6a7083ad2a07'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-agent
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Desktop Office task preparation and readback
+        working-directory: private-agent
+        shell: bash
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD^{tree})" = "ce1c70190ee3f64d1aa44dbd120568c6c308ee16"
+          cd desktop
+          if ! npm ci --no-audit --no-fund > "$RUNNER_TEMP/word-npm.log" 2>&1; then echo NPM=FAIL; exit 1; fi
+          set +e
+          npm run build:core > "$RUNNER_TEMP/word-build.log" 2>&1
+          build=$?
+          node --test tests/office-native-live-task-ui.test.mjs tests/office-native-launch.test.mjs tests/office-task-entry.test.mjs tests/office-docx-append.test.mjs tests/office-personal-file-picker.test.mjs tests/office-personal-file-picker-ui.test.mjs tests/program-management-model.test.mjs tests/office-word-result-append.test.mjs tests/document-workflow-projections.test.mjs tests/pe04-result-document-ux.test.mjs > "$RUNNER_TEMP/word-ui.log" 2>&1
+          js=$?
+          set -e
+          if [ "$build" = 0 ]; then echo CORE_BUILD=PASS; else echo CORE_BUILD=FAIL; grep -oE 'error TS[0-9]+' "$RUNNER_TEMP/word-build.log" | sort | uniq -c || true; fi
+          grep -E '^# (tests|pass|fail|skipped) [0-9]+$|^not ok [0-9]+' "$RUNNER_TEMP/word-ui.log" | cut -c 1-180 || true
+          test "$build" = 0 && test "$js" = 0
+      - name: Remove private checkout and logs
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$GITHUB_WORKSPACE/private-agent"
+          rm -f "$RUNNER_TEMP"/word-*.log
+
