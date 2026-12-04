@@ -1,0 +1,135 @@
+name: Agent 0.6.10 actual Word server and Office delivery candidates
+on:
+  push:
+    branches: ['ci/once/agent0610-office-native-candidates/67783bc5']
+    paths: ['.github/workflows/agent0610-office-native-candidates.yml']
+permissions:
+  contents: read
+jobs:
+  installed_word:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    env:
+      IWXA_WORD_MCP_NATIVE_INSTALL: '1'
+      IWXA_WORD_MCP_REAL_COM: '0'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: '67783bc51c07c64faa2b2079b9529b41b638b541'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-agent
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Installed original Word server and missing document through Core
+        working-directory: private-agent
+        shell: bash
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "67783bc51c07c64faa2b2079b9529b41b638b541"
+          test "$(git rev-parse HEAD^{tree})" = "3e7f7fe363500775fe4ef3d9ec05f1a4f94987d7"
+          if ! python -m pip install -r requirements-ci.txt > "$RUNNER_TEMP/word-deps.log" 2>&1; then echo REQUIREMENTS=FAIL; exit 1; fi
+          set +e
+          python -m pytest -q -s tests/test_agent0610_word_install_supply.py --basetemp="$(cygpath -m "$RUNNER_TEMP")/word-qa" --tb=short > "$RUNNER_TEMP/word-install.log" 2>&1
+          rc=$?
+          set -e
+          grep -E '^([0-9]+ (passed|failed|skipped)|WORD_ORIGINAL_SERVER_WRONG_PATH=PASS|WORD_REAL_COM=NOT_RUN|FAILED tests/[A-Za-z0-9_./:-]+|ERROR tests/[A-Za-z0-9_./:-]+)' "$RUNNER_TEMP/word-install.log" | cut -c 1-180 || true
+          grep -oE "word_live_[a-z_]+|professional_[a-z0-9_]+|RECHECK_REQUIRED|INSTALL_RECHECK_INCONCLUSIVE|AssertionError" "$RUNNER_TEMP/word-install.log" | sort -u | head -25 || true
+          if [ "$rc" = 0 ]; then echo WORD_INSTALLED_ROUTE=PASS; else echo WORD_INSTALLED_ROUTE=FAIL; fi
+          exit "$rc"
+      - name: Remove private checkout and disposable installations
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$GITHUB_WORKSPACE/private-agent" "$RUNNER_TEMP/word-qa"
+          rm -f "$RUNNER_TEMP"/word-*.log
+  public_release_candidates:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - kind: excel
+            url: https://github.com/sbroenne/mcp-server-excel/releases/download/v2.6.13/ExcelMcp-MCP-Server-2.6.13-windows.zip
+            sha: 809f92e2cbe8e114a123c5beaa8cd454d06aa064f028ee3c953298afeeb2874c
+            size: 67726795
+            exe: Sbroenne.ExcelMcp.McpServer.exe
+            catalog: b84133e5eb382d57c0e031265d0e223eb779e8328f933f020608e5ee0eb7ea2c
+            count: 64
+          - kind: powerpoint
+            url: https://github.com/sbroenne/mcp-server-powerpoint/releases/download/v0.1.5/PowerPointMcp-MCP-Server-0.1.5-windows.zip
+            sha: 1ef7b7e5654f06c3592e1848a72907b20e284c31b72b2ff01db29bf6ddb2c253
+            size: 54456076
+            exe: Sbroenne.PowerPointMcp.McpServer.exe
+            catalog: 09b5ce5a2dda0bfc18d035ce29f4d4e7ae6fec3bacee6b342a5a863afecb9dac
+            count: 32
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/Center
+          ref: f01ab871c9c4ea625a29b0141ec658e01e79e7c0
+          path: public-probe
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify and inspect official public archive
+        shell: pwsh
+        env:
+          KIND: ${{ matrix.kind }}
+          ASSET_URL: ${{ matrix.url }}
+          ASSET_SHA: ${{ matrix.sha }}
+          ASSET_SIZE: ${{ matrix.size }}
+          EXE_NAME: ${{ matrix.exe }}
+          CATALOG_SHA: ${{ matrix.catalog }}
+          EXPECTED_COUNT: ${{ matrix.count }}
+        run: |
+          $stage=Join-Path $env:RUNNER_TEMP "office-candidate"
+          New-Item -ItemType Directory -Path $stage | Out-Null
+          $archive=Join-Path $stage "original.zip"
+          Invoke-WebRequest -Uri $env:ASSET_URL -OutFile $archive -TimeoutSec 120
+          if ((Get-Item $archive).Length -ne [long]$env:ASSET_SIZE -or (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne $env:ASSET_SHA) { throw 'OFFICIAL_ASSET_DIGEST_MISMATCH' }
+          Write-Host OFFICIAL_ASSET=PASS
+          Expand-Archive -LiteralPath $archive -DestinationPath (Join-Path $stage 'unpacked')
+          $files=@(Get-ChildItem (Join-Path $stage 'unpacked') -File -Recurse)
+          $exe=@($files | Where-Object { $_.Name -eq $env:EXE_NAME })
+          if ($exe.Count -ne 1) {
+            $exe=@($files | Where-Object { $_.Name -match '^(ExcelMcp|PowerPointMcp|excel-mcp|powerpoint-mcp)([.-].*McpServer|[.-]server)?\.exe$' })
+          }
+          if ($exe.Count -ne 1) {
+            $files | Where-Object { $_.Extension -eq '.exe' } | ForEach-Object { Write-Host ("PUBLIC_EXE_NAME="+$_.Name) }
+            throw 'ORIGINAL_SERVER_EXECUTABLE_NOT_UNIQUE'
+          }
+          Write-Host ("PUBLIC_EXE_NAME="+$exe[0].Name)
+          Write-Host ("PUBLIC_ARCHIVE_FILES="+$files.Count)
+          $notices=@($files | Where-Object { $_.Name -match '(?i)license|notice|third.party|copying' })
+          $notices | ForEach-Object { Write-Host ("PUBLIC_LICENSE_FILE="+$_.Name) }
+          $env:SERVER_PATH=$exe[0].FullName
+          $env:PROBE_PATH=Join-Path $env:GITHUB_WORKSPACE 'public-probe/.ci/agent0610-office/probe_public_mcp.py'
+          @'
+          import os,runpy,json,hashlib
+          from pathlib import Path
+          exe=Path(os.environ["SERVER_PATH"])
+          kind=os.environ["KIND"]
+          ns=runpy.run_path(os.environ["PROBE_PATH"])
+          ns["probe"](kind,exe.parent,[str(exe)])
+          catalog=json.loads(Path("public-catalog-"+kind+".json").read_text(encoding="utf-8"))
+          digest=hashlib.sha256(ns["canonical"](catalog["tools"]).encode()).hexdigest()
+          matched=(digest==os.environ["CATALOG_SHA"] and len(catalog["tools"])==int(os.environ["EXPECTED_COUNT"])
+                   and catalog["protocol_version"]=="2025-11-25")
+          print("PINNED_SCHEMA_CATALOG_MATCH="+str(matched).lower())
+          print("RELEASE_CANDIDATE_ONLY=true")
+          print("OFFICE_COM=NOT_RUN")
+          '@ | python -B -
+          if ($LASTEXITCODE -ne 0) { throw 'OFFICIAL_RELEASE_PROBE_FAILED' }
+      - name: Remove public binaries and temporary files
+        if: always()
+        shell: pwsh
+        run: |
+          foreach ($p in @('public-probe',(Join-Path $env:RUNNER_TEMP 'office-candidate'),('public-catalog-'+ '${{ matrix.kind }}'+'.json'))) {
+            if (Test-Path $p) { Remove-Item -LiteralPath $p -Recurse -Force }
+          }
