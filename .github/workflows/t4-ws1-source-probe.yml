@@ -1,8 +1,8 @@
-name: T4 WS1 Tavily keyless public source probe
+name: T4 WS1 Purili public search preview
 on:
   push:
     branches: [work/2026-12-03-t4-search-source-probe]
-    paths: ["t4-ws1/tavily-keyless-probe.py", ".github/workflows/t4-ws1-source-probe.yml"]
+    paths: ["t4-ws1/purili-probe.py", ".github/workflows/t4-ws1-source-probe.yml"]
 permissions:
   contents: read
 jobs:
@@ -13,4 +13,4 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: python3 t4-ws1/tavily-keyless-probe.py
+      - run: python3 t4-ws1/purili-probe.py
