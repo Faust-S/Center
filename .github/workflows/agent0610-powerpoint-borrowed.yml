@@ -88,17 +88,7 @@ jobs:
           $log=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-delta.log'
           python -m tools.measure_agent0610_powerpoint_delta $candidate *> $log
           $rc=$LASTEXITCODE
-          Get-Content $log | Where-Object { $_ -match '^POWERPOINT_[A-Z_0-9]+=(PASS|YES|NO|[0-9.]+|[0-9a-f]{64})
-        if: always()
-        shell: pwsh
-        run: |
-          foreach ($path in @('private-agent','original-powerpoint')) {
-            if (Test-Path $path) { Remove-Item -LiteralPath $path -Recurse -Force }
-          }
-          $candidate=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-standalone'
-          if (Test-Path -LiteralPath $candidate) { Remove-Item -LiteralPath $candidate -Recurse -Force }
-          Get-ChildItem $env:RUNNER_TEMP -Filter 'ppt-borrowed-*.log' | Remove-Item -Force
- }
+          Get-Content $log | Where-Object { $_ -match '^POWERPOINT_[A-Z_0-9]+=(PASS|YES|NO|[0-9.]+|[0-9a-f]{64})$' }
           if ($rc -ne 0) {
             [regex]::Matches((Get-Content -Raw $log),'(?i)WinError [0-9]+|powerpoint_delta_[a-z_]+|professional_powerpoint_[a-z_]+|AssertionError|MemoryError|TimeoutError') | ForEach-Object {$_.Value} | Sort-Object -Unique
             throw 'DELTA_MEASUREMENT_FAILED'
