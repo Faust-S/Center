@@ -1,0 +1,114 @@
+name: Agent 0.6.10 Word companion U01 product install
+on:
+  push:
+    branches: ['ci/once/agent0610-word-u01/26d8e75b']
+    paths: ['.github/workflows/agent0610-word-u01.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: '26d8e75bd2f620d4c899876c098756d0df27dee2'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-agent
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47299285528
+          name: word-public-supply-inventory
+          path: public-word-inventory
+      - name: Exact manifest, current manager and Desktop qualification
+        working-directory: private-agent
+        shell: bash
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "26d8e75bd2f620d4c899876c098756d0df27dee2"
+          test "$(git rev-parse HEAD^{tree})" = "40c9f500b3cf23ddfc03eb631c35a341b121158e"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          plan=json.loads(Path("config/office-word-mcp-release.json").read_text())
+          report=json.loads(Path("../public-word-inventory/public-word-supply.json").read_text())
+          assert plan["source_commit"]==report["source_commit"]
+          assert plan["lock_sha256"]==report["lock_sha256"]
+          assert {(d["name"],d["version"],d["filename"],d["sha256"]) for d in plan["wheels"]}=={(d["name"],d["version"],d["wheel"],d["sha256"]) for d in report["dependencies"]}
+          print("EXACT_76_WHEELS=PASS")
+          PY
+          if ! python -m pip install -r requirements-ci.txt > "$RUNNER_TEMP/word-deps.log" 2>&1; then echo REQUIREMENTS=FAIL; exit 1; fi
+          set +e
+          python -m pytest -q tests/test_agent0610_word_install_supply.py tests/test_agent067_professional_install.py tests/test_program_install_desktop_upgrade.py tests/test_programs_center_execution.py tests/test_programs_winget_provider.py --tb=no > "$RUNNER_TEMP/word-tests.log" 2>&1
+          py=$?
+          set -e
+          grep -E '^[0-9]+ (passed|failed|skipped)|^(FAILED|ERROR) tests/[A-Za-z0-9_./:-]+' "$RUNNER_TEMP/word-tests.log" | cut -c 1-180 || true
+          cd desktop
+          if ! npm ci --no-audit --no-fund > "$RUNNER_TEMP/word-npm.log" 2>&1; then echo NPM=FAIL; exit 1; fi
+          set +e
+          npm run build:core > "$RUNNER_TEMP/word-build.log" 2>&1
+          build=$?
+          node --test tests/program-management-model.test.mjs tests/office-native-launch.test.mjs > "$RUNNER_TEMP/word-desktop.log" 2>&1
+          js=$?
+          set -e
+          if [ "$build" = 0 ]; then echo CORE_BUILD=PASS; else echo CORE_BUILD=FAIL; grep -oE 'error TS[0-9]+' "$RUNNER_TEMP/word-build.log" | sort | uniq -c || true; fi
+          grep -E '^# (tests|pass|fail|skipped) [0-9]+$|^not ok [0-9]+' "$RUNNER_TEMP/word-desktop.log" | cut -c 1-160 || true
+          test "$py" = 0 && test "$build" = 0 && test "$js" = 0
+      - name: Remove private checkout and local logs
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$GITHUB_WORKSPACE/private-agent" "$GITHUB_WORKSPACE/public-word-inventory"
+          rm -f "$RUNNER_TEMP"/word-*.log
+  native_install:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    env:
+      IWXA_WORD_MCP_NATIVE_INSTALL: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: '26d8e75bd2f620d4c899876c098756d0df27dee2'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-agent
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Real download install and cold recheck via original manager
+        working-directory: private-agent
+        shell: bash
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "26d8e75bd2f620d4c899876c098756d0df27dee2"
+          test "$(git rev-parse HEAD^{tree})" = "40c9f500b3cf23ddfc03eb631c35a341b121158e"
+          if ! python -m pip install -r requirements-ci.txt > "$RUNNER_TEMP/word-deps.log" 2>&1; then echo REQUIREMENTS=FAIL; exit 1; fi
+          set +e
+          python -m pytest -q tests/test_agent0610_word_install_supply.py --basetemp="$(cygpath -m "$RUNNER_TEMP")/word-qa" --tb=short > "$RUNNER_TEMP/word-install.log" 2>&1
+          rc=$?
+          set -e
+          grep -E '^[0-9]+ (passed|failed|skipped)|^(FAILED|ERROR) tests/[A-Za-z0-9_./:-]+' "$RUNNER_TEMP/word-install.log" | cut -c 1-180 || true
+          grep -oE "professional_[a-z0-9_]+|RECHECK_REQUIRED|INSTALL_RECHECK_INCONCLUSIVE" "$RUNNER_TEMP/word-install.log" | sort -u | head -20 || true
+          if [ "$rc" = 0 ]; then echo WORD_U01_NATIVE_INSTALL=PASS; else echo WORD_U01_NATIVE_INSTALL=FAIL; fi
+          echo LIVE_WORD_COM=NOT_RUN
+          exit "$rc"
+      - name: Remove private checkout and disposable installations
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$GITHUB_WORKSPACE/private-agent" "$RUNNER_TEMP/word-qa"
+          rm -f "$RUNNER_TEMP"/word-*.log
