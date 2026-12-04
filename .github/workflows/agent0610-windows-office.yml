@@ -1,0 +1,289 @@
+name: Agent 0.6.10 native Setup Core with reviewed Office supply
+on:
+  push:
+    branches: ['ci/once/agent0610-windows-office/6211f45c']
+    paths: ['.github/workflows/agent0610-windows-office.yml']
+permissions:
+  contents: read
+jobs:
+  installed:
+    runs-on: windows-2022
+    timeout-minutes: 280
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Disposable Windows Git configuration
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: 6211f45c1a41b98f3047b2675473769f812ee945
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-agent
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: sbroenne/mcp-server-powerpoint
+          ref: 336d827060dd217f27d6e750606329d141f39415
+          path: original-powerpoint
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/Center
+          ref: 029c43c203cb2198e5ede8d482a3ffcdd9256c33
+          path: setup-owner
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/knowledge
+          ref: ce2ad361fc8db2b106062606bd108b76d9058ffe
+          path: knowledge-owner
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/Atlas
+          ref: 6a8526b407416539646b32f9e253c7f0afee0d29
+          path: atlas-owner
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+          global-json-file: original-powerpoint/global.json
+      - name: Exact Windows PowerShell Office witness preflight
+        working-directory: private-agent
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if((git rev-parse HEAD) -cne '6211f45c1a41b98f3047b2675473769f812ee945' -or (git rev-parse 'HEAD^{tree}') -cne '5e3b9c1d4f8d8145b5ad5c6749430d1043ca9861'){throw 'AGENT_PIN_MISMATCH'}
+          $log=Join-Path $env:RUNNER_TEMP 'iwxa0610-office-witness-preflight.log'
+          python -m pip install -r requirements-ci.txt *> $log
+          if($LASTEXITCODE -ne 0){throw 'REQUIREMENTS_FAILED'}
+          python -m pytest -q -s tests/test_agent0610_powerpoint_borrowed_bundle.py::test_installed_edit_witness_native_command_roundtrip tests/test_agent06_setup_core_script_integrity.py --tb=short *> $log
+          $rc=$LASTEXITCODE
+          $raw=Get-Content -LiteralPath $log -Raw
+          [regex]::Matches($raw,'WINDOWS_POWERSHELL_OFFICE_BUNDLE_PROBE=PASS|(?m)^(?:FAILED|ERROR) tests/[A-Za-z0-9_./:\[\]-]+|(?m)(?:[0-9]+ (?:passed|failed|skipped|errors?)(?:, )?)+ in [0-9.]+s') | ForEach-Object { Write-Host $_.Value }
+          if($rc -ne 0){
+            [regex]::Matches($raw,'AssertionError|SyntaxError|NameError|ModuleNotFoundError|ImportError|FileNotFoundError|PermissionError|UnicodeDecodeError|TimeoutExpired|powerpoint_borrowed_bundle_[a-z_]+|OFFICE_BUNDLE_[A-Z_]+') | ForEach-Object {$_.Value} | Sort-Object -Unique
+            throw 'OFFICE_WITNESS_PREFLIGHT_FAILED'
+          }
+          if(-not $raw.Contains('WINDOWS_POWERSHELL_OFFICE_BUNDLE_PROBE=PASS')){throw 'OFFICE_WITNESS_PREFLIGHT_MARKER_MISSING'}
+      - name: Prepare exact reversible candidate and compile
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if ((git -C private-agent rev-parse HEAD) -ne '6211f45c1a41b98f3047b2675473769f812ee945') { throw 'AGENT_PIN_MISMATCH' }
+          if ((git -C private-agent rev-parse 'HEAD^{tree}') -ne '5e3b9c1d4f8d8145b5ad5c6749430d1043ca9861') { throw 'AGENT_TREE_MISMATCH' }
+          if ((git -C original-powerpoint rev-parse HEAD) -ne '336d827060dd217f27d6e750606329d141f39415') { throw 'OFFICE_PIN_MISMATCH' }
+          python private-agent/tools/prepare_agent0610_powerpoint_attach.py original-powerpoint --reviewed-edit
+          if ($LASTEXITCODE -ne 0 -or @(git -C original-powerpoint diff --name-only).Count -ne 6) { throw 'PATCH_SCOPE_MISMATCH' }
+          Push-Location original-powerpoint
+          try {
+            $log=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-publish.log'
+            dotnet publish src/PowerPointMcp.McpServer/PowerPointMcp.McpServer.csproj --configuration Release --runtime win-x64 --self-contained true '-p:PublishSingleFile=true' '-p:IncludeNativeLibrariesForSelfExtract=true' '-p:PublishReadyToRun=false' '-p:PublishTrimmed=false' '-p:Version=0.3.4' '-p:AssemblyVersion=0.3.4.0' '-p:FileVersion=0.3.4.0' '-p:PowerPointMcpSkipCleanup=true' --output ./candidate-publish *> $log
+            if ($LASTEXITCODE -ne 0) {
+              [regex]::Matches((Get-Content -Raw $log),'(?i)\b(CS|CA|IDE|SYSLIB|NU|MSB|NETSDK|IL|AD)[0-9]+\b') | ForEach-Object {$_.Value} | Sort-Object -Unique
+              throw 'STANDALONE_PUBLISH_FAILED'
+            }
+            $exe='candidate-publish/Sbroenne.PowerPointMcp.McpServer.exe'
+            if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'STANDALONE_EXECUTABLE_MISSING' }
+            $out=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-standalone'
+            New-Item -ItemType Directory -Path $out | Out-Null
+            Copy-Item -LiteralPath $exe -Destination (Join-Path $out 'mcp-powerpoint.exe')
+            Copy-Item -LiteralPath 'LICENSE','README.md' -Destination $out
+          } finally { Pop-Location }
+          Write-Host POWERPOINT_STANDALONE_PUBLISH=PASS
+      - name: Actual server with the existing Agent MCP transport
+        working-directory: private-agent
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $env:IWXA_POWERPOINT_ATTACH_CANDIDATE=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-standalone/mcp-powerpoint.exe'
+          $env:IWXA_POWERPOINT_ATTACH_EDIT_CANDIDATE='1'
+          Remove-Item Env:IWXA_POWERPOINT_ATTACH_REAL_COM -ErrorAction SilentlyContinue
+          $log=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-tests.log'
+          python -m pytest -q -s tests/test_agent0610_powerpoint_attach_candidate.py --tb=short *> $log
+          $rc=$LASTEXITCODE
+          # Output only fixed markers, test identifiers and numerical summary;
+          # private source and exception bodies remain on the ephemeral runner.
+          $raw=Get-Content $log -Raw
+          [regex]::Matches($raw,'POWERPOINT_BORROWED_[A-Z_0-9]+=(?:PASS|[0-9]+)') | ForEach-Object { Write-Host $_.Value }
+          [regex]::Matches($raw,'(?m)^(?:FAILED|ERROR) tests/[A-Za-z0-9_./:\[\]-]+') | ForEach-Object { Write-Host $_.Value }
+          [regex]::Matches($raw,'(?m)(?:[0-9]+ (?:passed|failed|skipped|errors?)(?:, )?)+ in [0-9.]+s') | ForEach-Object { Write-Host $_.Value }
+          Write-Host LIVE_POWERPOINT_COM=NOT_RUN
+          if ($rc -ne 0) { throw 'BORROWED_TESTS_FAILED' }
+      - name: Measure exact reconstruction from original release
+        working-directory: private-agent
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $candidate=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-standalone/mcp-powerpoint.exe'
+          $log=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-delta.log'
+          $bundle=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-edit.zip'
+          python -m tools.measure_agent0610_powerpoint_delta $candidate --reviewed-edit --bundle $bundle *> $log
+          $rc=$LASTEXITCODE
+          Get-Content $log | Where-Object { $_ -match '^POWERPOINT_[A-Z_0-9]+=(PASS|YES|NO|[0-9.]+|[0-9a-f]{64})$' }
+          if ($rc -ne 0) {
+            [regex]::Matches((Get-Content -Raw $log),'(?i)WinError [0-9]+|powerpoint_delta_[a-z_]+|professional_powerpoint_[a-z_]+|AssertionError|MemoryError|TimeoutError') | ForEach-Object {$_.Value} | Sort-Object -Unique
+            throw 'DELTA_MEASUREMENT_FAILED'
+          }
+      - name: Existing compact Agent package and U01 install
+        working-directory: private-agent
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $env:IWXA_POWERPOINT_BORROWED_BUNDLE=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-edit.zip'
+          $env:IWXA_POWERPOINT_ATTACH_CANDIDATE=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-standalone/mcp-powerpoint.exe'
+          $log=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-install.log'
+          python -m pytest -q -s tests/test_agent0610_powerpoint_borrowed_bundle.py --tb=short *> $log
+          $rc=$LASTEXITCODE
+          $raw=Get-Content $log -Raw
+          [regex]::Matches($raw,'POWERPOINT_BUNDLE_[A-Z_0-9]+=PASS') | ForEach-Object { Write-Host $_.Value }
+          [regex]::Matches($raw,'POWERPOINT_U01_STEP=(?:CATALOG|COLD_RECHECK|REMOVE_PLAN|REMOVE|RESTORE_PLAN|RESTORE|RESTORED_RECHECK|RESTORED_IDENTITY):(?:PASS|READY|BLOCKED|RECHECKED_INSTALLED|RECHECKED_NOT_DETECTED|INSTALL_RECHECK_INCONCLUSIVE|REMOVED_RETAINED|RESTORED_RECHECK_REQUIRED|REMOVE_NOT_PERFORMED|RESTORE_NOT_PERFORMED|LOCAL_MAINTENANCE_INCONCLUSIVE|INSTALLED_DETECTED|STARTED|OTHER)\b|POWERPOINT_U01_MOVE_FAILURE=(?:REMOVE|RESTORE):(?:WINERROR_[0-9]{1,5}|SOURCE_CHANGED|OSERROR|VALUEERROR)\b|POWERPOINT_U01_(?:REPORT|PROBE)_FAILURE=(?:OSError|PermissionError|FileNotFoundError|ValueError|RuntimeError|TypeError|KeyError)\b|POWERPOINT_U01_LOCAL_MOVE_FAILED=(?:REMOVE|RESTORE)\b') | ForEach-Object { Write-Host $_.Value }
+          [regex]::Matches($raw,'(?m)^(?:FAILED|ERROR) tests/[A-Za-z0-9_./:\[\]-]+') | ForEach-Object { Write-Host $_.Value }
+          [regex]::Matches($raw,'(?m)(?:[0-9]+ (?:passed|failed|skipped|errors?)(?:, )?)+ in [0-9.]+s') | ForEach-Object { Write-Host $_.Value }
+          if ($rc -ne 0) { throw 'POWERPOINT_EDIT_BUNDLE_INSTALL_FAILED' }
+      - name: Original native Setup Core and installed product qualification
+        shell: pwsh
+        env:
+          IWXA_AGENT06_QUALIFICATION_SCOPE: PERSONAL_RELEASE
+          QUALIFICATION_GROUP: engineering-installed
+          PYTHONUTF8: '1'
+        run: |
+          $ErrorActionPreference='Stop'
+          $root=$env:GITHUB_WORKSPACE
+          $agent=Join-Path $root 'private-agent'
+          $owner=Join-Path $root 'setup-owner'
+          $knowledge=Join-Path $root 'knowledge-owner'
+          $core=Join-Path $knowledge 'packages/t3-core'
+          $atlas=Join-Path $root 'atlas-owner'
+          $out=Join-Path $env:RUNNER_TEMP 'iwxa0610-office-native'
+          $qa=Join-Path $env:RUNNER_TEMP 'iwxa0610-office-qa'
+          $bundle=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-edit.zip'
+          $sha=(Get-FileHash -LiteralPath $bundle -Algorithm SHA256).Hash.ToLowerInvariant()
+          $env:IWXA_AGENT0610_EXPECT_POWERPOINT_EDIT_BUNDLE_SHA256=$sha
+          foreach($item in @(
+            @{root=$agent;commit='6211f45c1a41b98f3047b2675473769f812ee945';tree='5e3b9c1d4f8d8145b5ad5c6749430d1043ca9861'},
+            @{root=$owner;commit='029c43c203cb2198e5ede8d482a3ffcdd9256c33';tree='b41aa615f660acf319efe764197b9fa9197a266d'},
+            @{root=$knowledge;commit='ce2ad361fc8db2b106062606bd108b76d9058ffe';tree='88ccbb96addad54ced121ad008079756810d297e'},
+            @{root=$atlas;commit='6a8526b407416539646b32f9e253c7f0afee0d29';tree='66f9eee3b21c5dac4801409321126212c509025d'}
+          )){
+            if((git -C $item.root rev-parse HEAD) -cne $item.commit -or
+               (git -C $item.root rev-parse 'HEAD^{tree}') -cne $item.tree -or
+               @(git -C $item.root status --porcelain --untracked-files=all).Count -ne 0){throw 'NATIVE_SOURCE_PIN_OR_CLEANLINESS'}
+          }
+          $lock=Get-Content -LiteralPath (Join-Path $agent 'config/public-module-sources.json') -Raw | ConvertFrom-Json
+          $t3=@($lock.modules | Where-Object {$_.id -ceq 't3'})
+          if($t3.Count -ne 1 -or $t3[0].revision -cne 'ce2ad361fc8db2b106062606bd108b76d9058ffe' -or
+             $t3[0].platformRelease.version -cne '0.4.1'){throw 'ORIGINAL_T3_PIN'}
+          Write-Host EXACT_ORIGINAL_NATIVE_INPUTS=PASS
+          Push-Location $agent
+          try {
+            $log=Join-Path $env:RUNNER_TEMP 'iwxa0610-office-native-preflight.log'
+            python -m venv $qa *> $log
+            if($LASTEXITCODE -ne 0){throw 'NATIVE_QA_VENV_FAILED'}
+            $py=Join-Path $qa 'Scripts/python.exe'
+            & $py -m pip install -r requirements-ci.txt -r qualification/modeling-preparation/requirements.txt pywinauto==0.6.9 pillow==11.3.0 ortools==9.14.6206 *> $log
+            if($LASTEXITCODE -ne 0){throw 'NATIVE_QA_DEPENDENCIES_FAILED'}
+            & $py -B -c 'from tools.build_setup_core_release import require_setup_owner_revision,read_native_product_version,ROOT; require_setup_owner_revision("029c43c203cb2198e5ede8d482a3ffcdd9256c33"); assert read_native_product_version(ROOT)=="0.6.10"' *> $log
+            if($LASTEXITCODE -ne 0){throw 'NATIVE_RELEASE_OWNER_PREFLIGHT_FAILED'}
+            & $py -m pytest -q tests/test_agent06_setup_core_script_integrity.py tests/test_agent0610_t3_041_adoption.py tests/test_setup_core_release.py tests/test_agent06_company_original_core_result.py --tb=short *> $log
+            $rc=$LASTEXITCODE
+            [regex]::Matches((Get-Content $log -Raw),'(?m)(?:[0-9]+ (?:passed|failed|skipped|errors?)(?:, )?)+ in [0-9.]+s') | ForEach-Object {Write-Host $_.Value}
+            if($rc -ne 0){
+              [regex]::Matches((Get-Content $log -Raw),'(?m)^(?:FAILED|ERROR) tests/[A-Za-z0-9_./:\[\]-]+') | ForEach-Object {Write-Host $_.Value}
+              throw 'NATIVE_SOURCE_PREFLIGHT_FAILED'
+            }
+            Write-Host NATIVE_RELEASE_OWNER_PREFLIGHT=PASS
+            $env:PATH=(Join-Path $qa 'Scripts')+';'+$env:PATH
+            $env:IWXA_AGENT065_MODELING_PYTHON=$py
+            Remove-Item Env:CARGO_TARGET_DIR,Env:PSModulePath -ErrorAction SilentlyContinue
+            $ps=Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
+            $nativeLog=Join-Path $env:RUNNER_TEMP 'iwxa0610-office-setup-result.json'
+            $nativeErr=Join-Path $env:RUNNER_TEMP 'iwxa0610-office-setup-error.log'
+            & $ps -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $agent 'tools/build_setup_core_windows_candidate.ps1') -CenterRoot $owner -CenterCommit '029c43c203cb2198e5ede8d482a3ffcdd9256c33' -ReleaseCacheRoot (Join-Path $env:RUNNER_TEMP 'iwxa0610-office-cache') -OutputRoot $out -PublicT3CoreRoot $core -PublicAtlasRoot $atlas -PowerPointBorrowedBundle $bundle -PowerPointBorrowedSha256 $sha -RequireOriginalT3 > $nativeLog 2> $nativeErr
+            $rc=$LASTEXITCODE
+            $setup=Join-Path $out 'IWXA-Private-SetupCore-Candidate.exe'
+            $receiptPath=Join-Path $out 'logs/private-setup-core-build.json'
+            $manifestPath=Join-Path $out 'build/package/bootstrap/package-manifest.json'
+            $witnessPath=Join-Path $out 'temporary-installed-fixture/installed-witness.json'
+            if((Test-Path -LiteralPath $setup -PathType Leaf) -and (Test-Path -LiteralPath $receiptPath -PathType Leaf)){
+              $receipt=Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json
+              $setupSha=(Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant()
+              if($receipt.status -cne 'BUILT_UNQUALIFIED' -or $receipt.private_source_commit -cne '6211f45c1a41b98f3047b2675473769f812ee945' -or
+                 $receipt.private_source_tree -cne '5e3b9c1d4f8d8145b5ad5c6749430d1043ca9861' -or $receipt.version -cne '0.6.10' -or
+                 $receipt.public_setup_core_commit -cne '029c43c203cb2198e5ede8d482a3ffcdd9256c33' -or $receipt.setup_sha256 -cne $setupSha){
+                throw 'NATIVE_SETUP_BUILD_IDENTITY'
+              }
+              Write-Host ORIGINAL_SETUP_BUILD=PASS
+              Write-Host ('SETUP_BYTES='+(Get-Item -LiteralPath $setup).Length)
+              Write-Host ('SETUP_SHA256='+$setupSha)
+            }
+            if(Test-Path -LiteralPath $manifestPath -PathType Leaf){
+              $manifest=Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+              $rows=@($manifest.files | Where-Object {$_.path -ceq 'runtime/public_sources/office/powerpoint-borrowed.zip'})
+              if($manifest.powerpoint_borrowed_bundle_included -ne $true -or
+                 $manifest.t3_original_one_dist_included -ne $true -or $manifest.atlas_planning_original_included -ne $true -or
+                 $rows.Count -ne 1 -or $rows[0].sha256 -cne $sha -or $rows[0].bytes -ne (Get-Item $bundle).Length){throw 'NATIVE_PACKAGE_OFFICE_T3_ATLAS_IDENTITY'}
+              Write-Host ORIGINAL_OFFICE_T3_ATLAS_PAYLOAD=PASS
+            }
+            if($rc -ne 0){
+              # Only bounded failure identifiers, never raw private build or GUI logs.
+              $phase=Join-Path $out 'logs/clean-setup-phase.status'
+              if(Test-Path -LiteralPath $phase){
+                $marker=(Get-Content -LiteralPath $phase -Raw).Trim()
+                if($marker -cin @('LOCAL_ACCEPTANCE','LOCAL_ACCEPTANCE_READBACK','NATIVE_RUNTIME_READBACK','ROLLBACK','ROLLBACK_READBACK','FINAL_RECEIPT')){Write-Host ('CLEAN_SETUP_PHASE='+$marker)}
+              }
+              if(Test-Path -LiteralPath $witnessPath){
+                try{$proof=Get-Content -LiteralPath $witnessPath -Raw | ConvertFrom-Json
+                  if([string]$proof.phase -cmatch '^[A-Z_]{1,80}$'){Write-Host ('INSTALLED_WITNESS_PHASE='+$proof.phase)}
+                  if($proof.phase -ceq 'OFFICE_EDIT_BUNDLE' -and $proof.failure_code -cin @('OFFICE_BUNDLE_MISSING','OFFICE_BUNDLE_DIGEST_MISMATCH','OFFICE_BUNDLE_READ_ONLY','powerpoint_borrowed_bundle_identity_changed','powerpoint_borrowed_bundle_missing','powerpoint_borrowed_bundle_invalid','ModuleNotFoundError','ImportError','SyntaxError','NameError','FileNotFoundError','PermissionError','OTHER')){Write-Host ('INSTALLED_OFFICE_BUNDLE_FAILURE='+$proof.failure_code)}
+                }catch{}
+              }
+              if(Test-Path -LiteralPath $nativeErr){
+                [regex]::Matches((Get-Content -LiteralPath $nativeErr -Raw),'(?i)\b(?:private_setup_[a-z_]+|original_t3_[a-z0-9_]+|native_candidate_[a-z_]+|agent_setup_[a-z_]+|powerpoint_borrowed_[a-z_]+)\b') | ForEach-Object {$_.Value} | Sort-Object -Unique | Select-Object -First 30
+              }
+              throw 'ORIGINAL_NATIVE_SETUP_OR_INSTALL_FAILED'
+            }
+            $result=Get-Content -LiteralPath $nativeLog -Raw | ConvertFrom-Json
+            if($result.status -cne 'PRIVATE_NATIVE_WINDOW_CORE_REPAIR_UNINSTALL_PASS' -or $result.source_commit -cne '6211f45c1a41b98f3047b2675473769f812ee945' -or
+               $result.source_tree -cne '5e3b9c1d4f8d8145b5ad5c6749430d1043ca9861' -or $result.version -cne '0.6.10' -or $result.setup_sha256 -cne $setupSha -or
+               $result.private_artifacts_uploaded_to_public -ne $false -or $result.installed_runtime_launch_accepted -ne $true -or
+               $result.native_gui_window_accepted -ne $true -or $result.native_clean_install_and_repair_accepted -ne $true -or
+               $result.native_same_version_repair_rollback_accepted -ne $true -or $result.installed_native_modeling_verified -ne $true -or
+               $result.installed_native_modeling_cold_readback_verified -ne $true -or $result.installed_native_modeling_gui_verified -ne $true -or
+               $result.installed_native_modeling_live_verified -ne $true){throw 'NATIVE_ACCEPTANCE_RECEIPT'}
+            $proof=Get-Content -LiteralPath $witnessPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            if($proof.status -cne 'PASS' -or $proof.installed_powerpoint_edit_bundle_verified -ne $true -or
+               $proof.installed_real_qwen_task_review_verified -ne $true -or $proof.installed_real_qwen_result_restart_verified -ne $true -or
+               $proof.installed_real_qwen_independent_import_verified -ne $true -or $proof.installed_real_qwen_native_gui_submit_review_verified -ne $true){throw 'INSTALLED_OFFICE_BUNDLE_OR_QWEN_WITNESS'}
+            Write-Host INSTALLED_POWERPOINT_EDIT_BUNDLE=PASS
+            Write-Host NATIVE_CLEAN_INSTALL_QWEN_GUI_REPAIR_ROLLBACK=PASS
+            Write-Host LIVE_OFFICE_COM=NOT_RUN
+            Write-Host INDEPENDENT_FINAL_ACCEPTANCE=NOT_RUN
+            Write-Host PRODUCT_ACCEPTED=false
+          } finally { Pop-Location }
+      - name: Remove private code, built candidate and logs
+        if: always()
+        shell: pwsh
+        run: |
+          foreach ($path in @('private-agent','original-powerpoint','setup-owner','knowledge-owner','atlas-owner')) {
+            if (Test-Path $path) { Remove-Item -LiteralPath $path -Recurse -Force }
+          }
+          Get-ChildItem $env:RUNNER_TEMP -Filter 'ppt-borrowed-*.log' | Remove-Item -Force
+          Get-ChildItem $env:RUNNER_TEMP -Filter 'iwxa0610-office-*' | Remove-Item -Recurse -Force
+
+          Remove-Item (Join-Path $env:RUNNER_TEMP 'ppt-borrowed-edit.zip') -Force -ErrorAction SilentlyContinue
+          Remove-Item (Join-Path $env:RUNNER_TEMP 'ppt-borrowed-standalone') -Recurse -Force -ErrorAction SilentlyContinue
