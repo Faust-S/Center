@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P={"agent":"326a4362f95b7956e6d816ad94b01a46e5c3fb96","agentTree":"a3a74a3661047bd12e1a3dc952f4196e1df3715f","scope":"T4_RESEARCH_SOURCE_PERMISSION_UI","installed_accepted":False}
+P={"agent":"8f8b2998e65486f7993ae230ea38af4197aab7e4","agentTree":"9d6cb2ab6b51e5f8bfe4dad3dc6776d4da76ae75","scope":"T4_AGENT0610_COMBINED_SOURCE","installed_accepted":False}
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -31,11 +31,12 @@ def run(q,token):
         q.pytest("PROVIDER_REGRESSION",py,["tests/test_fc3_provider_registry.py","tests/test_provider_connection_usage.py","tests/cells/test_model_provider_routing.py","tests/test_agent06_obscura_web_optin.py"],timeout=300)
         q.pytest("T4_EXISTING_INSTANCE",py,["tests/test_t4_discovery_registry_adoption.py"],timeout=240)
         q.pytest("DOCUMENT_REGRESSION",py,["tests/test_daily_driver.py","tests/test_workspace_composer_integration.py","tests/test_browser_document_actions.py"],timeout=480)
+        q.pytest("OFFICE_T3_REGRESSION",py,["tests/test_agent0610_t3_041_adoption.py","tests/test_agent0610_managed_office_mcp.py","tests/test_agent0610_word_selected_read.py","tests/test_agent0610_excel_selected_read.py","tests/test_agent0610_powerpoint_live_selection.py"],timeout=480)
     desktop=q.src/"desktop"
     code,_=q.run("DESKTOP_NPM_CI",["npm","ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=600)
     if code:q.block("DESKTOP_TYPES","DESKTOP_CORE_BUILD","PUBLICATION_NODE")
     else:
-        code,out=q.run("PUBLICATION_NODE",["node","--test","tests/preview-dock-model.test.mjs","tests/tools-read-execution-route.test.mjs","tests/task-draft-startup.test.mjs"],cwd=desktop,timeout=120)
+        code,out=q.run("PUBLICATION_NODE",["node","--test","tests/preview-dock-model.test.mjs","tests/tools-read-execution-route.test.mjs","tests/task-draft-startup.test.mjs","tests/office-native-launch.test.mjs","tests/office-native-live-task-ui.test.mjs"],cwd=desktop,timeout=120)
         if code:q.node_locations(out)
         for line in out.splitlines():
             match=re.fullmatch(r"[ℹ#] (tests|pass|fail|skipped) ([0-9]{1,6})",line.strip())
