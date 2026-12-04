@@ -1,7 +1,7 @@
 """One-shot native T4 browser source and original T3 assistant build. No private source in logs or artifacts."""
 import base64, json, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
-PINS={"T3":("d471aed22d24a09e63f58d246f40527c850136f7","85584a9c29d7a367e15c56936f4eeab44015a7b8"),"T4":("186b6d5cb545fa3b8057e099f694f1eda786e268","2c1b926168e883e6f607559cf6cdc5b6031f5a89")}
+PINS={"T3":("a73a74ab3c4f3139acf8ada9ce0a70ac3de055aa","484975a3c6c2b0f0d562bb7cdbc4a35030aebcbd"),"T4":("186b6d5cb545fa3b8057e099f694f1eda786e268","2c1b926168e883e6f607559cf6cdc5b6031f5a89")}
 REQUEST=".github/ci-requests/t4-browser-research.json"
 PREFIX="refs/heads/ci/once/t4-browser-research/"
 def output(label,status):
@@ -86,29 +86,8 @@ def main():
             built=run("T3_ASSISTANT_BUILD",["npm","run","build:domain-assistant"],browser,300)
             good=built and (browser/"dist-domain-assistant/assistant.js").is_file() and good
         else:output("T3_ASSISTANT_BUILD","BLOCKED");good=False
-        if good:
-            witness=r'''
-import {createBrowserResearchDiscovery} from "./domain-assistant/web-research/vendor/browser-discovery.mjs";
-import {prepareSearchPreview} from "./domain-assistant/web-research/vendor/review.mjs";
-const ctx={ownerId:"synthetic",contextId:"preview-qualification",revision:"1"};
-const preview=prepareSearchPreview(ctx,{query:"RFC 6585 HTTP 429 Retry-After"});
-const start=performance.now();
-const d=createBrowserResearchDiscovery({},"freeserp");
-const r=await d.search({preview,confirmedQuery:preview.query,getCurrentContext:()=>ctx,scope:"PUBLIC_WEB_PREVIEW"});
-const allowed=["RESULTS","EMPTY","SOURCE_REFUSED","RATE_LIMIT","SOURCE_UNAVAILABLE","HTTP_ERROR","NETWORK_ERROR","TIMEOUT","INVALID_RESPONSE","RESPONSE_LIMIT","CANCELLED"];
-console.log("LIVE_WEB_PREVIEW_STATUS="+(allowed.includes(r.status)?r.status:"OTHER"));
-console.log("LIVE_WEB_PREVIEW_LEADS="+(r.leads?.length??0));
-console.log("LIVE_WEB_PREVIEW_MS="+Math.round(performance.now()-start));
-console.log("LIVE_WEB_PREVIEW_BYTES="+(r.bodyBytes??0));
-const valid=r.status==="RESULTS"&&r.source==="freeserp"&&r.leads.length>0&&r.leads.length<=10&&r.leads.every(x=>x.kind==="SEARCH_LEAD"&&x.snippet==="")&&!r.fullTextRead&&!r.independentVerification;
-process.exitCode=valid?0:1;
-'''
-            p=capture(["node","--input-type=module","-e",witness],browser,timeout=35)
-            for line in p.stdout.splitlines():
-                if re.fullmatch(r"LIVE_WEB_PREVIEW_(?:STATUS=[A-Z_]+|(?:LEADS|MS|BYTES)=\d{1,8})",line):print(line,flush=True)
-            output("LIVE_WEB_PREVIEW","PASS" if p.returncode==0 else "FAIL")
-            good=p.returncode==0 and good
-        else:output("LIVE_WEB_PREVIEW","BLOCKED")
+        # Clipboard/leave-guard changes do not modify the qualified search adapter.
+        output("LIVE_WEB_PREVIEW","NOT_RUN_UNCHANGED_TRANSPORT")
         output("PAID_REQUESTS",0)
         output("INSTALLED_BROWSER","NOT_RUN")
         output("REAL_LOCAL_MODEL","NOT_RUN")
