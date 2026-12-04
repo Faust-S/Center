@@ -1,0 +1,11 @@
+{
+  "candidate": "f193283e5dd76944ec613b88f1ae0ed469f2b22e",
+  "tree": "c5e0b180acbf092de8e9c22052046d35eb81016b",
+  "original_t3": "faac32e2e0974426269a63ca2f18d0d956290928",
+  "original_t3_tree": "7c5a2823ab03171ace5fecef90aed9b6aa5ffca4",
+  "scope": "MOBILE_0_5_1_RELEASE_CANDIDATE",
+  "reason": "REQUALIFY_AFTER_UPDATED_SETTINGS_AND_NETWORK_NAVIGATION_WITNESSES",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "4171eff5530219d002221f13929f5c4bae94a6b9"
+}
