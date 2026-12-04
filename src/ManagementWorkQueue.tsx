@@ -8,7 +8,7 @@ import {managementCorrectionQueueAvailable,readManagementCorrectionQueue,observe
 import {prepareWorkspaceResultReview,readWorkspaceResultReview} from './workspace-result-review.mjs';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
 type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean;
- onOpenWorkspace:()=>void;onRefreshAccess:()=>void;onOpenTasks:()=>void;onOpenTask:(taskId:string)=>void;
+ onOpenWorkspace:()=>void;onConnectTaskScope:()=>void;onRefreshAccess:()=>void;onOpenTasks:()=>void;onOpenTask:(taskId:string)=>void;
  onOpenResults:()=>void;onOpenResult:(packageSha256:string)=>void;onOpenRecipient?:(target:TaskTarget)=>void;
  onOpenAnalysisFollowup:(source:ReturnType<typeof prepareManagementAnalysisFollowup>)=>void};
 type Filter='ALL'|'REVISION_REVIEW'|'TASK_MISSING'|'RESULT_PRESENT'|'TASK_PRESENT';
@@ -18,7 +18,8 @@ type Query={filter:Filter;executorId:string|null;offset:number;executorOffset:nu
 const fresh:Query={filter:'ALL',executorId:null,offset:0,executorOffset:0,
  taskId:null,recordOffset:0,analysisOffset:null,expectedSourceDigest:null,readScope:null};
 const initialQuery=(view:any):Query=>({...fresh,readScope:view.taskScopedQueueSupported===true&&
- view.holder?.groupStates?.observe==='SIGNED_ACTIVE'&&view.holder?.groupStates?.issue==='SIGNED_ACTIVE'?'ASSIGNED_TASKS':null});
+ (view.holder?.groupStates?.observe==='SIGNED_ACTIVE'||view.holder?.groupStates?.observeAssigned==='SIGNED_ACTIVE')&&
+ view.holder?.groupStates?.issue==='SIGNED_ACTIVE'?'ASSIGNED_TASKS':null});
 const labels:Record<Filter,string>={ALL:'Все работы',REVISION_REVIEW:'Уточнить редакции',
  TASK_MISSING:'Нет исходного поручения',RESULT_PRESENT:'Результат в Workspace',TASK_PRESENT:'Поручение без записи результата'};
 const issues:Record<string,string>={
@@ -53,7 +54,7 @@ function EvidenceBar({value,label,filter,onFilter,disabled=false}:{value:Evidenc
    </ul>
  </div>;
 }
-export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspace,onRefreshAccess,
+export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspace,onConnectTaskScope,onRefreshAccess,
  onOpenTasks,onOpenTask,onOpenResults,onOpenResult,onOpenAnalysisFollowup,onOpenRecipient}:Props){
  const [data,setData]=useState<any>(null);
  const [query,setQuery]=useState<Query>(()=>initialQuery(view));
@@ -185,7 +186,9 @@ export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspac
    </div><div className="v8-dashboard-actions">
      {(overviewAvailable||targetsAvailable||queueAvailable)&&<button className="primary" type="button" disabled={busy||reading}
        onClick={()=>load(resetQuery(),overviewAvailable,queueAvailable,targetsAvailable)}>Обновить сведения</button>}
-     {!queueAvailable&&view.workspaceAvailable===true&&<button className="secondary" type="button" disabled={busy||reading}
+     {!queueAvailable&&scoped&&view.taskScopedConnectAvailable===true&&<button className="secondary" type="button" disabled={busy||reading}
+       onClick={onConnectTaskScope}>Подключить порученную работу</button>}
+     {!queueAvailable&&!view.taskScopedConnectAvailable&&view.workspaceAvailable===true&&<button className="secondary" type="button" disabled={busy||reading}
        onClick={onOpenWorkspace}>Подключить рабочую область</button>}
    </div></div>
    <div className="v8-dashboard-subline">
@@ -283,6 +286,7 @@ export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspac
      <h2>Подключите данные организации</h2>
      <p>{scoped&&h.groupStates?.issue!=='SIGNED_ACTIVE'?'Для адресного просмотра необходимо действующее право назначения поручений. Обновите доступ или выберите другой разрешённый просмотр.':'Откройте рабочую область, затем вернитесь на рабочий стол. Будут прочитаны только доступные исходные записи.'}</p>
      <div className="actions">
+       {scoped&&view.taskScopedConnectAvailable===true&&<button type="button" className="primary" disabled={busy} onClick={onConnectTaskScope}>Подключить порученную работу</button>}
        {view.workspaceAvailable===true&&<button type="button" className="primary" disabled={busy} onClick={onOpenWorkspace}>Открыть рабочую область</button>}
        <button type="button" className="secondary" disabled={busy} onClick={onRefreshAccess}>Проверить подключение</button>
      </div>

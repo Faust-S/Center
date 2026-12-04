@@ -13,7 +13,8 @@ type Observation={view:any;observedAt:string;actorId:string;contextId:string;con
 const labels:Record<string,string>={ACTIVE:'Действующее место',SUSPENDED:'Приостановлено',REVOKED:'Отозвано',SUPERSEDED:'Заменено'};
 
 const managementGroups=[
- {id:'observe',name:'Просматривать работу',description:'Чтение рабочей области и деятельности'},
+ {id:'observeAssigned',name:'Просматривать порученную работу',description:'Записи собственных подписанных поручений. Не открывает всю рабочую область или деятельность.'},
+ {id:'observe',name:'Просматривать всю рабочую область',description:'Чтение рабочей области и деятельности'},
  {id:'issue',name:'Назначать поручения',description:'Назначение, без автоматического права передачи Task'},
  {id:'review',name:'Принимать результаты',description:'Приёмка или отклонение результата'},
  {id:'apply',name:'Применять результаты',description:'Отдельное действие после приёмки'},
@@ -274,7 +275,7 @@ export default function CorporateTeamReadback({organizationId,organization,comma
        <p className="muted">Рабочая область {grantView.workspaceId}. Сведения на {new Date(grantView.observedAt).toLocaleString('ru-RU')}. Для выполнения операции требуется независимый подписанный сеанс и проверка в момент действия.</p>
        {grantView.groupStates&&<div className="nested-form">
          <h3>Управленческие полномочия</h3>
-         <p className="muted">Права действуют на указанную рабочую область, а не только на подразделение. Приёмка не включает применение результата.</p>
+         <p className="muted">Выберите один вид просмотра: порученная работа или вся рабочая область. Адресный просмотр использует действующие права передачи конкретным исполнителям и собственные подписанные поручения. Организационный план сам по себе права не выдаёт.</p>
          {grantAppointments.map(a=><div key={a.appointmentId} className="inspector-card">
            <strong>{a.title}: {a.unitNames.join(', ')}</strong>
            <p>{a.workspacePlanned?'Область указана в плане назначения.':'Область не входит в план этого назначения.'} Организационный план не меняет подписанные права.</p>
@@ -284,7 +285,9 @@ export default function CorporateTeamReadback({organizationId,organization,comma
          {managementGroups.filter(group=>Object.hasOwn(grantView.groupStates,group.id)).map(group=><div key={group.id} className="simple-row">
            <label>
              <input type="checkbox" checked={groups.includes(group.id)}
-               disabled={grantView.groupStates[group.id]!=='NOT_ISSUED'}
+               disabled={grantView.groupStates[group.id]!=='NOT_ISSUED'||
+                 (group.id==='observe'&&(groups.includes('observeAssigned')||![undefined,'NOT_ISSUED','POLICY_UNAVAILABLE'].includes(grantView.groupStates.observeAssigned)))||
+                 (group.id==='observeAssigned'&&(groups.includes('observe')||!['NOT_ISSUED','POLICY_UNAVAILABLE'].includes(grantView.groupStates.observe)))}
                onChange={event=>setGroups(old=>event.target.checked?[...old,group.id]:old.filter(id=>id!==group.id))}/>
              <strong>{group.name}</strong>
              <small>{group.description}</small>

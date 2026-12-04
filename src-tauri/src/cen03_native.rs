@@ -18,11 +18,15 @@ const MAX_REQUEST:usize=256*1024;
 const MAX_IWXA:u64=32*1024*1024;
 const SCHEMA:&str="IWXA_T3_ADMIN_D3_NATIVE/1";
 const SHA_LEN:usize=64;
-// Keep the same six groups and their exact original grant cardinality at
-// request, set readback, invitation export and independent holder intake.
-const MANAGEMENT_GROUP_SIZES:[(&str,usize);6]=[
-    ("observe",2),("issue",1),("review",1),("apply",1),("provision",1),("receive",2)
+// Exact original group cardinality. Broad and assigned observation are mutually exclusive.
+const MANAGEMENT_GROUP_SIZES:[(&str,usize);7]=[
+    ("observe",2),("observeAssigned",1),("issue",1),("review",1),("apply",1),("provision",1),("receive",2)
 ];
+const MAX_MANAGEMENT_GRANTS:usize=8;
+fn task_observation_active(groups:&Value)->bool{
+    groups["issue"]=="SIGNED_ACTIVE"&&
+      (groups["observe"]=="SIGNED_ACTIVE"||groups["observeAssigned"]=="SIGNED_ACTIVE")
+}
 
 // Match the original T3 JavaScript .length contract (UTF-16 code units).
 // UTF-8 bytes would reject ordinary Russian Task text at half the UI limit.
@@ -229,7 +233,8 @@ fn check_bound_request(input:&Value,operation:&str)->Result<(),String>{
              !input["groups"].as_array().is_some_and(|items|{
                  let mut seen=std::collections::HashSet::new();
                  !items.is_empty()&&items.len()<=MANAGEMENT_GROUP_SIZES.len()&&items.iter().all(|row|
-                     row.as_str().is_some_and(|g|MANAGEMENT_GROUP_SIZES.iter().any(|(name,_)|*name==g)&&seen.insert(g)))
+                     row.as_str().is_some_and(|g|MANAGEMENT_GROUP_SIZES.iter().any(|(name,_)|*name==g)&&seen.insert(g)))&&
+                 !(seen.contains("observe")&&seen.contains("observeAssigned"))
              }){
               return Err("CEN_D3_MANAGEMENT_GRANT_SET_INTENT_INVALID".into());
           }
@@ -590,11 +595,12 @@ fn verify_management_set_readback(result:&Value,input:&Value,observed:&Value,wri
         return Err(invalid());
     }
     let groups=result["groupStates"].as_object().ok_or_else(invalid)?;
-    let present=MANAGEMENT_GROUP_SIZES.iter().filter(|(name,_)|!matches!(*name,"provision"|"receive")||groups.contains_key(*name));
+    let present=MANAGEMENT_GROUP_SIZES.iter().filter(|(name,_)|!matches!(*name,"provision"|"receive"|"observeAssigned")||groups.contains_key(*name));
     if groups.len()!=present.clone().count()||!present.clone().all(|(name,_)|groups.get(*name)
         .and_then(Value::as_str).is_some_and(|s|matches!(s,"NOT_ISSUED"|"POLICY_UNAVAILABLE"|"HOLD"|"SIGNED_ACTIVE"))){
         return Err(invalid());
     }
+    if groups.get("observe")==Some(&json!("SIGNED_ACTIVE"))&&groups.get("observeAssigned")==Some(&json!("SIGNED_ACTIVE")){return Err(invalid());}
     let expected:usize=present.filter(|(name,_)|groups[*name]=="SIGNED_ACTIVE").map(|(_,n)|*n).sum();
     let ids=result["managementGrantIds"].as_array().ok_or_else(invalid)?;
     let mut seen=std::collections::HashSet::new();
@@ -631,7 +637,7 @@ fn verify_management_invitation_readback(result:&Value,input:&Value,observed:&Va
        !validate_hex(result["packageSha256"].as_str())||
        !result["bytes"].as_u64().is_some_and(|n|n>0&&n<=MAX_IWXA)||
        !result["statusSequence"].as_u64().is_some_and(|n|n>0)||
-       !result["managementGrantIds"].as_array().is_some_and(|ids|ids.len()<=MANAGEMENT_GROUP_SIZES.iter().map(|(_,n)|*n).sum::<usize>()&&ids.iter().all(|v|
+       !result["managementGrantIds"].as_array().is_some_and(|ids|ids.len()<=MAX_MANAGEMENT_GRANTS&&ids.iter().all(|v|
            v.as_str().is_some_and(|id|t3::valid_identifier(id)&&seen.insert(id)))){
         return Err("CEN_D3_MANAGEMENT_INVITATION_READBACK_INVALID".into());
     }
@@ -1272,7 +1278,7 @@ fn original_signed_workspace_origins(view:&Value)
     let s=&view["snapshot"];
     let holder=view["status"]=="D3_HOLDER_READY"&&s["holderMode"]==true&&
         (s["managementWorkspaceAvailable"]==true||s["managementApplicationConnectAvailable"]==true||
-         s["managementProvisionConnectAvailable"]==true)&&
+         s["managementProvisionConnectAvailable"]==true||s["managementTaskScopedConnectAvailable"]==true)&&
         s["d3RecipientAvailable"]==false;
     if s["product"]!="admin"||(!holder&&s["d3RecipientAvailable"]!=true)||
         s["T3_READY"]!=false||
@@ -1564,16 +1570,18 @@ fn management_holder_view(result:&Value,organization_id:&str)->Result<Value,Stri
             h["groupStates"]["receive"]=="SIGNED_ACTIVE"))||
        (!s["managementWorkspaceResultAvailable"].is_null()&&!s["managementWorkspaceResultAvailable"].is_boolean())||
        (s["managementWorkspaceResultAvailable"]==true&&
-          (s["originalKernelAttached"]!=true||h["groupStates"]["observe"]!="SIGNED_ACTIVE"||
+          (s["originalKernelAttached"]!=true||(h["groupStates"]["observe"]!="SIGNED_ACTIVE"&&
+           !task_observation_active(&h["groupStates"]))||
            h["groupStates"]["review"]!="SIGNED_ACTIVE"||s["managementResultAvailable"]!=true))||
        (!s["managementTaskInventoryAvailable"].is_null()&&!s["managementTaskInventoryAvailable"].is_boolean())||
        (s["managementTaskInventoryAvailable"]==true&&s["managementTaskAvailable"]!=true)||
        (!s["managementTaskAvailable"].is_null()&&!s["managementTaskAvailable"].is_boolean())||
        (s["managementTaskAvailable"]==true&&h["groupStates"]["issue"]!="SIGNED_ACTIVE")||
+       (!s["managementTaskScopedConnectAvailable"].is_null()&&
+          s["managementTaskScopedConnectAvailable"]!=json!(h["groupStates"]["observeAssigned"]=="SIGNED_ACTIVE"&&task_observation_active(&h["groupStates"])))||
        (!s["managementTaskScopedQueueAvailable"].is_null()&&!s["managementTaskScopedQueueAvailable"].is_boolean())||
        (s["managementTaskScopedQueueAvailable"]==true&&
-          (s["originalKernelAttached"]!=true||s["managementWorkspaceAvailable"]!=true||
-           h["groupStates"]["observe"]!="SIGNED_ACTIVE"||h["groupStates"]["issue"]!="SIGNED_ACTIVE"))||
+          (s["originalKernelAttached"]!=true||!task_observation_active(&h["groupStates"])))||
        (!s["managementQueueAvailable"].is_null()&&!s["managementQueueAvailable"].is_boolean())||
        (s["managementQueueAvailable"]==true&&
           (s["originalKernelAttached"]!=true||s["managementWorkspaceAvailable"]!=true))||
@@ -1592,12 +1600,13 @@ fn management_holder_view(result:&Value,organization_id:&str)->Result<Value,Stri
         return Err(invalid());
     }
     let groups=h["groupStates"].as_object().ok_or_else(invalid)?;
-    let present=MANAGEMENT_GROUP_SIZES.iter().filter(|(name,_)|!matches!(*name,"provision"|"receive")||groups.contains_key(*name));
+    let present=MANAGEMENT_GROUP_SIZES.iter().filter(|(name,_)|!matches!(*name,"provision"|"receive"|"observeAssigned")||groups.contains_key(*name));
     if groups.len()!=present.clone().count()||!present.clone().all(|(k,_)|groups.get(*k).and_then(Value::as_str)
        .is_some_and(|v|matches!(v,"NOT_RECEIVED"|"SIGNED_ACTIVE"|"HOLD")))||
        s["managementWorkspaceAvailable"]!=json!(groups["observe"]=="SIGNED_ACTIVE"){
         return Err(invalid());
     }
+    if groups.get("observe")==Some(&json!("SIGNED_ACTIVE"))&&groups.get("observeAssigned")==Some(&json!("SIGNED_ACTIVE")){return Err(invalid());}
     let expected:usize=present.filter(|(key,_)|groups[*key]=="SIGNED_ACTIVE").map(|(_,n)|*n).sum();
     let rows=h["grants"].as_array().ok_or_else(invalid)?;
     let mut seen=std::collections::HashSet::new();
@@ -1609,6 +1618,7 @@ fn management_holder_view(result:&Value,organization_id:&str)->Result<Value,Stri
         let (group,actions,purpose,resource)=match kind{
             "management-workspace-read"=>("observe",json!(["workspace.read"]),"workspace.read",h["workspaceId"].clone()),
             "management-activity-read"=>("observe",json!(["activity.read"]),"activity.read",h["workspaceId"].clone()),
+            "management-assigned-task-read"=>("observeAssigned",json!(["workspace.read"]),"assignment",h["workspaceId"].clone()),
             "management-task-assign"=>("issue",json!(["task.assign"]),"assignment",h["workspaceId"].clone()),
             "management-review"=>("review",json!(["package.accept","package.reject"]),"package-reconciliation",
               json!(format!("workspace:{}",h["workspaceId"].as_str().unwrap_or("")))),
@@ -1655,6 +1665,8 @@ fn public_management_holder_state(view:Value,visible:bool)->Value{
         "invitationReceived":projected["snapshot"]["managementInvitationReceived"],
         "queueSupported":projected["snapshot"]["managementQueueAvailable"].is_boolean(),
         "queueAvailable":projected["snapshot"]["managementQueueAvailable"]==true,
+        "taskScopedConnectAvailable":projected["snapshot"]["originalSignedWorkspaceAvailable"]==true&&
+            projected["snapshot"]["managementTaskScopedConnectAvailable"]==true,
         "taskScopedQueueSupported":projected["snapshot"]["managementTaskScopedQueueAvailable"].is_boolean(),
         "taskScopedQueueAvailable":projected["snapshot"]["managementTaskScopedQueueAvailable"]==true,
         "taskAvailable":projected["snapshot"]["managementTaskAvailable"]==true,
@@ -1736,7 +1748,8 @@ pub async fn center_management_holder_workspace(app:AppHandle,application_only:O
         let application=application_only==Some(true);
         if application{
             if view["snapshot"]["managementApplicationConnectAvailable"]!=true&&
-               view["snapshot"]["managementProvisionConnectAvailable"]!=true{
+               view["snapshot"]["managementProvisionConnectAvailable"]!=true&&
+               view["snapshot"]["managementTaskScopedConnectAvailable"]!=true{
                 return Err("CEN_D3_MANAGEMENT_HOLDER_APPLICATION_REQUIRED".into());
             }
         }else if view["snapshot"]["managementWorkspaceAvailable"]!=true{
@@ -4117,13 +4130,15 @@ mod management_full_rights_tests{
     use super::*;
     #[test]
     fn all_six_management_groups_and_eight_invitation_grants_are_admitted(){
-        let groups:Vec<&str>=MANAGEMENT_GROUP_SIZES.iter().map(|(name,_)|*name).collect();
+        let groups:Vec<&str>=MANAGEMENT_GROUP_SIZES.iter().filter(|(name,_)|*name!="observeAssigned").map(|(name,_)|*name).collect();
         let ids:Vec<String>=(0..8).map(|i|format!("grant:management:{}",i)).collect();
-        assert_eq!(MANAGEMENT_GROUP_SIZES.iter().map(|(_,n)|*n).sum::<usize>(),8);
+        assert_eq!(MAX_MANAGEMENT_GRANTS,8);
         let issue=json!({"employeePersonId":"person:worker","enrollmentId":"enrollment:one",
             "groups":groups,"ttlSeconds":900,"expectedRegistryDigest":"a".repeat(64),"confirmed":true});
         assert!(check_bound_request(&issue,"d3EmployeeManagementRightsIssue").is_ok());
-        for bad_groups in [json!(["observe","issue","review","apply","provision","receive","other"]),
+        let mut assigned=issue.clone();assigned["groups"]=json!(["observeAssigned","issue","review"]);
+        assert!(check_bound_request(&assigned,"d3EmployeeManagementRightsIssue").is_ok());
+        for bad_groups in [json!(["observe","observeAssigned"]),json!(["observe","issue","review","apply","provision","receive","other"]),
             json!(["observe","issue","review","apply","provision","provision"]),json!([])]{
             let mut bad=issue.clone();bad["groups"]=bad_groups;
             assert!(check_bound_request(&bad,"d3EmployeeManagementRightsIssue").is_err());

@@ -10,6 +10,7 @@ import type {TaskTarget} from './management-task-targets.mjs';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
 type Props={invoke:Invoke;brandMark:string;initial:any;onExit:()=>void};
 const groups=[
+ {id:'observeAssigned',title:'Просмотр порученной работы',available:true},
  {id:'observe',title:'Просмотр работы и деятельности',available:true},
  {id:'issue',title:'Назначение поручений',available:true},
  {id:'review',title:'Приёмка результатов',available:true},
@@ -71,14 +72,14 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
    const value=await invoke('center_management_holder_state');
    accept(value);return value;
  };
- const connectService=(kind:'application'|'provision')=>void run(async()=>{
+ const connectService=(kind:'application'|'provision'|'taskScoped')=>void run(async()=>{
    await invoke('center_management_holder_workspace',{applicationOnly:true});
    setShown(false);
    // Native realm attachment is asynchronous. Re-read original state rather
    // than treating a created WebView as proof of a connected Kernel.
    for(let i=0;i<12&&live.current;i++){
      const value=await read();
-     if(value?.[kind+'Available']===true||value?.[kind+'ConnectAvailable']!==true)break;
+     if(value?.[kind==='taskScoped'?'taskScopedQueueAvailable':kind+'Available']===true||value?.[kind+'ConnectAvailable']!==true)break;
      await new Promise(resolve=>setTimeout(resolve,400));
    }
  });
@@ -199,6 +200,7 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
        {!shown&&section==='work'&&<ManagementWorkQueue key={sectionKey}
          view={view} invoke={invoke} run={run} busy={busy}
          onOpenWorkspace={()=>void run(async()=>{await invoke('center_management_holder_workspace');setShown(true);})}
+         onConnectTaskScope={()=>connectService('taskScoped')}
          onRefreshAccess={()=>void run(read)} onOpenTasks={()=>openTasks()} onOpenTask={openTask} onOpenResults={()=>openResults()}
          onOpenResult={openResults} onOpenAnalysisFollowup={openAnalysisFollowup} onOpenRecipient={recoveryTaskId?undefined:openRecipient}/>}
        {!shown&&section==='access'&&<>
@@ -220,7 +222,8 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
          <h2>Мои полномочия</h2>
          {groups.filter(group=>Object.hasOwn(h.groupStates??{},group.id)).map(group=><div className="simple-row" key={group.id}>
            <div><strong>{group.title}</strong>
-             <small>{group.id==='observe'?'Просмотр исходных данных в доступной рабочей области':
+             <small>{group.id==='observeAssigned'?'Чтение записей собственных подтверждённых поручений, без общего просмотра рабочей области':
+               group.id==='observe'?'Просмотр исходных данных в доступной рабочей области':
                group.id==='issue'?(view.taskAvailable===true?'Назначение и передача только разрешённым получателям':'Необходим действующий подписанный маршрут назначения'):
                group.id==='review'?(view.resultAvailable===true?'Приёмка результатов собственных поручений':'Необходим действующий подписанный маршрут приёмки'):
                group.id==='provision'?'Отдельное право подготовки области для исходных записей применения':
