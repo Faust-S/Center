@@ -1,9 +1,9 @@
 {
-  "candidate": "cbe11c8f24d211fe8f5311a067ec89b3d092f16e",
-  "tree": "5e70569d991b24210ba390c471ac9d121b13e478",
+  "candidate": "55bc152b0d50aa34658345a4f1e46bfc7c96ed22",
+  "tree": "a43b4de98f3f3a85cd7ad648c4214e45387607ff",
   "original_t3": "faac32e2e0974426269a63ca2f18d0d956290928",
   "original_t3_tree": "7c5a2823ab03171ace5fecef90aed9b6aa5ffca4",
-  "recipient_sha256": "25cd5b9198a2b2b34436ea7d52514cd7bf2d965ef65f98b2d772346024245ff6",
+  "recipient_sha256": "4bd30b8c6576c3909f9014b5698bdd8c883af497c50feb18e1952d19f4ae701b",
   "scope": "ENCRYPTED_ARM64_ONE_TIME_PRIVATE_CHAT_TRANSFER",
   "format": "IWXAENC1",
   "release_status": "CANDIDATE_NOT_ACCEPTED"

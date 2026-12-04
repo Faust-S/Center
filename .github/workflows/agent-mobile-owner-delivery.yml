@@ -1,4 +1,4 @@
-name: IWXA Mobile Agent 0.5.0-dev.13 ARM64 one-time chat decryption transfer
+name: IWXA Mobile Agent 0.5.1-dev.1 ARM64 one-time chat decryption transfer
 on:
   push:
     branches:
@@ -17,8 +17,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     env:
-      PRIVATE_PIN: 'cbe11c8f24d211fe8f5311a067ec89b3d092f16e'
-      PRIVATE_TREE: '5e70569d991b24210ba390c471ac9d121b13e478'
+      PRIVATE_PIN: '55bc152b0d50aa34658345a4f1e46bfc7c96ed22'
+      PRIVATE_TREE: 'a43b4de98f3f3a85cd7ad648c4214e45387607ff'
       T3_PIN: 'faac32e2e0974426269a63ca2f18d0d956290928'
       T3_TREE: '7c5a2823ab03171ace5fecef90aed9b6aa5ffca4'
       PYTHONDONTWRITEBYTECODE: '1'
@@ -47,8 +47,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api repos/Faust-S/Center/actions/runs/46882159805 | python3 -c 'import json,sys; r=json.load(sys.stdin); assert r["head_sha"]=="8f4cbf9c5150d8c084ee26f4bb5e05871d14e30c" and r["status"]=="completed" and r["conclusion"]=="success" and r["path"]==".github/workflows/agent-mobile-android.yml"'
-          gh api 'repos/Faust-S/Center/contents/.ci/agent-mobile-android/request.json?ref=8f4cbf9c5150d8c084ee26f4bb5e05871d14e30c' | python3 -c 'import base64,json,os,sys; r=json.loads(base64.b64decode(json.load(sys.stdin)["content"])); assert (r["candidate"],r["tree"],r["original_t3"],r["original_t3_tree"])==(os.environ["PRIVATE_PIN"],os.environ["PRIVATE_TREE"],os.environ["T3_PIN"],os.environ["T3_TREE"])'
+          gh api repos/Faust-S/Center/actions/runs/47311632298 | python3 -c 'import json,sys; r=json.load(sys.stdin); assert r["head_sha"]=="5278588d9ebca6eaec65ae1ff61203608a183578" and r["status"]=="completed" and r["conclusion"]=="success" and r["path"]==".github/workflows/agent-mobile-android.yml"'
+          gh api 'repos/Faust-S/Center/contents/.ci/agent-mobile-android/request.json?ref=5278588d9ebca6eaec65ae1ff61203608a183578' | python3 -c 'import base64,json,os,sys; r=json.loads(base64.b64decode(json.load(sys.stdin)["content"])); assert (r["candidate"],r["tree"],r["original_t3"],r["original_t3_tree"])==(os.environ["PRIVATE_PIN"],os.environ["PRIVATE_TREE"],os.environ["T3_PIN"],os.environ["T3_TREE"])'
           echo EXACT_INSTALLED_QUALIFICATION=PASS
       - uses: actions/download-artifact@v4
         with:
@@ -119,8 +119,8 @@ jobs:
       - name: Upload only encrypted APK
         uses: actions/upload-artifact@v4
         with:
-          name: IWXA-Mobile-Agent-ARM64-dev13-cbe11c8f-25cd5b91-encrypted
-          path: ${{ runner.temp }}/iwxa-mobile-owner-cipher/IWXA-Mobile-Agent-ARM64-dev13-cbe11c8f-25cd5b91.apk.iwxae
+          name: IWXA-Mobile-Agent-ARM64-0.5.1-dev.1-55bc152b-4bd30b8c-encrypted
+          path: ${{ runner.temp }}/iwxa-mobile-owner-cipher/IWXA-Mobile-Agent-ARM64-0.5.1-dev.1-55bc152b-4bd30b8c.apk.iwxae
           if-no-files-found: error
           retention-days: 7
           compression-level: 0

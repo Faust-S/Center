@@ -14,7 +14,7 @@ import zipfile
 from delivery_admit import EXPECTED, KEY_PATH
 from delivery_crypto import PIN, TREE, encrypt_file
 
-NAME = "IWXA-Mobile-Agent-ARM64-dev13-cbe11c8f-25cd5b91.apk.iwxae"
+NAME = "IWXA-Mobile-Agent-ARM64-0.5.1-dev.1-55bc152b-4bd30b8c.apk.iwxae"
 CIPHER_DIR = "iwxa-mobile-owner-cipher"
 
 
@@ -94,7 +94,7 @@ def assembly_receipt(report):
         values = re.findall(r"(?m)^# " + label + r" (\d+)\s*$", report)
         require(len(values)==1,"OWNER_NODE_RECEIPT")
         counts[label]=int(values[0])
-    require(counts["tests"]==1050 and counts["pass"]==counts["tests"] and
+    require(counts["tests"]==1343 and counts["pass"]==counts["tests"] and
             counts["fail"]==counts["skipped"]==counts["todo"]==0,"OWNER_NODE_RECEIPT")
     require(re.search(r"(?m)^Ran 14 tests? in [0-9.]+s\s*$", report) is not None, "OWNER_IMAGE_POLICY_RECEIPT")
     require(not any("INSTALLED_AGENT_DEBUG_TRUST_PREPARED" in line or
@@ -112,7 +112,7 @@ def package_receipt(badging):
     require(re.search(r"(?m)^application-debuggable\s*$", badging) is not None,
             "OWNER_PACKAGE_DEBUG_IDENTITY")
     require(re.findall(r"(?m)^package: name='[^']+' versionCode='[0-9]+' versionName='([^']+)'", badging)
-            == ["0.5.0-dev.13"], "OWNER_PACKAGE_VERSION")
+            == ["0.5.1-dev.1"], "OWNER_PACKAGE_VERSION")
 
 
 def verify_product_apk(apk, mobile, t3build):
@@ -242,8 +242,8 @@ def main():
             source_diagnostics(preflight_report,mobile)
             status("OWNER_FULL_SOURCE_PREFLIGHT","PASS" if preflight.returncode==0 else "FAIL")
             require(preflight.returncode==0 and "SOURCE_PASS; NATIVE_NOT_RUN" in preflight_report.splitlines() and
-                    re.findall(r"(?m)^# tests (\d+)\s*$",preflight_report)==["1050"] and
-                    re.findall(r"(?m)^# pass (\d+)\s*$",preflight_report)==["1050"],
+                    re.findall(r"(?m)^# tests (\d+)\s*$",preflight_report)==["1343"] and
+                    re.findall(r"(?m)^# pass (\d+)\s*$",preflight_report)==["1343"],
                     "OWNER_FULL_SOURCE_PREFLIGHT_FAILED")
             t3pin, t3tree = EXPECTED["original_t3"], EXPECTED["original_t3_tree"]
             t3spec = json.loads((mobile / "product/t3-source.json").read_text())
