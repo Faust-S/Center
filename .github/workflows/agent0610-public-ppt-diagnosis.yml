@@ -1,0 +1,28 @@
+name: Public PowerPoint MCP schema diagnosis
+on:
+  push:
+    branches: ['ci/once/agent0610-office-public-ppt-diagnosis']
+    paths: ['.github/workflows/agent0610-public-ppt-diagnosis.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  public:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47289125734
+          name: office-public-schema-powerpoint
+          path: public
+      - run: |
+          python - <<'PY'
+          import json,hashlib
+          d=json.load(open("public/public-catalog-powerpoint.json"))
+          print("CATALOG_SHA="+hashlib.sha256(json.dumps(d["tools"],ensure_ascii=True,sort_keys=True,separators=(",",":"),allow_nan=False).encode()).hexdigest())
+          for t in d["tools"]:
+              if t["name"] in ("slide_read","textframe_read","notes_read"):
+                  print("PUBLIC_SCHEMA="+json.dumps(t,ensure_ascii=True,sort_keys=True))
+          PY
