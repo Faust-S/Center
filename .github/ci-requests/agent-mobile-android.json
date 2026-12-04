@@ -1,0 +1,11 @@
+{
+  "candidate": "f59d079d7cf9c5f3dfcf4e2dd6557c329dd311a0",
+  "tree": "941a5b2b5782bfdcd6b332b0ba28567dbde044e1",
+  "original_t3": "d055952b2fb56371dcf36559187d2afb9b70db89",
+  "original_t3_tree": "1ef4043062025fd974174ddbb69de73364d5809f",
+  "scope": "MOBILE_0_5_2_PERSISTENT_MODELS",
+  "reason": "QUALIFY_PERSISTENT_GGUF_REINSTALL_AND_T3_041",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "86a95f94143bc104ca939b44b624fc046b0e9082"
+}
