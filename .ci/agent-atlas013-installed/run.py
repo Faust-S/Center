@@ -8,7 +8,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
 from release_gate import verify_receipt_preflight,read_json
 
-P=json.loads("{\"agent\":\"42091d52530d6e476fd93f8e79b3056037cde6c8\",\"agentTree\":\"00d7d8051de8ed1810568d5aa49f0510e8a996c3\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"atlasArtifact\":15526982950,\"atlasRun\":46716434076,\"atlasArchiveSha256\":\"7d251d3e68abfa91efafb0e35ff2eb469488810d9fec193213b6f305d2b8da6e\",\"atlasSetupSha256\":\"4091a1fd0f27340c172f0b3f459f11fbaef998edcaa4df5e89790d4c328c5efb\",\"knowledge\":\"7ae17e0a61524908a64224d52e22fb97c0d8eaab\",\"knowledgeTree\":\"e715e76907f11c6dfa4825fcbb2c4f4e18d06178\",\"scope\":\"INSTALLED_ATLAS_AGENT0610_T3_041_ORIGINAL_PERSONAL_OWNER_MATERIAL_WORKSPACE\",\"productionAccepted\":false,\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"agentVersion\":\"0.6.10\",\"sourceRun\":47335676854,\"sourceRequest\":\"426df2c1c71214339df0f5891db1b0dae14d5346\",\"kernelCandidateActivated\":false,\"nativeOwner\":\"8b391d95e23b455749f324f01b2f68a5ee0d500a\",\"nativeOwnerTree\":\"5654aacfa8233f2ba126d78037308e41286acc52\",\"kernelArtifact\":\"iwxa-kernel-k036-security-20261204-qualified.1\",\"kernelSha256\":\"3c7dbbb0fe4d2ee4ac24d4f90b9eccf3fd069ee2b8e708791bb92c94181f07cd\",\"kernelRuntimeSha256\":\"6faf7e4f8d2b0d986d3113e11a039ffa934d086735524bc59400e2ae387aac75\"}")
+P=json.loads("{\"agent\":\"279d9ae8a92936bae7f8cba021c9c5ed6a966ae8\",\"agentTree\":\"942b2b196a3f6b56d641e1302456a2803f419485\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"atlasArtifact\":15526982950,\"atlasRun\":46716434076,\"atlasArchiveSha256\":\"7d251d3e68abfa91efafb0e35ff2eb469488810d9fec193213b6f305d2b8da6e\",\"atlasSetupSha256\":\"4091a1fd0f27340c172f0b3f459f11fbaef998edcaa4df5e89790d4c328c5efb\",\"knowledge\":\"7ae17e0a61524908a64224d52e22fb97c0d8eaab\",\"knowledgeTree\":\"e715e76907f11c6dfa4825fcbb2c4f4e18d06178\",\"scope\":\"INSTALLED_ATLAS_AGENT0610_T3_041_ORIGINAL_PERSONAL_OWNER_MATERIAL_WORKSPACE\",\"productionAccepted\":false,\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"agentVersion\":\"0.6.10\",\"sourceRun\":47335676854,\"sourceRequest\":\"426df2c1c71214339df0f5891db1b0dae14d5346\",\"kernelCandidateActivated\":false,\"nativeOwner\":\"8b391d95e23b455749f324f01b2f68a5ee0d500a\",\"nativeOwnerTree\":\"5654aacfa8233f2ba126d78037308e41286acc52\",\"kernelArtifact\":\"iwxa-kernel-k036-security-20261204-qualified.1\",\"kernelSha256\":\"3c7dbbb0fe4d2ee4ac24d4f90b9eccf3fd069ee2b8e708791bb92c94181f07cd\",\"kernelRuntimeSha256\":\"6faf7e4f8d2b0d986d3113e11a039ffa934d086735524bc59400e2ae387aac75\",\"sourceAgent\":\"42091d52530d6e476fd93f8e79b3056037cde6c8\",\"sourceAgentTree\":\"00d7d8051de8ed1810568d5aa49f0510e8a996c3\"}")
 REQUEST=".github/ci-requests/agent-atlas013-installed.json"
 PREFIX="refs/heads/ci/once/agent067-unified/"
 STAGES=("INSTALL_OWNER","ATLAS_IMPORT","AGENT_COLD_LAUNCH","NATIVE_READ","NATIVE_COMPARE",
@@ -91,12 +91,37 @@ def require_source_qualification(token):
         require(source.get("status") in ("queued","pending","in_progress","requested","waiting")
             and time.monotonic()<deadline,"SOURCE_QUALIFICATION")
         time.sleep(10)
-    status("EXACT_SOURCE_QUALIFICATION","PASS")
+    status("PRIOR_EXACT_SOURCE_QUALIFICATION","PASS")
+
+def require_wrapper_only_delta(q,token):
+    # Reuse the qualified product tree only for this exact packaging-only child.
+    # Fetch its one qualified parent and independently verify the tree delta.
+    auth={**q.env,"GIT_CONFIG_COUNT":"1","GIT_CONFIG_KEY_0":"http.https://github.com/.extraheader",
+        "GIT_CONFIG_VALUE_0":"AUTHORIZATION: basic "+base64.b64encode(("x-access-token:"+token).encode()).decode()}
+    try:
+        require(q.run("QUALIFIED_PARENT_FETCH",["git","fetch","--no-tags","--depth","1",
+            "https://github.com/Faust-S/iwxa-personal-agent.git",P["sourceAgent"]],env=auth,
+            timeout=300,report=False)[0]==0,"SOURCE_DELTA")
+    finally:auth.clear()
+    code,data=q.run("QUALIFIED_PARENT_TREE",["git","rev-parse",P["sourceAgent"]+"^{tree}"],report=False)
+    require(code==0 and data.strip()==P["sourceAgentTree"],"SOURCE_DELTA")
+    code,data=q.run("WRAPPER_PARENT",["git","cat-file","-p","HEAD"],report=False)
+    require(code==0 and [s[7:] for s in data.split("\n\n",1)[0].splitlines() if s.startswith("parent ")]
+        ==[P["sourceAgent"]],"SOURCE_DELTA")
+    code,data=q.run("QUALIFIED_TREE_DELTA",["git","diff-tree","--no-commit-id","--name-status","-r",
+        P["sourceAgent"],P["agent"]],report=False)
+    require(code==0 and data.strip()=="M\ttools/build_setup_core_windows_candidate.ps1","SOURCE_DELTA")
+    status("QUALIFIED_WRAPPER_ONLY_DELTA","PASS")
+
 
 # Fixed diagnostic labels and known error classes only. No paths, private
 # log text, command arguments, or product artifacts leave this runner.
 _BUILD_LOGS = (
     ("WRAPPER", "private-build-result.json"),
+    ("PREFLIGHT", "modeling-receipt-preflight.status"),
+    ("T3_DEPS", "original-t3-dependencies.log"),
+    ("T3_HOST", "original-t3-compiled-host.log"),
+    ("T3_DIST", "original-agent-one-dist-build.json"),
     ("STUB", "native-setup-build.json"),
     ("PYTHON", "test-python-bootstrap.log"),
     ("SOURCE", "native-desktop-source-stage.json"),
@@ -121,6 +146,12 @@ _BUILD_LOGS = (
     ("SETUP_BUNDLE", "setup-build.json"),
 )
 _BUILD_CODES = (
+    "TypeNotFound",
+    "ParserError",
+    "UnexpectedToken",
+    "PropertyNotFoundStrict",
+    "CommandNotFoundException",
+    "original_t3_g4_pinned_one_core_source_required",
     "native_candidate_stub_compile_failed",
     "native_candidate_test_python_failed",
     "native_candidate_desktop_source_stage_failed",
@@ -236,6 +267,7 @@ def native(q,setup,mode,label):
 def run(q,token,artifact_token):
     status("EXACT_ADMISSION","PASS")
     require(q.checkout(token,P["agent"],P["agentTree"]),"PRIVATE_SOURCE")
+    require_wrapper_only_delta(q,token)
     atlas=public_checkout(q,"Atlas",P["atlas"],P["atlasTree"],"atlas")
     core=public_checkout(q,"knowledge",P["knowledge"],P["knowledgeTree"],"knowledge")/"packages/t3-core"
     owner=public_checkout(q,"Center",P["setup"],P["setupTree"],"setup-owner")
@@ -259,6 +291,8 @@ def run(q,token,artifact_token):
     ps=Path(os.environ["SystemRoot"])/"System32/WindowsPowerShell/v1.0/powershell.exe"
     parser="$tokens=$null;$errors=$null;[void][System.Management.Automation.Language.Parser]::ParseFile('"+str(q.src/"tools/qualify_setup_core_native_gui.ps1").replace("'","''")+"',[ref]$tokens,[ref]$errors);if($errors.Count){exit 1}"
     require(q.run("MATERIAL_GUI_WITNESS_SYNTAX",[ps,"-NoProfile","-NonInteractive","-Command",parser],timeout=60)[0]==0,"WITNESS_SYNTAX")
+    parser="$tokens=$null;$errors=$null;[void][System.Management.Automation.Language.Parser]::ParseFile(\'"+str(q.src/"tools/build_setup_core_windows_candidate.ps1").replace("\'","\'\'")+"\',[ref]$tokens,[ref]$errors);if($errors.Count){exit 1}"
+    require(q.run("ORIGINAL_SETUP_WRAPPER_SYNTAX",[ps,"-NoProfile","-NonInteractive","-Command",parser],timeout=60)[0]==0,"WITNESS_SYNTAX")
     out=q.root/"setup-output"
     env=dict(q.env)
     env["PATH"]=str(Path(py).parent)+os.pathsep+env.get("PATH","")
@@ -330,6 +364,7 @@ def run(q,token,artifact_token):
         built=code==0 and "AGENT067_UNIFIED_CANDIDATE_BUILT_UNQUALIFIED" in data and verify_receipt_preflight(out) and verify_exact_setup_build(out)
         status("AGENT_ORIGINAL_SETUP_BUILD","PASS" if built else "FAIL")
         if not built:
+            status("AGENT_ORIGINAL_SETUP_EXIT",str(code))
             q.diagnostics("AGENT_ORIGINAL_SETUP_BUILD",data)
             nested_build_diagnostics(q,out,data)
             for marker in ("private_setup_upgrade_build_scope_denied","original_t3_g4_pinned_one_core_source_required","original_t3_qualified_product_one_dist_build_failed",
@@ -397,7 +432,7 @@ def main():
         root=Path(tempfile.mkdtemp(prefix="iwxa-agent065-atlas013-pair-",dir=os.environ["RUNNER_TEMP"]))
         good=run(Qualification(root),token,artifact_token)
     except Exception as error:
-        codes={"ADMISSION","SOURCE_QUALIFICATION","PRIVATE_SOURCE","PRIVATE_NATIVE_OWNER","PUBLIC_SOURCE","SETUP_SOURCE","ORIGINAL_T3_PIN","ARTIFACT_ACCESS","ARTIFACT_IDENTITY","ARTIFACT_DOWNLOAD","ARTIFACT_MEMBERS","ARTIFACT_CHECKSUM","QA_DEPENDENCIES","WITNESS_SYNTAX","ORIGINAL_PAYLOAD","ATLAS_FIXTURE","ATLAS_FIXTURE_TOOLS","ATLAS_FIXTURE_DEPENDENCIES","ATLAS_CLEAN_REQUIRED","ATLAS_INSTALL","ATLAS_LOCATIONS","ATLAS_DATA_SCOPE","ATLAS_EXE","SETUP_NATIVE","SETUP_OUTPUT_EXISTS","ATLAS_CLEANUP"}
+        codes={"ADMISSION","SOURCE_QUALIFICATION","SOURCE_DELTA","PRIVATE_SOURCE","PRIVATE_NATIVE_OWNER","PUBLIC_SOURCE","SETUP_SOURCE","ORIGINAL_T3_PIN","ARTIFACT_ACCESS","ARTIFACT_IDENTITY","ARTIFACT_DOWNLOAD","ARTIFACT_MEMBERS","ARTIFACT_CHECKSUM","QA_DEPENDENCIES","WITNESS_SYNTAX","ORIGINAL_PAYLOAD","ATLAS_FIXTURE","ATLAS_FIXTURE_TOOLS","ATLAS_FIXTURE_DEPENDENCIES","ATLAS_CLEAN_REQUIRED","ATLAS_INSTALL","ATLAS_LOCATIONS","ATLAS_DATA_SCOPE","ATLAS_EXE","SETUP_NATIVE","SETUP_OUTPUT_EXISTS","ATLAS_CLEANUP"}
         if isinstance(error,ValueError) and str(error) in codes:status("PAIR_FAILURE",str(error))
         elif type(error).__name__ in ("CalledProcessError","TimeoutExpired","FileNotFoundError","KeyError","JSONDecodeError","OSError","ValueError","BadZipFile"):status("PAIR_ERROR_CLASS",type(error).__name__)
         status("PAIR_INTERNAL","FAIL")
