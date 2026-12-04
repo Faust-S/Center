@@ -1,0 +1,29 @@
+{
+  "agent": "7bc07c1d9e7aa6c4ad1f3ca50c94472c19f91851",
+  "agentTree": "ecff5ef3db2a23716f6b9604ba9e46c3a4c833dd",
+  "atlas": "6a8526b407416539646b32f9e253c7f0afee0d29",
+  "atlasTree": "66f9eee3b21c5dac4801409321126212c509025d",
+  "knowledge": "ce2ad361fc8db2b106062606bd108b76d9058ffe",
+  "knowledgeTree": "88ccbb96addad54ced121ad008079756810d297e",
+  "setup": "029c43c203cb2198e5ede8d482a3ffcdd9256c33",
+  "setupTree": "b41aa615f660acf319efe764197b9fa9197a266d",
+  "modelingLock": "9da7e581c3bd6041b45499a11deb1571e73d77d0",
+  "agentVersion": "0.6.10",
+  "sourceRun": 47345016200,
+  "sourceRequest": "00eedcde650c3aa3cc3a582f3c494159c4778363",
+  "scope": "T4_AGENT0610_NATIVE_INSTALL_BASELINE",
+  "productionAccepted": false,
+  "kernelCandidateActivated": false,
+  "sourceQualifiedAgent": "7bc07c1d9e7aa6c4ad1f3ca50c94472c19f91851",
+  "sourceQualifiedTree": "ecff5ef3db2a23716f6b9604ba9e46c3a4c833dd",
+  "stagerBlob": "0e5cc3f129e0ae6caf4261b7abaa05102f5fa0be",
+  "stagerParent": "8f8b2998e65486f7993ae230ea38af4197aab7e4",
+  "stagerTestBlob": "17091eb1808c57c10ca61cf748a92791653aacfc",
+  "setupOwnerRun": 46910422615,
+  "witnessBlobs": {
+    "tools/qualify_setup_core_modeling_gui.ps1": "2b3bb777c81823caa7727943c926e0a6abebe9d4",
+    "tools/qualify_setup_core_runtime.ps1": "9897f1bd404d47cb4a323bfa7ba6ce3db53b5168",
+    "tests/test_agent065_modeling_installed_witness.py": "92c652a31e4e0edd79241f2324ef2c0acf7379f1"
+  },
+  "prepared_sha": "68bdffcdcb791a5ceadafd6dd377526e69c2c7f0"
+}
