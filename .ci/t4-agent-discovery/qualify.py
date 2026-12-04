@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P={"agent":"7bc07c1d9e7aa6c4ad1f3ca50c94472c19f91851","agentTree":"ecff5ef3db2a23716f6b9604ba9e46c3a4c833dd","scope":"T4_AGENT0610_COMBINED_SOURCE","installed_accepted":False}
+P={"agent":"783065a745205bed00761aa18912de226ff7e6b3","agentTree":"05d97e155da13e69d85c1907826387addebcfa40","scope":"T4_AGENT0610_COMBINED_SOURCE","installed_accepted":False}
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -31,7 +31,7 @@ def run(q,token):
         q.pytest("PROVIDER_REGRESSION",py,["tests/test_fc3_provider_registry.py","tests/test_provider_connection_usage.py","tests/cells/test_model_provider_routing.py","tests/test_agent06_obscura_web_optin.py"],timeout=300)
         q.pytest("T4_EXISTING_INSTANCE",py,["tests/test_t4_discovery_registry_adoption.py"],timeout=240)
         q.pytest("DOCUMENT_REGRESSION",py,["tests/test_daily_driver.py","tests/test_workspace_composer_integration.py","tests/test_browser_document_actions.py"],timeout=480)
-        q.pytest("OFFICE_T3_REGRESSION",py,["tests/test_agent0610_t3_041_adoption.py","tests/test_agent0610_managed_office_mcp.py","tests/test_agent0610_word_selected_read.py","tests/test_agent0610_excel_selected_read.py","tests/test_agent0610_powerpoint_live_selection.py"],timeout=480)
+        q.pytest("OFFICE_T3_REGRESSION",py,["tests/test_agent0610_t3_041_adoption.py","tests/test_agent0610_managed_office_mcp.py","tests/test_agent0610_word_selected_read.py","tests/test_agent0610_excel_selected_read.py","tests/test_agent0610_powerpoint_live_selection.py","tests/test_agent0610_word_live_document.py","tests/test_agent0610_word_exact_path.py","tests/test_agent06_setup_core_script_integrity.py"],timeout=480)
     desktop=q.src/"desktop"
     code,_=q.run("DESKTOP_NPM_CI",["npm","ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=600)
     if code:q.block("DESKTOP_TYPES","DESKTOP_CORE_BUILD","PUBLICATION_NODE")
