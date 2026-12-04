@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"a9a2cbf649d091181043a4052c160c369e924127\",\"agentTree\":\"ee1136d17ce620ac15fdfb708c203f5ad1e7e580\",\"scope\":\"T4_PUBLICATION_DISCOVERY_SOURCE\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"56107a25599ab8dd608ed0100d844912ba3562e6\",\"agentTree\":\"c26b0eccddffba640d2dee9fbd4a33ad622731b6\",\"scope\":\"T4_PUBLICATION_PAGE_TASK_SOURCE\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -27,11 +27,16 @@ def run(q,token):
     else:
         q.pytest("CROSSREF_ADAPTER",py,["tests/test_crossref_metadata_v1.py"],timeout=120)
         q.pytest("CROSSREF_TOOL_RUNTIME",py,["tests/test_crossref_agent_tool_runtime.py"],timeout=180)
-        q.pytest("PROVIDER_REGRESSION",py,["tests/test_fc3_provider_registry.py","tests/test_provider_connection_usage.py","tests/cells/test_model_provider_routing.py"],timeout=240)
+        q.pytest("PROVIDER_REGRESSION",py,["tests/test_fc3_provider_registry.py","tests/test_provider_connection_usage.py","tests/cells/test_model_provider_routing.py","tests/test_agent06_obscura_web_optin.py"],timeout=300)
     desktop=q.src/"desktop"
     code,_=q.run("DESKTOP_NPM_CI",["npm","ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=600)
-    if code:q.block("DESKTOP_TYPES","DESKTOP_CORE_BUILD")
+    if code:q.block("DESKTOP_TYPES","DESKTOP_CORE_BUILD","PUBLICATION_NODE")
     else:
+        code,out=q.run("PUBLICATION_NODE",["node","--test","tests/preview-dock-model.test.mjs","tests/tools-read-execution-route.test.mjs"],cwd=desktop,timeout=120)
+        if code:q.node_locations(out)
+        for line in out.splitlines():
+            match=re.fullmatch(r"[ℹ#] (tests|pass|fail|skipped) ([0-9]{1,6})",line.strip())
+            if match:status("NODE_TOTAL_"+match[1].upper(),match[2])
         code,_=q.run("DESKTOP_TYPES",["npm","exec","--","tsc","--noEmit"],cwd=desktop,timeout=240)
         if code:q.block("DESKTOP_CORE_BUILD")
         else:q.run("DESKTOP_CORE_BUILD",["npm","run","build:core"],cwd=desktop,timeout=300)
