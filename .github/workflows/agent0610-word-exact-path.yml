@@ -1,0 +1,58 @@
+name: Agent 0.6.10 pinned Word exact path qualification
+on:
+  push:
+    branches: ['ci/once/agent0610-word-exact-path/9c73f1fb']
+    paths: ['.github/workflows/agent0610-word-exact-path.yml']
+permissions:
+  contents: read
+jobs:
+  exact_path:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      IWXA_WORD_MCP_PUBLIC_SOURCE: ${{ github.workspace }}/public-word
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: '9c73f1fbdd23cce7ef68f282378826c8a5892f66'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-agent
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ykarapazar/word-mcp-live
+          ref: '9d5324a2b884149e76d05026615ca60a084396cf'
+          path: public-word
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Reproduce and correct original resolver without installation
+        working-directory: private-agent
+        shell: bash
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "9c73f1fbdd23cce7ef68f282378826c8a5892f66"
+          test "$(git rev-parse HEAD^{tree})" = "2b027dca93e3361f2d9766363bb36dc2456ec647"
+          test -z "$(git status --porcelain)"
+          test "$(git -C ../public-word rev-parse HEAD)" = "9d5324a2b884149e76d05026615ca60a084396cf"
+          echo EXACT_SOURCES=PASS
+          if ! python -m pip install pytest > "$RUNNER_TEMP/word-deps.log" 2>&1; then echo REQUIREMENTS=FAIL; exit 1; fi
+          if ! python -m pytest -q tests/test_agent0610_word_exact_path.py --tb=no > "$RUNNER_TEMP/word-tests.log" 2>&1; then
+            echo WORD_EXACT_PATH=FAIL
+            grep -E '^(FAILED|ERROR) tests/[A-Za-z0-9_./:-]+|^[0-9]+ (passed|failed|errors)' "$RUNNER_TEMP/word-tests.log" | cut -c 1-160 || true
+            exit 1
+          fi
+          grep -E '^[0-9]+ passed in [0-9.]+s$' "$RUNNER_TEMP/word-tests.log"
+          test -z "$(git -C ../public-word status --porcelain)"
+          python tools/prepare_agent0610_word_mcp.py --source ../public-word/word_document_server/core/word_com.py --output "$RUNNER_TEMP/prepared-word-com.py"
+          echo WORD_EXACT_PATH=PASS
+          echo REAL_WORD_COM=NOT_RUN
+      - name: Remove private checkout and temporary files
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$GITHUB_WORKSPACE/private-agent" "$GITHUB_WORKSPACE/public-word"
+          rm -f "$RUNNER_TEMP/word-deps.log" "$RUNNER_TEMP/word-tests.log" "$RUNNER_TEMP/prepared-word-com.py"
