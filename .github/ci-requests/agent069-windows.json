@@ -1,0 +1,32 @@
+{
+  "agent": "dab6c37cb75642d41f875051642b76b4a8d3d7e3",
+  "agentTree": "36f63934ff473bc82a8711a4100ba30dbfc91bf7",
+  "atlas": "6a8526b407416539646b32f9e253c7f0afee0d29",
+  "atlasTree": "66f9eee3b21c5dac4801409321126212c509025d",
+  "knowledge": "ce2ad361fc8db2b106062606bd108b76d9058ffe",
+  "knowledgeTree": "88ccbb96addad54ced121ad008079756810d297e",
+  "setup": "029c43c203cb2198e5ede8d482a3ffcdd9256c33",
+  "setupTree": "b41aa615f660acf319efe764197b9fa9197a266d",
+  "modelingLock": "9da7e581c3bd6041b45499a11deb1571e73d77d0",
+  "agentVersion": "0.6.10",
+  "scope": "T4_AGENT0610_INSTALLED_WEB_RESEARCH_API",
+  "productionAccepted": false,
+  "kernelCandidateActivated": false,
+  "sourceQualifiedAgent": "dab6c37cb75642d41f875051642b76b4a8d3d7e3",
+  "sourceQualifiedTree": "36f63934ff473bc82a8711a4100ba30dbfc91bf7",
+  "stagerBlob": "0e5cc3f129e0ae6caf4261b7abaa05102f5fa0be",
+  "stagerParent": "b195ac69b9eafc32caa2569cd8a45d27b77939a8",
+  "stagerTestBlob": "17091eb1808c57c10ca61cf748a92791653aacfc",
+  "setupOwnerRun": 46910422615,
+  "witnessBlobs": {
+    "tools/qualify_setup_core_modeling_gui.ps1": "2b3bb777c81823caa7727943c926e0a6abebe9d4",
+    "tools/qualify_setup_core_runtime.ps1": "b402ced0a070ab2767ee33d35e063d766e04f267",
+    "tests/test_agent065_modeling_installed_witness.py": "92c652a31e4e0edd79241f2324ef2c0acf7379f1",
+    "tools/qualify_setup_core_web_research.py": "4c37caedc46f914a58538ca0e348ae0ed1776320"
+  },
+  "sourceRunMode": "SAME_EXACT_WORKFLOW_SOURCE_JOB",
+  "u01BundleRun": 43913122794,
+  "u01ManifestSha256": "d53a21682a174f34f9bbdfbb9214b45b0fec58f489ad12a7dd535e326baaaef5",
+  "u01WindowsArchiveSha256": "fa25e7b76800faad4f0ca5b8837d03311ff8cd7720f895c495f8c632969157a5",
+  "prepared_sha": "db2892aa9f2c04a7742bc8e768372b20a9a6ebf2"
+}
