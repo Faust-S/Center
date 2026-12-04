@@ -1,0 +1,89 @@
+name: Official PowerPoint 0.3.4 archive catalog qualification
+on:
+  push:
+    branches: ['ci/once/agent0610-powerpoint-034/269c7653']
+    paths: ['.github/workflows/agent0610-powerpoint-034.yml']
+permissions:
+  contents: read
+jobs:
+  public_release_candidates:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - kind: powerpoint
+            url: https://github.com/sbroenne/mcp-server-powerpoint/releases/download/v0.3.4/PowerPointMcp-MCP-Server-0.3.4-windows.zip
+            sha: ce512936e67ac4db3d2a5dcefc37eca11781c46d981d6bbad54eae41cd2a05c0
+            size: 81473929
+            exe: mcp-powerpoint.exe
+            catalog: 09b5ce5a2dda0bfc18d035ce29f4d4e7ae6fec3bacee6b342a5a863afecb9dac
+            count: 32
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/Center
+          ref: f01ab871c9c4ea625a29b0141ec658e01e79e7c0
+          path: public-probe
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify and inspect official public archive
+        shell: pwsh
+        env:
+          KIND: ${{ matrix.kind }}
+          ASSET_URL: ${{ matrix.url }}
+          ASSET_SHA: ${{ matrix.sha }}
+          ASSET_SIZE: ${{ matrix.size }}
+          EXE_NAME: ${{ matrix.exe }}
+          CATALOG_SHA: ${{ matrix.catalog }}
+          EXPECTED_COUNT: ${{ matrix.count }}
+        run: |
+          $stage=Join-Path $env:RUNNER_TEMP "office-candidate"
+          New-Item -ItemType Directory -Path $stage | Out-Null
+          $archive=Join-Path $stage "original.zip"
+          Invoke-WebRequest -Uri $env:ASSET_URL -OutFile $archive -TimeoutSec 120
+          if ((Get-Item $archive).Length -ne [long]$env:ASSET_SIZE -or (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne $env:ASSET_SHA) { throw 'OFFICIAL_ASSET_DIGEST_MISMATCH' }
+          Write-Host OFFICIAL_ASSET=PASS
+          Expand-Archive -LiteralPath $archive -DestinationPath (Join-Path $stage 'unpacked')
+          $files=@(Get-ChildItem (Join-Path $stage 'unpacked') -File -Recurse)
+          $exe=@($files | Where-Object { $_.Name -eq $env:EXE_NAME })
+          if ($exe.Count -ne 1) {
+            $exe=@($files | Where-Object { $_.Name -match '^(ExcelMcp|PowerPointMcp|excel-mcp|powerpoint-mcp)([.-].*McpServer|[.-]server)?\.exe$' })
+          }
+          if ($exe.Count -ne 1) {
+            $files | Where-Object { $_.Extension -eq '.exe' } | ForEach-Object { Write-Host ("PUBLIC_EXE_NAME="+$_.Name) }
+            throw 'ORIGINAL_SERVER_EXECUTABLE_NOT_UNIQUE'
+          }
+          Write-Host ("PUBLIC_EXE_NAME="+$exe[0].Name)
+          Write-Host ("PUBLIC_ARCHIVE_FILES="+$files.Count)
+          $files | ForEach-Object { Write-Host ("PUBLIC_FILE="+$_.Name+";bytes="+$_.Length+";sha256="+(Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()) }
+          $notices=@($files | Where-Object { $_.Name -match '(?i)license|notice|third.party|copying' })
+          $notices | ForEach-Object { Write-Host ("PUBLIC_LICENSE_FILE="+$_.Name) }
+          $env:SERVER_PATH=$exe[0].FullName
+          $env:PROBE_PATH=Join-Path $env:GITHUB_WORKSPACE 'public-probe/.ci/agent0610-office/probe_public_mcp.py'
+          @'
+          import os,runpy,json,hashlib
+          from pathlib import Path
+          exe=Path(os.environ["SERVER_PATH"])
+          kind=os.environ["KIND"]
+          ns=runpy.run_path(os.environ["PROBE_PATH"])
+          ns["probe"](kind,exe.parent,[str(exe)])
+          catalog=json.loads(Path("public-catalog-"+kind+".json").read_text(encoding="utf-8"))
+          digest=hashlib.sha256(ns["canonical"](catalog["tools"]).encode()).hexdigest()
+          matched=(digest==os.environ["CATALOG_SHA"] and len(catalog["tools"])==int(os.environ["EXPECTED_COUNT"])
+                   and catalog["protocol_version"]=="2025-11-25")
+          print("PINNED_SCHEMA_CATALOG_MATCH="+str(matched).lower())
+          print("RELEASE_CANDIDATE_ONLY=true")
+          print("OFFICE_COM=NOT_RUN")
+          '@ | python -B -
+          if ($LASTEXITCODE -ne 0) { throw 'OFFICIAL_RELEASE_PROBE_FAILED' }
+      - name: Remove public binaries and temporary files
+        if: always()
+        shell: pwsh
+        run: |
+          foreach ($p in @('public-probe',(Join-Path $env:RUNNER_TEMP 'office-candidate'),('public-catalog-'+ '${{ matrix.kind }}'+'.json'))) {
+            if (Test-Path $p) { Remove-Item -LiteralPath $p -Recurse -Force }
+          }
