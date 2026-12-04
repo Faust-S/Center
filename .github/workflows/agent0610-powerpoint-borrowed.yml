@@ -1,7 +1,7 @@
-name: Agent 0.6.10 exact T3 0.4.1 and original PowerPoint integration
+name: Agent 0.6.10 borrowed PowerPoint selected field to Task
 on:
   push:
-    branches: ['ci/once/agent0610-t3-041-office/e637c16b']
+    branches: ['ci/once/agent0610-powerpoint-task/06854494']
     paths: ['.github/workflows/agent0610-powerpoint-borrowed.yml']
 permissions:
   contents: read
@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Faust-S/iwxa-personal-agent
-          ref: e637c16b0df2b82ba0783989166bb9d5661f1b4a
+          ref: 068544948a404f826626d3fdb305c5ca2d54c392
           token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
           path: private-agent
           persist-credentials: false
@@ -37,8 +37,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          if ((git -C private-agent rev-parse HEAD) -ne 'e637c16b0df2b82ba0783989166bb9d5661f1b4a') { throw 'AGENT_PIN_MISMATCH' }
-          if ((git -C private-agent rev-parse 'HEAD^{tree}') -ne 'e9e275143e32c1028d7767cc3cf3d0d175875134') { throw 'AGENT_TREE_MISMATCH' }
+          if ((git -C private-agent rev-parse HEAD) -ne '068544948a404f826626d3fdb305c5ca2d54c392') { throw 'AGENT_PIN_MISMATCH' }
+          if ((git -C private-agent rev-parse 'HEAD^{tree}') -ne '51791d7f467e9aa14296edb89892926520e8b2d5') { throw 'AGENT_TREE_MISMATCH' }
           if ((git -C original-powerpoint rev-parse HEAD) -ne '336d827060dd217f27d6e750606329d141f39415') { throw 'OFFICE_PIN_MISMATCH' }
           $project='src/PowerPointMcp.McpServer/PowerPointMcp.McpServer.csproj'
           Push-Location original-powerpoint
@@ -51,7 +51,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'PATCH_CHECK_FAILED' }
           python private-agent/tools/prepare_agent0610_powerpoint_attach.py original-powerpoint
           if ($LASTEXITCODE -ne 0) { throw 'PATCH_APPLY_FAILED' }
-          if (@(git -C original-powerpoint diff --name-only).Count -ne 2) { throw 'PATCH_SCOPE_MISMATCH' }
+          if (@(git -C original-powerpoint diff --name-only).Count -ne 3) { throw 'PATCH_SCOPE_MISMATCH' }
           Push-Location original-powerpoint
           try {
             $log=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-build.log'
@@ -85,14 +85,14 @@ jobs:
           python -m pip install -r requirements-ci.txt *> $deps
           if ($LASTEXITCODE -ne 0) { throw 'REQUIREMENTS_FAILED' }
           $log=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-tests.log'
-          python -m pytest -q -s tests/test_agent0610_powerpoint_attach_candidate.py tests/test_agent0610_powerpoint_install_supply.py tests/test_agent0610_managed_office_mcp.py tests/test_agent067_mcp_stdio_port.py --tb=short *> $log
+          python -m pytest -q -s tests/test_agent0610_powerpoint_live_selection.py tests/test_agent0610_powerpoint_attach_candidate.py tests/test_agent0610_powerpoint_install_supply.py tests/test_agent0610_managed_office_mcp.py tests/test_agent067_mcp_stdio_port.py --tb=short *> $log
           $rc=$LASTEXITCODE
-          Get-Content $log | Select-String -Pattern 'POWERPOINT_BORROWED_[A-Z_0-9]+=|^FAILED tests/[A-Za-z0-9_./:-]+|^ERROR tests/[A-Za-z0-9_./:-]+|[0-9]+ passed|AssertionError' | ForEach-Object {
-            $line=$_.Line
-            if ($line -match '^POWERPOINT_BORROWED_[A-Z_0-9]+=(PASS|[0-9]+)$' -or $line -match '^=+ [0-9]+ (passed|failed|skipped)') { Write-Host $line }
-            elseif ($line -match '^(FAILED|ERROR) (tests/[A-Za-z0-9_./:-]+)') { Write-Host ($Matches[1]+' '+$Matches[2]) }
-            elseif ($line -match 'AssertionError') { Write-Host 'AssertionError' }
-          }
+          # Output only fixed markers, test identifiers and numerical summary;
+          # private source and exception bodies remain on the ephemeral runner.
+          $raw=Get-Content $log -Raw
+          [regex]::Matches($raw,'POWERPOINT_BORROWED_[A-Z_0-9]+=(?:PASS|[0-9]+)') | ForEach-Object { Write-Host $_.Value }
+          [regex]::Matches($raw,'(?m)^(?:FAILED|ERROR) tests/[A-Za-z0-9_./:\[\]-]+') | ForEach-Object { Write-Host $_.Value }
+          [regex]::Matches($raw,'(?m)(?:[0-9]+ (?:passed|failed|skipped|errors?)(?:, )?)+ in [0-9.]+s') | ForEach-Object { Write-Host $_.Value }
           Write-Host LIVE_POWERPOINT_COM=NOT_RUN
           if ($rc -ne 0) { throw 'BORROWED_TESTS_FAILED' }
       - name: Remove private code, built candidate and logs
@@ -103,109 +103,3 @@ jobs:
             if (Test-Path $path) { Remove-Item -LiteralPath $path -Recurse -Force }
           }
           Get-ChildItem $env:RUNNER_TEMP -Filter 'ppt-borrowed-*.log' | Remove-Item -Force
-  t3-native:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    env:
-      PYTHONDONTWRITEBYTECODE: '1'
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          repository: Faust-S/iwxa-personal-agent
-          ref: e637c16b0df2b82ba0783989166bb9d5661f1b4a
-          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
-          path: private-agent
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: Faust-S/knowledge
-          ref: ce2ad361fc8db2b106062606bd108b76d9058ffe
-          path: original-t3
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - name: Verify pins and exact imported Kernel
-        shell: bash
-        run: |
-          set -euo pipefail
-          test "$(git -C private-agent rev-parse HEAD)" = 'e637c16b0df2b82ba0783989166bb9d5661f1b4a'
-          test "$(git -C private-agent rev-parse 'HEAD^{tree}')" = 'e9e275143e32c1028d7767cc3cf3d0d175875134'
-          test "$(git -C original-t3 rev-parse HEAD)" = 'ce2ad361fc8db2b106062606bd108b76d9058ffe'
-          test "$(git -C original-t3 rev-parse 'HEAD^{tree}')" = '88ccbb96addad54ced121ad008079756810d297e'
-          python - <<'PY'
-          import hashlib, json, os, zipfile
-          from pathlib import Path
-          source=Path("original-t3/packages/t3-core")
-          lock=json.loads(Path("private-agent/config/public-module-sources.json").read_text())
-          t3,=[x for x in lock["modules"] if x["id"]=="t3"]
-          release=t3["platformRelease"]
-          assert release["version"]=="0.4.1"
-          assert t3["revision"]=="ce2ad361fc8db2b106062606bd108b76d9058ffe"
-          archive=source/"qualified-runtime"/(release["kernelArtifact"]+".zip")
-          assert hashlib.sha256(archive.read_bytes()).hexdigest()=="3c7dbbb0fe4d2ee4ac24d4f90b9eccf3fd069ee2b8e708791bb92c94181f07cd"
-          dest=Path(os.environ["RUNNER_TEMP"])/"t3-041-assembly"/"kernel"
-          expected={
-              "_iwxa/loader.js":"f38f9e716dab71b37b41d74864a55f69d064eacb85ed8a43adbd234376f30126",
-              "_iwxa/validator.js":"457fee8f254eb061b9184c5bfcaeb31a3348c8f8b9fc9eee4755eb6bab16eba9",
-              "_iwxa/current.json":"862e003a1b932e7ba20fa06a950404b4c565258e80c77365902b8e718847ee13",
-              "_iwxa/runtime/0.3.6/runtime.js":"6faf7e4f8d2b0d986d3113e11a039ffa934d086735524bc59400e2ae387aac75",
-          }
-          with zipfile.ZipFile(archive) as z:
-              assert len(z.namelist())==4 and set(z.namelist())==set(expected)
-              for name,sha in expected.items():
-                  content=z.read(name)
-                  assert hashlib.sha256(content).hexdigest()==sha
-                  p=dest/name
-                  p.parent.mkdir(parents=True,exist_ok=True)
-                  p.write_bytes(content)
-          print("T3_041_EXACT_KERNEL=PASS")
-          PY
-      - name: Build original native T3 Host
-        working-directory: original-t3/packages/t3-core
-        shell: bash
-        run: |
-          set -euo pipefail
-          npm ci --ignore-scripts --no-audit --no-fund >"$RUNNER_TEMP/t3-041-npm.log" 2>&1 || { echo 'T3_041_DEPENDENCIES=FAIL'; exit 1; }
-          echo 'T3_041_DEPENDENCIES=PASS'
-          npm run build >"$RUNNER_TEMP/t3-041-build.log" 2>&1 || { tail -n 45 "$RUNNER_TEMP/t3-041-build.log"; echo 'T3_041_NATIVE_HOST=FAIL'; exit 1; }
-          echo 'T3_041_NATIVE_HOST=PASS'
-      - name: Original Agent One Dist
-        shell: bash
-        run: |
-          set -euo pipefail
-          source="$GITHUB_WORKSPACE/original-t3/packages/t3-core"
-          assembly="$RUNNER_TEMP/t3-041-assembly"
-          node "$source/scripts/build-original-agent-one-dist.mjs" \
-            --qualified-kernel-dist "$assembly/kernel" \
-            --agent-profile "$GITHUB_WORKSPACE/private-agent/config/original-t2-agent-product.json" \
-            --t3-build "$source/dist" --output "$assembly/agent-dist" \
-            --receipt "$assembly/receipt.json" --desktop-agent-control >"$RUNNER_TEMP/t3-041-assemble.log" 2>&1 || {
-              grep -oE '(T3|T2|IWXA)_[A-Z0-9_]+' "$RUNNER_TEMP/t3-041-assemble.log" | sort -u | head -20 || true
-              echo 'T3_041_ONE_DIST=FAIL'
-              exit 1
-            }
-          echo 'T3_041_ONE_DIST=PASS'
-      - name: Existing Agent admission and regression
-        working-directory: private-agent
-        shell: bash
-        run: |
-          set -euo pipefail
-          export IWXA_T3_041_ASSEMBLY_ROOT="$RUNNER_TEMP/t3-041-assembly"
-          export IWXA_T3_041_SOURCE_ROOT="$GITHUB_WORKSPACE/original-t3/packages/t3-core"
-          python -m pip install -r requirements-ci.txt >"$RUNNER_TEMP/t3-041-deps.log" 2>&1 || { echo 'AGENT_DEPENDENCIES=FAIL'; exit 1; }
-          rc=0
-          python -m pytest -q -s --tb=short tests/test_agent0610_t3_041_adoption.py tests/test_agent06_t3_setup_payload.py tests/test_agent06_t3_installed_kernel_origin.py >"$RUNNER_TEMP/t3-041-tests.log" 2>&1 || rc=$?
-          grep -E '^(T3_041_NATIVE_PAYLOAD_ORIGIN=PASS|=+ [0-9]+ (passed|failed|skipped))' "$RUNNER_TEMP/t3-041-tests.log" || true
-          grep -oE '^(FAILED|ERROR) tests/[A-Za-z0-9_./:-]+' "$RUNNER_TEMP/t3-041-tests.log" || true
-          grep -oE 'agent06_original_t3_[a-z0-9_]+' "$RUNNER_TEMP/t3-041-tests.log" | sort -u | head -20 || true
-          echo 'WINDOWS_INSTALLED_T3=NOT_RUN'
-          exit "$rc"
-      - name: Remove private sources and local assembly
-        if: always()
-        shell: bash
-        run: |
-          rm -rf private-agent original-t3 "$RUNNER_TEMP/t3-041-assembly" "$RUNNER_TEMP"/t3-041-*.log
