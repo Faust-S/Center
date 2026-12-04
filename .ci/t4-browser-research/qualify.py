@@ -1,7 +1,7 @@
 """One-shot native T4 browser source and original T3 assistant build. No private source in logs or artifacts."""
 import base64, json, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
-PINS={"T3":("02814d68af05d856064666a6320123866eeec230","91298c4b5b31a7d3ef0963471798e0f687ba3123"),"T4":("7fa334aeb693767c40cd6555cf68aadcfb41da72","5c7c09a44ba661cd9adca58f78810ed580dc0c82")}
+PINS={"T3":("0f118297c97942cda908e4318892e60ed410d2a6","22f41fc111c4c3a5d08744b0d94faee0cefaaa9a"),"T4":("7f8d56edd85fe57fbdfaf04c306671d57f1915de","3fd20fc683828e48283017a76b2f0b4e920744d4")}
 REQUEST=".github/ci-requests/t4-browser-research.json"
 PREFIX="refs/heads/ci/once/t4-browser-research/"
 def output(label,status):
@@ -18,9 +18,9 @@ def admit():
     if not (os.environ["GITHUB_REPOSITORY"]=="Faust-S/Center" and os.environ["GITHUB_EVENT_NAME"]=="push" and ref.startswith(PREFIX)):return False
     before=ref[len(PREFIX):]
     return bool(re.fullmatch("[0-9a-f]{40}",before)) and all(event.get(k) is False for k in ("created","deleted","forced")) and event.get("ref")==ref and event.get("before")==before and event.get("after")==head==os.environ["GITHUB_SHA"] and git("rev-list","--parents","-n","1",head).split()==[head,before] and git("diff-tree","--no-commit-id","--name-status","-r",before,head)=="A\t"+REQUEST and json.loads(Path(REQUEST).read_text())=={"schema":"iwxa.ci.once/1","t3":PINS["T3"][0],"t4":PINS["T4"][0],"prepared_sha":before}
-def checkout(name,root,token):
+def checkout(name,root,token,pin_tree=None):
     target=root/name;target.mkdir()
-    pin,tree=PINS[name];git("init","-q",cwd=target)
+    pin,tree=pin_tree or PINS[name];git("init","-q",cwd=target)
     env=os.environ.copy()
     env.update(GIT_CONFIG_COUNT="1",GIT_CONFIG_KEY_0="http.https://github.com/.extraheader",GIT_CONFIG_VALUE_0="Authorization: Basic "+base64.b64encode(("x-access-token:"+token).encode()).decode(),GIT_TERMINAL_PROMPT="0")
     p=capture(["git","fetch","--quiet","--depth=1","https://github.com/Faust-S/"+name+".git",pin],target,env,120)
@@ -43,14 +43,18 @@ def run(label,args,cwd,timeout=180):
         output(label,"TIMEOUT");return False
     except Exception:
         output(label,"ERROR");return False
-def compare(t3,t4):
+def compare(t3,t4,prior):
     vendor=t3/"browser-local-inference/domain-assistant/web-research/vendor"
     manifest=json.loads((vendor/"source.json").read_text())
     expected={"review.mjs","research.mjs","freeserp.mjs","crossref.mjs","browser-discovery.mjs","evidence-model.mjs","material-transfer.mjs"}
-    if manifest["repository"]!="Faust-S/T4" or manifest["commit"]!=PINS["T4"][0] or len(manifest["files"])!=7 or {f["path"] for f in manifest["files"]}!=expected:return False
+    if manifest["repository"]!="Faust-S/T4" or manifest["commit"]!="7fa334aeb693767c40cd6555cf68aadcfb41da72" or len(manifest["files"])!=7 or {f["path"] for f in manifest["files"]}!=expected:return False
     for f in manifest["files"]:
-        name=f["path"]; source=t4/"search/runtime"/name
-        if source.read_bytes()!=(vendor/name).read_bytes() or git("rev-parse","HEAD:search/runtime/"+name,cwd=t4)!=f["blob"]:return False
+        name=f["path"]; pin=f.get("commit",manifest["commit"])
+        expected_pin=PINS["T4"][0] if name=="evidence-model.mjs" else manifest["commit"]
+        if pin!=expected_pin:return False
+        owner=t4 if pin==PINS["T4"][0] else prior
+        source=owner/"search/runtime"/name
+        if source.read_bytes()!=(vendor/name).read_bytes() or git("rev-parse","HEAD:search/runtime/"+name,cwd=owner)!=f["blob"]:return False
     return True
 def main():
     token=os.environ.pop("IWXA_TEMP_READ_TOKEN","")
@@ -61,9 +65,11 @@ def main():
         if not token:output("PRIVATE_ACCESS","BLOCKED");return 1
         root=Path(tempfile.mkdtemp(prefix="iwxa-t4-browser-",dir=os.environ["RUNNER_TEMP"]))
         t3=checkout("T3",root,token);t4=checkout("T4",root,token)
+        prior_root=root/"previous";prior_root.mkdir()
+        prior=checkout("T4",prior_root,token,("7fa334aeb693767c40cd6555cf68aadcfb41da72","5c7c09a44ba661cd9adca58f78810ed580dc0c82"))
         token=""
-        if t3 is None or t4 is None:return 1
-        good=compare(t3,t4);output("SEVEN_VENDOR_BLOBS","PASS" if good else "FAIL")
+        if t3 is None or t4 is None or prior is None:return 1
+        good=compare(t3,t4,prior);output("SEVEN_VENDOR_BLOBS","PASS" if good else "FAIL")
         runtime=sorted(str(p.relative_to(t4)) for p in (t4/"search/runtime").glob("*.test.mjs"))
         ext=sorted(str(p.relative_to(t4)) for p in (t4/"search/browser-extension").glob("*.test.mjs"))
         good=run("T4_RUNTIME",["node","--test","--test-reporter=tap",*runtime],t4) and good
