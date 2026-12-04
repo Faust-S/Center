@@ -22,29 +22,6 @@ def matches(url,anchor):
         p=urllib.parse.urlsplit(url);host,_,path=anchor.partition("/")
         return p.scheme in ("http","https") and p.hostname and not p.username and not p.password and (p.hostname==host or p.hostname.endswith("."+host)) and (not path or p.path=="/"+path or p.path.startswith("/"+path+"/"))
     except (TypeError,ValueError):return False
-purili=[
- ("E02","Mozilla Readability GitHub","github.com","github.com/mozilla/readability"),
- ("E03","European Central Bank key interest rates","ecb.europa.eu","ecb.europa.eu"),
- ("R01","ФНС налог на профессиональный доход ставки","nalog.gov.ru","nalog.gov.ru"),
- ("R02","Росстат индекс потребительских цен","rosstat.gov.ru","rosstat.gov.ru"),
- ("R03","Банк России ключевая ставка","cbr.ru","cbr.ru"),
- ("R04","Государственная Третьяковская галерея билеты","tretyakovgallery.ru","tretyakovgallery.ru"),
- ("F03","Service public France carte nationale identité","service-public.gouv.fr","service-public.gouv.fr")
-]
-rows=[];stop=False
-for ident,q,domain,anchor in purili:
-    if stop:rows.append({"id":ident,"status":"NOT_RUN"});continue
-    row,data=get("https://puri.li/api/search",{"q":"site:"+domain+" "+q,"page":1,"exact":1})
-    row["id"]=ident
-    if data is None:stop=True
-    elif not isinstance(data,dict) or not isinstance(data.get("results"),list) or data.get("page")!=1:row["status"]="SCHEMA_ERROR";stop=True
-    else:
-        hits=data["results"][:10]
-        ranks=[i for i,x in enumerate(hits,1) if isinstance(x,dict) and matches(x.get("url"),anchor)]
-        row.update(status="OK",hits=len(hits),expected_rank=min(ranks) if ranks else None,within_domain=sum(isinstance(x,dict) and matches(x.get("url"),domain) for x in hits))
-    rows.append(row)
-    if not stop:time.sleep(2)
-print(json.dumps({"kind":"WS1_PURILI_SITE","rows":rows,"paid_requests":0},ensure_ascii=False),flush=True)
 wiki=[
  ("W01","en","European Central Bank",["ecb.europa.eu"]),
  ("W02","en","Mozilla Foundation",["mozilla.org"]),
@@ -68,12 +45,19 @@ for ident,lang,q,anchors in wiki:
         first=hits[0].get("id") if hits and isinstance(hits[0],dict) else None
         if isinstance(first,str) and re.fullmatch(r"Q[1-9]\d{0,15}",first):
             time.sleep(1.5)
-            details,body=get(endpoint,{"action":"wbgetclaims","entity":first,"property":"P856","format":"json","origin":"*","maxlag":5})
+            details,body=get(endpoint,{"action":"wbgetclaims","entity":first,"property":"P856","format":"json","formatversion":2,"origin":"*","maxlag":5})
             row["claim_http"]=details.get("http");row["claim_ms"]=details["ms"];row["claim_cors"]=details.get("cors")
             if body is None:row["status"]="CLAIM_ERROR";stop=True
-            elif not isinstance(body,dict) or body.get("success")!=1 or not isinstance(body.get("claims"),dict):row["status"]="CLAIM_API_ERROR";stop=True
+            elif not isinstance(body,dict) or body.get("error") or body.get("success",1)!=1 or not isinstance(body.get("claims"),(dict,list)):
+                row["status"]="CLAIM_API_ERROR";stop=True
+                if isinstance(body,dict):
+                    row["has_claims"]="claims" in body
+                    row["has_success"]="success" in body
+                    row["has_error"]="error" in body
+                    code=body.get("error",{}).get("code") if isinstance(body.get("error"),dict) else None
+                    row["error_code"]=code if code in ("maxlag","ratelimited","badvalue","no-such-item","nosuchentity","invalid-entity-id","unknown_action","unknownerror") else "other_or_none"
             else:
-                claims=body["claims"].get("P856",[])
+                claims=body["claims"].get("P856",[]) if isinstance(body["claims"],dict) else ([] if not body["claims"] else None)
                 if not isinstance(claims,list):row["status"]="CLAIM_SCHEMA_ERROR";stop=True
                 else:
                     sites=[c.get("mainsnak",{}).get("datavalue",{}).get("value") for c in claims if isinstance(c,dict) and c.get("rank") in ("preferred","normal") and c.get("mainsnak",{}).get("snaktype")=="value"]
