@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P={"agent":"f88f5da05218fb5137689e3db200e16ca7507a44","agentTree":"97d0458c7bad989f8ed2d3d31a70c667b5090504","scope":"T4_GENERAL_WEB_PREVIEW_CITATION_SOURCE","installed_accepted":False}
+P={"agent":"678b9a5bd99f6c072e27b30671915cc2ee794831","agentTree":"eafedee8893012ec75dc484f0a1ba96616276fcc","scope":"T4_EXISTING_INSTANCE_DISCOVERY_ADOPTION","installed_accepted":False}
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -29,6 +29,7 @@ def run(q,token):
         q.pytest("CROSSREF_TOOL_RUNTIME",py,["tests/test_crossref_agent_tool_runtime.py"],timeout=180)
         q.pytest("FREESERP_PREVIEW",py,["tests/test_freeserp_agent_preview.py"],timeout=180)
         q.pytest("PROVIDER_REGRESSION",py,["tests/test_fc3_provider_registry.py","tests/test_provider_connection_usage.py","tests/cells/test_model_provider_routing.py","tests/test_agent06_obscura_web_optin.py"],timeout=300)
+        q.pytest("T4_EXISTING_INSTANCE",py,["tests/test_t4_discovery_registry_adoption.py"],timeout=240)
         q.pytest("DOCUMENT_REGRESSION",py,["tests/test_daily_driver.py","tests/test_workspace_composer_integration.py","tests/test_browser_document_actions.py"],timeout=480)
     desktop=q.src/"desktop"
     code,_=q.run("DESKTOP_NPM_CI",["npm","ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=600)
