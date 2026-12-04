@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile,xml.etree.ElementTree as ET
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"66a0a72418471e24a5eca54af4e55e5ae6b1afb0\",\"agentTree\":\"1cfda92811b30746c4d0e659f70bcc4f0d9c421f\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"scope\":\"SOURCE_CORE_FRONTEND_W05_ATLAS_CURRENT_AGENT0610_T3_MATERIAL_GUI_WITNESS\",\"installed_accepted\":false,\"knowledge\":\"3c447d440d1b3ae38f686394166cb2f70f935dcd\",\"knowledgeTree\":\"119ea59ba86cd0113d1a93e04e46fd8e4ff766eb\"}")
+P=json.loads("{\"agent\":\"a32c443bb83e8cd226d18c75e0ad6f236d44f4d6\",\"agentTree\":\"77d282ab4d1ac1906f48fed7496f4b14f83e84c6\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"scope\":\"SOURCE_CORE_FRONTEND_W05_ATLAS_CURRENT_AGENT0610_T3_MATERIAL_GUI_WITNESS\",\"installed_accepted\":false,\"knowledge\":\"3c447d440d1b3ae38f686394166cb2f70f935dcd\",\"knowledgeTree\":\"119ea59ba86cd0113d1a93e04e46fd8e4ff766eb\"}")
 REQUEST=".github/ci-requests/agent-atlas013-source.json"
 PREFIX="refs/heads/ci/once/agent-atlas013-source/"
 def git(*args):
@@ -38,6 +38,7 @@ def run(q,token):
     status("ORIGINAL_W05_EXACT_SOURCE","PASS" if knowledge else "FAIL")
     if knowledge is None:return False
     q.env["IWXA_ATLAS_TEST_ROOT"]=str(atlas)
+    q.run("ORIGINAL_ATLAS_MATERIAL_SCHEMA",[sys.executable,"-c","import json,subprocess,sys\nfrom tools.t3_one_core_payload import _atlas_material_declaration_valid\njs=\"import {pathToFileURL} from 'node:url';const m=await import(pathToFileURL(process.argv[1]).href);process.stdout.write(JSON.stringify(m.ATLAS_CALCULATION_MATERIAL_DECLARATION));\"\nvalue=json.loads(subprocess.check_output(['node','--input-type=module','-e',js,sys.argv[1]],text=True))\nassert _atlas_material_declaration_valid(value)\n",knowledge/"packages/t3-core/src/t3/atlas-calculation-material-contract.mjs"],timeout=60)
     q.run("PYTHON_COMPILE",[sys.executable,"-m","compileall","-q","runtime","cells","adapters","surfaces"],timeout=180)
     q.run("INSTALLED_PAIR_WITNESS_SYNTAX",[sys.executable,"-m","py_compile","qualification/atlas013/installed_pair.py","qualification/atlas013/real_model_chain.py"],timeout=60)
     q.run("PERSONAL_NATIVE_WORKFLOW_PORT_SYNTAX",["node","--check","runtime/t3_original_personal_workflow_port.mjs"],timeout=60)
@@ -51,6 +52,7 @@ def run(q,token):
         except (OSError,ValueError,ET.ParseError):skips=-1
         q.results["ATLAS_REQUIRED_TESTS"]=good and skips==0
         status("ATLAS_REQUIRED_TESTS","PASS" if q.results["ATLAS_REQUIRED_TESTS"] else "FAIL")
+        q.pytest("ORIGINAL_T3_SETUP_PAYLOAD",python,["tests/test_agent06_t3_setup_payload.py"],timeout=600)
         compatibility=[
             "tests/test_fc6_graph_node_config.py","tests/test_fc6_graph_node_executor.py",
             "tests/test_fc6_graph_tool_read_executor.py","tests/test_local_document_text_v3.py",
