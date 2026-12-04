@@ -1,30 +1,41 @@
-name: T4 Agent publication discovery focused source qualification
+name: T4 Agent real public publication and native reader qualification
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
     paths: ['.github/ci-requests/t4-agent-discovery.json']
 permissions:
   contents: read
+  actions: read
 concurrency:
-  group: t4-agent-discovery
+  group: t4-agent-discovery-live
   cancel-in-progress: false
 jobs:
-  source:
+  live:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
           fetch-depth: 2
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
         with:
-          node-version: '22.16.0'
+          repository: Faust-S/Br-test
+          ref: afb49d5912b9f6ab8fc8054d8b554079a6bbda2e
+          path: .public-u01
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          repository: Faust-S/Br-test
+          run-id: 43913122794
+          name: agent06-u01-owner-approved-unsigned-native-bundle
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/t4-u01-candidate
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Qualify exact candidate and clean private workspace
+      - name: Qualify real public reads in disposable exact private checkout
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
         run: python .ci/t4-agent-discovery/qualify.py

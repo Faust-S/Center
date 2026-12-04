@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"bacdd16ef736c37a0a12cb3aab101aa8e5d346fc\",\"agentTree\":\"a712c98a3cd2636880a93f5ffed07728778b301e\",\"scope\":\"T4_PUBLICATION_PAGE_TASK_SOURCE\",\"installed_accepted\":false}")
+P={"agent":"0f88a13efeda82833dd110576f456aa437768092","agentTree":"5ffbc6bbcf961c96b511dbed855610616c0569c8","scope":"T4_PUBLICATION_LIVE_NATIVE","installed_accepted":False}
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -21,28 +21,26 @@ def admit():
         and json.loads(Path(REQUEST).read_text(encoding="utf-8"))=={**P,"prepared_sha":parent})
 def run(q,token):
     if not q.checkout(token,P["agent"],P["agentTree"]):return False
-    q.run("PYTHON_SYNTAX",[sys.executable,"-m","compileall","-q","adapters","runtime","providers"],timeout=120)
-    py=q.venv("t4qa",["requirements-ci.txt"])
-    if py is None:q.block("CROSSREF_ADAPTER","CROSSREF_TOOL_RUNTIME","PROVIDER_REGRESSION")
-    else:
-        q.pytest("CROSSREF_ADAPTER",py,["tests/test_crossref_metadata_v1.py"],timeout=120)
-        q.pytest("CROSSREF_TOOL_RUNTIME",py,["tests/test_crossref_agent_tool_runtime.py"],timeout=180)
-        q.pytest("PROVIDER_REGRESSION",py,["tests/test_fc3_provider_registry.py","tests/test_provider_connection_usage.py","tests/cells/test_model_provider_routing.py","tests/test_agent06_obscura_web_optin.py"],timeout=300)
-    desktop=q.src/"desktop"
-    code,_=q.run("DESKTOP_NPM_CI",["npm","ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=600)
-    if code:q.block("DESKTOP_TYPES","DESKTOP_CORE_BUILD","PUBLICATION_NODE")
-    else:
-        code,out=q.run("PUBLICATION_NODE",["node","--test","tests/preview-dock-model.test.mjs","tests/tools-read-execution-route.test.mjs"],cwd=desktop,timeout=120)
-        if code:q.node_locations(out)
-        for line in out.splitlines():
-            match=re.fullmatch(r"[ℹ#] (tests|pass|fail|skipped) ([0-9]{1,6})",line.strip())
-            if match:status("NODE_TOTAL_"+match[1].upper(),match[2])
-        code,_=q.run("DESKTOP_TYPES",["npm","exec","--","tsc","--noEmit"],cwd=desktop,timeout=240)
-        if code:q.block("DESKTOP_CORE_BUILD")
-        else:q.run("DESKTOP_CORE_BUILD",["npm","run","build:core"],cwd=desktop,timeout=300)
+    public=Path(os.environ["GITHUB_WORKSPACE"])/".public-u01"
+    candidate=Path(os.environ["RUNNER_TEMP"])/"t4-u01-candidate"
+    code,head=q.run("U01_PUBLIC_PIN",["git","rev-parse","HEAD"],cwd=public,report=False)
+    good=code==0 and head.strip()=="afb49d5912b9f6ab8fc8054d8b554079a6bbda2e"
+    status("U01_PUBLIC_PIN","PASS" if good else "FAIL")
+    if not good:return False
+    py=q.venv("t4live",["requirements-ci.txt"])
+    if py is None:return False
+    q.env.update({"IWXA_T4_LIVE_PUBLIC":"1","IWXA_T4_U01_PUBLIC_ROOT":str(public),
+                  "IWXA_T4_U01_CANDIDATE":str(candidate)})
+    code,out=q.run("T4_LIVE_PUBLICATION",[py,"-m","qualification.t4_publication_live"],timeout=300)
+    stages=("ARTIFACT_PIN_PASS","NATIVE_INSTALL_PASS","BINDINGS_PASS","CROSSREF_HTTP_PASS",
+            "EXPECTED_DOI_PASS","DEPOSITED_RESOURCE_PASS","NATIVE_PAGE_PASS",
+            "TWO_ATTACHMENTS_PASS","COLD_RECEIPTS_PASS","DEMO_TASK_PROVENANCE_PASS","CLEANUP_PASS")
+    observed=[s for s in stages if re.search(r"(?m)^T4_LIVE_STAGE_"+s+r"$",out)]
+    for s in observed:status("T4_LIVE_STAGE",s)
+    status("T4_LIVE_STAGES",str(len(observed))+"/"+str(len(stages)))
+    status("REAL_LOCAL_MODEL","NOT_RUN")
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
-    status("LIVE_PROVIDER_CALLS","NOT_RUN")
-    return all(q.results.values())
+    return code==0 and tuple(observed)==stages and all(q.results.values())
 def main():
     token=os.environ.pop("IWXA_TEMP_READ_TOKEN","")
     root=None;good=False
@@ -57,6 +55,6 @@ def main():
     finally:
         if root is not None:
             clean=cleanup_private(root);status("PRIVATE_CLEANUP","PASS" if clean else "FAIL");good=good and clean
-    status("T4_AGENT_SOURCE","PASS" if good else "FAIL")
+    status("T4_AGENT_LIVE_NATIVE","PASS" if good else "FAIL")
     return 0 if good else 1
 if __name__=="__main__":sys.exit(main())
