@@ -1,0 +1,11 @@
+{
+  "candidate": "26a5d2a90a0ac522ffb8dd1f8c1386f52c412f44",
+  "tree": "5addb096ce9e5b9d92b8ed2fd942ca0cb98573eb",
+  "original_t3": "faac32e2e0974426269a63ca2f18d0d956290928",
+  "original_t3_tree": "7c5a2823ab03171ace5fecef90aed9b6aa5ffca4",
+  "scope": "MOBILE_0_5_1_RELEASE_CANDIDATE",
+  "reason": "QUALIFY_FULL_SOURCE_ANDROID_BUILD_INSTALLED_ROUTES_AND_LOCAL_APPLICATION_TRANSPORT",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "f9e708b585778408047436703b16a787212b1db0"
+}
