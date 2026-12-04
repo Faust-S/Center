@@ -1,7 +1,7 @@
-name: Agent 0.6.10 actual DOCX revision and Office regression
+name: Agent 0.6.10 shared managed MCP conformance
 on:
   push:
-    branches: ['ci/once/agent0610-docx-source/f832e499']
+    branches: ['ci/once/agent0610-managed-mcp/a86c6cc2']
     paths: ['.github/workflows/agent0610-office-integration.yml']
 permissions:
   contents: read
@@ -10,8 +10,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      AGENT_PIN: 'f832e499a14e84f43d0de046684e38499854535a'
-      AGENT_TREE: '7b882208c6179c663a6fca9152528fb515ed17b8'
+      AGENT_PIN: 'a86c6cc289b002813fe5a7b5690228cc5bd781e0'
+      AGENT_TREE: 'b5f8ce984fb8c9af9903e9d10d62deec235dece2'
       PYTHONDONTWRITEBYTECODE: '1'
     steps:
       - uses: actions/checkout@v4
@@ -40,6 +40,9 @@ jobs:
           python - <<'PY'
           import re,subprocess,sys
           suites={
+              "MANAGED_MCP":["tests/test_agent0610_managed_office_mcp.py"],
+              "BROWSER_CORE":["tests/test_agent066_browser_core_integration.py","tests/test_browser_mcp_host.py","tests/test_browser_mcp_schema_projection.py"],
+              "MCP_STDIO":["tests/test_mcp_stdio_adapter.py","tests/test_agent067_mcp_stdio_port.py","tests/test_shared_browser_mcp.py"],
               "DOCX_ACTUAL_U01":["tests/test_agent0610_docx_append_e2e.py"],
               "NEW_CONVERSION":["tests/test_agent0610_office_conversion_preparation.py","tests/test_agent0610_office_conversion_e2e.py"],
               "EXISTING_OCR":["tests/test_agent06_pdf_ocr_combined_e2e.py","tests/test_agent06_pdf_ocr_policy_binding.py","tests/test_agent06_pdf_ocr_local_files_integration.py"],
