@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {projectManagementPeople} from '../src/management-people.mjs';
+import {projectManagementPeople,projectManagementDepartmentWork} from '../src/management-people.mjs';
 const hash='a'.repeat(64);
 function fixture(){
  const holder={organizationId:'org:one',workspaceId:'ws:one',personId:'person:manager',contextId:'ctx:one',contextEpoch:1,originalReadback:true,independentHolder:true,holderProofVerified:true,groupStates:{issue:'SIGNED_ACTIVE',review:'SIGNED_ACTIVE'},grants:[{kind:'management-task-assign',grantId:'grant:assign'}]};
@@ -23,4 +23,43 @@ test('stale target evidence leaves independently verified work unchanged',()=>{
 });
 test('revoked issue permission hides targets but not independently available result',()=>{
  const f=fixture();f.view.holder.groupStates.issue='HOLD';const r=projectManagementPeople(f);assert.equal(r.targets,null);assert.deepEqual(r.people.map(p=>p.executorId),['person:3']);assert.equal(r.people[0].tasks,null);
+});
+
+function withDepartments(){
+ const f=fixture();
+ const member=n=>({personId:'person:'+n,enrollmentId:'enroll:'+n,name:'Person '+n,grantId:'grant:'+n});
+ f.targets.departmentContext={schema:'IWXA_T3_MANAGEMENT_DEPARTMENT_CONTEXT/1',organizationId:'org:one',workspaceId:'ws:one',personId:'person:manager',enrollmentId:'enroll:manager',assignmentGrantId:'grant:assign',observedAt:'2026-12-04T09:00:00.000Z',units:[
+   {id:'unit:empty',name:'Unconfirmed',memberTotal:1,members:[]},
+   {id:'unit:b',name:'Second',memberTotal:1,members:[member(2)]},
+   {id:'unit:a',name:'First',memberTotal:3,members:[member(1),member(2)]}
+ ]};
+ f.overview.actions.results.push({taskId:'task:2',executorId:'person:1',packageSha256:'b'.repeat(64),decisionState:'PENDING',title:'Pending'});
+ f.overview.results={state:'READ',total:20,examined:16,complete:false,counts:{PENDING:2,ACCEPTED:0,REJECTED:0,HOLD:14}};
+ return f;
+}
+test('department work summarizes only observed records for verified members and prioritizes pending decisions',()=>{
+ const f=withDepartments(),v=projectManagementPeople(f),before=JSON.stringify(v),units=projectManagementDepartmentWork(v);
+ assert.deepEqual(units.map(u=>u.id),['unit:a','unit:b','unit:empty']);
+ assert.deepEqual(units[0],{id:'unit:a',name:'First',memberTotal:3,confirmedMembers:2,sharedMembers:1,tasks:1,results:{pending:1,accepted:0,rejected:0},corrections:null});
+ assert.deepEqual(units[1].results,{pending:0,accepted:0,rejected:0});assert.equal(units[1].sharedMembers,1);
+ assert.equal(units[2].confirmedMembers,0);assert.equal(units[2].results,null);assert.equal(units[2].tasks,null);assert.equal(JSON.stringify(v),before);
+ // A historical Result outside the confirmed unit is not silently counted there.
+ assert.equal(v.people.find(p=>p.executorId==='person:3').results.length,1);
+});
+test('unread or revoked sources remain unknown rather than zero',()=>{
+ const f=withDepartments();f.view.holder.groupStates.review='HOLD';const v=projectManagementPeople(f),units=projectManagementDepartmentWork(v);
+ assert.ok(units.every(u=>u.results===null&&u.corrections===null));assert.equal(units.find(u=>u.id==='unit:a').tasks,1);
+ f.overview=null;assert.ok(projectManagementDepartmentWork(projectManagementPeople(f)).every(u=>u.tasks===null&&u.results===null));
+ f.view.holder.groupStates.issue='HOLD';assert.equal(projectManagementPeople(f),null);
+});
+test('corrections are counted only from the verified original references, and stale context has no unit totals',()=>{
+ const f=withDepartments();f.corrections={checked:1,hold:0,withoutVerifiedReference:0,rows:[{task:f.overview.actions.tasks[0],originalResultHash:'c'.repeat(64)}]};
+ let v=projectManagementPeople(f),units=projectManagementDepartmentWork(v);assert.equal(units[0].corrections,1);assert.equal(units[1].corrections,0);
+ f.corrections.rows[0].task={...f.corrections.rows[0].task,taskRevisionId:'d'.repeat(64)};
+ assert.ok(projectManagementDepartmentWork(projectManagementPeople(f)).every(u=>u.corrections===null));
+ f.targets.contextEpoch++;v=projectManagementPeople(f);assert.deepEqual(projectManagementDepartmentWork(v),[]);
+});
+test('overlapping units intentionally count the same authorized work separately without a global total',()=>{
+ const f=withDepartments();f.targets.departmentContext.units[1].members.push({...f.targets.departmentContext.units[2].members[0]});f.targets.departmentContext.units[1].memberTotal=2;
+ const units=projectManagementDepartmentWork(projectManagementPeople(f));assert.equal(units[0].sharedMembers,2);assert.equal(units[1].sharedMembers,2);assert.equal(units[0].tasks,1);assert.equal(units[1].tasks,1);
 });

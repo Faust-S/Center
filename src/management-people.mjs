@@ -69,3 +69,25 @@ export function projectManagementPeople({view,overview,workspace,corrections,tar
  return {people,departments:targetPage?.departments??null,targets:targetPage?{total:targetPage.total,examined:targetPage.rows.length,truncated:targetPage.truncated}:null,tasks:t?coverage(ts,ts.hold):null,results:r?coverage(rs,rs.counts.HOLD):null,
    workspace:wValid?{total:w.executorTotal,offset:w.executorOffset,examined:w.executors.length,ambiguous:w.counts.ambiguousExecutorTasks}:null};
 }
+
+/** @typedef {{id:string,name:string,memberTotal:number,confirmedMembers:number,sharedMembers:number,tasks:number|null,results:{pending:number,accepted:number,rejected:number}|null,corrections:number|null}} DepartmentWork */
+/** Aggregate only verified recipients and records already read on the current pages. Units may overlap; their counts must never be added into an organization total.
+ * @param {PeopleView} data @returns {DepartmentWork[]} */
+export function projectManagementDepartmentWork(data){
+ const units=data.departments?.units??[];
+ const people=new Map(data.people.filter(p=>p.target?.recipientId===p.executorId).map(p=>[p.executorId,p]));
+ const memberships=new Map();
+ const confirmed=units.map(u=>({unit:u,ids:[...new Set(u.members.map(m=>m.executorId))].filter(id=>people.has(id))}));
+ for(const {ids} of confirmed)for(const id of ids)memberships.set(id,(memberships.get(id)??0)+1);
+ return confirmed.map(({unit,ids})=>{
+   const members=ids.map(id=>/** @type {PersonWork} */(people.get(id)));
+   const tasks=members.length&&data.tasks&&members.every(p=>p.tasks!==null)?members.reduce((n,p)=>n+(p.tasks?.length??0),0):null;
+   const resultRows=members.length&&data.results&&members.every(p=>p.results!==null)?members.flatMap(p=>p.results??[]):null;
+   const corrections=members.length&&data.tasks&&data.results&&members.every(p=>p.corrections!==null)?members.reduce((n,p)=>n+(p.corrections?.length??0),0):null;
+   return {id:unit.id,name:unit.name,memberTotal:unit.memberTotal,confirmedMembers:members.length,
+     sharedMembers:ids.filter(id=>(memberships.get(id)??0)>1).length,tasks,
+     results:resultRows?{pending:resultRows.filter(r=>r.decisionState==='PENDING').length,
+       accepted:resultRows.filter(r=>r.decisionState==='ACCEPTED').length,
+       rejected:resultRows.filter(r=>r.decisionState==='REJECTED').length}:null,corrections};
+ }).sort((a,b)=>(b.results?.pending??-1)-(a.results?.pending??-1));
+}

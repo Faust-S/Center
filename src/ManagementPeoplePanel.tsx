@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import type {PeopleView} from './management-people.mjs';
+import {projectManagementDepartmentWork,type PeopleView} from './management-people.mjs';
 import type {TaskTarget} from './management-task-targets.mjs';
 import {departmentRecipientLabel} from './management-department-context.mjs';
 type Props={data:PeopleView;busy:boolean;workspaceDisabled:boolean;onOpenTask:(id:string)=>void;
@@ -10,6 +10,8 @@ export default function ManagementPeoplePanel({data,busy,workspaceDisabled,onOpe
  const [selectedId,setSelectedId]=useState('');
  const [unitId,setUnitId]=useState('');
  const unit=data.departments?.units.find(u=>u.id===unitId)??null;
+ const departments=projectManagementDepartmentWork(data);
+ const unitWork=departments.find(u=>u.id===unit?.id)??null;
  const candidates=unit?data.people.filter(p=>unit.members.some(m=>m.executorId===p.executorId)):data.people;
  const selected=candidates.find(p=>p.executorId===selectedId)??candidates[0];
  const personLabel=(personId:string)=>departmentRecipientLabel(data.departments,personId);
@@ -25,9 +27,19 @@ export default function ManagementPeoplePanel({data,busy,workspaceDisabled,onOpe
    {w&&w.ambiguous>0&&<p className="muted">Работ с неоднозначным исполнителем: {w.ambiguous}. Они не отнесены к отдельным сотрудникам.</p>}
    {data.departments&&<div className="nested-form" data-testid="management-department-filter">
      <label>Подразделение<select value={unit?.id??''} disabled={busy} onChange={e=>{setUnitId(e.target.value);setSelectedId('');}}>
-       <option value="">Все доступные исполнители</option>{data.departments.units.map(u=><option key={u.id} value={u.id}>{u.name} ({u.members.length})</option>)}
+       <option value="">Все доступные исполнители</option>{departments.map(u=><option key={u.id} value={u.id}>{u.name} ({u.confirmedMembers}){u.results?.pending?' · на приёмку: '+u.results.pending:''}</option>)}
      </select></label>
-     <small>Сведения из приглашения от {new Date(data.departments.observedAt).toLocaleString('ru-RU')}. {unit?'Подтверждено на прочитанной странице: '+unit.members.length+' из '+unit.memberTotal+' связанных записей плана. ':''}Выбор подразделения не меняет полномочия.</small>
+     <small>Сведения из приглашения от {new Date(data.departments.observedAt).toLocaleString('ru-RU')}. Выбор подразделения не меняет полномочия.</small>
+     {unitWork&&<div data-testid="management-department-work">
+       <h3>{unitWork.name}: работа подразделения</h3>
+       <p>Подтверждённые получатели: {unitWork.confirmedMembers} из {unitWork.memberTotal} связанных записей плана.</p>
+       <dl className="v8-result-progress" aria-label="Сведения по подразделению на прочитанных страницах">
+         <div><dt>Подписанные поручения</dt><dd>{unitWork.tasks??'Нет сведений'}</dd></div>
+         <div><dt>Пакеты на приёмку / приняты / отклонены</dt><dd>{unitWork.results?unitWork.results.pending+' / '+unitWork.results.accepted+' / '+unitWork.results.rejected:'Нет сведений'}</dd></div>
+         <div><dt>Поручения с проверенной ссылкой на доработку</dt><dd>{unitWork.corrections??'Не проверены'}</dd></div>
+       </dl>
+       <small>Только подтверждённые получатели и записи прочитанных страниц, не весь штат и не общая загрузка.{unitWork.sharedMembers?' Также входят в другие подразделения: '+unitWork.sharedMembers+'. Итоги подразделений нельзя складывать.':''}</small>
+     </div>}
    </div>}
    {selected?<>
      <label>Исполнитель<select value={selected.executorId} disabled={busy} onChange={e=>setSelectedId(e.target.value)}>
