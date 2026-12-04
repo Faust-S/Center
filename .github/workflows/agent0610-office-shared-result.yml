@@ -1,0 +1,61 @@
+name: Agent 0.6.10 shared Office Result qualification
+on:
+  push:
+    branches: ['ci/once/agent0610-office-shared-result/f6982942']
+    paths: ['.github/workflows/agent0610-office-shared-result.yml']
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    timeout-minutes: 25
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      IWXA_EXCEL_MCP_NATIVE_INSTALL: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: 'f69829422b8ddd686fc239df493beda66720e694'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-agent
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Task preparation, approval and original Office MCP regression
+        working-directory: private-agent
+        shell: bash
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "f69829422b8ddd686fc239df493beda66720e694"
+          test "$(git rev-parse HEAD^{tree})" = "e09ebfa6dee4e19cde13237133fc47ba5c0c41bd"
+          if ! python -m pip install -r requirements-ci.txt > "$RUNNER_TEMP/word-deps.log" 2>&1; then echo REQUIREMENTS=FAIL; exit 1; fi
+          set +e
+          python -m pytest -q -s tests/test_agent0610_office_shared_result.py tests/test_agent0610_excel_live_fill.py --tb=short > "$RUNNER_TEMP/word-tests.log" 2>&1
+          rc=$?
+          set -e
+          grep -E '^[0-9]+ (passed|failed|skipped)|^(FAILED|ERROR) tests/[A-Za-z0-9_./:-]+' "$RUNNER_TEMP/word-tests.log" | cut -c 1-180 || true
+          grep -oE 'powerpoint_live_[a-z_]+|excel_live_[a-z_]+|word_live_[a-z_]+|managed_mcp_[a-z_]+|tool_[a-z_]+|AssertionError|TypeError|KeyError|ValueError|ValidationError' "$RUNNER_TEMP/word-tests.log" | sort -u | head -40 || true
+          grep -E '^EXCEL_ORIGINAL_FILL_SCHEMA=PASS$|^EXCEL_ORIGINAL_DISCOVERY_NO_OPEN=PASS$' "$RUNNER_TEMP/word-tests.log" || true
+          grep -E '^OFFICE_SHARED_RESULT_DESTINATIONS=6$|^OFFICE_SHARED_RESULT_RESTART=PASS
+          exit "$rc"
+      - name: Remove private checkout and logs
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$GITHUB_WORKSPACE/private-agent"
+          rm -f "$RUNNER_TEMP"/word-*.log
+ "$RUNNER_TEMP/word-tests.log" || true
+          echo LIVE_OFFICE_COM=NOT_RUN
+          exit "$rc"
+      - name: Remove private checkout and logs
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$GITHUB_WORKSPACE/private-agent"
+          rm -f "$RUNNER_TEMP"/word-*.log
