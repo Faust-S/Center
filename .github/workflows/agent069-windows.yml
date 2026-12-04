@@ -1,4 +1,4 @@
-name: Agent 0.6.9 native installation and engineering qualification
+name: Agent 0.6.10 native installation and T4 research payload qualification
 on:
   push:
     branches: ['ci/once/agent069-windows/*']

@@ -1,4 +1,4 @@
-"""Exact Agent 0.6.9 Windows engineering qualification on a disposable runner.
+"""Exact Agent 0.6.10 Windows engineering qualification on a disposable runner.
 Reuse the original installer, native UI witness and rollback owner.
 No product bytes, private logs, or raw diagnostics leave the runner.
 """
@@ -8,7 +8,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status,git_blob
 from release_gate import verify_receipt_preflight,read_json,witness_diagnostics
 
-P=json.loads("{\"agent\":\"b50530ecafbe425ab3b53af0670ea007a6761c62\",\"agentTree\":\"3dc09b1a47b867016a7dbfab0e0a991f29938be0\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"knowledge\":\"d6f96faed5d52241b2b525561118e1849c15d74e\",\"knowledgeTree\":\"b7fba2715726ee6ffc02087b2b9f92eeb7eac586\",\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"modelingLock\":\"9da7e581c3bd6041b45499a11deb1571e73d77d0\",\"agentVersion\":\"0.6.9\",\"sourceRun\":47168621885,\"sourceRequest\":\"ac8e06b478fd17af183bb38af22205a9cd159693\",\"scope\":\"ENGINEERING_NATIVE_CURRENT_PROGRAMS_NAVIGATION\",\"productionAccepted\":false,\"kernelCandidateActivated\":false,\"sourceQualifiedAgent\":\"edbab864bc6dd8ad3076bfea2fe1d938fd25abfa\",\"sourceQualifiedTree\":\"c76d43d9a7d37907471ecf1348fd679c9b93bd36\",\"stagerBlob\":\"0e5cc3f129e0ae6caf4261b7abaa05102f5fa0be\",\"stagerParent\":\"edbab864bc6dd8ad3076bfea2fe1d938fd25abfa\",\"stagerTestBlob\":\"17091eb1808c57c10ca61cf748a92791653aacfc\",\"setupOwnerRun\":46910422615,\"witnessBlobs\":{\"tools/qualify_setup_core_modeling_gui.ps1\":\"2b3bb777c81823caa7727943c926e0a6abebe9d4\",\"tools/qualify_setup_core_runtime.ps1\":\"9897f1bd404d47cb4a323bfa7ba6ce3db53b5168\",\"tests/test_agent065_modeling_installed_witness.py\":\"92c652a31e4e0edd79241f2324ef2c0acf7379f1\"}}")
+P=json.loads("{\"agent\":\"7bc07c1d9e7aa6c4ad1f3ca50c94472c19f91851\",\"agentTree\":\"ecff5ef3db2a23716f6b9604ba9e46c3a4c833dd\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"knowledge\":\"ce2ad361fc8db2b106062606bd108b76d9058ffe\",\"knowledgeTree\":\"88ccbb96addad54ced121ad008079756810d297e\",\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"modelingLock\":\"9da7e581c3bd6041b45499a11deb1571e73d77d0\",\"agentVersion\":\"0.6.10\",\"sourceRun\":47345016200,\"sourceRequest\":\"00eedcde650c3aa3cc3a582f3c494159c4778363\",\"scope\":\"T4_AGENT0610_NATIVE_INSTALL_BASELINE\",\"productionAccepted\":false,\"kernelCandidateActivated\":false,\"sourceQualifiedAgent\":\"7bc07c1d9e7aa6c4ad1f3ca50c94472c19f91851\",\"sourceQualifiedTree\":\"ecff5ef3db2a23716f6b9604ba9e46c3a4c833dd\",\"stagerBlob\":\"0e5cc3f129e0ae6caf4261b7abaa05102f5fa0be\",\"stagerParent\":\"8f8b2998e65486f7993ae230ea38af4197aab7e4\",\"stagerTestBlob\":\"17091eb1808c57c10ca61cf748a92791653aacfc\",\"setupOwnerRun\":46910422615,\"witnessBlobs\":{\"tools/qualify_setup_core_modeling_gui.ps1\":\"2b3bb777c81823caa7727943c926e0a6abebe9d4\",\"tools/qualify_setup_core_runtime.ps1\":\"9897f1bd404d47cb4a323bfa7ba6ce3db53b5168\",\"tests/test_agent065_modeling_installed_witness.py\":\"92c652a31e4e0edd79241f2324ef2c0acf7379f1\"}}")
 REQUEST=".github/ci-requests/agent069-windows.json"
 PREFIX="refs/heads/ci/once/agent069-windows/"
 def require(ok,code):
@@ -47,11 +47,10 @@ def require_source_qualification(token):
         env=env,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=60,check=True)
     run=json.loads(result.stdout)
     require(run.get("id")==P["sourceRun"] and run.get("head_sha")==P["sourceRequest"]
-        and run.get("path")==".github/workflows/agent069-engineering.yml"
+        and run.get("path")==".github/workflows/t4-agent-discovery.yml"
         and run.get("status")=="completed" and run.get("conclusion")=="success","SOURCE_QUALIFICATION")
-    # The qualified production tree is unchanged. The immediate successor
-    # changes only the three pinned native witness/test blobs.
-    require(P["sourceQualifiedAgent"]==P["stagerParent"],"SOURCE_QUALIFICATION")
+    # This candidate has its own exact combined source qualification.
+    require(P["sourceQualifiedAgent"]==P["agent"] and P["sourceQualifiedTree"]==P["agentTree"],"SOURCE_QUALIFICATION")
     status("QUALIFIED_PRODUCT_BASE","PASS")
     result=subprocess.run(["gh","api","repos/Faust-S/Center/actions/runs/"+str(P["setupOwnerRun"])],
         env=env,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=60,check=True)
@@ -78,6 +77,11 @@ def verify_exact_setup_build(out):
 # Publish only fixed diagnostic labels and file-presence booleans.
 SETUP_FAILURE_MARKERS=(
     "original_t3_04_stable_platform_identity_changed",
+    "original_t3_041_stable_platform_identity_changed",
+    "original_t3_041_exact_imported_kernel_required",
+    "original_t3_041_platform_archive_hash_changed",
+    "original_t3_041_platform_input_missing",
+    "original_t3_041_platform_manifest_identity_changed",
     "original_t3_04_platform_archive_hash_changed",
     "original_t3_04_platform_input_missing",
     "original_t3_g4_exact_qualified_t2_archive_required",
@@ -844,8 +848,7 @@ def run(q,token):
     status("NATIVE_GIT_CONFIG","PASS")
     require(q.checkout(token,P["agent"],P["agentTree"]),"PRIVATE_SOURCE")
     token=""
-    # The exact qualified product base is retained; this revision updates
-    # only the native witness navigation contract and its regression.
+    # Exact combined candidate and unchanged native staging/witness blobs.
     rc,commit_text=q.run("STAGER_PARENT_PIN",["git","cat-file","-p","HEAD"],report=False,timeout=30)
     parents=re.findall(r"(?m)^parent ([0-9a-f]{40})$",commit_text.split("\n\n",1)[0])
     require(rc==0 and parents==[P["stagerParent"]],"STAGER_PARENT_PIN")
@@ -874,7 +877,7 @@ def run(q,token):
     lock=read_json(q.src/"config/public-module-sources.json")
     t3=[x for x in lock["modules"] if x["id"]=="t3"]
     require(len(t3)==1 and t3[0]["revision"]==P["knowledge"]
-        and t3[0]["platformRelease"]["version"]=="0.4.0","ORIGINAL_T3_PIN")
+        and t3[0]["platformRelease"]["version"]=="0.4.1","ORIGINAL_T3_PIN")
     native_lock=q.src/"desktop/modeling-native/package-lock.json"
     require(git_blob(native_lock.read_bytes())==P["modelingLock"],"MODELING_LOCK")
     status("ORIGINAL_PUBLIC_SOURCES","PASS")
@@ -945,18 +948,26 @@ def run(q,token):
     status("MODELING_RECEIPT_PREFLIGHT","PASS" if preflight else "NOT_CONFIRMED")
     status("ORIGINAL_SETUP_BUILD","PASS" if built else "NOT_CONFIRMED")
     payload=False
+    research_payload=False
     try:
         manifest=read_json(out/"build/package/bootstrap/package-manifest.json")
         payload=(manifest.get("atlas_planning_original_included") is True
             and manifest.get("t3_original_one_dist_included") is True)
+        research_paths=("adapters/crossref_metadata_v1.py","adapters/freeserp_preview_v1.py",
+            "runtime/web_research_materials.py","runtime/provider_registry.py",
+            "config/daily-driver.example.json","config/tool-policy-approved.json",
+            "schemas/provider-binding-history.schema.json")
+        files={row["path"]:row["sha256"] for row in manifest["files"]}
+        research_payload=all(files.get(p)==sha(q.src/p) for p in research_paths)
     except (OSError,ValueError,TypeError,AttributeError):pass
     status("ORIGINAL_ATLAS_T3_PAYLOAD","PASS" if payload else "NOT_CONFIRMED")
+    status("EXACT_T4_RESEARCH_PAYLOAD","PASS" if research_payload else "NOT_CONFIRMED")
     unchanged=git_blob(native_lock.read_bytes())==P["modelingLock"]
     status("MODELING_LOCK_UNCHANGED","PASS" if unchanged else "FAIL")
     accepted=False
     try:
         result=json.loads(data)
-        accepted=(code==0 and preflight and built and payload and unchanged
+        accepted=(code==0 and preflight and built and payload and research_payload and unchanged
             and result.get("status")=="PRIVATE_NATIVE_WINDOW_CORE_REPAIR_UNINSTALL_PASS"
             and result.get("source_commit")==P["agent"] and result.get("source_tree")==P["agentTree"]
             and result.get("setup_core_commit")==P["setup"] and result.get("version")==P["agentVersion"]
@@ -1012,10 +1023,12 @@ def main():
         if root is not None:
             clean=cleanup_private(root);status("PRIVATE_CLEANUP","PASS" if clean else "FAIL")
             good=good and clean
-    status("UPGRADE_FROM_068","NOT_RUN")
+    status("UPGRADE_FROM_069","NOT_RUN")
+    status("INSTALLED_WEB_RESEARCH_UI","NOT_RUN")
+    status("INSTALLED_WEB_RESEARCH_LIVE","NOT_RUN")
     status("INDEPENDENT_FINAL_ACCEPTANCE","NOT_RUN")
     status("PROTECTED_KERNEL_CANDIDATE_ACTIVATED","false")
     status("PRODUCT_ACCEPTED","false")
-    status("AGENT069_WINDOWS_ENGINEERING","PASS" if good else "FAIL")
+    status("AGENT0610_WINDOWS_ENGINEERING","PASS" if good else "FAIL")
     return 0 if good else 1
 if __name__=="__main__":raise SystemExit(main())
