@@ -8,7 +8,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
 from release_gate import verify_receipt_preflight,read_json
 
-P=json.loads("{\"agent\":\"66a0a72418471e24a5eca54af4e55e5ae6b1afb0\",\"agentTree\":\"1cfda92811b30746c4d0e659f70bcc4f0d9c421f\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"atlasArtifact\":15526982950,\"atlasRun\":46716434076,\"atlasArchiveSha256\":\"7d251d3e68abfa91efafb0e35ff2eb469488810d9fec193213b6f305d2b8da6e\",\"atlasSetupSha256\":\"4091a1fd0f27340c172f0b3f459f11fbaef998edcaa4df5e89790d4c328c5efb\",\"knowledge\":\"3c447d440d1b3ae38f686394166cb2f70f935dcd\",\"knowledgeTree\":\"119ea59ba86cd0113d1a93e04e46fd8e4ff766eb\",\"scope\":\"INSTALLED_CORE_ATLAS_REAL_MODEL_GRAPH_TASK_ORIGINAL_WORKSPACE_MATERIAL\",\"productionAccepted\":false,\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"agentVersion\":\"0.6.10\",\"sourceRun\":47312254626,\"sourceRequest\":\"eb37a8008048bb640621e321e3be7c1517479ccb\",\"kernelCandidateActivated\":false}")
+P=json.loads("{\"agent\":\"a32c443bb83e8cd226d18c75e0ad6f236d44f4d6\",\"agentTree\":\"77d282ab4d1ac1906f48fed7496f4b14f83e84c6\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"atlasArtifact\":15526982950,\"atlasRun\":46716434076,\"atlasArchiveSha256\":\"7d251d3e68abfa91efafb0e35ff2eb469488810d9fec193213b6f305d2b8da6e\",\"atlasSetupSha256\":\"4091a1fd0f27340c172f0b3f459f11fbaef998edcaa4df5e89790d4c328c5efb\",\"knowledge\":\"3c447d440d1b3ae38f686394166cb2f70f935dcd\",\"knowledgeTree\":\"119ea59ba86cd0113d1a93e04e46fd8e4ff766eb\",\"scope\":\"INSTALLED_CORE_ATLAS_REAL_MODEL_GRAPH_TASK_ORIGINAL_WORKSPACE_MATERIAL\",\"productionAccepted\":false,\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"agentVersion\":\"0.6.10\",\"sourceRun\":47319052028,\"sourceRequest\":\"bea6e36c6894eb1ac1add9ffcb1a70c35fcfa4de\",\"kernelCandidateActivated\":false}")
 REQUEST=".github/ci-requests/agent-atlas013-installed.json"
 PREFIX="refs/heads/ci/once/agent067-unified/"
 STAGES=("INSTALL_OWNER","ATLAS_IMPORT","AGENT_COLD_LAUNCH","NATIVE_READ","NATIVE_COMPARE",
@@ -122,6 +122,18 @@ _BUILD_CODES = (
     "native_candidate_setup_build_failed",
     "native_browser_mcp_pins_failed",
     "Stable core package A build failed",
+    "agent06_original_t3_original_agent_d6_unduly_broad_t2_passport",
+    "agent06_original_t3_original_agent_atlas_material_declaration_invalid",
+    "agent06_original_t3_public_original_core_payload_too_large",
+    "agent06_original_t3_public_original_t3_release_or_workflow_paths_changed",
+    "agent06_original_t3_public_original_core_source_modified",
+    "agent06_original_t3_original_qualified_t2_witness_missing_or_changed",
+    "release_worktree_not_clean",
+    "release_payload_not_tracked",
+    "desktop_native_modeling_build_required",
+    "atlas_planning_original_revision_changed",
+    "atlas_planning_original_file_unavailable",
+    "browser_archive_digest_mismatch",
     "Managed release Python bootstrap failed",
     "Managed runtime dependency provisioning failed",
     "Managed CPython capsule build failed",
