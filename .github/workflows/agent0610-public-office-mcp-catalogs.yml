@@ -1,7 +1,7 @@
-name: Public Office MCP original catalog qualification
+name: Public Office MCP exact original schema extraction
 on:
   push:
-    branches: ['ci/once/agent0610-public-office-mcp-catalogs']
+    branches: ['ci/once/agent0610-office-original-schemas']
     paths: ['.github/workflows/agent0610-public-office-mcp-catalogs.yml']
 permissions:
   contents: read
@@ -75,6 +75,13 @@ jobs:
         run: |
           python .ci/agent0610-office/probe_public_mcp.py '${{ matrix.kind }}' candidate
           if ($LASTEXITCODE -ne 0) { throw 'MCP_CATALOG_PROBE_FAILED' }
+      - name: Publish only original public catalog data
+        uses: actions/upload-artifact@v4
+        with:
+          name: office-public-schema-${{ matrix.kind }}
+          path: public-catalog-${{ matrix.kind }}.json
+          if-no-files-found: error
+          retention-days: 7
       - name: Remove disposable public candidate
         if: always()
         shell: pwsh

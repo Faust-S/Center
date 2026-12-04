@@ -166,6 +166,16 @@ def probe(kind, root, argv):
               "matches_agent_protocol":version==PROTOCOL}),flush=True)
         for row in sorted(summary,key=lambda t:t["name"]):
             print("MCP_TOOL="+canonical(row),flush=True)
+        # Only public source-derived MCP schema data, never private code, credentials,
+        # machine paths, tool results, or user documents.
+        exported = {
+            "candidate": kind,
+            "protocol_version": version,
+            "server": {"name": info.get("name"), "version": info.get("version")},
+            "tools": sorted([{"name": t["name"], "inputSchema": t["inputSchema"]}
+                             for t in tools], key=lambda t: t["name"]),
+        }
+        Path("public-catalog-"+kind+".json").write_text(canonical(exported), encoding="utf-8")
         print("MCP_CATALOG_PROBE=PASS",flush=True)
     finally:
         try:
