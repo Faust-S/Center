@@ -275,6 +275,7 @@ export default function CorporateTeamReadback({organizationId,organization,comma
        <p className="muted">Рабочая область {grantView.workspaceId}. Сведения на {new Date(grantView.observedAt).toLocaleString('ru-RU')}. Для выполнения операции требуется независимый подписанный сеанс и проверка в момент действия.</p>
        {grantView.groupStates&&<div className="nested-form">
          <h3>Управленческие полномочия</h3>
+         <p className="muted">Для руководителя, который только назначает работу и принимает результаты, общие права сотрудника на чтение и перенос Workspace не требуются. Уже выданные отдельные права сотрудника не отзываются этим выбором.</p>
          <p className="muted">Выберите один вид просмотра: порученная работа или вся рабочая область. Адресный просмотр использует действующие права передачи конкретным исполнителям и собственные подписанные поручения. Организационный план сам по себе права не выдаёт.</p>
          {grantAppointments.map(a=><div key={a.appointmentId} className="inspector-card">
            <strong>{a.title}: {a.unitNames.join(', ')}</strong>

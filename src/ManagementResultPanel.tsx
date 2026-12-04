@@ -3,7 +3,7 @@ import ManagementReceiptWorkspace from './ManagementReceiptWorkspace';
 import {prepareManagementResultFollowup,managementResultChainAvailable,readManagementResultChain} from './management-result-followup.mjs';
 import {managementResultRejectionReason,managementResultDecisionProgress,managementResultInboxLabel,presentManagementResultDocument,readManagementResultPage} from './management-result-document.mjs';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
-type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean;onConnectApplication:()=>void;onConnectProvision:()=>void;initialResultHash?:string;onResultFollowup?:(source:NonNullable<ReturnType<typeof prepareManagementResultFollowup>>)=>void};
+type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean;onConnectApplication:()=>void;onConnectProvision:()=>void;initialResultHash?:string;initialReceive?:boolean;onConsumeInitialReceive?:()=>void;onResultFollowup?:(source:NonNullable<ReturnType<typeof prepareManagementResultFollowup>>)=>void};
 const labels:Record<string,string>={PENDING:'Ожидает решения',ACCEPTED:'Принят',REJECTED:'Отклонён',HOLD:'Требует уточнения'};
 function AcceptedResultDocument({document}:{document:NonNullable<ReturnType<typeof presentManagementResultDocument>>}){
  return <div className="v8-result-document" data-testid="management-readable-result">
@@ -29,7 +29,7 @@ function AcceptedResultDocument({document}:{document:NonNullable<ReturnType<type
      <pre className="v8-result-source">{document.originalText}</pre></details>
  </div>;
 }
-export default function ManagementResultPanel({view,invoke,run,busy,onConnectApplication,onConnectProvision,initialResultHash='',onResultFollowup}:Props){
+export default function ManagementResultPanel({view,invoke,run,busy,onConnectApplication,onConnectProvision,initialResultHash='',initialReceive=false,onConsumeInitialReceive,onResultFollowup}:Props){
  const [inbox,setInbox]=useState<any>(null),[selected,setSelected]=useState<any>(null);
  const [resultPages,setResultPages]=useState<ReturnType<typeof readManagementResultPage>>(null);
  const [notice,setNotice]=useState(''),[reason,setReason]=useState(''),[rejecting,setRejecting]=useState(false);
@@ -105,9 +105,11 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
  useEffect(()=>{
    if(view.resultAvailable===true&&!busy&&!started.current){
      started.current=true;
-     if(/^[a-f0-9]{64}$/.test(initialResultHash))read(initialResultHash);else refresh();
+     if(initialReceive){
+       onConsumeInitialReceive?.();open();
+     }else if(/^[a-f0-9]{64}$/.test(initialResultHash))read(initialResultHash);else refresh();
    }
- },[view.resultAvailable,busy]);
+ },[view.resultAvailable,busy,initialReceive]);
  const decide=(decision:'ACCEPT'|'REJECT')=>void run(async()=>{
    const reviewed=selected;
    if(!reviewed||attempted||reviewed.decisionState!=='PENDING'||

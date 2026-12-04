@@ -935,6 +935,7 @@ export default function CorporateEmployeeEnrollment({session,contacts,preferredC
        <p>Чтобы сотрудник работал с данными компании, руководитель отдельно
          разрешает чтение, сохранение, создание Workspace и импорт полного
          архива через Exchange. Само членство этих прав не предоставляет.</p>
+       <p className="muted"><strong>Если подключаете руководителя с ограниченным доступом,</strong> не выдавайте эти четыре права только для получения приглашения. После подтверждения членства откройте раздел команды и выдайте управленческие полномочия. Подписанное управленческое приглашение не требует общего доступа сотрудника к Workspace.</p>
        <div className="actions">
          <button data-testid="d3-employee-workspace-grants-issue"
            disabled={!workspaceRightsAvailable||busy||

@@ -31,6 +31,7 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
  const [initialTaskRead,setInitialTaskRead]=useState<{scopeKey:string;taskId:string}|null>(null);
  const [initialAnalysis,setInitialAnalysis]=useState<{scopeKey:string;source:ReturnType<typeof prepareManagementAnalysisFollowup>}|null>(null);
  const [initialResultHash,setInitialResultHash]=useState('');
+ const [initialResultReceive,setInitialResultReceive]=useState(false);
  const [initialFollowup,setInitialFollowup]=useState<{scopeKey:string;source:ResultFollowup}|null>(null);
  const [connectionGeneration,setConnectionGeneration]=useState(0);
  const locked=useRef(false),live=useRef(true);
@@ -66,7 +67,7 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
  const connect=async(receiveInvitation:boolean)=>{
    const value=await invoke('center_management_holder_open',{receiveInvitation});
    if(value?.status==='CANCELLED')return;
-   accept(value);setInitialRecipient(null);setConnectionGeneration(n=>n+1);setInitialTaskRead(null);setInitialNewTask(false);setInitialAnalysis(null);setInitialFollowup(null);setInitialResultHash('');setSection('work');
+   accept(value);setInitialRecipient(null);setConnectionGeneration(n=>n+1);setInitialTaskRead(null);setInitialNewTask(false);setInitialAnalysis(null);setInitialFollowup(null);setInitialResultHash('');setInitialResultReceive(false);setSection('work');
  };
  const read=async()=>{
    const value=await invoke('center_management_holder_state');
@@ -108,7 +109,7 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
    setInitialRecipient(null);
    setInitialTaskRead(null);setInitialAnalysis(null);setInitialFollowup({scopeKey:sectionKey,source});setInitialNewTask(true);setSection('tasks');
  };
- const openResults=(hash='')=>{setInitialResultHash(hash);setSection('results');};
+ const openResults=(hash='',receive=false)=>{setInitialResultHash(hash);setInitialResultReceive(receive);setSection('results');};
  const openBusinessIntake=()=>void run(async()=>{
    const current=await read();
    if(current.businessReceiveAvailable!==true)return;
@@ -184,13 +185,19 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
          {view.taskAvailable===true&&<button className="primary" type="button" disabled={busy} onClick={()=>openTasks(true)}>{recoveryTaskId?'Открыть поручение':'Новое поручение'}</button>}
          {view.resultAvailable===true&&<button className="secondary" type="button" disabled={busy} onClick={()=>openResults()}>Результаты на приёмку</button>}
        </div>}
+       {!shown&&section==='work'&&view.resultAvailable===true&&<section className="card padded" data-testid="management-direct-result-intake">
+         <div className="section-head"><h2>Получение результата работы</h2></div>
+         <p>Получите подписанный результат сотрудника в файле .iwxa. Исходный T3 проверит принадлежность результата вашему поручению. Импорт всей рабочей области не требуется.</p>
+         <button type="button" className="secondary" disabled={busy} onClick={()=>openResults('',true)}>Получить результат .iwxa</button>
+       </section>}
        {!shown&&section==='work'&&view.businessReceiveAvailable===true&&<section className="card padded" data-testid="management-business-intake">
          <div className="section-head"><h2>Получение рабочей области</h2></div>
          <p>Если сотрудник передал рабочую область в файле .iwxa, откройте её через «Перенос данных» → «Импортировать». Затем вернитесь к рабочему столу. Приёмка подписанного результата выполняется отдельно.</p>
          <button type="button" className="secondary" disabled={busy} onClick={openBusinessIntake}>Получить Workspace .iwxa</button>
        </section>}
        {!shown&&section==='results'&&<ManagementResultPanel key={sectionKey}
-         view={view} invoke={invoke} run={run} busy={busy} initialResultHash={initialResultHash}
+         view={view} invoke={invoke} run={run} busy={busy} initialResultHash={initialResultHash} initialReceive={initialResultReceive}
+         onConsumeInitialReceive={()=>setInitialResultReceive(false)}
          onConnectApplication={connectApplication} onConnectProvision={connectProvision} onResultFollowup={openResultFollowup}/>}
        {!shown&&section==='tasks'&&<ManagementTaskPanel key={sectionKey}
          view={view} invoke={invoke} run={run} busy={busy} recoveryTaskId={recoveryTaskId}
