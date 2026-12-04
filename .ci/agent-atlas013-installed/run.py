@@ -2,13 +2,13 @@
 Reuse original Setup Core, the original unified build-only admission, and the
 private installed witness. Never publish private product files or logs.
 """
-import hashlib,json,os,re,shutil,subprocess,sys,tempfile,time,zipfile
+import base64,hashlib,json,os,re,shutil,subprocess,sys,tempfile,time,zipfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
 from release_gate import verify_receipt_preflight,read_json
 
-P=json.loads("{\"agent\":\"a32c443bb83e8cd226d18c75e0ad6f236d44f4d6\",\"agentTree\":\"77d282ab4d1ac1906f48fed7496f4b14f83e84c6\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"atlasArtifact\":15526982950,\"atlasRun\":46716434076,\"atlasArchiveSha256\":\"7d251d3e68abfa91efafb0e35ff2eb469488810d9fec193213b6f305d2b8da6e\",\"atlasSetupSha256\":\"4091a1fd0f27340c172f0b3f459f11fbaef998edcaa4df5e89790d4c328c5efb\",\"knowledge\":\"3c447d440d1b3ae38f686394166cb2f70f935dcd\",\"knowledgeTree\":\"119ea59ba86cd0113d1a93e04e46fd8e4ff766eb\",\"scope\":\"INSTALLED_CORE_ATLAS_REAL_MODEL_GRAPH_TASK_ORIGINAL_WORKSPACE_MATERIAL\",\"productionAccepted\":false,\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"agentVersion\":\"0.6.10\",\"sourceRun\":47319052028,\"sourceRequest\":\"bea6e36c6894eb1ac1add9ffcb1a70c35fcfa4de\",\"kernelCandidateActivated\":false}")
+P=json.loads("{\"agent\":\"42091d52530d6e476fd93f8e79b3056037cde6c8\",\"agentTree\":\"00d7d8051de8ed1810568d5aa49f0510e8a996c3\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"atlasArtifact\":15526982950,\"atlasRun\":46716434076,\"atlasArchiveSha256\":\"7d251d3e68abfa91efafb0e35ff2eb469488810d9fec193213b6f305d2b8da6e\",\"atlasSetupSha256\":\"4091a1fd0f27340c172f0b3f459f11fbaef998edcaa4df5e89790d4c328c5efb\",\"knowledge\":\"7ae17e0a61524908a64224d52e22fb97c0d8eaab\",\"knowledgeTree\":\"e715e76907f11c6dfa4825fcbb2c4f4e18d06178\",\"scope\":\"INSTALLED_ATLAS_AGENT0610_T3_041_ORIGINAL_PERSONAL_OWNER_MATERIAL_WORKSPACE\",\"productionAccepted\":false,\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"agentVersion\":\"0.6.10\",\"sourceRun\":47335676854,\"sourceRequest\":\"426df2c1c71214339df0f5891db1b0dae14d5346\",\"kernelCandidateActivated\":false,\"nativeOwner\":\"8b391d95e23b455749f324f01b2f68a5ee0d500a\",\"nativeOwnerTree\":\"5654aacfa8233f2ba126d78037308e41286acc52\",\"kernelArtifact\":\"iwxa-kernel-k036-security-20261204-qualified.1\",\"kernelSha256\":\"3c7dbbb0fe4d2ee4ac24d4f90b9eccf3fd069ee2b8e708791bb92c94181f07cd\",\"kernelRuntimeSha256\":\"6faf7e4f8d2b0d986d3113e11a039ffa934d086735524bc59400e2ae387aac75\"}")
 REQUEST=".github/ci-requests/agent-atlas013-installed.json"
 PREFIX="refs/heads/ci/once/agent067-unified/"
 STAGES=("INSTALL_OWNER","ATLAS_IMPORT","AGENT_COLD_LAUNCH","NATIVE_READ","NATIVE_COMPARE",
@@ -50,6 +50,28 @@ def public_checkout(q,repo,pin,tree,name):
         code,data=q.run(name.upper()+"_PIN",["git","rev-parse",revision],cwd=root,report=False)
         require(code==0 and data.strip()==expected,"PUBLIC_SOURCE")
     return root
+def checkout_native_personal_owner(q,token):
+    # The same read-only temporary credential and exact checkout protocol
+    # already used by the original protected-history qualification.
+    # Authentication is confined to a single Git fetch process.
+    require(bool(token),"PRIVATE_NATIVE_OWNER")
+    root=q.root/"native-personal-owner";root.mkdir()
+    for args in (["git","init","-q"],["git","config","core.autocrlf","false"],
+                 ["git","config","core.longpaths","true"]):
+        require(q.run("NATIVE_OWNER_INIT",args,cwd=root,report=False)[0]==0,"PRIVATE_NATIVE_OWNER")
+    auth={**q.env,"GIT_CONFIG_COUNT":"1","GIT_CONFIG_KEY_0":"http.https://github.com/.extraheader",
+        "GIT_CONFIG_VALUE_0":"AUTHORIZATION: basic "+base64.b64encode(("x-access-token:"+token).encode()).decode()}
+    try:
+        require(q.run("NATIVE_OWNER_FETCH",["git","fetch","--no-tags","--depth","1",
+            "https://github.com/Faust-S/T3.git",P["nativeOwner"]],cwd=root,env=auth,timeout=480,report=False)[0]==0,"PRIVATE_NATIVE_OWNER")
+    finally:auth.clear()
+    require(q.run("NATIVE_OWNER_CHECKOUT",["git","checkout","--detach","-q",P["nativeOwner"]],cwd=root,timeout=180,report=False)[0]==0,"PRIVATE_NATIVE_OWNER")
+    for revision,expected in (("HEAD",P["nativeOwner"]),("HEAD^{tree}",P["nativeOwnerTree"])):
+        code,data=q.run("NATIVE_OWNER_PIN",["git","rev-parse",revision],cwd=root,report=False)
+        require(code==0 and data.strip()==expected,"PRIVATE_NATIVE_OWNER")
+    status("ORIGINAL_NATIVE_PERSONAL_OWNER","PASS")
+    return root
+
 def require_source_qualification(token):
     # Public GitHub Actions metadata only, before any private checkout.
     require(bool(token),"SOURCE_QUALIFICATION")
@@ -122,6 +144,10 @@ _BUILD_CODES = (
     "native_candidate_setup_build_failed",
     "native_browser_mcp_pins_failed",
     "Stable core package A build failed",
+    "original_stable_041_personal_owner_required",
+    "agent06_original_t3_original_employee_owner_pin_changed",
+    "agent06_original_t3_original_employee_owner_imports_incomplete",
+    "agent06_original_t3_stable_041_kernel_changed",
     "agent06_original_t3_original_agent_d6_unduly_broad_t2_passport",
     "agent06_original_t3_original_agent_atlas_material_declaration_invalid",
     "agent06_original_t3_public_original_core_payload_too_large",
@@ -213,11 +239,16 @@ def run(q,token,artifact_token):
     atlas=public_checkout(q,"Atlas",P["atlas"],P["atlasTree"],"atlas")
     core=public_checkout(q,"knowledge",P["knowledge"],P["knowledgeTree"],"knowledge")/"packages/t3-core"
     owner=public_checkout(q,"Center",P["setup"],P["setupTree"],"setup-owner")
+    native_owner=checkout_native_personal_owner(q,token)
     status("ORIGINAL_SETUP_SOURCE","PASS")
     lock=read_json(q.src/"config/public-module-sources.json")
     t3=[x for x in lock["modules"] if x["id"]=="t3"]
     require(len(t3)==1 and t3[0]["revision"]==P["knowledge"]
-        and t3[0]["platformRelease"]["version"]=="0.4.0","ORIGINAL_T3_PIN")
+        and t3[0]["platformRelease"]["version"]=="0.4.1"
+        and t3[0]["platformRelease"]["kernelArtifact"]==P["kernelArtifact"]
+        and t3[0]["platformRelease"]["kernelArchiveSha256"]==P["kernelSha256"]
+        and sha(core/"qualified-runtime"/(P["kernelArtifact"]+".zip"))==P["kernelSha256"],"ORIGINAL_T3_PIN")
+    status("ORIGINAL_STABLE_T3_041_KERNEL","PASS")
     setup=get_atlas_setup(q,artifact_token)
     status("QUALIFIED_ATLAS_ARTIFACT","PASS")
     py=q.venv("atlasnativeqa",["requirements-ci.txt","qualification/modeling-preparation/requirements.txt"])
@@ -294,7 +325,7 @@ def run(q,token,artifact_token):
         cmd=[ps,"-NoLogo","-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass",
              "-File",q.src/"tools/build_setup_core_windows_candidate.ps1","-CenterRoot",owner,
              "-CenterCommit",P["setup"],"-ReleaseCacheRoot",q.root/"release-cache","-OutputRoot",out,
-             "-PublicT3CoreRoot",core,"-PublicAtlasRoot",atlas,"-RequireOriginalT3","-QualificationBuildOnly"]
+             "-PublicT3CoreRoot",core,"-OriginalT3OwnerRoot",native_owner,"-PublicAtlasRoot",atlas,"-RequireOriginalT3","-QualificationBuildOnly"]
         code,data=q.run("AGENT_ORIGINAL_SETUP_BUILD",cmd,env=env,report=False,timeout=9000)
         built=code==0 and "AGENT067_UNIFIED_CANDIDATE_BUILT_UNQUALIFIED" in data and verify_receipt_preflight(out) and verify_exact_setup_build(out)
         status("AGENT_ORIGINAL_SETUP_BUILD","PASS" if built else "FAIL")
@@ -306,7 +337,17 @@ def run(q,token,artifact_token):
                 if marker in data:status("AGENT_BUILD_REASON",marker)
             return False
         manifest=read_json(out/"build/package/bootstrap/package-manifest.json")
-        require(manifest.get("atlas_planning_original_included") is True and manifest.get("t3_original_one_dist_included") is True,"ORIGINAL_PAYLOAD")
+        inventory={row["path"]:row["sha256"] for row in manifest["files"]}
+        require(manifest.get("atlas_planning_original_included") is True
+            and manifest.get("t3_original_one_dist_included") is True
+            and manifest.get("t3_original_signer_included") is True
+            and inventory.get("t3-one-dist/_iwxa/runtime/0.3.6/runtime.js")==P["kernelRuntimeSha256"]
+            and all(key in inventory for key in (
+                "t3-original-owner/interop/native-employee-d3.mjs",
+                "t3-original-owner/access-control/original-personal-workspace-owner.mjs",
+                "t3-one-core/src/t3/atlas-calculation-material-contract.mjs"))
+            and not any(key in manifest for key in ("t3_original_kernel_candidate_artifact",
+                "t3_original_protected_history_write_activated")),"ORIGINAL_PAYLOAD")
         status("ORIGINAL_ATLAS_T3_PAYLOAD","PASS")
         fixture=q.root/"installed-pair"
         env["IWXA_ATLAS_PAIR_REAL_MODEL"]="1"
@@ -356,7 +397,7 @@ def main():
         root=Path(tempfile.mkdtemp(prefix="iwxa-agent065-atlas013-pair-",dir=os.environ["RUNNER_TEMP"]))
         good=run(Qualification(root),token,artifact_token)
     except Exception as error:
-        codes={"ADMISSION","SOURCE_QUALIFICATION","PRIVATE_SOURCE","PUBLIC_SOURCE","SETUP_SOURCE","ORIGINAL_T3_PIN","ARTIFACT_ACCESS","ARTIFACT_IDENTITY","ARTIFACT_DOWNLOAD","ARTIFACT_MEMBERS","ARTIFACT_CHECKSUM","QA_DEPENDENCIES","WITNESS_SYNTAX","ORIGINAL_PAYLOAD","ATLAS_FIXTURE","ATLAS_FIXTURE_TOOLS","ATLAS_FIXTURE_DEPENDENCIES","ATLAS_CLEAN_REQUIRED","ATLAS_INSTALL","ATLAS_LOCATIONS","ATLAS_DATA_SCOPE","ATLAS_EXE","SETUP_NATIVE","SETUP_OUTPUT_EXISTS","ATLAS_CLEANUP"}
+        codes={"ADMISSION","SOURCE_QUALIFICATION","PRIVATE_SOURCE","PRIVATE_NATIVE_OWNER","PUBLIC_SOURCE","SETUP_SOURCE","ORIGINAL_T3_PIN","ARTIFACT_ACCESS","ARTIFACT_IDENTITY","ARTIFACT_DOWNLOAD","ARTIFACT_MEMBERS","ARTIFACT_CHECKSUM","QA_DEPENDENCIES","WITNESS_SYNTAX","ORIGINAL_PAYLOAD","ATLAS_FIXTURE","ATLAS_FIXTURE_TOOLS","ATLAS_FIXTURE_DEPENDENCIES","ATLAS_CLEAN_REQUIRED","ATLAS_INSTALL","ATLAS_LOCATIONS","ATLAS_DATA_SCOPE","ATLAS_EXE","SETUP_NATIVE","SETUP_OUTPUT_EXISTS","ATLAS_CLEANUP"}
         if isinstance(error,ValueError) and str(error) in codes:status("PAIR_FAILURE",str(error))
         elif type(error).__name__ in ("CalledProcessError","TimeoutExpired","FileNotFoundError","KeyError","JSONDecodeError","OSError","ValueError","BadZipFile"):status("PAIR_ERROR_CLASS",type(error).__name__)
         status("PAIR_INTERNAL","FAIL")
