@@ -1,0 +1,88 @@
+name: Agent 0.6.10 original PowerPoint borrowed session qualification
+on:
+  push:
+    branches: ['ci/once/agent0610-powerpoint-borrowed/af1e82d2']
+    paths: ['.github/workflows/agent0610-powerpoint-borrowed.yml']
+permissions:
+  contents: read
+jobs:
+  borrowed:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: af1e82d2bdf0872c4a57a5fffe97b064242f2a92
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-agent
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: sbroenne/mcp-server-powerpoint
+          ref: 336d827060dd217f27d6e750606329d141f39415
+          path: original-powerpoint
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+          global-json-file: original-powerpoint/global.json
+      - name: Prepare exact reversible candidate and compile
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if ((git -C private-agent rev-parse HEAD) -ne 'af1e82d2bdf0872c4a57a5fffe97b064242f2a92') { throw 'AGENT_PIN_MISMATCH' }
+          if ((git -C private-agent rev-parse 'HEAD^{tree}') -ne '68ab52c9676ce618b266408dd3ca36bf4d5e9be1') { throw 'AGENT_TREE_MISMATCH' }
+          if ((git -C original-powerpoint rev-parse HEAD) -ne '336d827060dd217f27d6e750606329d141f39415') { throw 'OFFICE_PIN_MISMATCH' }
+          python private-agent/tools/prepare_agent0610_powerpoint_attach.py original-powerpoint --check
+          if ($LASTEXITCODE -ne 0) { throw 'PATCH_CHECK_FAILED' }
+          python private-agent/tools/prepare_agent0610_powerpoint_attach.py original-powerpoint
+          if ($LASTEXITCODE -ne 0) { throw 'PATCH_APPLY_FAILED' }
+          if (@(git -C original-powerpoint diff --name-only).Count -ne 2) { throw 'PATCH_SCOPE_MISMATCH' }
+          Push-Location original-powerpoint
+          try {
+            $log=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-build.log'
+            dotnet build src/PowerPointMcp.McpServer/PowerPointMcp.McpServer.csproj -c Release -p:Version=0.3.4 -p:AssemblyVersion=0.3.4.0 -p:FileVersion=0.3.4.0 *> $log
+            if ($LASTEXITCODE -ne 0) {
+              Get-Content $log | Select-String -Pattern 'error (CS|CA|SYSLIB|NU|MSB|NETSDK)[0-9]+' | ForEach-Object {
+                [regex]::Match($_.Line,'error (CS|CA|SYSLIB|NU|MSB|NETSDK)[0-9]+').Value
+              } | Sort-Object -Unique
+              throw 'PATCH_BUILD_FAILED'
+            }
+          } finally { Pop-Location }
+          Write-Host POWERPOINT_BORROWED_BUILD=PASS
+      - name: Actual server with the existing Agent MCP transport
+        working-directory: private-agent
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $env:IWXA_POWERPOINT_ATTACH_CANDIDATE=Join-Path $env:GITHUB_WORKSPACE 'original-powerpoint/src/PowerPointMcp.McpServer/bin/Release/net10.0-windows/Sbroenne.PowerPointMcp.McpServer.dll'
+          Remove-Item Env:IWXA_POWERPOINT_ATTACH_REAL_COM -ErrorAction SilentlyContinue
+          $deps=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-deps.log'
+          python -m pip install -r requirements-ci.txt *> $deps
+          if ($LASTEXITCODE -ne 0) { throw 'REQUIREMENTS_FAILED' }
+          $log=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-tests.log'
+          python -m pytest -q -s tests/test_agent0610_powerpoint_attach_candidate.py tests/test_agent0610_powerpoint_install_supply.py tests/test_agent0610_managed_office_mcp.py tests/test_agent067_mcp_stdio_port.py --tb=short *> $log
+          $rc=$LASTEXITCODE
+          Get-Content $log | Select-String -Pattern 'POWERPOINT_BORROWED_[A-Z_0-9]+=|^FAILED tests/[A-Za-z0-9_./:-]+|^ERROR tests/[A-Za-z0-9_./:-]+|[0-9]+ passed|AssertionError' | ForEach-Object {
+            $line=$_.Line
+            if ($line -match '^POWERPOINT_BORROWED_[A-Z_0-9]+=(PASS|[0-9]+)$' -or $line -match '^=+ [0-9]+ (passed|failed|skipped)') { Write-Host $line }
+            elseif ($line -match '^(FAILED|ERROR) (tests/[A-Za-z0-9_./:-]+)') { Write-Host ($Matches[1]+' '+$Matches[2]) }
+            elseif ($line -match 'AssertionError') { Write-Host 'AssertionError' }
+          }
+          Write-Host LIVE_POWERPOINT_COM=NOT_RUN
+          if ($rc -ne 0) { throw 'BORROWED_TESTS_FAILED' }
+      - name: Remove private code, built candidate and logs
+        if: always()
+        shell: pwsh
+        run: |
+          foreach ($path in @('private-agent','original-powerpoint')) {
+            if (Test-Path $path) { Remove-Item -LiteralPath $path -Recurse -Force }
+          }
+          Get-ChildItem $env:RUNNER_TEMP -Filter 'ppt-borrowed-*.log' | Remove-Item -Force
