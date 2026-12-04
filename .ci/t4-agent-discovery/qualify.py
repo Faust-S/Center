@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P={"agent":"61861937e6d4cde690f9fbca95fb02843be247ab","agentTree":"f8683f127d561ec9fe660ff705db18d4a265cc9a","scope":"T4_COMPACT_ORDINARY_WEB_REAL_MODEL","installed_accepted":False}
+P={"agent":"1ab95de06fa1596026468e52d992865bd59362df","agentTree":"4305a7ac358464aa4c24b5b230148d969ed69c5b","scope":"T4_EXTENDED_RECEIPT_ORDINARY_WEB_REAL_MODEL","installed_accepted":False}
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -35,13 +35,13 @@ def run(q,token):
     code,out=q.run("T4_LIVE_PUBLICATION",[py,"-m","qualification.t4_publication_live"],timeout=2400)
     stages=("ARTIFACT_PIN_PASS","NATIVE_INSTALL_PASS","BINDINGS_PASS","FIRST_WEB_PAGE_PASS",
             "SECOND_WEB_PAGE_PASS","NO_DISCOVERY_PROVIDER_PASS","TWO_ATTACHMENTS_PASS","LOCAL_RUNTIME_PASS","LOCAL_MODEL_PIN_PASS",
-            "COLD_RECEIPTS_PASS","REAL_SMOKE_PASS","COMPACT_VIEW_PASS","EXACT_MODEL_INPUT_PASS",
+            "EXTENDED_RECEIPTS_PASS","COLD_RECEIPTS_PASS","REAL_SMOKE_PASS","COMPACT_VIEW_PASS","EXACT_MODEL_INPUT_PASS",
             "REAL_RESULT_PASS","ORIGINAL_ATTACHMENTS_INTACT_PASS","REAL_TASK_PROVENANCE_PASS","CLEANUP_PASS")
     observed=[s for s in stages if re.search(r"(?m)^T4_LIVE_STAGE_"+s+r"\r?$",out)]
     for s in observed:status("T4_LIVE_STAGE",s)
     status("T4_LIVE_STAGES",str(len(observed))+"/"+str(len(stages)))
     for line in out.splitlines():
-        if re.fullmatch(r"T4_INPUT_(?:ORIGINAL_BYTES|COMPACT_BYTES|PARTIAL_PAGES)=\d{1,8}",line.strip()):
+        if re.fullmatch(r"T4_INPUT_(?:ORIGINAL_BYTES|COMPACT_BYTES|PARTIAL_PAGES|STORED_RECEIPT_BYTES)=\d{1,8}",line.strip()):
             print(line.strip(),flush=True)
     if code:
         # Emit only a finite exception type/code and numeric source line,
