@@ -1,7 +1,7 @@
 """One-shot native T4 browser source and original T3 assistant build. No private source in logs or artifacts."""
 import base64, json, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
-PINS={"T3":("02814d68af05d856064666a6320123866eeec230","91298c4b5b31a7d3ef0963471798e0f687ba3123"),"T4":("7fa334aeb693767c40cd6555cf68aadcfb41da72","5c7c09a44ba661cd9adca58f78810ed580dc0c82")}
+PINS={"T3":("a40b9abcb5b665f6ef4dec372aee12322402d33d","5312dbce0e18bbfd6023c3373c8fca17dcafe89c"),"T4":("7fa334aeb693767c40cd6555cf68aadcfb41da72","5c7c09a44ba661cd9adca58f78810ed580dc0c82")}
 REQUEST=".github/ci-requests/t4-browser-research.json"
 PREFIX="refs/heads/ci/once/t4-browser-research/"
 def output(label,status):
