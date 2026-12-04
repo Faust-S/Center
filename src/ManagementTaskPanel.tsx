@@ -4,6 +4,7 @@ type ResultFollowup=NonNullable<ReturnType<typeof prepareManagementResultFollowu
 type AnalysisSource=ReturnType<typeof prepareManagementAnalysisFollowup>;
 import {useEffect,useRef,useState} from 'react';
 import {projectManagementTaskTargets,managementRequestedRecipient,type TaskTarget} from './management-task-targets.mjs';
+import {departmentRecipientLabel} from './management-department-context.mjs';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
 type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean;
  recoveryTaskId:string;initialRecipient?:TaskTarget|null;initialNewTask?:boolean;initialTaskRead?:string;initialAnalysis?:AnalysisSource|null;initialResultFollowup?:ResultFollowup|null;onRememberTaskId:(id:string)=>void;onClearInitialAnalysis?:()=>void;onOpenOriginalResult?:(hash:string)=>void};
@@ -21,6 +22,8 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
  const [inventory,setInventory]=useState<any>(null);
  const active=useRef(true),started=useRef(false);
  const h=view.holder;
+ const currentTargets=projectManagementTaskTargets(view,targets);
+ const personLabel=(personId:string)=>departmentRecipientLabel(currentTargets?.departments,personId);
  useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
  useEffect(()=>{setHistory(null);},[receipt?.packageSha256]);
  const binding={organizationId:h.organizationId,workspaceId:h.workspaceId,actorId:h.personId,
@@ -123,10 +126,10 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
    if(active.current)setHistory(result);
  });
  const exportTask=()=>void run(async()=>{
-   if(!receipt||!targets)return;
+   if(!receipt||!currentTargets)return;
    setNotice('');
    const result=await command('d3ManagementTaskExport',{taskId:receipt.taskId,recipientId:receipt.recipientId,
-     packageSha256:receipt.packageSha256,expectedRegistryDigest:targets.registryDigest,confirmed:true});
+     packageSha256:receipt.packageSha256,expectedRegistryDigest:currentTargets.registryDigest,confirmed:true});
    if(!active.current)return;
    if(result.status==='CANCELLED'){setNotice('Сохранение файла отменено.');return;}
    if(result.packageSha256!==receipt.packageSha256||result.recipientId!==receipt.recipientId||
@@ -180,19 +183,19 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
            {recoveryTaskId&&recoveryTaskId!==taskId&&<button className="secondary" type="button" disabled={busy||attempted}
              onClick={()=>read(recoveryTaskId)}>Прочитать предыдущее поручение</button>}
          </div>}
-         <div className="form-grid"><label>Исполнитель <select value={recipient} disabled={busy||attempted||!targets||!!followup}
-           onChange={e=>{const row=projectManagementTaskTargets(view,targets)?.rows.find(r=>r.recipientId===e.target.value);setRecipient(row?.recipientId??'');setRequestedRecipient(row??null);}}>
-           <option value="">Выберите получателя</option>{targets?.rows.map((r:any)=><option value={r.recipientId} key={r.recipientId}>{r.recipientId}</option>)}
+         <div className="form-grid"><label>Исполнитель <select value={recipient} disabled={busy||attempted||!currentTargets||!!followup}
+           onChange={e=>{const row=currentTargets?.rows.find(r=>r.recipientId===e.target.value);setRecipient(row?.recipientId??'');setRequestedRecipient(row??null);}}>
+           <option value="">Выберите получателя</option>{currentTargets?.rows.map(r=><option value={r.recipientId} key={r.recipientId}>{personLabel(r.recipientId)}</option>)}
          </select></label></div>
-         {!targets&&<p className="muted">Сначала прочитайте список разрешённых получателей.</p>}
-         {followup&&targets&&!recipient&&<p className="muted">Право передачи исходному исполнителю не подтверждено в текущем списке. Доработку нельзя подписать до обновления полномочий.</p>}
-         {targets&&targets.rows.length===0&&<p className="muted">Нет подтверждённых прав передачи. Обратитесь к администратору организации за отдельным правом.</p>}
-         {targets?.truncated===true&&<p className="muted">Показаны первые 256 разрешённых получателей.</p>}
+         {!currentTargets&&<p className="muted">Сначала прочитайте список разрешённых получателей.</p>}
+         {followup&&currentTargets&&!recipient&&<p className="muted">Право передачи исходному исполнителю не подтверждено в текущем списке. Доработку нельзя подписать до обновления полномочий.</p>}
+         {currentTargets&&currentTargets.rows.length===0&&<p className="muted">Нет подтверждённых прав передачи. Обратитесь к администратору организации за отдельным правом.</p>}
+         {currentTargets?.truncated===true&&<p className="muted">Показаны первые 256 разрешённых получателей.</p>}
          <label>Необходимый результат
            <textarea value={task} maxLength={10000-(followup?managementResultFollowupReference(followup).length:analysis?managementAnalysisReference(analysis).length:0)} rows={6} disabled={busy||attempted}
              placeholder="Опишите работу и критерии результата" onChange={e=>setTask(e.target.value)}/></label>
          <p className="muted" style={{overflowWrap:'anywhere'}}>Идентификатор: {taskId}</p>
-         <button className="primary" type="button" disabled={busy||attempted||!recipient||!task.trim()||!targets}
+         <button className="primary" type="button" disabled={busy||attempted||!recipient||!task.trim()||!currentTargets||managementRequestedRecipient(currentTargets,followup?.row.executorId??requestedRecipient)!==recipient}
            onClick={issue}>Подписать поручение</button>
        </>}
        {mode==='READ'&&<div className="form-grid"><label>Идентификатор поручения
@@ -202,7 +205,7 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
        {receipt&&<div className="nested-form"><h3>Подписанное поручение</h3>
          <div className="v8-evidence-next"><div><strong>Передача исполнителю</strong>
            <p>Сохраните подписанный .iwxa и передайте его указанному получателю. Получение и исполнение не подтверждены.</p></div></div>
-         <p>Получатель: {receipt.recipientId}</p>
+         <p>Получатель: {personLabel(receipt.recipientId)}</p>
          {(receipt.taskText||(mode==='NEW'&&task))&&<p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{receipt.taskText||(followup?managementResultFollowupTaskText(task,followup,receipt.recipientId,receipt.taskId):analysis?managementFollowupTaskText(task,analysis):task)}</p>}
          <small style={{overflowWrap:'anywhere',display:'block'}}>{receipt.taskId}</small>
          <small style={{overflowWrap:'anywhere',display:'block'}}>Редакция: {receipt.taskRevisionId}</small>
@@ -217,8 +220,8 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
            {history?.status==='SOURCE_HOLD'&&<p role="status">Связь с исходным решением не подтверждена.</p>}
            {history?.status==='NO_REFERENCE'&&<p role="status">В исходном подписанном поручении нет подтверждаемой ссылки на отклонение.</p>}
          </div>}
-         <button className="primary" disabled={busy||!targets} onClick={exportTask}>Сохранить .iwxa</button>
-         {!targets&&<p className="muted">Перечитайте получателей перед передачей файла.</p>}
+         <button className="primary" disabled={busy||!currentTargets} onClick={exportTask}>Сохранить .iwxa</button>
+         {!currentTargets&&<p className="muted">Перечитайте получателей перед передачей файла.</p>}
        </div>}
        {notice&&<p role="status">{notice}</p>}
      </section>

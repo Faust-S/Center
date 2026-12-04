@@ -56,3 +56,10 @@ export function projectDepartmentInvitation({source,binding,assignmentGrantId,ro
  }
  return {observedAt:d.observedAt,units};
 }
+
+/** Use one unambiguous name from the already verified department snapshot; never infer identity from a label.
+ * @param {DepartmentView|null|undefined} departments @param {string} personId */
+export function departmentRecipientLabel(departments,personId){
+ const names=new Set((departments?.units??[]).flatMap(u=>u.members.filter(m=>m.executorId===personId).map(m=>m.name)));
+ return names.size===1?[...names][0]+' ('+personId+')':personId;
+}

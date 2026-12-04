@@ -1,6 +1,7 @@
 import {useState} from 'react';
 import type {PeopleView} from './management-people.mjs';
 import type {TaskTarget} from './management-task-targets.mjs';
+import {departmentRecipientLabel} from './management-department-context.mjs';
 type Props={data:PeopleView;busy:boolean;workspaceDisabled:boolean;onOpenTask:(id:string)=>void;
  onOpenRecipient?:(target:TaskTarget)=>void;onOpenResult:(hash:string)=>void;onOpenWorkspacePerson:(id:string)=>void;onWorkspacePage:(offset:number)=>void};
 const decisions={PENDING:'На приёмку',ACCEPTED:'Принят',REJECTED:'Отклонён'};
@@ -11,10 +12,7 @@ export default function ManagementPeoplePanel({data,busy,workspaceDisabled,onOpe
  const unit=data.departments?.units.find(u=>u.id===unitId)??null;
  const candidates=unit?data.people.filter(p=>unit.members.some(m=>m.executorId===p.executorId)):data.people;
  const selected=candidates.find(p=>p.executorId===selectedId)??candidates[0];
- const personLabel=(personId:string)=>{
-   const names=new Set((data.departments?.units??[]).flatMap(u=>u.members.filter(m=>m.executorId===personId).map(m=>m.name)));
-   return names.size===1?[...names][0]+' ('+personId+')':personId;
- };
+ const personLabel=(personId:string)=>departmentRecipientLabel(data.departments,personId);
  const pending=selected?.results?.filter(r=>r.decisionState==='PENDING')??[];
  const accepted=selected?.results?.filter(r=>r.decisionState==='ACCEPTED')??[];
  const rejected=selected?.results?.filter(r=>r.decisionState==='REJECTED')??[];
