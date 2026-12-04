@@ -1,0 +1,50 @@
+name: Agent 0.6.10 reviewed live Word append
+on:
+  push:
+    branches: ['ci/once/agent0610-word-append/9ef7743d']
+    paths: ['.github/workflows/agent0610-word-append.yml']
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    timeout-minutes: 25
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: '9ef7743d711dc852f3a90a5aa6e10f47bd75d8b4'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-agent
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Task approval and original Office MCP regression
+        working-directory: private-agent
+        shell: bash
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "9ef7743d711dc852f3a90a5aa6e10f47bd75d8b4"
+          test "$(git rev-parse HEAD^{tree})" = "3d6c86e78f6c552946e4e93a73d1d1be9e4ce7d8"
+          if ! python -m pip install -r requirements-ci.txt > "$RUNNER_TEMP/word-deps.log" 2>&1; then echo REQUIREMENTS=FAIL; exit 1; fi
+          set +e
+          python -m pytest -q tests/test_agent0610_word_live_append.py tests/test_agent0610_managed_office_mcp.py tests/test_agent0610_word_selected_read.py tests/test_agent0610_excel_selected_read.py tests/test_agent0610_powerpoint_live_selection.py tests/test_agent067_mcp_stdio_port.py tests/test_browser_mcp_host.py --tb=short > "$RUNNER_TEMP/word-tests.log" 2>&1
+          rc=$?
+          set -e
+          grep -E '^[0-9]+ (passed|failed|skipped)|^(FAILED|ERROR) tests/[A-Za-z0-9_./:-]+' "$RUNNER_TEMP/word-tests.log" | cut -c 1-180 || true
+          grep -oE 'word_live_[a-z_]+|managed_mcp_[a-z_]+|tool_[a-z_]+|AssertionError|TypeError|KeyError|ValueError' "$RUNNER_TEMP/word-tests.log" | sort -u | head -40 || true
+          echo LIVE_OFFICE_COM=NOT_RUN
+          exit "$rc"
+      - name: Remove private checkout and logs
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$GITHUB_WORKSPACE/private-agent"
+          rm -f "$RUNNER_TEMP"/word-*.log
