@@ -41,52 +41,7 @@ jobs:
           set -e
           grep -E '^[0-9]+ (passed|failed|skipped)|^(FAILED|ERROR) tests/[A-Za-z0-9_./:-]+' "$RUNNER_TEMP/word-tests.log" | cut -c 1-180 || true
           grep -oE 'word_live_[a-z_]+|managed_mcp_[a-z_]+|tool_[a-z_]+|AssertionError|TypeError|KeyError|ValueError|ValidationError' "$RUNNER_TEMP/word-tests.log" | sort -u | head -40 || true
-          grep -E '^EXCEL_ORIGINAL_FILL_SCHEMA=PASS$|^EXCEL_ORIGINAL_DISCOVERY_NO_OPEN=PASS
-          exit "$rc"
-      - name: Remove private checkout and logs
-        if: always()
-        shell: bash
-        run: |
-          rm -rf "$GITHUB_WORKSPACE/private-agent"
-          rm -f "$RUNNER_TEMP"/word-*.log
-  desktop:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          repository: Faust-S/iwxa-personal-agent
-          ref: '43a9834789592d575a4cb9587d29b792123a2700'
-          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
-          path: private-agent
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Desktop existing Word file control and readback
-        working-directory: private-agent
-        shell: bash
-        run: |
-          set -eu
-          test "$(git rev-parse HEAD^{tree})" = "5cfe3a8dc69a17916508343198c40b95b716365d"
-          cd desktop
-          if ! npm ci --no-audit --no-fund > "$RUNNER_TEMP/word-npm.log" 2>&1; then echo NPM=FAIL; exit 1; fi
-          set +e
-          npm run build:core > "$RUNNER_TEMP/word-build.log" 2>&1
-          build=$?
-          node --test tests/office-native-live-task-ui.test.mjs tests/office-native-launch.test.mjs tests/office-task-entry.test.mjs tests/office-docx-append.test.mjs tests/office-personal-file-picker.test.mjs tests/program-management-model.test.mjs tests/office-word-result-append.test.mjs tests/document-workflow-projections.test.mjs tests/pe04-result-document-ux.test.mjs > "$RUNNER_TEMP/word-ui.log" 2>&1
-          js=$?
-          set -e
-          if [ "$build" = 0 ]; then echo CORE_BUILD=PASS; else echo CORE_BUILD=FAIL; grep -oE 'error TS[0-9]+' "$RUNNER_TEMP/word-build.log" | sort | uniq -c || true; fi
-          grep -E '^# (tests|pass|fail|skipped) [0-9]+$|^not ok [0-9]+' "$RUNNER_TEMP/word-ui.log" | cut -c 1-180 || true
-          test "$build" = 0 && test "$js" = 0
-      - name: Remove private checkout and logs
-        if: always()
-        shell: bash
-        run: |
-          rm -rf "$GITHUB_WORKSPACE/private-agent"
-          rm -f "$RUNNER_TEMP"/word-*.log
- "$RUNNER_TEMP/word-tests.log" || true
+          grep -E '^EXCEL_ORIGINAL_FILL_SCHEMA=PASS$|^EXCEL_ORIGINAL_DISCOVERY_NO_OPEN=PASS$' "$RUNNER_TEMP/word-tests.log" || true
           echo LIVE_OFFICE_COM=NOT_RUN
           exit "$rc"
       - name: Remove private checkout and logs
