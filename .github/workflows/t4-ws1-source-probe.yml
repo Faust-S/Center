@@ -1,8 +1,8 @@
-name: T4 WS1 GDELT news source probe
+name: T4 WS1 Tavily keyless public source probe
 on:
   push:
     branches: [work/2026-12-03-t4-search-source-probe]
-    paths: ["t4-ws1/gdelt-probe.py", ".github/workflows/t4-ws1-source-probe.yml"]
+    paths: ["t4-ws1/tavily-keyless-probe.py", ".github/workflows/t4-ws1-source-probe.yml"]
 permissions:
   contents: read
 jobs:
@@ -11,4 +11,6 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - run: python3 t4-ws1/gdelt-probe.py
+        with:
+          persist-credentials: false
+      - run: python3 t4-ws1/tavily-keyless-probe.py
