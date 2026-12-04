@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P={"agent":"e309e284cffbf11f8654fac7d2588ad583755f95","agentTree":"7ea65cdc90f578b8b9ee2be48784693904a2f180","scope":"T4_COMPACT_WEB_RESEARCH_SOURCE_REGRESSION","installed_accepted":False}
+P={"agent":"1ab95de06fa1596026468e52d992865bd59362df","agentTree":"4305a7ac358464aa4c24b5b230148d969ed69c5b","scope":"T4_EXTENDED_RECEIPT_SOURCE_REGRESSION","installed_accepted":False}
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -33,7 +33,7 @@ def run(q,token):
     code,_=q.run("DESKTOP_NPM_CI",["npm","ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=600)
     if code:q.block("DESKTOP_TYPES","DESKTOP_CORE_BUILD","PUBLICATION_NODE")
     else:
-        code,out=q.run("PUBLICATION_NODE",["node","--test","tests/preview-dock-model.test.mjs","tests/tools-read-execution-route.test.mjs"],cwd=desktop,timeout=120)
+        code,out=q.run("PUBLICATION_NODE",["node","--test","tests/preview-dock-model.test.mjs","tests/tools-read-execution-route.test.mjs","tests/task-draft-startup.test.mjs"],cwd=desktop,timeout=120)
         if code:q.node_locations(out)
         for line in out.splitlines():
             match=re.fullmatch(r"[ℹ#] (tests|pass|fail|skipped) ([0-9]{1,6})",line.strip())
