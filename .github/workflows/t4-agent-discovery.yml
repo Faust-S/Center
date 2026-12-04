@@ -1,4 +1,4 @@
-name: T4 Agent two public publications and real local model qualification
+name: T4 Agent two ordinary websites and real local model qualification
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
