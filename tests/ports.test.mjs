@@ -360,7 +360,7 @@ test('CEN02 generic corporate signing loads with NO Atlas source model installed
     for(const source of [
       'runtime/t3-admin-port.mjs','runtime/cen02-exchange.mjs',
       'runtime/cen03-review.mjs','runtime/cen03-applied-results.mjs',
-      'src/organization.mjs']){
+      'src/organization.mjs','src/management-identity-links.mjs']){
       const destination=join(root,source);
       mkdirSync(join(destination,'..'),{recursive:true});
       cpSync(fileURLToPath(new URL('../'+source,import.meta.url)),destination);
