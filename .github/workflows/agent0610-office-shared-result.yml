@@ -42,15 +42,10 @@ jobs:
           grep -E '^[0-9]+ (passed|failed|skipped)|^(FAILED|ERROR) tests/[A-Za-z0-9_./:-]+' "$RUNNER_TEMP/word-tests.log" | cut -c 1-180 || true
           grep -oE 'powerpoint_live_[a-z_]+|excel_live_[a-z_]+|word_live_[a-z_]+|managed_mcp_[a-z_]+|tool_[a-z_]+|AssertionError|TypeError|KeyError|ValueError|ValidationError' "$RUNNER_TEMP/word-tests.log" | sort -u | head -40 || true
           grep -E '^EXCEL_ORIGINAL_FILL_SCHEMA=PASS$|^EXCEL_ORIGINAL_DISCOVERY_NO_OPEN=PASS$' "$RUNNER_TEMP/word-tests.log" || true
-          grep -E '^OFFICE_SHARED_RESULT_DESTINATIONS=6$|^OFFICE_SHARED_RESULT_RESTART=PASS
-          exit "$rc"
-      - name: Remove private checkout and logs
-        if: always()
-        shell: bash
-        run: |
-          rm -rf "$GITHUB_WORKSPACE/private-agent"
-          rm -f "$RUNNER_TEMP"/word-*.log
- "$RUNNER_TEMP/word-tests.log" || true
+          if [ "$rc" = 0 ]; then
+            grep -Fx 'OFFICE_SHARED_RESULT_DESTINATIONS=6' "$RUNNER_TEMP/word-tests.log"
+            grep -Fx 'OFFICE_SHARED_RESULT_RESTART=PASS' "$RUNNER_TEMP/word-tests.log"
+          fi
           echo LIVE_OFFICE_COM=NOT_RUN
           exit "$rc"
       - name: Remove private checkout and logs
