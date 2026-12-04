@@ -1,0 +1,98 @@
+name: Agent 0.6.10 original Excel companion U01 installation
+on:
+  push:
+    branches: ['ci/once/agent0610-excel-u01/1dd999a9']
+    paths: ['.github/workflows/agent0610-excel-u01.yml']
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: '1dd999a98001c0d8b6ed6e9100cf29f5721d2162'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-agent
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Existing U01, Office routes, Desktop source qualification
+        working-directory: private-agent
+        shell: bash
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "1dd999a98001c0d8b6ed6e9100cf29f5721d2162"
+          test "$(git rev-parse HEAD^{tree})" = "025af90266c5832297db534783a97b73e6ec7efb"
+          if ! python -m pip install -r requirements-ci.txt > "$RUNNER_TEMP/excel-deps.log" 2>&1; then echo REQUIREMENTS=FAIL; exit 1; fi
+          set +e
+          python -m pytest -q tests/test_agent0610_excel_install_supply.py tests/test_agent0610_word_install_supply.py tests/test_agent067_professional_install.py tests/test_program_install_desktop_upgrade.py tests/test_programs_center_execution.py tests/test_programs_winget_provider.py tests/test_agent0610_managed_office_mcp.py tests/test_agent0610_word_selected_read.py --tb=short > "$RUNNER_TEMP/excel-tests.log" 2>&1
+          py=$?
+          set -e
+          grep -E '^[0-9]+ (passed|failed|skipped)|^(FAILED|ERROR) tests/[A-Za-z0-9_./:-]+' "$RUNNER_TEMP/excel-tests.log" | cut -c 1-180 || true
+          grep -oE 'professional_[a-z0-9_]+|word_live_[a-z_]+|AssertionError' "$RUNNER_TEMP/excel-tests.log" | sort -u | head -25 || true
+          cd desktop
+          if ! npm ci --no-audit --no-fund > "$RUNNER_TEMP/excel-npm.log" 2>&1; then echo NPM=FAIL; exit 1; fi
+          set +e
+          npm run build:core > "$RUNNER_TEMP/excel-build.log" 2>&1
+          build=$?
+          node --test tests/program-management-model.test.mjs tests/office-native-launch.test.mjs > "$RUNNER_TEMP/excel-desktop.log" 2>&1
+          js=$?
+          set -e
+          if [ "$build" = 0 ]; then echo CORE_BUILD=PASS; else echo CORE_BUILD=FAIL; grep -oE 'error TS[0-9]+' "$RUNNER_TEMP/excel-build.log" | sort | uniq -c || true; fi
+          grep -E '^# (tests|pass|fail|skipped) [0-9]+$|^not ok [0-9]+' "$RUNNER_TEMP/excel-desktop.log" | cut -c 1-160 || true
+          test "$py" = 0 && test "$build" = 0 && test "$js" = 0
+      - name: Remove private checkout and logs
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$GITHUB_WORKSPACE/private-agent"
+          rm -f "$RUNNER_TEMP"/excel-*.log
+  native_install:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    env:
+      IWXA_EXCEL_MCP_NATIVE_INSTALL: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: '1dd999a98001c0d8b6ed6e9100cf29f5721d2162'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-agent
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Actual Excel archive installation and cold lifecycle
+        working-directory: private-agent
+        shell: bash
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "1dd999a98001c0d8b6ed6e9100cf29f5721d2162"
+          test "$(git rev-parse HEAD^{tree})" = "025af90266c5832297db534783a97b73e6ec7efb"
+          if ! python -m pip install -r requirements-ci.txt > "$RUNNER_TEMP/excel-deps.log" 2>&1; then echo REQUIREMENTS=FAIL; exit 1; fi
+          set +e
+          python -m pytest -q tests/test_agent0610_excel_install_supply.py --basetemp="$(cygpath -m "$RUNNER_TEMP")/excel-qa" --tb=short > "$RUNNER_TEMP/excel-install.log" 2>&1
+          rc=$?
+          set -e
+          grep -E '^[0-9]+ (passed|failed|skipped)|^(FAILED|ERROR) tests/[A-Za-z0-9_./:-]+' "$RUNNER_TEMP/excel-install.log" | cut -c 1-180 || true
+          grep -oE "professional_[a-z0-9_]+|RECHECK_REQUIRED|INSTALL_RECHECK_INCONCLUSIVE|AssertionError" "$RUNNER_TEMP/excel-install.log" | sort -u | head -25 || true
+          if [ "$rc" = 0 ]; then echo EXCEL_U01_NATIVE_INSTALL=PASS; else echo EXCEL_U01_NATIVE_INSTALL=FAIL; fi
+          echo LIVE_EXCEL_COM=NOT_RUN
+          exit "$rc"
+      - name: Remove private checkout and disposable installations
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$GITHUB_WORKSPACE/private-agent" "$RUNNER_TEMP/excel-qa"
+          rm -f "$RUNNER_TEMP"/excel-*.log
