@@ -330,6 +330,15 @@ def main():
             stage("TASK_RECEIPT_REGRESSION",[py,str(witness.with_name("test-task-build-receipt.py"))],timeout=60)
             stage("NPM_CI",["npm","ci","--no-audit","--no-fund"],mobile)
             source_summary(stage("FULL_MOBILE_SOURCE_REGRESSION",["npm","run","check:source"],mobile,900))
+            for case,files in (
+                ("PERSISTENT_LIBRARY",["ModelFileLibrary.kt"]),
+                ("PROJECTOR_LIBRARY",["ModelProjectorFile.kt"]),
+            ):
+                test="ModelFileLibraryTest.kt" if case=="PERSISTENT_LIBRARY" else "ModelProjectorFileTest.kt"
+                jar=root/(case+".jar")
+                stage(case+"_COMPILE",["kotlinc","native/android/ModelFileIntegrity.kt",*["native/android/"+f for f in files],"qualification/"+test,"-include-runtime","-d",str(jar)],mobile,180)
+                stage(case+"_TEST",["java","-jar",str(jar)],mobile,180)
+
             t3pin,t3tree=env["T3_PIN"],env["T3_TREE"]
             spec=json.loads((mobile/"product/t3-source.json").read_text())
             check(spec.get("repository")=="Faust-S/knowledge" and spec.get("revision")==t3pin and spec.get("tree")==t3tree,"T3_PIN")
@@ -530,6 +539,35 @@ def main():
                         if passed and not retained:passed=False;failures+=1
                     status(label,"PASS" if passed else "FAIL")
                 check(failures==0,"MODEL_ROUTE_INSTALLED")
+                # Reinstall a real APK on the disposable emulator. No user device.
+                check(run([adb,"shell","getprop","ro.kernel.qemu"],timeout=30).stdout.strip()==b"1" and
+                      run([adb,"emu","avd","name"],timeout=30).stdout.splitlines()[0].strip()==b"iwxa_mobile_ci","SHARED_STORAGE_DISPOSABLE_EMULATOR")
+                stage("SHARED_STORAGE_RESET",[adb,"shell","pm","clear","ru.iwxa.agent.mobile"],timeout=60)
+                def grant_storage():
+                    stage("SHARED_STORAGE_PERMISSION",[adb,"shell","appops","set","--uid","ru.iwxa.agent.mobile","MANAGE_EXTERNAL_STORAGE","allow"],timeout=30)
+                def shared_witness(phase):
+                    label="SHARED_STORAGE_"+phase.upper()
+                    status("STAGE_STARTED",label)
+                    result=run([adb,"shell","am","instrument","-w","-r","-e","class",
+                                "ru.iwxa.agent.mobile.InstalledRouteTest#installedSharedModelStorage",
+                                "-e","iwxaSharedStoragePhase",phase,
+                                "ru.iwxa.agent.mobile.test/androidx.test.runner.AndroidJUnitRunner"],timeout=600)
+                    passed=result.returncode==0 and re.search(rb"(?m)^OK \(1 test\)\s*$",result.stdout) is not None
+                    if not passed:
+                        for code in sorted(set(re.findall(rb"\bSHARED_STORAGE_[A-Z_0-9]+\b",result.stdout)))[:12]:
+                            status(label+"_CODE",code.decode("ascii"))
+                        diagnose(label,result.stdout)
+                    status(label,"PASS" if passed else "FAIL")
+                    check(passed,label)
+                grant_storage()
+                shared_witness("seed")
+                stage("SHARED_STORAGE_UNINSTALL_TEST",[adb,"uninstall","ru.iwxa.agent.mobile.test"],timeout=60)
+                stage("SHARED_STORAGE_UNINSTALL_APP",[adb,"uninstall","ru.iwxa.agent.mobile"],timeout=60)
+                stage("SHARED_STORAGE_REINSTALL_APP",[adb,"install",str(apk)],timeout=180)
+                stage("SHARED_STORAGE_REINSTALL_TEST",[adb,"install",str(testapk)],timeout=180)
+                grant_storage()
+                shared_witness("reinstall")
+
             status("MODEL_ROUTE_APK","PASS")
             status("ANDROID_HYBRID_REAL_WEIGHTS","NOT_RUN")
             status("OTHER_INSTALLED_PRODUCT_ROUTES","NOT_RUN")
