@@ -71,6 +71,86 @@ def require_source_qualification(token):
         time.sleep(10)
     status("EXACT_SOURCE_QUALIFICATION","PASS")
 
+# Fixed diagnostic labels and known error classes only. No paths, private
+# log text, command arguments, or product artifacts leave this runner.
+_BUILD_LOGS = (
+    ("WRAPPER", "private-build-result.json"),
+    ("STUB", "native-setup-build.json"),
+    ("PYTHON", "test-python-bootstrap.log"),
+    ("SOURCE", "native-desktop-source-stage.json"),
+    ("ICON", "native-desktop-icon.json"),
+    ("MODEL_STAGE", "native-modeling-stage.json"),
+    ("U04_PREPARE", "u04-source-preparation.json"),
+    ("U04_STAGE", "u04-stage.json"),
+    ("ACTIVITY_PREPARE", "activity-source-preparation.json"),
+    ("DESKTOP_DEPS", "native-desktop-dependencies.log"),
+    ("DESKTOP_DEPS_ERR", "native-desktop-dependencies.log.stderr"),
+    ("MODEL_DEPS", "native-modeling-dependencies.log"),
+    ("MODEL_DEPS_ERR", "native-modeling-dependencies.log.stderr"),
+    ("MODEL_VERIFY", "native-modeling-stage-verified.json"),
+    ("CORPORATE_TEST", "native-desktop-corporate-work-flow.log"),
+    ("CORPORATE_TEST_ERR", "native-desktop-corporate-work-flow.log.stderr"),
+    ("TAURI", "native-desktop-build.log"),
+    ("TAURI_ERR", "native-desktop-build.log.stderr"),
+    ("RUST_TEST", "native-rust-test-compile.log"),
+    ("RUST_TEST_ERR", "native-rust-test-compile.log.stderr"),
+    ("PACKAGE", "package-build-only.json"),
+    ("PACKAGE_A", "package/package-a.log"),
+    ("SETUP_BUNDLE", "setup-build.json"),
+)
+_BUILD_CODES = (
+    "native_candidate_stub_compile_failed",
+    "native_candidate_test_python_failed",
+    "native_candidate_desktop_source_stage_failed",
+    "native_candidate_rc_icon_conversion_failed",
+    "native_candidate_modeling_stage_failed",
+    "native_candidate_u04_sources_failed",
+    "native_candidate_u04_stage_failed",
+    "native_candidate_activity_sources_failed",
+    "native_candidate_frontend_dependencies_failed",
+    "native_candidate_modeling_dependencies_failed",
+    "native_candidate_modeling_inputs_changed",
+    "native_candidate_corporate_work_flow_contract_failed",
+    "native_candidate_tauri_build_failed",
+    "native_candidate_rust_test_compile_failed",
+    "native_candidate_tauri_artifacts_missing",
+    "native_candidate_package_build_failed",
+    "native_candidate_package_outputs_missing",
+    "native_candidate_package_identity_mismatch",
+    "native_candidate_atlas_original_not_bundled",
+    "native_candidate_browser_mcp_not_bundled",
+    "native_candidate_setup_build_failed",
+    "native_browser_mcp_pins_failed",
+    "Stable core package A build failed",
+    "Managed release Python bootstrap failed",
+    "Managed runtime dependency provisioning failed",
+    "Managed CPython capsule build failed",
+)
+def nested_build_diagnostics(q, out, outer):
+    def report(label, value):
+        for code in _BUILD_CODES:
+            if code in value:
+                status("AGENT_BUILD_" + label + "_REASON", code)
+        q.diagnostics("AGENT_BUILD_" + label, value)
+    report("OUTER", outer)
+    root = out / "logs"
+    for label, relative in _BUILD_LOGS:
+        path = root / relative
+        try:
+            if not path.is_file() or path.is_symlink():
+                continue
+            # Bounded reads. PS5.1 redirection emits UTF-16 with BOM.
+            with path.open("rb") as stream:
+                raw = stream.read(4 * 1024 * 1024)
+                if stream.read(1):
+                    stream.seek(-4 * 1024 * 1024, 2)
+                    raw += stream.read(4 * 1024 * 1024)
+            encoding = "utf-16" if raw.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig"
+            report(label, raw.decode(encoding, errors="replace"))
+            status("AGENT_BUILD_LOG_" + label, "PRESENT")
+        except (OSError, UnicodeError, ValueError):
+            status("AGENT_BUILD_LOG_" + label, "UNREADABLE")
+
 def verify_exact_setup_build(out):
     try:
         setup=out/"IWXA-Private-SetupCore-Candidate.exe"
@@ -208,6 +288,7 @@ def run(q,token,artifact_token):
         status("AGENT_ORIGINAL_SETUP_BUILD","PASS" if built else "FAIL")
         if not built:
             q.diagnostics("AGENT_ORIGINAL_SETUP_BUILD",data)
+            nested_build_diagnostics(q,out,data)
             for marker in ("private_setup_upgrade_build_scope_denied","original_t3_g4_pinned_one_core_source_required","original_t3_qualified_product_one_dist_build_failed",
                 "private_setup_native_product_package_build_failed","private_setup_core_package_build_failed","atlas_planning_pinned_node_required"):
                 if marker in data:status("AGENT_BUILD_REASON",marker)
