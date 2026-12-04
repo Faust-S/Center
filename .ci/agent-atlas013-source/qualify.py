@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile,xml.etree.ElementTree as ET
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"42091d52530d6e476fd93f8e79b3056037cde6c8\",\"agentTree\":\"00d7d8051de8ed1810568d5aa49f0510e8a996c3\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"scope\":\"SOURCE_ATLAS_AGENT0610_T3_041_ORIGINAL_KERNEL_MATERIAL_WORKSPACE\",\"installed_accepted\":false,\"knowledge\":\"7ae17e0a61524908a64224d52e22fb97c0d8eaab\",\"knowledgeTree\":\"e715e76907f11c6dfa4825fcbb2c4f4e18d06178\"}")
+P=json.loads("{\"agent\":\"9bb2fced1dbe284e15b8c02a9ac55672b4112561\",\"agentTree\":\"6fc057cdff1f429781a9bfc26abccc4f3146f84\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"scope\":\"SOURCE_ATLAS_STABLE_T3_041_PERSONAL_MATERIAL_WITHOUT_PROTECTED_HISTORY\",\"installed_accepted\":false,\"knowledge\":\"d19e330e974e1a2d44df08d4c9563fe4051b86f4\",\"knowledgeTree\":\"78ec944a58119895f71846b8af2ba79363850162\"}")
 REQUEST=".github/ci-requests/agent-atlas013-source.json"
 PREFIX="refs/heads/ci/once/agent-atlas013-source/"
 def git(*args):
@@ -42,6 +42,7 @@ def run(q,token):
     q.run("PYTHON_COMPILE",[sys.executable,"-m","compileall","-q","runtime","cells","adapters","surfaces"],timeout=180)
     q.run("INSTALLED_PAIR_WITNESS_SYNTAX",[sys.executable,"-m","py_compile","qualification/atlas013/installed_pair.py","qualification/atlas013/real_model_chain.py"],timeout=60)
     q.run("PERSONAL_NATIVE_WORKFLOW_PORT_SYNTAX",["node","--check","runtime/t3_original_personal_workflow_port.mjs"],timeout=60)
+    q.run("NATIVE_PERSONAL_MATERIAL_WORKER_SYNTAX",["node","--check","runtime/t3_original_employee_worker.mjs"],timeout=60)
     python=q.venv("atlasqa",["requirements-ci.txt"])
     if python is None:q.block("ATLAS_REGRESSION")
     else:
