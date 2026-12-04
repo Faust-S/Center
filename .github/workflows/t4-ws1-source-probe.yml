@@ -1,16 +1,16 @@
-name: T4 WS1 Purili public search preview
+name: T4 WS1 targeted public index and CC0 entity links
 on:
   push:
     branches: [work/2026-12-03-t4-search-source-probe]
-    paths: ["t4-ws1/purili-probe.py", ".github/workflows/t4-ws1-source-probe.yml"]
+    paths: ["t4-ws1/targeted-discovery-probe.py", ".github/workflows/t4-ws1-source-probe.yml"]
 permissions:
   contents: read
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: python3 t4-ws1/purili-probe.py
+      - run: python3 t4-ws1/targeted-discovery-probe.py
