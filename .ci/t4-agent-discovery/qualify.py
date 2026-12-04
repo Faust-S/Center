@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P={"agent":"970fd389cd963f06b6fadb749874563f08a816e5","agentTree":"2eaf42817acd4950bec69a6c051286bd8915bf2d","scope":"T4_EXTENDED_RECEIPT_SOURCE_REGRESSION","installed_accepted":False}
+P={"agent":"5c2493c5a51461c8ae26ea53bbffe778365879c9","agentTree":"aefb5d68045ed2a95ac06d0ac3d4ab75666ceca1","scope":"T4_GENERAL_WEB_PREVIEW_SOURCE","installed_accepted":False}
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -27,6 +27,7 @@ def run(q,token):
     else:
         q.pytest("CROSSREF_ADAPTER",py,["tests/test_crossref_metadata_v1.py"],timeout=120)
         q.pytest("CROSSREF_TOOL_RUNTIME",py,["tests/test_crossref_agent_tool_runtime.py"],timeout=180)
+        q.pytest("FREESERP_PREVIEW",py,["tests/test_freeserp_agent_preview.py"],timeout=180)
         q.pytest("PROVIDER_REGRESSION",py,["tests/test_fc3_provider_registry.py","tests/test_provider_connection_usage.py","tests/cells/test_model_provider_routing.py","tests/test_agent06_obscura_web_optin.py"],timeout=300)
         q.pytest("DOCUMENT_REGRESSION",py,["tests/test_daily_driver.py","tests/test_workspace_composer_integration.py","tests/test_browser_document_actions.py"],timeout=480)
     desktop=q.src/"desktop"
