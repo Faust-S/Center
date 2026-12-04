@@ -18,9 +18,9 @@ def admit():
     if not (os.environ["GITHUB_REPOSITORY"]=="Faust-S/Center" and os.environ["GITHUB_EVENT_NAME"]=="push" and ref.startswith(PREFIX)):return False
     before=ref[len(PREFIX):]
     return bool(re.fullmatch("[0-9a-f]{40}",before)) and all(event.get(k) is False for k in ("created","deleted","forced")) and event.get("ref")==ref and event.get("before")==before and event.get("after")==head==os.environ["GITHUB_SHA"] and git("rev-list","--parents","-n","1",head).split()==[head,before] and git("diff-tree","--no-commit-id","--name-status","-r",before,head)=="A\t"+REQUEST and json.loads(Path(REQUEST).read_text())=={"schema":"iwxa.ci.once/1","t3":PINS["T3"][0],"t4":PINS["T4"][0],"prepared_sha":before}
-def checkout(name,root,token):
+def checkout(name,root,token,pin_tree=None):
     target=root/name;target.mkdir()
-    pin,tree=PINS[name];git("init","-q",cwd=target)
+    pin,tree=pin_tree or PINS[name];git("init","-q",cwd=target)
     env=os.environ.copy()
     env.update(GIT_CONFIG_COUNT="1",GIT_CONFIG_KEY_0="http.https://github.com/.extraheader",GIT_CONFIG_VALUE_0="Authorization: Basic "+base64.b64encode(("x-access-token:"+token).encode()).decode(),GIT_TERMINAL_PROMPT="0")
     p=capture(["git","fetch","--quiet","--depth=1","https://github.com/Faust-S/"+name+".git",pin],target,env,120)
@@ -61,7 +61,6 @@ def main():
         if not token:output("PRIVATE_ACCESS","BLOCKED");return 1
         root=Path(tempfile.mkdtemp(prefix="iwxa-t4-browser-",dir=os.environ["RUNNER_TEMP"]))
         t3=checkout("T3",root,token);t4=checkout("T4",root,token)
-        token=""
         if t3 is None or t4 is None:return 1
         good=compare(t3,t4);output("SEVEN_VENDOR_BLOBS","PASS" if good else "FAIL")
         runtime=sorted(str(p.relative_to(t4)) for p in (t4/"search/runtime").glob("*.test.mjs"))
@@ -73,7 +72,28 @@ def main():
         good=run("T3_ASSISTANT_SYNTAX",["npm","run","check:domain-assistant"],browser) and good
         deps=run("T3_DEPENDENCIES",["npm","install","--ignore-scripts","--no-audit","--no-fund","--package-lock=false"],browser,300)
         tests=sorted(str(p.relative_to(browser)) for p in (browser/"tests").glob("*.test.mjs"))
-        good=run("T3_ORIGINAL_BROWSER_SOURCE",["node","--test","--test-reporter=tap",*tests],browser,180) and good
+        regression=run("T3_ORIGINAL_BROWSER_SOURCE",["node","--test","--test-reporter=tap",*tests],browser,180)
+        good=regression and good
+        if not regression:
+            failures=[]
+            for path in tests:
+                p=capture(["node","--test","--test-reporter=tap",path],browser,timeout=45)
+                if p.returncode:
+                    failures.append(path)
+                    output("FAILURE_FILE",Path(path).name)
+                    for line in p.stdout.splitlines():
+                        m=re.fullmatch(r"not ok (\d+)(?: - .*)?",line.strip())
+                        if m:output("FAILURE_CASE_ORDINAL",m[1])
+            prior_root=root/"prior";prior_root.mkdir()
+            prior=checkout("T3",prior_root,token,("0b91c17e660cc072f59dbd2598210d52b20f6af0","b81d42ab81de713cf3e79951222697e373b00e99"))
+            if prior:
+                for path in failures:
+                    p=capture(["node","--test","--test-reporter=tap",path],prior/"browser-local-inference",timeout=45)
+                    output("PARENT_"+Path(path).name,"PASS" if p.returncode==0 else "FAIL")
+                    for line in p.stdout.splitlines():
+                        m=re.fullmatch(r"not ok (\d+)(?: - .*)?",line.strip())
+                        if m:output("PARENT_FAILURE_CASE_ORDINAL",m[1])
+        token=""
         if deps:
             built=run("T3_ASSISTANT_BUILD",["npm","run","build:domain-assistant"],browser,300)
             good=built and (browser/"dist-domain-assistant/assistant.js").is_file() and good
