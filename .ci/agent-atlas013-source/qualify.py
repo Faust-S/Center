@@ -76,7 +76,21 @@ def run(q,token):
 
     desktop=q.src/"desktop"
     if q.run("DESKTOP_NPM_CI",["npm","ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=600)[0]==0:
-        q.run("ATLAS_FRONTEND_REGRESSION",["node","--test","tests/atlas-planning-form.test.mjs","tests/pe04-request-model-guidance.test.mjs","tests/agent05-graph-full-result-readback.test.mjs","tests/agent06-current-google-telegram-accounts.test.mjs","tests/agent06-current-online-accounts.test.mjs","tests/agent062-v8-shell.test.mjs","tests/native-setup-optional-args.test.mjs","tests/program-availability.test.mjs","tests/program-management-model.test.mjs","tests/workspace-navigation-integration.test.mjs","tests/agent-02-navigation.test.mjs","tests/agent062-v8-progressive-ux.test.mjs"],cwd=desktop,timeout=180)
+        suite=["tests/atlas-planning-form.test.mjs","tests/pe04-request-model-guidance.test.mjs","tests/agent05-graph-full-result-readback.test.mjs","tests/agent06-current-google-telegram-accounts.test.mjs","tests/agent06-current-online-accounts.test.mjs","tests/agent062-v8-shell.test.mjs","tests/native-setup-optional-args.test.mjs","tests/program-availability.test.mjs","tests/program-management-model.test.mjs","tests/workspace-navigation-integration.test.mjs","tests/agent-02-navigation.test.mjs","tests/agent062-v8-progressive-ux.test.mjs"]
+        code,out=q.run("ATLAS_FRONTEND_REGRESSION",["node","--test","--test-reporter=tap",*suite],cwd=desktop,timeout=180)
+        if code:
+            q.node_locations(out)
+            # The allow-listed test positions are finite and contain no
+            # private assertion values, source text or test log attachments.
+            for index,test in enumerate(suite,1):
+                rc,report=q.run("ATLAS_FRONTEND_DIAG_"+str(index),["node","--test","--test-reporter=tap",test],cwd=desktop,timeout=90,report=False)
+                if rc:
+                    status("ATLAS_FRONTEND_FAILED_MODULE",index)
+                    q.node_locations(report)
+        else:
+            for pattern,label in ((r"(?m)^# tests (\\d+)$","ATLAS_FRONTEND_TESTS"),(r"(?m)^# pass (\\d+)$","ATLAS_FRONTEND_PASS")):
+                count=re.search(pattern,out)
+                if count:status(label,int(count.group(1)))
         code,out=q.run("DESKTOP_CORE_BUILD",["npm","run","build:core"],cwd=desktop,timeout=600)
         if code:
             for path,line,col in re.findall(r"(src/[^\s(]+)\(([0-9]+),([0-9]+)\): error TS[0-9]+",out):
