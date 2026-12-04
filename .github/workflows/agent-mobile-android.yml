@@ -1,4 +1,4 @@
-name: IWXA Mobile 0.5.0-dev.13 catalog and Workspace qualification
+name: IWXA Mobile 0.5.1 candidate Android qualification
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     env:
-      PRIVATE_PIN: 'cbe11c8f24d211fe8f5311a067ec89b3d092f16e'
-      PRIVATE_TREE: '5e70569d991b24210ba390c471ac9d121b13e478'
+      PRIVATE_PIN: '26a5d2a90a0ac522ffb8dd1f8c1386f52c412f44'
+      PRIVATE_TREE: '5addb096ce9e5b9d92b8ed2fd942ca0cb98573eb'
       T3_PIN: 'faac32e2e0974426269a63ca2f18d0d956290928'
       T3_TREE: '7c5a2823ab03171ace5fecef90aed9b6aa5ffca4'
     steps:
@@ -62,7 +62,7 @@ jobs:
         run: python3 .ci/agent-mobile-android/test_gradle_retry.py
       - name: Verify variable exact T3 asset inventory
         run: python3 .ci/agent-mobile-android/test_apk_t3_inventory.py
-      - name: Qualify capabilities, screen return, Workspace presentation and installed model routes
+      - name: Qualify complete source, Android assembly, existing installed routes and local app transport
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
         run: python3 .ci/agent-mobile-android/qualify-model-catalog-installed.py

@@ -430,7 +430,7 @@ def main():
                 status("SAFE_WINDOW_EMULATED_CUTOUT","ENABLED" if has_cutout else "NOT_AVAILABLE")
                 stage("PYTHON_QA_INSTALL_APP",[adb,"install",str(apk)],timeout=180)
                 stage("PYTHON_QA_INSTALL_TEST",[adb,"install",str(testapk)],timeout=180)
-                # Qualify three installed routes against the same build;
+                # Qualify the existing three installed routes and loopback transport against the same build;
                 # other work/image/vision/release paths remain NOT_RUN.
                 # One build, no APK or private checkout upload.
                 for args in (("cmd","connectivity","airplane-mode","enable"),
@@ -451,7 +451,8 @@ def main():
                 for label,klass,method in (
                         ("INSTALLED_CATALOG","InstalledRouteTest","installedNavigationAndNativeStatus"),
                         ("INSTALLED_MODEL_CONTEXT","InstalledRouteTest","originalLlamaGeneratesFromInstalledApp"),
-                        ("INSTALLED_T3_SHARED_CONTEXT","OriginalT3InstalledTest","installedSharedContextPreference")):
+                        ("INSTALLED_T3_SHARED_CONTEXT","OriginalT3InstalledTest","installedSharedContextPreference"),
+                        ("INSTALLED_LOCAL_APP_TRANSPORT","NetworkRouteInstalledTest","localAppDirectListUsesOnlyLoopbackAndRejectsRedirect")):
                     cleared=stage("MODEL_ROUTE_RESET",[adb,"shell","pm","clear","ru.iwxa.agent.mobile"],timeout=60)
                     check(cleared.strip()==b"Success","MODEL_ROUTE_RESET")
                     status("STAGE_STARTED",label)
