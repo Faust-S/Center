@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P={"agent":"5c2493c5a51461c8ae26ea53bbffe778365879c9","agentTree":"aefb5d68045ed2a95ac06d0ac3d4ab75666ceca1","scope":"T4_GENERAL_WEB_DISCOVERED_PAGE_REAL_MODEL","installed_accepted":False}
+P={"agent":"055dc50eab1aa86a46609330418eb999b3b53c0d","agentTree":"ba3d102226cb2ddb9f0bb47e133a9c2c36c4396e","scope":"T4_GENERAL_WEB_ROBOTS_DISCOVERED_PAGE_REAL_MODEL","installed_accepted":False}
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -30,7 +30,7 @@ def run(q,token):
     py=q.venv("t4live",["requirements-ci.txt"])
     if py is None:return False
     if not q.pytest("T4_SOURCE_LABEL_REGRESSION",py,["tests/test_crossref_agent_tool_runtime.py","tests/test_freeserp_agent_preview.py"],timeout=180):return False
-    q.env.update({"IWXA_T4_LIVE_PUBLIC":"1","IWXA_T4_REAL_MODEL":"1","IWXA_T4_GENERAL_WEB":"1","IWXA_T4_U01_PUBLIC_ROOT":str(public),
+    q.env.update({"IWXA_T4_LIVE_PUBLIC":"1","IWXA_T4_REAL_MODEL":"1","IWXA_T4_GENERAL_WEB":"1","IWXA_T4_GENERAL_CASE":"ROBOTS","IWXA_T4_U01_PUBLIC_ROOT":str(public),
                   "IWXA_T4_U01_CANDIDATE":str(candidate)})
     code,out=q.run("T4_LIVE_PUBLICATION",[py,"-m","qualification.t4_publication_live"],timeout=2400)
     stages=("ARTIFACT_PIN_PASS","NATIVE_INSTALL_PASS","BINDINGS_PASS","GENERAL_DISCOVERY_PASS",
@@ -53,7 +53,7 @@ def run(q,token):
             m=re.search(r'File "[^"]*t4_publication_live\.py", line (\d{1,5}),',line)
             if m:status("T4_WITNESS_LINE",m[1])
 
-    for marker in ("ANSWER_TOPIC_PRESENT","ANSWER_TOPIC_MISSING","ANSWER_SOURCE_LABELS_PRESENT","ANSWER_SOURCE_LABELS_INCOMPLETE","ANSWER_YEAR_SOURCE_PAIRS_0_OF_2","ANSWER_YEAR_SOURCE_PAIRS_1_OF_2","ANSWER_YEAR_SOURCE_PAIRS_2_OF_2","ANSWER_BOTH_NAMES_PRESENT","ANSWER_BOTH_NAMES_MISSING","ANSWER_UNKNOWN_LABELS_PRESENT","ANSWER_UNKNOWN_LABELS_ABSENT","ANSWER_RETRY_AFTER_PRESENT","ANSWER_RETRY_AFTER_MISSING","ANSWER_OPTIONAL_OBSERVATION_PRESENT","ANSWER_OPTIONAL_OBSERVATION_MISSING","ANSWER_PAGE_CITATION_PRESENT","ANSWER_PAGE_CITATION_MISSING"):
+    for marker in ("ANSWER_TOPIC_PRESENT","ANSWER_TOPIC_MISSING","ANSWER_SOURCE_LABELS_PRESENT","ANSWER_SOURCE_LABELS_INCOMPLETE","ANSWER_YEAR_SOURCE_PAIRS_0_OF_2","ANSWER_YEAR_SOURCE_PAIRS_1_OF_2","ANSWER_YEAR_SOURCE_PAIRS_2_OF_2","ANSWER_BOTH_NAMES_PRESENT","ANSWER_BOTH_NAMES_MISSING","ANSWER_UNKNOWN_LABELS_PRESENT","ANSWER_UNKNOWN_LABELS_ABSENT","ANSWER_RETRY_AFTER_PRESENT","ANSWER_RETRY_AFTER_MISSING","ANSWER_OPTIONAL_OBSERVATION_PRESENT","ANSWER_OPTIONAL_OBSERVATION_MISSING","ANSWER_PAGE_CITATION_PRESENT","ANSWER_PAGE_CITATION_MISSING","ANSWER_ROBOTS_NOT_AUTHORIZATION_OBSERVED","ANSWER_ROBOTS_NOT_AUTHORIZATION_NOT_OBSERVED"):
         if re.search(r"(?m)^T4_LIVE_STAGE_"+marker+r"\r?$",out):status("T4_ANSWER_OBSERVATION",marker)
     status("REAL_LOCAL_MODEL","PASS" if "REAL_RESULT_PASS" in observed else "NOT_CONFIRMED")
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
