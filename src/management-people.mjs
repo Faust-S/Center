@@ -1,3 +1,4 @@
+import {projectManagementTaskTargets} from './management-task-targets.mjs';
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,159}$/.test(x);
 const taskId=x=>typeof x==='string'&&/^task:[A-Za-z0-9-]{1,100}$/.test(x);
 const hash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
@@ -12,12 +13,12 @@ const order=(a,b)=>a<b?-1:a>b?1:0;
 /** @typedef {{taskId:string,recipientId:string,taskRevisionId:string,packageSha256:string,title:string}} PeopleTask */
 /** @typedef {{taskId:string,executorId:string,packageSha256:string,decisionState:'PENDING'|'ACCEPTED'|'REJECTED',title:string}} PeopleResult */
 /** @typedef {{executorId:string,observedTasks:number,resultPresent:number,needsEvidenceReview:number}} WorkspacePerson */
-/** @typedef {{executorId:string,tasks:PeopleTask[]|null,results:PeopleResult[]|null,corrections:PeopleTask[]|null,workspace:WorkspacePerson|null}} PersonWork */
+/** @typedef {{executorId:string,tasks:PeopleTask[]|null,results:PeopleResult[]|null,corrections:PeopleTask[]|null,workspace:WorkspacePerson|null,target:import('./management-task-targets.mjs').TaskTarget|null}} PersonWork */
 /** @typedef {{total:number,examined:number,complete:boolean,hold:number}} Coverage */
-/** @typedef {{people:PersonWork[],tasks:Coverage|null,results:Coverage|null,workspace:{total:number,offset:number,examined:number,ambiguous:number}|null}} PeopleView */
+/** @typedef {{people:PersonWork[],targets:{total:number,examined:number,truncated:boolean}|null,tasks:Coverage|null,results:Coverage|null,workspace:{total:number,offset:number,examined:number,ambiguous:number}|null}} PeopleView */
 /** Read-only grouping of bounded original observations. No directory, role inference or delivery/execution claim.
- * @param {{view:any,overview:any,workspace?:any,corrections?:any}} options @returns {PeopleView|null} */
-export function projectManagementPeople({view,overview,workspace,corrections}){
+ * @param {{view:any,overview:any,workspace?:any,corrections?:any,targets?:any}} options @returns {PeopleView|null} */
+export function projectManagementPeople({view,overview,workspace,corrections,targets}){
  const h=view?.holder;
  if(view?.status!=='D3_HOLDER_READY'||h?.originalReadback!==true||h.independentHolder!==true||h.holderProofVerified!==true||
     ![h.organizationId,h.workspaceId,h.personId,h.contextId].every(id)||!count(h.contextEpoch))return null;
@@ -41,7 +42,8 @@ export function projectManagementPeople({view,overview,workspace,corrections}){
    Array.isArray(w.executors)&&w.executors.length===Math.min(16,w.executorTotal-w.executorOffset)&&unique(w.executors,'executorId')&&
    w.executors.every(p=>id(p?.executorId)&&count(p.observedTasks)&&p.observedTasks>0&&p.observedTasks<=w.counts.tasks&&
      count(p.resultPresent)&&count(p.needsEvidenceReview)&&p.resultPresent+p.needsEvidenceReview<=p.observedTasks);
- if(!t&&!r&&!wValid)return null;
+ const targetPage=projectManagementTaskTargets(view,targets);
+ if(!t&&!r&&!wValid&&!targetPage)return null;
  const taskRows=t?action.tasks:[],resultRows=r?action.results:[];
  const c=corrections;
  const correctionsValid=t&&r&&c?.checked===taskRows.length&&count(c.hold)&&count(c.withoutVerifiedReference)&&Array.isArray(c.rows)&&
@@ -54,15 +56,16 @@ export function projectManagementPeople({view,overview,workspace,corrections}){
  const groups=new Map();
  /** @param {string} executorId @returns {PersonWork} */
  const person=executorId=>{
-   if(!groups.has(executorId))groups.set(executorId,{executorId,tasks:t?[]:null,results:r?[]:null,corrections:correctionIds?[]:null,workspace:null});
+   if(!groups.has(executorId))groups.set(executorId,{executorId,tasks:t?[]:null,results:r?[]:null,corrections:correctionIds?[]:null,workspace:null,target:null});
    return groups.get(executorId);
  };
  for(const row of taskRows){const p=person(row.recipientId),task={taskId:row.taskId,recipientId:row.recipientId,taskRevisionId:row.taskRevisionId,packageSha256:row.packageSha256,title:cleanTitle(row.title)};
    p.tasks?.push(task);if(correctionIds?.has(task.taskId))p.corrections?.push(task);}
  for(const row of resultRows){person(row.executorId).results?.push({taskId:row.taskId,executorId:row.executorId,packageSha256:row.packageSha256,decisionState:row.decisionState,title:cleanTitle(row.title)});}
  if(wValid)for(const p of w.executors)person(p.executorId).workspace={executorId:p.executorId,observedTasks:p.observedTasks,resultPresent:p.resultPresent,needsEvidenceReview:p.needsEvidenceReview};
+ if(targetPage)for(const row of targetPage.rows)person(row.recipientId).target=row;
  const coverage=(s,hold)=>({total:s.total,examined:s.examined,complete:s.complete,hold});
  const people=[...groups.values()].sort((a,b)=>(b.results?.filter(x=>x.decisionState==='PENDING').length??0)-(a.results?.filter(x=>x.decisionState==='PENDING').length??0)||order(a.executorId,b.executorId));
- return {people,tasks:t?coverage(ts,ts.hold):null,results:r?coverage(rs,rs.counts.HOLD):null,
+ return {people,targets:targetPage?{total:targetPage.total,examined:targetPage.rows.length,truncated:targetPage.truncated}:null,tasks:t?coverage(ts,ts.hold):null,results:r?coverage(rs,rs.counts.HOLD):null,
    workspace:wValid?{total:w.executorTotal,offset:w.executorOffset,examined:w.executors.length,ambiguous:w.counts.ambiguousExecutorTasks}:null};
 }

@@ -1,10 +1,10 @@
 import {useState} from 'react';
 import type {PeopleView} from './management-people.mjs';
 type Props={data:PeopleView;busy:boolean;workspaceDisabled:boolean;onOpenTask:(id:string)=>void;
- onOpenResult:(hash:string)=>void;onOpenWorkspacePerson:(id:string)=>void;onWorkspacePage:(offset:number)=>void};
+ onOpenRecipient?:(personId:string)=>void;onOpenResult:(hash:string)=>void;onOpenWorkspacePerson:(id:string)=>void;onWorkspacePage:(offset:number)=>void};
 const decisions={PENDING:'На приёмку',ACCEPTED:'Принят',REJECTED:'Отклонён'};
 const page=(s:PeopleView['tasks'])=>s?`прочитано ${s.examined} из ${s.total}${s.hold?', не подтверждено: '+s.hold:''}`:'не подтверждён';
-export default function ManagementPeoplePanel({data,busy,workspaceDisabled,onOpenTask,onOpenResult,onOpenWorkspacePerson,onWorkspacePage}:Props){
+export default function ManagementPeoplePanel({data,busy,workspaceDisabled,onOpenTask,onOpenResult,onOpenWorkspacePerson,onWorkspacePage,onOpenRecipient}:Props){
  const [selectedId,setSelectedId]=useState('');
  const selected=data.people.find(p=>p.executorId===selectedId)??data.people[0];
  const pending=selected?.results?.filter(r=>r.decisionState==='PENDING')??[];
@@ -15,12 +15,14 @@ export default function ManagementPeoplePanel({data,busy,workspaceDisabled,onOpe
  return <section className="card padded" data-testid="management-people-panel">
    <div className="section-head"><h2>Работа по сотрудникам</h2><small>В прочитанных данных: {data.people.length}</small></div>
    <p className="muted">Поручения: {page(data.tasks)}. Пакеты результатов: {page(data.results)}. Записи Workspace: {w?('исполнителей на странице '+w.examined+' из '+w.total):'источник не подтверждён'}.</p>
+   <p className="muted">Получатели поручений: {data.targets?('прочитано '+data.targets.examined+' из '+data.targets.total):'не подтверждены'}. Список получателей не равнозначен штатному составу подразделения.</p>
    {w&&w.ambiguous>0&&<p className="muted">Работ с неоднозначным исполнителем: {w.ambiguous}. Они не отнесены к отдельным сотрудникам.</p>}
    {selected?<>
      <label>Исполнитель<select value={selected.executorId} disabled={busy} onChange={e=>setSelectedId(e.target.value)}>
        {data.people.map(p=><option key={p.executorId} value={p.executorId}>{p.executorId}{p.results?.some(r=>r.decisionState==='PENDING')?' (на приёмку: '+p.results.filter(r=>r.decisionState==='PENDING').length+')':''}</option>)}
      </select></label>
      <div key={selected.executorId} className="nested-form">
+       {selected.target?<div className="actions"><span>Передача поручений подтверждена на момент чтения.</span>{onOpenRecipient&&<button type="button" className="primary" disabled={busy} onClick={()=>onOpenRecipient(selected.executorId)}>Поручить работу</button>}</div>:<p className="muted">Право передачи поручения этому сотруднику на прочитанной странице не подтверждено.</p>}
        <dl className="v8-result-progress" aria-label="Сведения по выбранному сотруднику">
          <div><dt>Подписанные поручения на странице</dt><dd>{selected.tasks?.length??'Нет сведений'}</dd></div>
          <div><dt>Пакеты на приёмку / приняты / отклонены</dt><dd>{selected.results===null?'Нет сведений':pending.length+' / '+accepted.length+' / '+rejected.length}</dd></div>
@@ -44,7 +46,7 @@ export default function ManagementPeoplePanel({data,busy,workspaceDisabled,onOpe
        {selected.workspace?<><p>Работ: {selected.workspace.observedTasks}. С записью результата: {selected.workspace.resultPresent}. Требуют уточнения: {selected.workspace.needsEvidenceReview}.</p>
          <button className="secondary" type="button" disabled={busy||workspaceDisabled} onClick={()=>onOpenWorkspacePerson(selected.executorId)}>Показать работы сотрудника</button></>:<p className="muted">Сведения этого исполнителя на текущей странице Workspace не подтверждены.</p>}
      </div>
-   </>:<p className="muted">В подтверждённых прочитанных записях исполнители не найдены.</p>}
+   </>:<p className="muted">В подтверждённых прочитанных сведениях исполнители не найдены.</p>}
    {w&&w.total>16&&<div className="actions" aria-label="Страницы исполнителей Workspace">
      <button className="quiet" type="button" disabled={busy||workspaceDisabled||w.offset===0} onClick={()=>onWorkspacePage(Math.max(0,w.offset-16))}>Назад</button>
      <small>{w.offset+1}–{w.offset+w.examined} из {w.total}</small>

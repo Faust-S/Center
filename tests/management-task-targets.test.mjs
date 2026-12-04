@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {managementTargetBinding,projectManagementTaskTargets,readManagementTaskTargets,managementRequestedRecipient} from '../src/management-task-targets.mjs';
+const fixture=()=>{
+ const holder={organizationId:'org:one',workspaceId:'workspace:one',personId:'person:head',contextId:'context:one',contextEpoch:2,originalReadback:true,independentHolder:true,holderProofVerified:true,groupStates:{issue:'SIGNED_ACTIVE'},grants:[{kind:'management-task-assign',grantId:'grant:assign'}]};
+ const view={status:'D3_HOLDER_READY',taskAvailable:true,holder};
+ const binding={organizationId:holder.organizationId,workspaceId:holder.workspaceId,actorId:holder.personId,contextId:holder.contextId,contextEpoch:holder.contextEpoch};
+ const row=n=>({recipientId:'person:'+n,enrollmentId:'enroll:'+n,grantId:'grant:'+n,assignmentGrantId:'grant:assign',expiresAt:'2027-01-01T00:00:00.000Z'});
+ const source={...binding,schema:'IWXA_T3_MANAGEMENT_TASK_TARGETS/1',registryDigest:'a'.repeat(64),total:2,truncated:false,originalReadback:true,taskSigned:false,taskDelivered:false,rows:[row(1),row(2)]};
+ return {view,holder,binding,source,row};
+};
+test('only exact native recipient rows are copied; input remains unchanged',()=>{
+ const f=fixture(),before=JSON.stringify(f),p=projectManagementTaskTargets(f.view,f.source);assert.equal(JSON.stringify(f),before);
+ assert.deepEqual(p.rows,f.source.rows);assert.notEqual(p.rows,f.source.rows);assert.deepEqual(p.binding,f.binding);assert.equal(p.total,2);
+});
+test('lost rights, wrong context, no independent holder or proof hide all targets',()=>{
+ for(const edit of [f=>f.view.taskAvailable=false,f=>f.holder.groupStates.issue='HOLD',f=>f.holder.independentHolder=false,f=>f.holder.holderProofVerified=false,f=>f.source.contextEpoch++,f=>f.source.actorId='person:other',f=>f.source.workspaceId='ws:other',f=>f.source.organizationId='org:other']){
+   const f=fixture();edit(f);assert.equal(projectManagementTaskTargets(f.view,f.source),null);
+ }
+});
+test('invalid page, duplicate identity, self-target or foreign grant fail closed',()=>{
+ for(const edit of [f=>f.source.total++,f=>f.source.truncated=true,f=>f.source.rows[1].recipientId=f.source.rows[0].recipientId,f=>f.source.rows[1].enrollmentId=f.source.rows[0].enrollmentId,f=>f.source.rows[1].grantId=f.source.rows[0].grantId,f=>f.source.rows[0].recipientId=f.holder.personId,f=>f.source.rows[0].assignmentGrantId='grant:other',f=>f.source.rows[0].expiresAt='2026-02-30T00:00:00.000Z',f=>f.source.taskSigned=true,f=>f.source.taskDelivered=true,f=>f.source.registryDigest='invalid']){
+   const f=fixture();edit(f);assert.equal(projectManagementTaskTargets(f.view,f.source),null);
+ }
+});
+test('empty confirmed and bounded incomplete lists are distinct',()=>{
+ const f=fixture();Object.assign(f.source,{rows:[],total:0});assert.equal(projectManagementTaskTargets(f.view,f.source).total,0);
+ Object.assign(f.source,{rows:Array.from({length:256},(_,i)=>f.row(i)),total:257,truncated:true});const page=projectManagementTaskTargets(f.view,f.source);assert.equal(page.rows.length,256);assert.equal(page.total,257);assert.equal(page.truncated,true);
+});
+test('one original native read and no write, abort on stale session',async()=>{
+ const f=fixture(),calls=[];let current=true;
+ const invoke=async(command,args)=>{calls.push({command,args});return f.source;};
+ assert.equal(await readManagementTaskTargets({view:f.view,invoke}),f.source);
+ assert.deepEqual(calls,[{command:'center_management_holder_task',args:{binding:f.binding,operation:'d3ManagementTaskTargets',input:{}}}]);
+ assert.equal(await readManagementTaskTargets({view:f.view,invoke,isCurrent:()=>false}),null);assert.equal(calls.length,1);
+ assert.equal(await readManagementTaskTargets({view:f.view,invoke:async()=>{current=false;return f.source;},isCurrent:()=>current}),null);
+ await assert.rejects(readManagementTaskTargets({view:f.view,invoke:async()=>({...f.source,taskSigned:true})}),/TARGETS_REQUIRED/);
+});
+test('preselection never substitutes a different recipient after refresh',()=>{
+ const f=fixture();let page=projectManagementTaskTargets(f.view,f.source);assert.equal(managementRequestedRecipient(page,'person:2'),'person:2');
+ f.source.rows.pop();f.source.total=1;page=projectManagementTaskTargets(f.view,f.source);assert.equal(managementRequestedRecipient(page,'person:2'),'');assert.equal(managementRequestedRecipient(null,'person:1'),'');
+ assert.deepEqual(managementTargetBinding(f.view),f.binding);
+});

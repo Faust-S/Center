@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import ManagementPeoplePanel from './ManagementPeoplePanel';
 import {projectManagementPeople} from './management-people.mjs';
+import {managementTargetBinding,readManagementTaskTargets} from './management-task-targets.mjs';
 import {prepareManagementAnalysisFollowup} from './management-analysis-followup.mjs';
 import {managementEvidenceBreakdown,readManagementOverview} from './management-overview.mjs';
 import {managementCorrectionQueueAvailable,readManagementCorrectionQueue,observedManagementResults,type ActionQueue,type CorrectionQueue} from './management-action-queue.mjs';
@@ -8,7 +9,7 @@ import {prepareWorkspaceResultReview,readWorkspaceResultReview} from './workspac
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
 type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean;
  onOpenWorkspace:()=>void;onRefreshAccess:()=>void;onOpenTasks:()=>void;onOpenTask:(taskId:string)=>void;
- onOpenResults:()=>void;onOpenResult:(packageSha256:string)=>void;
+ onOpenResults:()=>void;onOpenResult:(packageSha256:string)=>void;onOpenRecipient?:(personId:string)=>void;
  onOpenAnalysisFollowup:(source:ReturnType<typeof prepareManagementAnalysisFollowup>)=>void};
 type Filter='ALL'|'REVISION_REVIEW'|'TASK_MISSING'|'RESULT_PRESENT'|'TASK_PRESENT';
 type Query={filter:Filter;executorId:string|null;offset:number;executorOffset:number;
@@ -50,26 +51,34 @@ function EvidenceBar({value,label,filter,onFilter,disabled=false}:{value:Evidenc
  </div>;
 }
 export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspace,onRefreshAccess,
- onOpenTasks,onOpenTask,onOpenResults,onOpenResult,onOpenAnalysisFollowup}:Props){
+ onOpenTasks,onOpenTask,onOpenResults,onOpenResult,onOpenAnalysisFollowup,onOpenRecipient}:Props){
  const [data,setData]=useState<any>(null);
  const [query,setQuery]=useState<Query>(fresh);
  const [reading,setReading]=useState(false);
  const [overview,setOverview]=useState<any>(null);
+ const [targets,setTargets]=useState<any>(null);
  const [corrections,setCorrections]=useState<CorrectionQueue|null>(null);
  const [correctionNotice,setCorrectionNotice]=useState('');
  const currentView=useRef(view);currentView.current=view;
  const [resultNotice,setResultNotice]=useState('');
- const active=useRef(true),started=useRef({overview:false,queue:false});
+ const active=useRef(true),started=useRef({overview:false,queue:false,targets:false});
+ const targetsAvailable=managementTargetBinding(view)!==null;
  const overviewAvailable=(view.taskAvailable===true&&view.taskInventoryAvailable===true)||view.resultAvailable===true;
  const h=view.holder;
  useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
- const load=(next:Query,refreshOverview=false,readQueue=true)=>{
+ const load=(next:Query,refreshOverview=false,readQueue=true,refreshTargets=false)=>{
    if(busy||reading)return;
    void run(async()=>{
      if(!active.current)return;
      setReading(true);
      if(readQueue){setData(null);setQuery(next);setResultNotice('');}
      try{
+       if(refreshTargets){
+         setTargets(null);
+         const source=await readManagementTaskTargets({view,invoke,isCurrent:()=>active.current});
+         if(!active.current)return;
+         setTargets(source);
+       }
        if(refreshOverview){
          setOverview(null);setCorrections(null);setCorrectionNotice('');
          const observed=await readManagementOverview({view,invoke,isCurrent:()=>active.current});
@@ -113,12 +122,14 @@ export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspac
    if(busy||reading)return;
    const readOverview=overviewAvailable&&!started.current.overview;
    const readQueue=view.queueAvailable===true&&!started.current.queue;
-   if(readOverview||readQueue){
+   const readTargets=targetsAvailable&&!started.current.targets;
+   if(readOverview||readQueue||readTargets){
      if(readOverview)started.current.overview=true;
      if(readQueue)started.current.queue=true;
-     load(fresh,readOverview,readQueue);
+     if(readTargets)started.current.targets=true;
+     load(fresh,readOverview,readQueue,readTargets);
    }
- },[overviewAvailable,view.queueAvailable,busy,reading]);
+ },[overviewAvailable,view.queueAvailable,targetsAvailable,busy,reading]);
  const ready=view.queueAvailable===true&&data?.status==='CURRENT_LOCAL_READBACK';
  const tasks=view.taskAvailable===true&&view.taskInventoryAvailable===true?overview?.tasks:null;
  const results=view.resultAvailable===true?overview?.results:null;
@@ -151,14 +162,14 @@ export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspac
  const taskEvidence=managementEvidenceBreakdown('tasks',tasks);
  const resultEvidence=managementEvidenceBreakdown('results',results);
  const workEvidence=ready?managementEvidenceBreakdown('workspace',data):null;
- const people=projectManagementPeople({view,overview,workspace:ready?data:null,corrections});
+ const people=projectManagementPeople({view,overview,workspace:ready?data:null,corrections,targets});
  return <section className="v8-dashboard" data-testid="management-work-queue">
    <div className="v8-dashboard-heading"><div>
      <div className="v8-eyebrow">УПРАВЛЕНИЕ ДЕЯТЕЛЬНОСТЬЮ</div><h1>Рабочий стол</h1>
      <p>{h.organizationName} · {h.personName}</p>
    </div><div className="v8-dashboard-actions">
-     {(overviewAvailable||view.queueAvailable===true)&&<button className="primary" type="button" disabled={busy||reading}
-       onClick={()=>load(fresh,overviewAvailable,view.queueAvailable===true)}>Обновить сведения</button>}
+     {(overviewAvailable||targetsAvailable||view.queueAvailable===true)&&<button className="primary" type="button" disabled={busy||reading}
+       onClick={()=>load(fresh,overviewAvailable,view.queueAvailable===true,targetsAvailable)}>Обновить сведения</button>}
      {view.queueAvailable!==true&&view.workspaceAvailable===true&&<button className="secondary" type="button" disabled={busy||reading}
        onClick={onOpenWorkspace}>Подключить рабочую область</button>}
    </div></div>
@@ -242,7 +253,7 @@ export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspac
      <p className="muted">Это разные исходные каталоги. Подписание поручения не подтверждает доставку, а приёмка результата не означает его применение.</p>
    </section>}
    {people&&<ManagementPeoplePanel data={people} busy={busy||reading} workspaceDisabled={disabled}
-     onOpenTask={onOpenTask} onOpenResult={onOpenResult}
+     onOpenTask={onOpenTask} onOpenResult={onOpenResult} onOpenRecipient={onOpenRecipient}
      onOpenWorkspacePerson={chooseExecutor} onWorkspacePage={offset=>next({executorOffset:offset})}/>}
    {view.queueSupported!==true&&<section className="card padded"><p>Установленный оригинальный T3 пока не предоставляет рабочую очередь. Доступ к прежней Workspace сохранён.</p></section>}
    {view.queueSupported===true&&!view.queueAvailable&&!ready&&!reading&&<section className="card padded">
