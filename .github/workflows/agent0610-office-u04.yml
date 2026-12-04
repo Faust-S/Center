@@ -1,0 +1,94 @@
+name: Agent 0.6.10 selected Office opening source qualification
+on:
+  push:
+    branches: ['ci/once/agent0610-office-u04/5d83df25']
+    paths: ['.github/workflows/agent0610-office-u04.yml']
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: '5d83df25de923d324651993084f3ca6d76fee55c'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-agent
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact source and Desktop qualification
+        working-directory: private-agent/desktop
+        shell: bash
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "5d83df25de923d324651993084f3ca6d76fee55c"
+          test "$(git rev-parse HEAD^{tree})" = "a646e4f34a22f83042873127c626ad139da7752a"
+          test -z "$(git status --porcelain)"
+          echo EXACT_SOURCE=PASS
+          if ! npm ci --no-audit --no-fund > "$RUNNER_TEMP/u04-npm.log" 2>&1; then
+            echo DEPENDENCIES=FAIL
+            exit 1
+          fi
+          set +e
+          npm run build:core > "$RUNNER_TEMP/u04-build.log" 2>&1
+          build=$?
+          node --test tests/office-native-launch.test.mjs tests/u04-native-host.test.mjs tests/u04-native-build-manifest.test.mjs tests/u04-rust-host-contract.test.mjs tests/agent04-u04-surface-proof.test.mjs tests/native-acl-manifest.test.mjs tests/native-program-integration.test.mjs tests/native-program-focus-race.test.mjs tests/native-program-link.test.mjs tests/office-pdf-conversion.test.mjs tests/office-docx-append.test.mjs tests/office-pdf-ocr-proposal.test.mjs tests/office-pdf-ocr-readback.test.mjs tests/task-review-readback.test.mjs tests/agent06-files-to-ocr-task.test.mjs > "$RUNNER_TEMP/u04-targeted.log" 2>&1
+          targeted=$?
+          set -e
+          if [ "$build" = 0 ]; then echo CORE_BUILD=PASS; else echo CORE_BUILD=FAIL; grep -oE 'error TS[0-9]+' "$RUNNER_TEMP/u04-build.log" | sort | uniq -c || true; fi
+          grep -E '^# (tests|pass|fail|skipped) [0-9]+$' "$RUNNER_TEMP/u04-targeted.log" || true
+          if [ "$targeted" = 0 ]; then echo U04_TARGETED=PASS; else echo U04_TARGETED=FAIL; grep -E '^not ok [0-9]+' "$RUNNER_TEMP/u04-targeted.log" | cut -c 1-160 || true; fi
+          test "$build" = 0 && test "$targeted" = 0
+      - name: Remove private checkout and local logs
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$GITHUB_WORKSPACE/private-agent"
+          rm -f "$RUNNER_TEMP/u04-npm.log" "$RUNNER_TEMP/u04-build.log" "$RUNNER_TEMP/u04-targeted.log"
+  windows_native:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: '5d83df25de923d324651993084f3ca6d76fee55c'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-agent
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Native Rust compile and U04 Windows unit tests
+        working-directory: private-agent/desktop
+        shell: bash
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "5d83df25de923d324651993084f3ca6d76fee55c"
+          test "$(git rev-parse HEAD^{tree})" = "a646e4f34a22f83042873127c626ad139da7752a"
+          test -z "$(git status --porcelain)"
+          echo EXACT_SOURCE=PASS
+          if ! npm ci --no-audit --no-fund > "$RUNNER_TEMP/u04-win-npm.log" 2>&1; then echo DEPENDENCIES=FAIL; exit 1; fi
+          if ! npm run build:core > "$RUNNER_TEMP/u04-win-build.log" 2>&1; then echo CORE_BUILD=FAIL; grep -oE 'error TS[0-9]+' "$RUNNER_TEMP/u04-win-build.log" | sort | uniq -c || true; exit 1; fi
+          echo CORE_BUILD=PASS
+          test ! -e dist
+          mv dist-core-check dist
+          cd src-tauri
+          set +e
+          cargo test --locked --bin iwxa-personal u04_windows_host > "$RUNNER_TEMP/u04-win-rust.log" 2>&1
+          rc=$?
+          set -e
+          grep -E '^test result:|^running [0-9]+ tests|^test u04_windows_host::[A-Za-z0-9_:]+ \.\.\. (ok|FAILED)$' "$RUNNER_TEMP/u04-win-rust.log" || true
+          if [ "$rc" = 0 ]; then echo NATIVE_RUST_U04=PASS; else echo NATIVE_RUST_U04=FAIL; grep -oE 'error\[E[0-9]+\]' "$RUNNER_TEMP/u04-win-rust.log" | sort | uniq -c || true; fi
+          echo INSTALLED_OFFICE_GUI=NOT_RUN
+          exit "$rc"
+      - name: Remove private checkout and local logs
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$GITHUB_WORKSPACE/private-agent"
+          rm -f "$RUNNER_TEMP/u04-win-npm.log" "$RUNNER_TEMP/u04-win-build.log" "$RUNNER_TEMP/u04-win-rust.log"
