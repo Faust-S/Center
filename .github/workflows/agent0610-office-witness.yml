@@ -1,0 +1,47 @@
+name: Agent 0.6.10 exact installed Office witness Windows preflight
+on:
+  push:
+    branches: ['ci/once/agent0610-office-witness/8ebf04ee']
+    paths: ['.github/workflows/agent0610-office-witness.yml']
+permissions:
+  contents: read
+jobs:
+  witness:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: 8ebf04ee3adebd933d2a0097bba25eea0d0b252a
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-agent
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Exact Windows PowerShell witness invocation
+        working-directory: private-agent
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if((git rev-parse HEAD) -cne '8ebf04ee3adebd933d2a0097bba25eea0d0b252a' -or (git rev-parse 'HEAD^{tree}') -cne '0d0996d339902c1146851e110b772f45dc12fe65'){throw 'AGENT_PIN_MISMATCH'}
+          $log=Join-Path $env:RUNNER_TEMP 'office-witness-preflight.log'
+          python -m pip install -r requirements-ci.txt *> $log
+          if($LASTEXITCODE -ne 0){throw 'REQUIREMENTS_FAILED'}
+          python -m pytest -q -s tests/test_agent0610_powerpoint_borrowed_bundle.py::test_installed_edit_witness_native_command_roundtrip tests/test_agent06_setup_core_script_integrity.py --tb=short *> $log
+          $rc=$LASTEXITCODE
+          $raw=Get-Content -LiteralPath $log -Raw
+          [regex]::Matches($raw,'WINDOWS_POWERSHELL_OFFICE_BUNDLE_PROBE=PASS|(?m)^(?:FAILED|ERROR) tests/[A-Za-z0-9_./:\[\]-]+|(?m)(?:[0-9]+ (?:passed|failed|skipped|errors?)(?:, )?)+ in [0-9.]+s') | ForEach-Object { Write-Host $_.Value }
+          if($rc -ne 0){
+            [regex]::Matches($raw,'AssertionError|SyntaxError|NameError|ModuleNotFoundError|ImportError|FileNotFoundError|PermissionError|UnicodeDecodeError|TimeoutExpired|powerpoint_borrowed_bundle_[a-z_]+|OFFICE_BUNDLE_[A-Z_]+') | ForEach-Object {$_.Value} | Sort-Object -Unique
+            throw 'OFFICE_WITNESS_PREFLIGHT_FAILED'
+          }
+      - name: Remove private checkout and logs
+        if: always()
+        shell: pwsh
+        run: |
+          if(Test-Path -LiteralPath 'private-agent'){Remove-Item -LiteralPath 'private-agent' -Recurse -Force}
+          Remove-Item (Join-Path $env:RUNNER_TEMP 'office-witness-preflight.log') -Force -ErrorAction SilentlyContinue
