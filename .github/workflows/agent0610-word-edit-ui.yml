@@ -1,0 +1,87 @@
+name: Agent 0.6.10 selected live Word edit and Desktop
+on:
+  push:
+    branches: ['ci/once/agent0610-word-edit-ui/9be69389']
+    paths: ['.github/workflows/agent0610-word-edit-ui.yml']
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    timeout-minutes: 25
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: '9be69389d299812486c471afc586b2c9cea4f0bd'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-agent
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Task preparation, approval and original Office MCP regression
+        working-directory: private-agent
+        shell: bash
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "9be69389d299812486c471afc586b2c9cea4f0bd"
+          test "$(git rev-parse HEAD^{tree})" = "d0402da71367e3a696a18f152185c1857cd04dd9"
+          if ! python -m pip install -r requirements-ci.txt > "$RUNNER_TEMP/word-deps.log" 2>&1; then echo REQUIREMENTS=FAIL; exit 1; fi
+          set +e
+          python -m pytest -q tests/test_agent0610_word_live_append.py tests/test_agent0610_managed_office_mcp.py tests/test_agent0610_word_selected_read.py tests/test_agent0610_excel_selected_read.py tests/test_agent0610_powerpoint_live_selection.py tests/test_agent067_mcp_stdio_port.py tests/test_browser_mcp_host.py tests/test_privacy_desktop_commands.py --tb=short > "$RUNNER_TEMP/word-tests.log" 2>&1
+          rc=$?
+          set -e
+          grep -E '^[0-9]+ (passed|failed|skipped)|^(FAILED|ERROR) tests/[A-Za-z0-9_./:-]+' "$RUNNER_TEMP/word-tests.log" | cut -c 1-180 || true
+          grep -oE 'word_live_[a-z_]+|managed_mcp_[a-z_]+|tool_[a-z_]+|AssertionError|TypeError|KeyError|ValueError|ValidationError' "$RUNNER_TEMP/word-tests.log" | sort -u | head -40 || true
+          echo LIVE_OFFICE_COM=NOT_RUN
+          exit "$rc"
+      - name: Remove private checkout and logs
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$GITHUB_WORKSPACE/private-agent"
+          rm -f "$RUNNER_TEMP"/word-*.log
+  desktop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: '9be69389d299812486c471afc586b2c9cea4f0bd'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-agent
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Desktop existing Word file control and readback
+        working-directory: private-agent
+        shell: bash
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD^{tree})" = "d0402da71367e3a696a18f152185c1857cd04dd9"
+          cd desktop
+          if ! npm ci --no-audit --no-fund > "$RUNNER_TEMP/word-npm.log" 2>&1; then echo NPM=FAIL; exit 1; fi
+          set +e
+          npm run build:core > "$RUNNER_TEMP/word-build.log" 2>&1
+          build=$?
+          node --test tests/office-native-live-task-ui.test.mjs tests/office-native-launch.test.mjs tests/office-task-entry.test.mjs tests/office-docx-append.test.mjs tests/office-personal-file-picker.test.mjs tests/program-management-model.test.mjs > "$RUNNER_TEMP/word-ui.log" 2>&1
+          js=$?
+          set -e
+          if [ "$build" = 0 ]; then echo CORE_BUILD=PASS; else echo CORE_BUILD=FAIL; grep -oE 'error TS[0-9]+' "$RUNNER_TEMP/word-build.log" | sort | uniq -c || true; fi
+          grep -E '^# (tests|pass|fail|skipped) [0-9]+$|^not ok [0-9]+' "$RUNNER_TEMP/word-ui.log" | cut -c 1-180 || true
+          test "$build" = 0 && test "$js" = 0
+      - name: Remove private checkout and logs
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$GITHUB_WORKSPACE/private-agent"
+          rm -f "$RUNNER_TEMP"/word-*.log
