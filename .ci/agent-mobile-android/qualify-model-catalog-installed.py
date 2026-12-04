@@ -57,6 +57,8 @@ def main():
                 source_summary(output)
                 if "SOURCE_SUITE_INVENTORY_CHANGED" in text:
                     status(label+"_CODE","SOURCE_SUITE_INVENTORY_CHANGED")
+                if "Missing UI fixture binding:" in text:
+                    status(label+"_CODE","UI_FIXTURE_BINDING_MISSING")
             for key,pattern in (
                 ("GRADLE_CONFIGURATION",r"Could not compile|Could not find method|Could not get unknown property|A problem occurred evaluating"),
                 ("DEPENDENCY_RESOLUTION",r"No matching distribution found|Could not find com\.chaquo|Could not resolve|ResolutionImpossible"),

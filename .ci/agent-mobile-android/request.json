@@ -1,9 +1,9 @@
 {
-  "candidate": "4a3382a1e1ceb7826f7a1e40f6f7b287b7d4f950",
-  "tree": "a5b36e99aa6f1cd60cfac93cfc07735473603952",
+  "candidate": "c67df3a084fe3c90df814fbd745cf11ffb1b7873",
+  "tree": "d72a2cb55a03f6529deb0ecab3b35b8d5017d2a6",
   "original_t3": "faac32e2e0974426269a63ca2f18d0d956290928",
   "original_t3_tree": "7c5a2823ab03171ace5fecef90aed9b6aa5ffca4",
   "scope": "MOBILE_0_5_1_RELEASE_CANDIDATE",
-  "reason": "REQUALIFY_AFTER_DEFERRED_SUITE_INVENTORY_CORRECTION",
+  "reason": "REQUALIFY_AFTER_FULL_UI_FIXTURE_IMPORT_REPAIR",
   "physical": "NOT_RUN"
 }
