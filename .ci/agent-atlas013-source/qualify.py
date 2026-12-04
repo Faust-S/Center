@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile,xml.etree.ElementTree as ET
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"a32c443bb83e8cd226d18c75e0ad6f236d44f4d6\",\"agentTree\":\"77d282ab4d1ac1906f48fed7496f4b14f83e84c6\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"scope\":\"SOURCE_CORE_FRONTEND_W05_ATLAS_CURRENT_AGENT0610_T3_MATERIAL_GUI_WITNESS\",\"installed_accepted\":false,\"knowledge\":\"3c447d440d1b3ae38f686394166cb2f70f935dcd\",\"knowledgeTree\":\"119ea59ba86cd0113d1a93e04e46fd8e4ff766eb\"}")
+P=json.loads("{\"agent\":\"42091d52530d6e476fd93f8e79b3056037cde6c8\",\"agentTree\":\"00d7d8051de8ed1810568d5aa49f0510e8a996c3\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"scope\":\"SOURCE_ATLAS_AGENT0610_T3_041_ORIGINAL_KERNEL_MATERIAL_WORKSPACE\",\"installed_accepted\":false,\"knowledge\":\"7ae17e0a61524908a64224d52e22fb97c0d8eaab\",\"knowledgeTree\":\"e715e76907f11c6dfa4825fcbb2c4f4e18d06178\"}")
 REQUEST=".github/ci-requests/agent-atlas013-source.json"
 PREFIX="refs/heads/ci/once/agent-atlas013-source/"
 def git(*args):
@@ -53,6 +53,52 @@ def run(q,token):
         q.results["ATLAS_REQUIRED_TESTS"]=good and skips==0
         status("ATLAS_REQUIRED_TESTS","PASS" if q.results["ATLAS_REQUIRED_TESTS"] else "FAIL")
         q.pytest("ORIGINAL_T3_SETUP_PAYLOAD",python,["tests/test_agent06_t3_setup_payload.py"],timeout=600)
+        # Qualify the exact stable Kernel and original assembled product, not
+        # only the synthetic passport fixture. No candidate or browser driver.
+        core=knowledge/"packages/t3-core"
+        assembly=q.root/"stable-t3-041-assembly"
+        assembly.mkdir()
+        kernel=assembly/"kernel"
+        kernel.mkdir()
+        import hashlib,zipfile
+        pin=json.loads((q.src/"config/public-module-sources.json").read_text(encoding="utf-8"))
+        platform=next(m["platformRelease"] for m in pin["modules"] if m["id"]=="t3")
+        archive=core/"qualified-runtime"/(platform["kernelArtifact"]+".zip")
+        kernel_ok=platform["version"]=="0.4.1" and hashlib.sha256(archive.read_bytes()).hexdigest()==platform["kernelArchiveSha256"]
+        status("ORIGINAL_STABLE_T3_KERNEL", "PASS" if kernel_ok else "FAIL")
+        q.results["ORIGINAL_STABLE_T3_KERNEL"]=kernel_ok
+        if kernel_ok:
+            with zipfile.ZipFile(archive) as z:
+                z.extractall(kernel)
+        deps=kernel_ok and q.run("T3_041_NPM_CI",["npm","ci","--ignore-scripts","--no-audit","--no-fund"],cwd=core,timeout=600)[0]==0
+        if deps:
+            tests=["t3-original-personal-atlas-material.test.mjs","t3-original-personal-workspace-access.test.mjs",
+                   "t3-subject-binding.test.mjs","t3-subject-kernel-scope.test.mjs",
+                   "t3-original-company-workspace-persistence.test.mjs","t3-personal-workflow-route-port.test.mjs",
+                   "t3-d1-signed-control-dist.test.mjs"]
+            q.run("T3_ATLAS_SOURCE",["node","--test",*["tests/"+name for name in tests]],cwd=core,timeout=180)
+            q.run("T3_ATLAS_INTERFACE",["npm","run","test:workspace","--",
+                "tests/workspace-atlas-materials.dom.test.tsx","tests/workspace-method-route-selection.dom.test.tsx"],cwd=core,timeout=180)
+            q.run("T3_041_TYPECHECK",["npm","run","typecheck"],cwd=core,timeout=300)
+            compiled=q.run("T3_041_BUILD",["npm","run","build"],cwd=core,timeout=600)[0]==0
+            if compiled:
+                built=q.run("T3_041_ORIGINAL_ASSEMBLY",["node",core/"scripts/build-original-agent-one-dist.mjs",
+                    "--qualified-kernel-dist",kernel,"--agent-profile",q.src/"config/original-t2-agent-product.json",
+                    "--t3-build",core/"dist","--output",assembly/"agent-dist","--receipt",assembly/"receipt.json",
+                    "--desktop-agent-control"],cwd=core,timeout=300)[0]==0
+                if built:
+                    q.env["IWXA_T3_041_ASSEMBLY_ROOT"]=str(assembly)
+                    q.env["IWXA_T3_041_SOURCE_ROOT"]=str(core)
+                    ok=q.pytest("T3_041_NATIVE_PAYLOAD",python,["tests/test_agent0610_t3_041_adoption.py"],timeout=300)
+                    try:
+                        report=ET.parse(q.logs/"T3_041_NATIVE_PAYLOAD.xml")
+                        skips=sum(t.find("skipped") is not None for t in report.iter("testcase"))
+                    except (OSError,ValueError,ET.ParseError):skips=-1
+                    q.results["T3_041_REQUIRED_TESTS"]=ok and skips==0
+                    status("T3_041_REQUIRED_TESTS","PASS" if q.results["T3_041_REQUIRED_TESTS"] else "FAIL")
+                else:q.block("T3_041_NATIVE_PAYLOAD")
+            else:q.block("T3_041_ORIGINAL_ASSEMBLY","T3_041_NATIVE_PAYLOAD")
+        else:q.block("T3_ATLAS_SOURCE","T3_ATLAS_INTERFACE","T3_041_BUILD","T3_041_NATIVE_PAYLOAD")
         compatibility=[
             "tests/test_fc6_graph_node_config.py","tests/test_fc6_graph_node_executor.py",
             "tests/test_fc6_graph_tool_read_executor.py","tests/test_local_document_text_v3.py",
