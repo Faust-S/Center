@@ -1,0 +1,28 @@
+name: T4 keyless adapter native live experiment
+on:
+  push:
+    branches: ['ci/once/t4-keyless-adapter/**']
+    paths: ['.github/ci-requests/t4-keyless-adapter.json']
+permissions:
+  contents: read
+concurrency:
+  group: t4-keyless-adapter
+  cancel-in-progress: false
+jobs:
+  qualify:
+    if: ${{ github.event.created == false && github.event.deleted == false && github.event.forced == false }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Test exact T4 runtime and one public keyless request
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python3 .ci/t4-keyless-adapter/qualify.py
