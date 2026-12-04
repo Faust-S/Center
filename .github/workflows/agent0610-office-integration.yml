@@ -1,7 +1,7 @@
 name: Agent 0.6.10 original Office schema and managed session conformance
 on:
   push:
-    branches: ['ci/once/agent0610-office-schema-integration/5c7b5e53']
+    branches: ['ci/once/agent0610-office-schema-integration/2293dfef']
     paths: ['.github/workflows/agent0610-office-integration.yml']
 permissions:
   contents: read
@@ -11,8 +11,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      AGENT_PIN: '5c7b5e5309fc54cee24f65a77b5f37eb7267dacc'
-      AGENT_TREE: 'f1c5676ca2ce87e41fb047554760a8729b7f8437'
+      AGENT_PIN: '2293dfefc5f244a2301b2159ecdb4f6ac9d7e555'
+      AGENT_TREE: 'fce2e2857764ec6ed8034e362ee4f8006d738b6d'
       PYTHONDONTWRITEBYTECODE: '1'
       IWXA_OFFICE_MCP_PUBLIC_SCHEMA_DIR: ${{ github.workspace }}/public-catalogs
     steps:
