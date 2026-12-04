@@ -1,0 +1,95 @@
+name: Agent 0.6.10 Word live revision evidence
+on:
+  push:
+    branches: ['ci/once/agent0610-word-live-witness/597fed59']
+    paths: ['.github/workflows/agent0610-word-live-witness.yml']
+permissions:
+  contents: read
+jobs:
+  controlled:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      IWXA_WORD_MCP_PUBLIC_SOURCE: ${{ github.workspace }}/public-word
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: '597fed59d39b122238c4ba3f90cd6e269d239685'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-agent
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ykarapazar/word-mcp-live
+          ref: '9d5324a2b884149e76d05026615ca60a084396cf'
+          path: public-word
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Exact original functions and common MCP regressions
+        working-directory: private-agent
+        shell: bash
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "597fed59d39b122238c4ba3f90cd6e269d239685"
+          test "$(git rev-parse HEAD^{tree})" = "d7fbd1fc41af6ac39c876515dd983d413699ba00"
+          test "$(git -C ../public-word rev-parse HEAD)" = "9d5324a2b884149e76d05026615ca60a084396cf"
+          if ! python -m pip install -r requirements-ci.txt > "$RUNNER_TEMP/word-deps.log" 2>&1; then echo DEPENDENCIES=FAIL; exit 1; fi
+          set +e
+          python -m pytest -q tests/test_agent0610_word_live_document.py tests/test_agent0610_word_exact_path.py tests/test_agent0610_word_install_supply.py tests/test_agent0610_managed_office_mcp.py --tb=no > "$RUNNER_TEMP/word-tests.log" 2>&1
+          rc=$?
+          set -e
+          grep -E '^[0-9]+ (passed|failed|skipped)|^(FAILED|ERROR) tests/[A-Za-z0-9_./:-]+' "$RUNNER_TEMP/word-tests.log" | cut -c 1-180 || true
+          test -z "$(git -C ../public-word status --porcelain)"
+          if [ "$rc" = 0 ]; then echo WORD_CONTROLLED_LIVE_WITNESS=PASS; else echo WORD_CONTROLLED_LIVE_WITNESS=FAIL; fi
+          echo LIVE_WORD_COM=NOT_RUN
+          exit "$rc"
+      - name: Remove private checkout and logs
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$GITHUB_WORKSPACE/private-agent" "$GITHUB_WORKSPACE/public-word"
+          rm -f "$RUNNER_TEMP/word-deps.log" "$RUNNER_TEMP/word-tests.log"
+  native_install:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    env:
+      IWXA_WORD_MCP_NATIVE_INSTALL: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: '597fed59d39b122238c4ba3f90cd6e269d239685'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-agent
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Actual patched server installation and unchanged MCP catalog
+        working-directory: private-agent
+        shell: bash
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "597fed59d39b122238c4ba3f90cd6e269d239685"
+          test "$(git rev-parse HEAD^{tree})" = "d7fbd1fc41af6ac39c876515dd983d413699ba00"
+          if ! python -m pip install -r requirements-ci.txt > "$RUNNER_TEMP/word-deps.log" 2>&1; then echo DEPENDENCIES=FAIL; exit 1; fi
+          set +e
+          python -m pytest -q tests/test_agent0610_word_install_supply.py --basetemp="$(cygpath -m "$RUNNER_TEMP")/word-qa" --tb=short > "$RUNNER_TEMP/word-install.log" 2>&1
+          rc=$?
+          set -e
+          grep -E '^[0-9]+ (passed|failed|skipped)|^(FAILED|ERROR) tests/[A-Za-z0-9_./:-]+' "$RUNNER_TEMP/word-install.log" | cut -c 1-180 || true
+          grep -oE "professional_[a-z0-9_]+|RECHECK_REQUIRED|INSTALL_RECHECK_INCONCLUSIVE" "$RUNNER_TEMP/word-install.log" | sort -u | head -20 || true
+          if [ "$rc" = 0 ]; then echo WORD_U01_NATIVE_INSTALL=PASS; else echo WORD_U01_NATIVE_INSTALL=FAIL; fi
+          echo LIVE_WORD_COM=NOT_RUN
+          exit "$rc"
+      - name: Remove private checkout and disposable installations
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$GITHUB_WORKSPACE/private-agent" "$RUNNER_TEMP/word-qa"
+          rm -f "$RUNNER_TEMP"/word-*.log
