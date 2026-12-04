@@ -1,0 +1,51 @@
+[
+  {
+    "id": "C01",
+    "query": "Deep Residual Learning for Image Recognition",
+    "expected": [
+      "10.1109/cvpr.2016.90"
+    ],
+    "area": "computer_science"
+  },
+  {
+    "id": "C02",
+    "query": "The Nature of the Firm Coase 1937",
+    "expected": [
+      "10.1111/j.1468-0335.1937.tb00002.x"
+    ],
+    "area": "economics"
+  },
+  {
+    "id": "C03",
+    "query": "The Market for Lemons Quality Uncertainty and the Market Mechanism",
+    "expected": [
+      "10.2307/1879431"
+    ],
+    "area": "market_research"
+  },
+  {
+    "id": "C04",
+    "query": "Molecular Structure of Nucleic Acids A Structure for Deoxyribose Nucleic Acid",
+    "expected": [
+      "10.1038/171737a0"
+    ],
+    "area": "biology"
+  },
+  {
+    "id": "C05",
+    "query": "The Strength of Weak Ties Granovetter",
+    "expected": [
+      "10.1086/225469"
+    ],
+    "area": "sociology"
+  },
+  {
+    "id": "C06",
+    "query": "A Mathematical Theory of Communication Shannon 1948",
+    "expected": [
+      "10.1002/j.1538-7305.1948.tb01338.x",
+      "10.1002/j.1538-7305.1948.tb00917.x"
+    ],
+    "area": "information_theory"
+  }
+]

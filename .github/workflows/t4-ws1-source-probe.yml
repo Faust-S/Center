@@ -1,15 +1,15 @@
-name: T4 WS1 general source probe
+name: T4 WS1 public Crossref metadata probe
 on:
   push:
     branches: [work/2026-12-03-t4-search-source-probe]
-    paths: [".github/workflows/t4-ws1-source-probe.yml", "t4-ws1/general-*"]
+    paths: ["t4-ws1/crossref-request-2026-12-04.json"]
 permissions:
   contents: read
 jobs:
   discovery:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 3
     steps:
       - uses: actions/checkout@v4
-      - name: Run general topic probe
-        run: python3 t4-ws1/general-probe.py
+      - name: Run bounded public metadata probe
+        run: python3 t4-ws1/crossref-probe.py

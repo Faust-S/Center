@@ -1,0 +1,6 @@
+{
+  "purpose": "one_shot_public_metadata_probe",
+  "previous": "4687dab162e13b6759225795e98ddbdfe77ae27f",
+  "private_source": false,
+  "max_requests": 6
+}
