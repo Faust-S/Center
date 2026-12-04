@@ -1,0 +1,97 @@
+name: Agent 0.6.10 local PowerPoint Task route and desktop
+on:
+  push:
+    branches: ['ci/once/agent0610-powerpoint-ui/8f2b9914']
+    paths: ['.github/workflows/agent0610-powerpoint-ui.yml']
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: '8f2b99143fdcf55a68a76bef2e19ecfe666828c7'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-agent
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: PowerPoint, Word and Excel selected reads, common MCP, Desktop
+        working-directory: private-agent
+        shell: bash
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "8f2b99143fdcf55a68a76bef2e19ecfe666828c7"
+          test "$(git rev-parse HEAD^{tree})" = "ef9142605dc5649ee114991c78b8d72605835398"
+          if ! python -m pip install -r requirements-ci.txt > "$RUNNER_TEMP/office-deps.log" 2>&1; then echo REQUIREMENTS=FAIL; exit 1; fi
+          set +e
+          python -m pytest -q tests/test_agent0610_powerpoint_live_selection.py tests/test_agent0610_powerpoint_borrowed_bundle.py tests/test_agent0610_excel_selected_read.py tests/test_agent0610_word_selected_read.py tests/test_agent0610_managed_office_mcp.py tests/test_agent0610_excel_install_supply.py tests/test_agent0610_word_install_supply.py tests/test_agent067_mcp_stdio_port.py tests/test_browser_mcp_host.py tests/test_tool_provider_layer.py --tb=short > "$RUNNER_TEMP/office-tests.log" 2>&1
+          py=$?
+          set -e
+          grep -E '^[0-9]+ (passed|failed|skipped)|^(FAILED|ERROR) tests/[A-Za-z0-9_./:-]+' "$RUNNER_TEMP/office-tests.log" | cut -c 1-180 || true
+          grep -oE 'powerpoint_live_[a-z_]+|excel_live_[a-z_]+|word_live_[a-z_]+|managed_mcp_[a-z_]+|AssertionError' "$RUNNER_TEMP/office-tests.log" | sort -u | head -30 || true
+          cd desktop
+          if ! npm ci --no-audit --no-fund > "$RUNNER_TEMP/office-npm.log" 2>&1; then echo NPM=FAIL; exit 1; fi
+          set +e
+          npm run build:core > "$RUNNER_TEMP/office-build.log" 2>&1
+          build=$?
+          node --test tests/office-native-live-task-ui.test.mjs tests/office-native-launch.test.mjs tests/office-task-entry.test.mjs tests/program-management-model.test.mjs > "$RUNNER_TEMP/office-desktop.log" 2>&1
+          js=$?
+          set -e
+          if [ "$build" = 0 ]; then echo CORE_BUILD=PASS; else echo CORE_BUILD=FAIL; grep -oE 'error TS[0-9]+' "$RUNNER_TEMP/office-build.log" | sort | uniq -c || true; fi
+          grep -E '^# (tests|pass|fail|skipped) [0-9]+$|^not ok [0-9]+' "$RUNNER_TEMP/office-desktop.log" | cut -c 1-160 || true
+          test "$py" = 0 && test "$build" = 0 && test "$js" = 0
+      - name: Remove private checkout and logs
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$GITHUB_WORKSPACE/private-agent"
+          rm -f "$RUNNER_TEMP"/office-*.log
+  native:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: '8f2b99143fdcf55a68a76bef2e19ecfe666828c7'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-agent
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Controlled native Office file-to-Task and installed identity gate
+        working-directory: private-agent
+        shell: bash
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "8f2b99143fdcf55a68a76bef2e19ecfe666828c7"
+          test "$(git rev-parse HEAD^{tree})" = "ef9142605dc5649ee114991c78b8d72605835398"
+          if ! python -m pip install -r requirements-ci.txt > "$RUNNER_TEMP/office-deps.log" 2>&1; then echo REQUIREMENTS=FAIL; exit 1; fi
+          set +e
+          python -m pytest -q -s tests/test_agent0610_powerpoint_live_selection.py tests/test_agent0610_excel_selected_read.py tests/test_agent0610_word_selected_read.py --basetemp="$(cygpath -m "$RUNNER_TEMP")/office-range-qa" --tb=short > "$RUNNER_TEMP/office-tests.log" 2>&1
+          rc=$?
+          set -e
+          grep -E '^[0-9]+ (passed|failed|skipped)|^(FAILED|ERROR) tests/[A-Za-z0-9_./:-]+|EXCEL_ORIGINAL_DISCOVERY_NO_OPEN=PASS' "$RUNNER_TEMP/office-tests.log" | cut -c 1-180 || true
+          grep -oE 'powerpoint_live_[a-z_]+|excel_live_[a-z_]+|word_live_[a-z_]+|professional_[a-z_]+|managed_mcp_[a-z_]+|AssertionError' "$RUNNER_TEMP/office-tests.log" | sort -u | head -35 || true
+          if [ "$rc" = 0 ]; then echo OFFICE_SELECTED_ROUTE=PASS; else echo OFFICE_SELECTED_ROUTE=FAIL; fi
+          echo LIVE_OFFICE_COM=NOT_RUN
+          exit "$rc"
+      - name: Remove private checkout and disposable installations
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$GITHUB_WORKSPACE/private-agent" "$RUNNER_TEMP/office-range-qa"
+          rm -f "$RUNNER_TEMP"/office-*.log
