@@ -1,0 +1,49 @@
+name: Agent 0.6.10 Excel native lifecycle baseline
+on:
+  push:
+    branches: ['ci/once/agent0610-excel-native/feb653e0']
+    paths: ['.github/workflows/agent0610-excel-native.yml']
+permissions:
+  contents: read
+jobs:
+  native_install:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    env:
+      IWXA_EXCEL_MCP_NATIVE_INSTALL: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: 'feb653e077c87c119d05bd5c0b349b13f47b9589'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-agent
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Actual Excel archive installation and cold lifecycle
+        working-directory: private-agent
+        shell: bash
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "feb653e077c87c119d05bd5c0b349b13f47b9589"
+          test "$(git rev-parse HEAD^{tree})" = "0644192e632ad87c4bc42246c2078fd98d240476"
+          if ! python -m pip install -r requirements-ci.txt > "$RUNNER_TEMP/excel-deps.log" 2>&1; then echo REQUIREMENTS=FAIL; exit 1; fi
+          set +e
+          python -m pytest -q -s tests/test_agent0610_excel_install_supply.py --basetemp="$(cygpath -m "$RUNNER_TEMP")/excel-qa" --tb=short > "$RUNNER_TEMP/excel-install.log" 2>&1
+          rc=$?
+          set -e
+          grep -E '^[0-9]+ (passed|failed|skipped)|^(FAILED|ERROR) tests/[A-Za-z0-9_./:-]+' "$RUNNER_TEMP/excel-install.log" | cut -c 1-180 || true
+          grep -oE "professional_[a-z0-9_]+|RECHECK_REQUIRED|INSTALL_RECHECK_INCONCLUSIVE|AssertionError" "$RUNNER_TEMP/excel-install.log" | sort -u | head -25 || true
+          if [ "$rc" = 0 ]; then echo EXCEL_U01_NATIVE_INSTALL=PASS; else echo EXCEL_U01_NATIVE_INSTALL=FAIL; fi
+          grep -oE 'EXCEL_ORIGINAL_FILL_SCHEMA=PASS|EXCEL_ORIGINAL_DISCOVERY_NO_OPEN=PASS|EXCEL_NATIVE_(REMOVE|RESTORE)=PASS|EXCEL_LOCAL_MOVE_ERROR=(OS:(None|[0-9]+):(None|[0-9]+)|VALUE:[a-z_]+)' "$RUNNER_TEMP/excel-install.log" || true
+          echo LIVE_EXCEL_COM=NOT_RUN
+          exit "$rc"
+      - name: Remove private checkout and disposable installations
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$GITHUB_WORKSPACE/private-agent" "$RUNNER_TEMP/excel-qa"
+          rm -f "$RUNNER_TEMP"/excel-*.log
