@@ -1,0 +1,100 @@
+name: Agent 0.6.10 Word MCP exact supply qualification
+on:
+  push:
+    branches: ['ci/once/agent0610-word-supply/74aa69b6']
+    paths: ['.github/workflows/agent0610-word-supply.yml']
+permissions:
+  contents: read
+jobs:
+  word_supply:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: '74aa69b6b13cece70a637d299853839770a4f5a0'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-agent
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ykarapazar/word-mcp-live
+          ref: '9d5324a2b884149e76d05026615ca60a084396cf'
+          path: public-word
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: false
+      - name: Check source and provision original U01 Python
+        shell: pwsh
+        run: |
+          if ((git -C private-agent rev-parse HEAD) -ne '74aa69b6b13cece70a637d299853839770a4f5a0') { throw 'AGENT_PIN_MISMATCH' }
+          if ((git -C private-agent rev-parse 'HEAD^{tree}') -ne 'fb11b23ba00164a4775fbdc59bcf38626d254908') { throw 'AGENT_TREE_MISMATCH' }
+          if ((git -C public-word rev-parse HEAD) -ne '9d5324a2b884149e76d05026615ca60a084396cf') { throw 'WORD_SOURCE_PIN_MISMATCH' }
+          if (git -C private-agent status --porcelain) { throw 'AGENT_DIRTY' }
+          Write-Host EXACT_SOURCES=PASS
+          $stage = Join-Path $env:RUNNER_TEMP 'iwxa-word-supply'
+          New-Item -ItemType Directory -Path $stage | Out-Null
+          & .\private-agent\tools\ensure_windows_python_runtime.ps1 -RuntimeRoot $stage -ManifestPath .\private-agent\config\runtime-bootstrap\windows-python.json -CacheRoot (Join-Path $stage 'downloads') *> (Join-Path $stage 'bootstrap.log')
+          if (-not (Test-Path (Join-Path $stage 'python-3.13.15-embed\python.exe'))) { throw 'U01_BOOTSTRAP_FAILED' }
+          Write-Host U01_PYTHON_BOOTSTRAP=PASS
+      - name: Download only original locked wheels and install offline
+        shell: pwsh
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP 'iwxa-word-supply'
+          $lock = Join-Path $stage 'requirements-locked.txt'
+          $wheelhouse = Join-Path $stage 'wheels'
+          $python = Join-Path $stage 'python-3.13.15-embed\python.exe'
+          Push-Location public-word
+          try {
+            uv export --locked --no-dev --no-emit-project --format requirements-txt --output-file $lock *> (Join-Path $stage 'uv.log')
+            if ($LASTEXITCODE -ne 0) { throw 'WORD_LOCK_EXPORT_FAILED' }
+          } finally { Pop-Location }
+          New-Item -ItemType Directory -Path $wheelhouse | Out-Null
+          & $python -I -B -m pip --isolated --disable-pip-version-check download --require-hashes --only-binary=:all: --no-cache-dir --index-url https://pypi.org/simple --dest $wheelhouse -r $lock *> (Join-Path $stage 'download.log')
+          if ($LASTEXITCODE -ne 0) { throw 'WORD_LOCK_DOWNLOAD_FAILED' }
+          Write-Host WORD_LOCK_DOWNLOAD=PASS
+          & $python -I -B -m pip --isolated --disable-pip-version-check install --require-hashes --only-binary=:all: --no-index --find-links $wheelhouse --no-cache-dir -r $lock *> (Join-Path $stage 'install.log')
+          if ($LASTEXITCODE -ne 0) { throw 'WORD_LOCK_INSTALL_FAILED' }
+          & $python -I -B -m pip --isolated check *> (Join-Path $stage 'check.log')
+          if ($LASTEXITCODE -ne 0) { throw 'WORD_LOCK_DEPENDENCY_CHECK_FAILED' }
+          Write-Host WORD_LOCK_INSTALL=PASS
+      - name: Audit artifacts and negotiate actual patched Word MCP using common client
+        shell: pwsh
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP 'iwxa-word-supply'
+          $report = Join-Path $env:GITHUB_WORKSPACE 'public-word-supply.json'
+          Push-Location private-agent
+          try {
+            python -B -m tools.qualify_agent0610_word_supply --source ../public-word --wheelhouse (Join-Path $stage 'wheels') --python (Join-Path $stage 'python-3.13.15-embed\python.exe') --report $report *> (Join-Path $stage 'qualification.log')
+            $code = $LASTEXITCODE
+          } finally { Pop-Location }
+          Get-Content (Join-Path $stage 'qualification.log') | ForEach-Object { if ($_ -match '^WORD_[A-Z_]+=(PASS( tools=[0-9]+)?|NOT_RUN|false|[0-9]+)$') { Write-Host $_ } }
+          if ($code -ne 0) {
+            $line = Get-Content (Join-Path $stage 'qualification.log') | Select-String '^(ValueError|MCPToolError|StdioTransportError): [a-z0-9_]+$' | Select-Object -Last 1
+            if ($line) { Write-Host $line.Line }
+            throw 'WORD_SUPPLY_QUALIFICATION_FAILED'
+          }
+          $office = @('HKLM:\SOFTWARE\Classes\Word.Application\CLSID','HKLM:\SOFTWARE\Classes\Excel.Application\CLSID','HKLM:\SOFTWARE\Classes\PowerPoint.Application\CLSID')
+          $registered = @($office | Where-Object { Test-Path $_ }).Count
+          Write-Host "OFFICE_COM_REGISTRATIONS=$registered"
+      - name: Publish public source derived dependency inventory only
+        uses: actions/upload-artifact@v4
+        with:
+          name: word-public-supply-inventory
+          path: public-word-supply.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Remove disposable private and public checkouts and logs
+        if: always()
+        shell: pwsh
+        run: |
+          foreach ($p in @('private-agent','public-word',(Join-Path $env:RUNNER_TEMP 'iwxa-word-supply'),'public-word-supply.json')) {
+            if (Test-Path $p) { Remove-Item -LiteralPath $p -Recurse -Force }
+          }
