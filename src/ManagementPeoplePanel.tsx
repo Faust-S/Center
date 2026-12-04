@@ -39,6 +39,12 @@ export default function ManagementPeoplePanel({data,busy,workspaceDisabled,onOpe
          <div><dt>Поручения с проверенной ссылкой на доработку</dt><dd>{unitWork.corrections??'Не проверены'}</dd></div>
        </dl>
        <small>Только подтверждённые получатели и записи прочитанных страниц, не весь штат и не общая загрузка.{unitWork.sharedMembers?' Также входят в другие подразделения: '+unitWork.sharedMembers+'. Итоги подразделений нельзя складывать.':''}</small>
+       {unitWork.pendingRows&&unitWork.pendingRows.length>0&&<details key={unitWork.id} data-testid="management-department-pending"><summary>Ожидают приёмки ({unitWork.pendingRows.length})</summary>
+         {unitWork.pendingRows.map(r=><div className="simple-row" key={r.packageSha256}>
+           <div style={{minWidth:0,flex:1,overflowWrap:'anywhere'}}><strong>{r.title||r.taskId}</strong><small>{personLabel(r.executorId)}</small></div>
+           <button className="secondary" type="button" disabled={busy} onClick={()=>onOpenResult(r.packageSha256)}>Проверить</button>
+         </div>)}
+       </details>}
      </div>}
    </div>}
    {selected?<>

@@ -40,7 +40,7 @@ function withDepartments(){
 test('department work summarizes only observed records for verified members and prioritizes pending decisions',()=>{
  const f=withDepartments(),v=projectManagementPeople(f),before=JSON.stringify(v),units=projectManagementDepartmentWork(v);
  assert.deepEqual(units.map(u=>u.id),['unit:a','unit:b','unit:empty']);
- assert.deepEqual(units[0],{id:'unit:a',name:'First',memberTotal:3,confirmedMembers:2,sharedMembers:1,tasks:1,results:{pending:1,accepted:0,rejected:0},corrections:null});
+ assert.deepEqual(units[0],{id:'unit:a',name:'First',memberTotal:3,confirmedMembers:2,sharedMembers:1,tasks:1,results:{pending:1,accepted:0,rejected:0},pendingRows:[{taskId:'task:2',executorId:'person:1',packageSha256:'b'.repeat(64),decisionState:'PENDING',title:'Pending'}],corrections:null});
  assert.deepEqual(units[1].results,{pending:0,accepted:0,rejected:0});assert.equal(units[1].sharedMembers,1);
  assert.equal(units[2].confirmedMembers,0);assert.equal(units[2].results,null);assert.equal(units[2].tasks,null);assert.equal(JSON.stringify(v),before);
  // A historical Result outside the confirmed unit is not silently counted there.
@@ -62,4 +62,25 @@ test('corrections are counted only from the verified original references, and st
 test('overlapping units intentionally count the same authorized work separately without a global total',()=>{
  const f=withDepartments();f.targets.departmentContext.units[1].members.push({...f.targets.departmentContext.units[2].members[0]});f.targets.departmentContext.units[1].memberTotal=2;
  const units=projectManagementDepartmentWork(projectManagementPeople(f));assert.equal(units[0].sharedMembers,2);assert.equal(units[1].sharedMembers,2);assert.equal(units[0].tasks,1);assert.equal(units[1].tasks,1);
+});
+
+test('department queue gives direct original package identities, excludes decisions and people outside unit',()=>{
+ const f=withDepartments();
+ f.overview.actions.results.push({taskId:'task:3',executorId:'person:2',packageSha256:'c'.repeat(64),decisionState:'PENDING',title:'Second employee'},
+  {taskId:'task:4',executorId:'person:1',packageSha256:'d'.repeat(64),decisionState:'ACCEPTED',title:'Already accepted'});
+ f.overview.results.counts={PENDING:3,ACCEPTED:1,REJECTED:0,HOLD:12};
+ const v=projectManagementPeople(f),units=projectManagementDepartmentWork(v),a=units.find(u=>u.id==='unit:a'),b=units.find(u=>u.id==='unit:b');
+ assert.equal(a.pendingRows.length,a.results.pending);
+ assert.deepEqual(a.pendingRows.map(r=>r.packageSha256).sort(),['b'.repeat(64),'c'.repeat(64)]);
+ assert.deepEqual(b.pendingRows.map(r=>r.packageSha256),['c'.repeat(64)]);
+ assert.ok(a.pendingRows.every(r=>r.decisionState==='PENDING'));
+ f.view.holder.groupStates.review='HOLD';
+ assert.ok(projectManagementDepartmentWork(projectManagementPeople(f)).every(u=>u.pendingRows===null));
+});
+test('observed empty queue differs from an unread or unconfirmed department',()=>{
+ const f=withDepartments(),units=projectManagementDepartmentWork(projectManagementPeople(f));
+ assert.deepEqual(units.find(u=>u.id==='unit:b').pendingRows,[]);
+ assert.equal(units.find(u=>u.id==='unit:empty').pendingRows,null);
+ f.targets.contextEpoch++;
+ assert.deepEqual(projectManagementDepartmentWork(projectManagementPeople(f)),[]);
 });
