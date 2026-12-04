@@ -41,6 +41,16 @@ def run(q,token):
     observed=[s for s in stages if re.search(r"(?m)^T4_LIVE_STAGE_"+s+r"\r?$",out)]
     for s in observed:status("T4_LIVE_STAGE",s)
     status("T4_LIVE_STAGES",str(len(observed))+"/"+str(len(stages)))
+    if code:
+        # Emit only a finite exception type/code and numeric source line,
+        # never traceback, raw model output, paths, or user/provider text.
+        for line in out.splitlines():
+            m=re.fullmatch(r"(?:[A-Za-z_][A-Za-z0-9_]*\.)?([A-Za-z_][A-Za-z0-9_]*(?:Error|Exception))(?:: ([a-z][a-z0-9_]{2,100}))?",line.strip())
+            if m:
+                status("T4_FINITE_FAILURE",m[1]+(":"+m[2] if m[2] else ""))
+            m=re.search(r'File "[^"]*t4_publication_live\.py", line (\d{1,5}),',line)
+            if m:status("T4_WITNESS_LINE",m[1])
+
     for marker in ("ANSWER_TOPIC_PRESENT","ANSWER_TOPIC_MISSING","ANSWER_SOURCE_LABELS_PRESENT","ANSWER_SOURCE_LABELS_INCOMPLETE","ANSWER_YEAR_SOURCE_PAIRS_0_OF_2","ANSWER_YEAR_SOURCE_PAIRS_1_OF_2","ANSWER_YEAR_SOURCE_PAIRS_2_OF_2","ANSWER_BOTH_NAMES_PRESENT","ANSWER_BOTH_NAMES_MISSING","ANSWER_UNKNOWN_LABELS_PRESENT","ANSWER_UNKNOWN_LABELS_ABSENT"):
         if re.search(r"(?m)^T4_LIVE_STAGE_"+marker+r"\r?$",out):status("T4_ANSWER_OBSERVATION",marker)
     status("REAL_LOCAL_MODEL","PASS" if "REAL_RESULT_PASS" in observed else "NOT_CONFIRMED")
