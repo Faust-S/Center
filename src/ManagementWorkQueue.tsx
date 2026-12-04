@@ -13,9 +13,12 @@ type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>
  onOpenAnalysisFollowup:(source:ReturnType<typeof prepareManagementAnalysisFollowup>)=>void};
 type Filter='ALL'|'REVISION_REVIEW'|'TASK_MISSING'|'RESULT_PRESENT'|'TASK_PRESENT';
 type Query={filter:Filter;executorId:string|null;offset:number;executorOffset:number;
- taskId:string|null;recordOffset:number;analysisOffset:number|null;expectedSourceDigest:string|null};
+ taskId:string|null;recordOffset:number;analysisOffset:number|null;expectedSourceDigest:string|null;
+ readScope:'ASSIGNED_TASKS'|null};
 const fresh:Query={filter:'ALL',executorId:null,offset:0,executorOffset:0,
- taskId:null,recordOffset:0,analysisOffset:null,expectedSourceDigest:null};
+ taskId:null,recordOffset:0,analysisOffset:null,expectedSourceDigest:null,readScope:null};
+const initialQuery=(view:any):Query=>({...fresh,readScope:view.taskScopedQueueSupported===true&&
+ view.holder?.groupStates?.observe==='SIGNED_ACTIVE'&&view.holder?.groupStates?.issue==='SIGNED_ACTIVE'?'ASSIGNED_TASKS':null});
 const labels:Record<Filter,string>={ALL:'Все работы',REVISION_REVIEW:'Уточнить редакции',
  TASK_MISSING:'Нет исходного поручения',RESULT_PRESENT:'Результат в Workspace',TASK_PRESENT:'Поручение без записи результата'};
 const issues:Record<string,string>={
@@ -53,7 +56,7 @@ function EvidenceBar({value,label,filter,onFilter,disabled=false}:{value:Evidenc
 export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspace,onRefreshAccess,
  onOpenTasks,onOpenTask,onOpenResults,onOpenResult,onOpenAnalysisFollowup,onOpenRecipient}:Props){
  const [data,setData]=useState<any>(null);
- const [query,setQuery]=useState<Query>(fresh);
+ const [query,setQuery]=useState<Query>(()=>initialQuery(view));
  const [reading,setReading]=useState(false);
  const [overview,setOverview]=useState<any>(null);
  const [targets,setTargets]=useState<any>(null);
@@ -65,6 +68,10 @@ export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspac
  const targetsAvailable=managementTargetBinding(view)!==null;
  const overviewAvailable=(view.taskAvailable===true&&view.taskInventoryAvailable===true)||view.resultAvailable===true;
  const h=view.holder;
+ const scoped=query.readScope==='ASSIGNED_TASKS';
+ const queueSupported=scoped?view.taskScopedQueueSupported===true:view.queueSupported===true;
+ const queueAvailable=scoped?view.taskScopedQueueAvailable===true:view.queueAvailable===true;
+ const resetQuery=():Query=>({...fresh,readScope:query.readScope});
  useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
  const load=(next:Query,refreshOverview=false,readQueue=true,refreshTargets=false)=>{
    if(busy||reading)return;
@@ -97,7 +104,11 @@ export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspac
           result.executionStateVerified!==false||
           !(result.status==='CURRENT_LOCAL_READBACK'||Object.hasOwn(issues,result.status)))
          throw Error('CEN_MANAGEMENT_QUEUE_SCOPE_REQUIRED');
+       const sourceRead=result.status==='CURRENT_LOCAL_READBACK'||result.status==='SOURCE_CHANGED';
+       if(sourceRead&&(next.readScope==='ASSIGNED_TASKS'?!/^[a-f0-9]{64}$/.test(result.taskScopeDigest??''):
+          Object.hasOwn(result,'taskScopeDigest')))throw Error('CEN_MANAGEMENT_QUEUE_TASK_SCOPE_REQUIRED');
        if(result.status==='CURRENT_LOCAL_READBACK'&&(result.originalKernelReadback!==true||
+          (next.readScope==='ASSIGNED_TASKS'&&(result.managementAnalyses?.total!==0||result.managementAnalyses?.rows?.length!==0))||
           (next.analysisOffset!==null&&result.managementAnalyses?.offset!==next.analysisOffset)))
          throw Error('CEN_MANAGEMENT_QUEUE_ORIGINAL_READBACK_REQUIRED');
        setData(result);
@@ -121,16 +132,17 @@ export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspac
  useEffect(()=>{
    if(busy||reading)return;
    const readOverview=overviewAvailable&&!started.current.overview;
-   const readQueue=view.queueAvailable===true&&!started.current.queue;
+   const readQueue=queueAvailable&&!started.current.queue;
    const readTargets=targetsAvailable&&!started.current.targets;
    if(readOverview||readQueue||readTargets){
      if(readOverview)started.current.overview=true;
      if(readQueue)started.current.queue=true;
      if(readTargets)started.current.targets=true;
-     load(fresh,readOverview,readQueue,readTargets);
+     load(resetQuery(),readOverview,readQueue,readTargets);
    }
- },[overviewAvailable,view.queueAvailable,targetsAvailable,busy,reading]);
- const ready=view.queueAvailable===true&&data?.status==='CURRENT_LOCAL_READBACK';
+ },[overviewAvailable,queueAvailable,targetsAvailable,busy,reading]);
+ const ready=queueAvailable&&data?.status==='CURRENT_LOCAL_READBACK'&&
+   (scoped?typeof data.taskScopeDigest==='string':!Object.hasOwn(data,'taskScopeDigest'));
  const tasks=view.taskAvailable===true&&view.taskInventoryAvailable===true?overview?.tasks:null;
  const results=view.resultAvailable===true?overview?.results:null;
  const actions:ActionQueue|null=overview?.actions??null;
@@ -158,7 +170,7 @@ export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspac
  const next=(patch:Partial<Query>)=>load({...query,expectedSourceDigest:data?.sourceDigest??null,...patch});
  const chooseFilter=(filter:Filter)=>next({filter,offset:0,taskId:null,recordOffset:0});
  const chooseExecutor=(executorId:string|null)=>next({executorId,offset:0,taskId:null,recordOffset:0});
- const disabled=busy||reading||view.queueSupported!==true;
+ const disabled=busy||reading||!queueSupported||!queueAvailable;
  const taskEvidence=managementEvidenceBreakdown('tasks',tasks);
  const resultEvidence=managementEvidenceBreakdown('results',results);
  const workEvidence=ready?managementEvidenceBreakdown('workspace',data):null;
@@ -168,15 +180,23 @@ export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspac
      <div className="v8-eyebrow">УПРАВЛЕНИЕ ДЕЯТЕЛЬНОСТЬЮ</div><h1>Рабочий стол</h1>
      <p>{h.organizationName} · {h.personName}</p>
    </div><div className="v8-dashboard-actions">
-     {(overviewAvailable||targetsAvailable||view.queueAvailable===true)&&<button className="primary" type="button" disabled={busy||reading}
-       onClick={()=>load(fresh,overviewAvailable,view.queueAvailable===true,targetsAvailable)}>Обновить сведения</button>}
-     {view.queueAvailable!==true&&view.workspaceAvailable===true&&<button className="secondary" type="button" disabled={busy||reading}
+     {(overviewAvailable||targetsAvailable||queueAvailable)&&<button className="primary" type="button" disabled={busy||reading}
+       onClick={()=>load(resetQuery(),overviewAvailable,queueAvailable,targetsAvailable)}>Обновить сведения</button>}
+     {!queueAvailable&&view.workspaceAvailable===true&&<button className="secondary" type="button" disabled={busy||reading}
        onClick={onOpenWorkspace}>Подключить рабочую область</button>}
    </div></div>
    <div className="v8-dashboard-subline">
      <span>Рабочая область: {h.workspaceId}</span>
      <span>{ready?'Исходные записи прочитаны':reading?'Чтение данных':'Источник не подтверждён'}</span>
    </div>
+   {view.taskScopedQueueSupported===true&&<div className="nested-form" data-testid="management-workspace-read-scope">
+     <label>Какие записи показать <select value={scoped?'assigned':'workspace'} disabled={busy||reading||(!queueAvailable&&!view.queueAvailable&&!view.taskScopedQueueAvailable)}
+       onChange={event=>load({...fresh,readScope:event.target.value==='assigned'?'ASSIGNED_TASKS':null})}>
+       <option value="assigned" disabled={view.taskScopedQueueAvailable!==true}>Порученная мной работа</option>
+       <option value="workspace" disabled={view.queueAvailable!==true}>Вся доступная рабочая область</option>
+     </select></label>
+     <p className="muted">{scoped?'Читаются записи точных подписанных поручений с действующими адресными правами.':'Показываются исходные записи в пределах действующего права просмотра рабочей области.'}</p>
+   </div>}
    {overviewAvailable&&<section className="card padded" data-testid="management-original-overview">
      <div className="section-head"><h2>Поручения и решения</h2></div>
      {results?.state==='READ'&&results.firstPending&&<div className="v8-evidence-next">
@@ -255,23 +275,23 @@ export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspac
    {people&&<ManagementPeoplePanel data={people} busy={busy||reading} workspaceDisabled={disabled}
      onOpenTask={onOpenTask} onOpenResult={onOpenResult} onOpenRecipient={onOpenRecipient}
      onOpenWorkspacePerson={chooseExecutor} onWorkspacePage={offset=>next({executorOffset:offset})}/>}
-   {view.queueSupported!==true&&<section className="card padded"><p>Установленный оригинальный T3 пока не предоставляет рабочую очередь. Доступ к прежней Workspace сохранён.</p></section>}
-   {view.queueSupported===true&&!view.queueAvailable&&!ready&&!reading&&<section className="card padded">
+   {!queueSupported&&<section className="card padded"><p>Установленный оригинальный T3 пока не предоставляет рабочую очередь. Доступ к прежней Workspace сохранён.</p></section>}
+   {queueSupported&&!queueAvailable&&!ready&&!reading&&<section className="card padded">
      <h2>Подключите данные организации</h2>
-     <p>Откройте рабочую область, затем вернитесь на рабочий стол. Будут прочитаны только доступные исходные записи.</p>
+     <p>{scoped&&h.groupStates?.issue!=='SIGNED_ACTIVE'?'Для адресного просмотра необходимо действующее право назначения поручений. Обновите доступ или выберите другой разрешённый просмотр.':'Откройте рабочую область, затем вернитесь на рабочий стол. Будут прочитаны только доступные исходные записи.'}</p>
      <div className="actions">
        {view.workspaceAvailable===true&&<button type="button" className="primary" disabled={busy} onClick={onOpenWorkspace}>Открыть рабочую область</button>}
        <button type="button" className="secondary" disabled={busy} onClick={onRefreshAccess}>Проверить подключение</button>
      </div>
    </section>}
    {reading&&<p className="notice" role="status">Читаем исходные поручения, результаты и их события. Повторный запрос не нужен.</p>}
-   {view.queueAvailable===true&&data&&!ready&&<section className="card padded" role="status">
+   {queueAvailable&&data&&!ready&&<section className="card padded" role="status">
      <h2>Требуется обновление</h2><p>{issues[data.status]}</p>
-     <button type="button" className="secondary" disabled={disabled} onClick={()=>load(fresh)}>Прочитать заново</button>
+     <button type="button" className="secondary" disabled={disabled} onClick={()=>load(resetQuery())}>Прочитать заново</button>
    </section>}
    {ready&&<>
      {workEvidence&&<section className="card padded" data-testid="management-work-evidence">
-       <div className="section-head"><h2>Работы в прочитанной Workspace</h2>
+       <div className="section-head"><h2>{scoped?'Записи по моим поручениям':'Работы в прочитанной Workspace'}</h2>
          <strong className="v8-evidence-total">{workEvidence.total}</strong></div>
        <p className="muted">Исполнителей: {data.counts.executors}. Выберите состояние, чтобы открыть соответствующие работы.</p>
        <EvidenceBar value={workEvidence} label="Состояния исходных рабочих записей"
@@ -290,7 +310,7 @@ export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspac
          {query.executorId&&<div><small>Исполнитель: {query.executorId}</small>
            <button className="quiet" disabled={disabled} type="button" onClick={()=>chooseExecutor(null)}>Все исполнители</button></div>}
        </div>
-       {data.rows.length===0&&<p className="muted">В прочитанной рабочей области нет записей по этому фильтру.</p>}
+       {data.rows.length===0&&<p className="muted">{scoped?'В Workspace пока нет записей по подтверждённым поручениям с этим фильтром.':'В прочитанной рабочей области нет записей по этому фильтру.'}</p>}
        {data.rows.map((row:any)=><div className="simple-row" key={row.taskId}>
          <div style={{minWidth:0,flex:1,overflowWrap:'anywhere'}}>
            <strong>{row.title||row.taskId}</strong>
@@ -328,10 +348,10 @@ export default function ManagementWorkQueue({view,invoke,run,busy,onOpenWorkspac
            <button className="quiet" disabled={disabled||data.selected.recordOffset+12>=data.selected.totalRecords}
              onClick={()=>next({recordOffset:data.selected.recordOffset+12})}>Далее</button>
          </div>}
-         <button className="secondary" disabled={busy||!view.workspaceAvailable} onClick={onOpenWorkspace}>Полные записи в Workspace</button>
+         {!scoped&&<button className="secondary" disabled={busy||!view.workspaceAvailable} onClick={onOpenWorkspace}>Полные записи в Workspace</button>}
        </div>}
      </section>
-     {data.managementAnalyses&&<section className="card padded" data-testid="management-own-analysis">
+     {!scoped&&data.managementAnalyses&&<section className="card padded" data-testid="management-own-analysis">
        <div className="section-head"><h2>Собственная работа руководителей</h2>
          <small className="muted">Документов: {data.managementAnalyses.total}</small></div>
        {data.managementAnalyses.rows.length===0&&<p className="muted">В прочитанной рабочей области пока нет самостоятельных управленческих документов.</p>}

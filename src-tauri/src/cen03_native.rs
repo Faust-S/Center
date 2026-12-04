@@ -1570,6 +1570,10 @@ fn management_holder_view(result:&Value,organization_id:&str)->Result<Value,Stri
        (s["managementTaskInventoryAvailable"]==true&&s["managementTaskAvailable"]!=true)||
        (!s["managementTaskAvailable"].is_null()&&!s["managementTaskAvailable"].is_boolean())||
        (s["managementTaskAvailable"]==true&&h["groupStates"]["issue"]!="SIGNED_ACTIVE")||
+       (!s["managementTaskScopedQueueAvailable"].is_null()&&!s["managementTaskScopedQueueAvailable"].is_boolean())||
+       (s["managementTaskScopedQueueAvailable"]==true&&
+          (s["originalKernelAttached"]!=true||s["managementWorkspaceAvailable"]!=true||
+           h["groupStates"]["observe"]!="SIGNED_ACTIVE"||h["groupStates"]["issue"]!="SIGNED_ACTIVE"))||
        (!s["managementQueueAvailable"].is_null()&&!s["managementQueueAvailable"].is_boolean())||
        (s["managementQueueAvailable"]==true&&
           (s["originalKernelAttached"]!=true||s["managementWorkspaceAvailable"]!=true))||
@@ -1651,6 +1655,8 @@ fn public_management_holder_state(view:Value,visible:bool)->Value{
         "invitationReceived":projected["snapshot"]["managementInvitationReceived"],
         "queueSupported":projected["snapshot"]["managementQueueAvailable"].is_boolean(),
         "queueAvailable":projected["snapshot"]["managementQueueAvailable"]==true,
+        "taskScopedQueueSupported":projected["snapshot"]["managementTaskScopedQueueAvailable"].is_boolean(),
+        "taskScopedQueueAvailable":projected["snapshot"]["managementTaskScopedQueueAvailable"]==true,
         "taskAvailable":projected["snapshot"]["managementTaskAvailable"]==true,
         "taskInventoryAvailable":projected["snapshot"]["managementTaskInventoryAvailable"]==true,
         "resultAvailable":projected["snapshot"]["managementResultAvailable"]==true,
@@ -1743,11 +1749,13 @@ pub async fn center_management_holder_workspace(app:AppHandle,application_only:O
 }
 
 fn management_queue_query_valid(query:&Value)->bool{
-    let keys=["offset","filter","executorId","executorOffset","taskId","recordOffset","analysisOffset","expectedSourceDigest"];
+    let keys=["offset","filter","executorId","executorOffset","taskId","recordOffset","analysisOffset","expectedSourceDigest","readScope"];
     query.as_object().is_some_and(|m|m.keys().all(|k|keys.contains(&k.as_str())))&&
     ["offset","executorOffset","recordOffset","analysisOffset"].iter().all(|k|
         query[*k].is_null()||query[*k].as_u64().is_some_and(|v|v<=9_007_199_254_740_991))&&
     query["analysisOffset"].as_u64().unwrap_or(0)%12==0&&
+    (query["readScope"].is_null()||
+      (query["readScope"]=="ASSIGNED_TASKS"&&query["analysisOffset"].is_null()))&&
     (query["filter"].is_null()||matches!(query["filter"].as_str(),
         Some("ALL"|"REVISION_REVIEW"|"TASK_MISSING"|"RESULT_PRESENT"|"TASK_PRESENT")))&&
     ["executorId","taskId"].iter().all(|k|query[*k].is_null()||query[*k].as_str().is_some_and(t3::valid_identifier))&&
@@ -1771,15 +1779,18 @@ fn management_queue_result(reply:&Value,binding:&Value,query:&Value)->Result<Val
        !r["observedAt"].as_str().is_some_and(|v|v.len()==24&&v.ends_with('Z')){
         return Err(invalid());
     }
+    let scoped=query["readScope"]=="ASSIGNED_TASKS";
     let status=r["status"].as_str().ok_or_else(invalid)?;
     if matches!(status,"ACCESS_REQUIRED"|"WORKSPACE_NOT_CONNECTED"|"WORKSPACE_NOT_PRESENT"|"SOURCE_READ_HOLD"){
         if r["originalKernelReadback"]!=false||
-           ["counts","rows","executors","selected","sourceDigest","managementAnalyses"].iter().any(|k|r.get(*k).is_some()){
+           ["counts","rows","executors","selected","sourceDigest","managementAnalyses","taskScopeDigest"].iter().any(|k|r.get(*k).is_some()){
             return Err(invalid());
         }
         return Ok(r.clone());
     }
-    if r["originalKernelReadback"]!=true||!validate_hex(r["sourceDigest"].as_str()){
+    if r["originalKernelReadback"]!=true||!validate_hex(r["sourceDigest"].as_str())||
+       (scoped&&!validate_hex(r["taskScopeDigest"].as_str()))||
+       (!scoped&&r.get("taskScopeDigest").is_some()){
         return Err(invalid());
     }
     if status=="SOURCE_CHANGED"{
@@ -1794,6 +1805,10 @@ fn management_queue_result(reply:&Value,binding:&Value,query:&Value)->Result<Val
        r["filter"]!=query["filter"].as_str().unwrap_or("ALL")||r["executorId"]!=query["executorId"]||
        r["offset"]!=query["offset"].as_u64().unwrap_or(0)||
        r["executorOffset"]!=query["executorOffset"].as_u64().unwrap_or(0)||r["pageSize"]!=16{
+        return Err(invalid());
+    }
+    if scoped&&(r["managementAnalyses"]["total"]!=0||r["managementAnalyses"]["offset"]!=0||
+        !r["managementAnalyses"]["rows"].as_array().is_some_and(|rows|rows.is_empty())){
         return Err(invalid());
     }
     let count=|name:&str|management_queue_count(&r["counts"][name]).ok_or_else(invalid);
@@ -1911,7 +1926,9 @@ pub async fn center_management_holder_queue(app:AppHandle,binding:Value,query:Va
         let s=&view["snapshot"];
         let expected=json!({"organizationId":s["organizationId"],"workspaceId":s["workspaceId"],
             "actorId":s["actorId"],"contextId":s["contextId"],"contextEpoch":s["contextEpoch"]});
-        if binding!=expected||!s["managementQueueAvailable"].is_boolean(){
+        if binding!=expected||
+            (query["readScope"]=="ASSIGNED_TASKS"&&!s["managementTaskScopedQueueAvailable"].is_boolean())||
+            (query["readScope"].is_null()&&!s["managementQueueAvailable"].is_boolean()){
             return Err("CEN_D3_MANAGEMENT_QUEUE_CONTEXT_CHANGED".into());
         }
         let owner=guard.owner.as_mut().filter(|o|o.holder_mode).ok_or("CEN_D3_MANAGEMENT_HOLDER_NOT_SELECTED")?;
@@ -4163,6 +4180,24 @@ mod management_analysis_page_boundary_tests{
         let reply=json!({"schema":SCHEMA,"operation":"D3_ACTION","ownerMode":"ORIGINAL_SIGNED_CORPORATE_D3",
             "organizationId":"org:one","productionActivation":false,"T3_READY":false,"activeSeats":0,"result":result});
         (reply,binding,query)
+    }
+    #[test]
+    fn management_task_scope_native_boundary(){
+        let (mut reply,binding,_)=fixture();
+        let query=json!({"readScope":"ASSIGNED_TASKS"});
+        reply["result"]["managementAnalyses"]=json!({"total":0,"offset":0,"rows":[]});
+        reply["result"]["taskScopeDigest"]=json!("f".repeat(64));
+        assert!(management_queue_query_valid(&query));
+        assert!(management_queue_result(&reply,&binding,&query).is_ok());
+        assert!(management_queue_result(&reply,&binding,&json!({})).is_err());
+        assert!(!management_queue_query_valid(&json!({"readScope":"unknown"})));
+        assert!(!management_queue_query_valid(&json!({"readScope":"ASSIGNED_TASKS","analysisOffset":12})));
+        let mut bad=reply.clone();bad["result"].as_object_mut().unwrap().remove("taskScopeDigest");
+        assert!(management_queue_result(&bad,&binding,&query).is_err());
+        let mut bad=reply.clone();bad["result"]["managementAnalyses"]["total"]=json!(1);
+        assert!(management_queue_result(&bad,&binding,&query).is_err());
+        let mut bad=reply.clone();bad["result"]["taskScopeDigest"]=json!("invalid");
+        assert!(management_queue_result(&bad,&binding,&query).is_err());
     }
     #[test]
     fn management_analysis_page_exact_native_boundary(){
