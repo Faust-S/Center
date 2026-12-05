@@ -1,0 +1,53 @@
+name: Admin Center 0.6 exact merged Agent 0.6.11 full regression
+on:
+  push:
+    branches: ['ci/once/admin06-agent0611-full/7586fbbe0c3ab2bba6856bab5ce77f94358214b4']
+    paths: ['.github/ci-requests/admin06-agent0611-full.json']
+permissions:
+  contents: read
+jobs:
+  full:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: windows-2022
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [python, desktop]
+    env:
+      PRIVATE_PIN: '7586fbbe0c3ab2bba6856bab5ce77f94358214b4'
+      PRIVATE_TREE: '6dea00a882cbdd821347e358fc7f838bfa21992c'
+      QUALIFICATION_GROUP: ${{ matrix.group }}
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      IWXA_EXCEL_MCP_NATIVE_INSTALL: '0'
+      IWXA_WORD_MCP_NATIVE_INSTALL: '0'
+      IWXA_POWERPOINT_ATTACH_REAL_COM: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Exact disposable request and original qualification runner
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if($env:GITHUB_REPOSITORY -cne 'Faust-S/Center' -or $env:GITHUB_REF -cne 'refs/heads/ci/once/admin06-agent0611-full/7586fbbe0c3ab2bba6856bab5ce77f94358214b4' -or (& git rev-parse HEAD^).Trim() -cne 'fdab8bd431b679f6123f6bbb31f455de551837a2'){throw 'ADMIN06_FULL_REGRESSION_REQUEST_SCOPE'}
+          $q=Get-Content -LiteralPath '.github/ci-requests/admin06-agent0611-full.json' -Raw|ConvertFrom-Json
+          if($q.agent -cne $env:PRIVATE_PIN -or $q.agentTree -cne $env:PRIVATE_TREE -or $q.publish -ne $false -or $q.installedAccepted -ne $false){throw 'ADMIN06_FULL_REGRESSION_REQUEST_PIN'}
+          & git diff --exit-code HEAD^ HEAD -- .ci/agent065-modeling
+          if($LASTEXITCODE -ne 0){throw 'ADMIN06_ORIGINAL_REGRESSION_RUNNER_CHANGED'}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Original full private source qualification without source or artifact publication
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python .ci/agent065-modeling/qualify.py
