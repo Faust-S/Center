@@ -1,0 +1,11 @@
+{
+  "candidate": "429325c8e342828403395f785e3c9e9cb2b884c0",
+  "tree": "f239ee4ffd328fbceadf2c1988d0bc9adebaa3f2",
+  "original_t3": "d055952b2fb56371dcf36559187d2afb9b70db89",
+  "original_t3_tree": "1ef4043062025fd974174ddbb69de73364d5809f",
+  "scope": "MOBILE_0_5_2_PERSISTENT_MODELS",
+  "reason": "REQUALIFY_PERSISTENT_MODELS_AND_GRAPHICS_STORAGE",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "1b88fa8a5f9768f390fa4a6368e8a478688713a4"
+}
