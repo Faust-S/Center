@@ -1,4 +1,4 @@
-name: T4 Agent 0.6.11 exact graphics and research union
+name: T4 Agent 0.6.11 current research and shared runtime
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
