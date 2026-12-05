@@ -1,0 +1,56 @@
+name: Public original Desktop Windows CPU release qualification
+on:
+  push:
+    branches:
+      - 'ci/once/desktop-graphics-public-release/*'
+    paths:
+      - '.github/ci-requests/desktop-graphics-public-release.json'
+permissions:
+  contents: read
+concurrency:
+  group: iwxa-desktop-graphics-public-release
+  cancel-in-progress: false
+jobs:
+  public-windows-release:
+    if: ${{ github.event.created == false && github.event.deleted == false && github.event.forced == false }}
+    runs-on: windows-2022
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Admit exact public request
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $parent = (git rev-parse HEAD^).Trim()
+          if ($LASTEXITCODE -ne 0 -or $env:GITHUB_REF_NAME -cne "ci/once/desktop-graphics-public-release/$parent") { throw 'REQUEST_BRANCH' }
+          $parents = (git rev-list --parents -n 1 HEAD).Trim().Split(' ')
+          if ($LASTEXITCODE -ne 0 -or $parents.Count -ne 2) { throw 'REQUEST_PARENT' }
+          $diff = @(git diff --name-status HEAD^ HEAD)
+          if ($LASTEXITCODE -ne 0 -or $diff.Count -ne 1 -or $diff[0] -cne "A`t.github/ci-requests/desktop-graphics-public-release.json") { throw 'REQUEST_DIFF' }
+          $r = Get-Content '.github/ci-requests/desktop-graphics-public-release.json' -Raw | ConvertFrom-Json
+          if ($r.workflow -cne 'desktop-graphics-public-release' -or $r.prepared_sha -cne $parent -or $r.scope -cne 'WINDOWS_X64_CPU_PUBLIC_RELEASE_LCM' -or $r.engine -cne 'e637c7bccd35aa8841d67fb942ba72918176826c' -or $r.engine_tree -cne '1e65ac8902d729a62e0720056090d1a498bbec04' -or $r.ggml -cne 'eeda9ec48fc84a3df0bb9dcc19ae9053075a2539' -or $r.model_sha256 -cne 'c2f6e92f9d08d69cc673a1003528ac8199274b3c0eaec88d5fbefe5af67bd42b' -or $r.lcm_sha256 -cne '8f90d840e075ff588a58e22c6586e2ae9a6f7922996ee6649a7f01072333afe4') { throw 'REQUEST_PINS' }
+          if ($r.archive_sha256 -cne 'dae8a190227736d987486ab7d7697616ad1dea872f758e5ca550ad7e6692311c' -or $r.archive_bytes -ne 19123577) { throw 'RELEASE_PINS' }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Prepare public qualification dependencies
+        run: python -m pip install Pillow==12.3.0 psutil==7.2.2
+      - name: Test public qualification preparation
+        working-directory: .ci/agent-mobile-public-image
+        run: python -m unittest -v test_qualify_windows test_qualify_release_windows
+      - name: Original Windows release archive and real LCM generation
+        shell: pwsh
+        run: python .ci/agent-mobile-public-image/qualify_release_windows.py --result "$env:RUNNER_TEMP/iwxa-desktop-public-release"
+      - name: Preserve only public generated images and measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iwxa-desktop-public-release
+          path: |
+            ${{ runner.temp }}/iwxa-desktop-public-release/receipt.json
+            ${{ runner.temp }}/iwxa-desktop-public-release/*.png
+          if-no-files-found: warn
+          retention-days: 7
