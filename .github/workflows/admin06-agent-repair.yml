@@ -1,0 +1,35 @@
+name: Admin06 Agent exact runtime and desktop repair diagnostics
+on:
+  push:
+    branches: ['ci/once/admin06-agent-repair/2e802817530d391b88e59bc4cc50e5c118998724']
+    paths: ['.github/ci-requests/admin06-agent-repair.json']
+permissions:
+  contents: read
+jobs:
+  repair:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: windows-2022
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [frontend, bootstrap]
+    env:
+      QUALIFICATION_GROUP: ${{ matrix.group }}
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Exact repair diagnostics
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python .ci/admin06-agent-repair/qualify.py
