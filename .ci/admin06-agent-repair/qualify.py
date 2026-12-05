@@ -4,8 +4,8 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification, cleanup_private, status
 
-PIN = "373c92e4c8907fbcccc6c6cbb5103e90abe24ce4"
-TREE = "1ab9b2e43aa273a35cf621ff3861b9f737ae4d15"
+PIN = "5bd2dd04057d80a19a05a350cbb1fa2f32b7c9de"
+TREE = "35bf47a43acebe319ac7f039c30eeb8143ea478b"
 FILES = [885,890,901,905,927,960,965,1021,1040,1045,1053,1057,1059,1079,1081,1085]
 
 def frontend(q):
@@ -173,6 +173,40 @@ def package(q):
     status("ORIGINAL_PACKAGE_GATE","PASS")
     return contract
 
+
+def architecture(q):
+    from collections import Counter
+    p=q.venv("qa",["requirements-ci.txt"])
+    if p is None:return False
+    suites=[
+        "tests/test_daily_driver_composition.py",
+        "tests/test_composition_explicit_preflight.py",
+        "tests/test_agent067_mcp_stdio_port.py",
+        "tests/test_mcp_stdio_adapter.py",
+        "tests/test_browser_mcp_host.py",
+        "tests/test_agent0610_docx_append_e2e.py",
+    ]
+    original=q.pytest("AFFECTED_ORIGINAL_ROUTES",p,suites,timeout=600)
+    # Keep the complete original architecture test including known failures.
+    boundaries=q.pytest("RUNTIME_BOUNDARIES",p,["tests/test_runtime_dependency_boundaries.py"],timeout=180)
+    rc,out=q.run("DEPENDENCY_GRAPH",[p,q.src/"tools/dependency_graph_check.py"],timeout=120,report=False)
+    graph=json.loads(out)
+    rows=graph["issues"]
+    status("ARCHITECTURE_GRAPH_TOTAL",len(rows))
+    status("ARCHITECTURE_GRAPH_FILES",len({row["path"] for row in rows}))
+    engine=[row for row in rows if row["path"]=="runtime/daily_driver_engine.py"]
+    status("ARCHITECTURE_ENGINE_FINDINGS",len(engine))
+    for rule,count in sorted(Counter(row["rule"] for row in rows).items()):
+        if re.fullmatch(r"(?:FD|CR)-[0-9]{2}",rule):
+            status("ARCHITECTURE_GRAPH_RULE",f"{rule}:{count}")
+    for row in rows:
+        coord=q.coordinates.get(row["path"])
+        if coord and re.fullmatch(r"(?:FD|CR)-[0-9]{2}",row["rule"]):
+            status("DEPENDENCY_GRAPH_ISSUE",f"{row['rule']}:{coord}")
+    status("ARCHITECTURE_ENGINE_BOUNDARY","PASS" if not engine else "FAIL")
+    status("DEPENDENCY_GRAPH","PASS" if rc==0 and not rows else "FAIL")
+    return original and boundaries and rc==0 and not engine and not rows
+
 def main():
     token=os.environ.pop("IWXA_TEMP_READ_TOKEN","")
     root=Path(tempfile.mkdtemp(prefix="iwxa-agent065-",dir=os.environ["RUNNER_TEMP"]))
@@ -180,7 +214,7 @@ def main():
     try:
         q=Qualification(root)
         if q.checkout(token,PIN,TREE):
-            good={"frontend":frontend,"bootstrap":bootstrap,"package":package}[os.environ["QUALIFICATION_GROUP"]](q)
+            good={"frontend":frontend,"bootstrap":bootstrap,"package":package,"architecture":architecture}[os.environ["QUALIFICATION_GROUP"]](q)
     except Exception:
         status("ADMIN06_DIAGNOSTIC_INTERNAL","FAIL")
     finally:

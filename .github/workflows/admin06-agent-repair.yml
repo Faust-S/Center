@@ -1,7 +1,7 @@
 name: Admin06 Agent exact runtime and desktop repair diagnostics
 on:
   push:
-    branches: ['ci/once/admin06-agent-repair/373c92e4c8907fbcccc6c6cbb5103e90abe24ce4']
+    branches: ['ci/once/admin06-agent-repair/5bd2dd04057d80a19a05a350cbb1fa2f32b7c9de']
     paths: ['.github/ci-requests/admin06-agent-repair.json']
 permissions:
   contents: read
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [package]
+        group: [architecture]
     env:
       QUALIFICATION_GROUP: ${{ matrix.group }}
       PYTHONUTF8: '1'
