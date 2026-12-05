@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile,xml.etree.ElementTree as ET
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"d81c4dc9b301c7066f491a61a165f953ee68e1e2\",\"agentTree\":\"a17c17f95b7b024a20f3e96f241bd6b12fe26cf9\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"scope\":\"SOURCE_ATLAS_STABLE_T3_041_PERSONAL_MATERIAL_WITHOUT_PROTECTED_HISTORY\",\"installed_accepted\":false,\"knowledge\":\"8f33de0474241baae74981384d8fce12c63ca0d8\",\"knowledgeTree\":\"42c610b6b20424481b4862524aa23efa833c3f9e\"}")
+P=json.loads("{\"agent\":\"d27963378c25ad11217a5fb059244d9fbcb0c052\",\"agentTree\":\"a362b1848a1814426c65ca573a1e34eed37a718d\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"scope\":\"SOURCE_ATLAS_STABLE_T3_041_PERSONAL_MATERIAL_WITHOUT_PROTECTED_HISTORY\",\"installed_accepted\":false,\"knowledge\":\"8f33de0474241baae74981384d8fce12c63ca0d8\",\"knowledgeTree\":\"42c610b6b20424481b4862524aa23efa833c3f9e\"}")
 REQUEST=".github/ci-requests/agent-atlas013-source.json"
 PREFIX="refs/heads/ci/once/agent-atlas013-source/"
 def git(*args):
@@ -126,6 +126,7 @@ def run(q,token):
         if all(p in q.files for p in office):
             q.pytest("UNIFIED_OFFICE_SOURCE",python,office,timeout=600)
         else:q.block("UNIFIED_OFFICE_SOURCE")
+        q.pytest("UNIFIED_PROFESSIONAL_INSTALL_SOURCE",python,["tests/test_agent067_professional_install.py"],timeout=600)
         q.run("UNIFIED_COMPANY_MATERIAL_SOURCE",["node","--test","tests/test_agent06_company_material_source.mjs"],timeout=180)
         q.run("ATLAS_MATERIAL_DRAFT_NATIVE_PORT",["node","--test","tests/test_atlas_material_draft_native_port.mjs"],timeout=180)
         q.pytest("ORIGINAL_COMPOSER_REGRESSION",python,["tests/test_original_personal_workflow_composer.py"],timeout=180)
@@ -149,7 +150,7 @@ def run(q,token):
 
     desktop=q.src/"desktop"
     if q.run("DESKTOP_NPM_CI",["npm","ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=600)[0]==0:
-        suite=["tests/atlas-planning-form.test.mjs","tests/pe04-request-model-guidance.test.mjs","tests/agent05-graph-full-result-readback.test.mjs","tests/agent06-current-google-telegram-accounts.test.mjs","tests/agent06-current-online-accounts.test.mjs","tests/agent062-v8-shell.test.mjs","tests/native-setup-optional-args.test.mjs","tests/program-availability.test.mjs","tests/program-management-model.test.mjs","tests/workspace-navigation-integration.test.mjs","tests/agent-02-navigation.test.mjs","tests/agent062-v8-progressive-ux.test.mjs","tests/corporate-work-flow.test.mjs","tests/office-native-live-task-ui.test.mjs","tests/office-word-result-append.test.mjs","tests/office-task-entry.test.mjs"]
+        suite=["tests/atlas-planning-form.test.mjs","tests/pe04-request-model-guidance.test.mjs","tests/agent05-graph-full-result-readback.test.mjs","tests/agent06-current-google-telegram-accounts.test.mjs","tests/agent06-current-online-accounts.test.mjs","tests/agent062-v8-shell.test.mjs","tests/native-setup-optional-args.test.mjs","tests/program-availability.test.mjs","tests/program-management-model.test.mjs","tests/workspace-navigation-integration.test.mjs","tests/agent-02-navigation.test.mjs","tests/agent062-v8-progressive-ux.test.mjs","tests/corporate-work-flow.test.mjs","tests/office-native-live-task-ui.test.mjs","tests/office-word-result-append.test.mjs","tests/office-task-entry.test.mjs","tests/task-composer-native-return.test.mjs","tests/work-area-flow.test.mjs"]
         code,out=q.run("ATLAS_FRONTEND_REGRESSION",["node","--test","--test-reporter=tap",*suite],cwd=desktop,timeout=180)
         if code:
             q.node_locations(out)
