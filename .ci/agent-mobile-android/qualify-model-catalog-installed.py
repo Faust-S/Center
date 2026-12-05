@@ -573,7 +573,18 @@ def main():
                                 "-e","iwxaSharedStoragePhase",phase,
                                 "ru.iwxa.agent.mobile.test/androidx.test.runner.AndroidJUnitRunner"],timeout=600)
                     passed=result.returncode==0 and re.search(rb"(?m)^OK \(1 test\)\s*$",result.stdout) is not None
+                    # Emit only bounded stage identifiers and known witness receipts.
+                    stages=re.findall(rb"(?m)^INSTRUMENTATION_STATUS: iwxa_route_stage=(SHARED_STORAGE_[A-Z_0-9]{1,64})\r?$",result.stdout)
+                    if stages:status(label+"_LAST_STAGE",stages[-1].decode("ascii"))
+                    receipts=set(re.findall(rb"(?m)^INSTRUMENTATION_STATUS: iwxa_shared_storage_pass=(DISCOVERY|NATIVE|MOVE_UI|MOVE_VERIFIED|REINSTALL_GENERATE_DELETE_VERIFIED)\r?$",result.stdout))
+                    for receipt in sorted(receipts):status(label+"_PASSED_STAGE",receipt.decode("ascii"))
+                    expected={b"DISCOVERY",b"NATIVE",b"MOVE_UI",b"MOVE_VERIFIED"} if phase=="seed" else {b"DISCOVERY",b"NATIVE",b"REINSTALL_GENERATE_DELETE_VERIFIED"}
+                    passed=passed and expected<=receipts
                     if not passed:
+                        for code in sorted(set(re.findall(rb"\bINSTALLED_ROUTE_TIMEOUT:(SHARED_STORAGE_[A-Z_0-9]{1,64})\b",result.stdout)))[:4]:
+                            status(label+"_TIMEOUT_STAGE",code.decode("ascii"))
+                        for line in sorted(set(re.findall(rb"\bat ru\.iwxa\.agent\.mobile\.InstalledRouteTest\.[A-Za-z0-9_$<>]+\(InstalledRouteTest\.java:([1-9][0-9]{0,3})\)",result.stdout)))[:6]:
+                            status(label+"_WITNESS_LINE",line.decode("ascii"))
                         for code in sorted(set(re.findall(rb"\bSHARED_STORAGE_[A-Z_0-9]+\b",result.stdout)))[:12]:
                             status(label+"_CODE",code.decode("ascii"))
                         diagnose(label,result.stdout)
