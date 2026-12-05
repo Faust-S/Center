@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"55796f4025a19b83c139e93cd706e2def1cc837a\",\"agentTree\":\"f42f5da7b6a23ad578577b745cd3e0eb9b286645\",\"scope\":\"T4_AGENT0611_SAVED_SOURCE_AND_DASHBOARD_TYPE_FIX\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"1728961f452aed520abc83a7663650c317c6d72d\",\"agentTree\":\"7af7d25ec469c653b0953b903b55c7dc080e4dfa\",\"scope\":\"T4_AGENT0611_EXACT_GRAPHICS_UNION\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -29,7 +29,7 @@ def qualify_ui(q):
         status("T4_UI_TOOLCHAIN","BLOCKED");return False
     desktop=q.src/"desktop"
     if q.run("T4_UI_NPM_CI",[node,npmcli,"ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=900)[0]:return False
-    tests=["tests/preview-dock-model.test.mjs","tests/tools-read-execution-route.test.mjs","tests/tools-read-catalog-latency.test.mjs","tests/agent06-obscura-user-install.test.mjs","tests/task-composer-workspace.test.mjs","tests/graphics-edit-request.test.mjs","tests/graphics-edit-selection.test.mjs","tests/graphics-native-export.test.mjs","tests/graphics-result.test.mjs","tests/task-saved-tool-source.test.mjs","tests/work-area-flow.test.mjs","tests/trajectory-publication.test.mjs"]
+    tests=["tests/preview-dock-model.test.mjs","tests/tools-read-execution-route.test.mjs","tests/tools-read-catalog-latency.test.mjs","tests/agent06-obscura-user-install.test.mjs","tests/task-composer-workspace.test.mjs","tests/graphics-edit-request.test.mjs","tests/graphics-edit-selection.test.mjs","tests/graphics-native-export.test.mjs","tests/graphics-result.test.mjs","tests/task-saved-tool-source.test.mjs","tests/work-area-flow.test.mjs","tests/trajectory-publication.test.mjs","tests/graphics-brush-mask.test.mjs"]
     code,out=q.run("T4_UI_NODE",[node,"--test","--test-reporter=tap",*tests],cwd=desktop,timeout=240)
     counts={}
     for key in ("tests","pass","fail","skipped","cancelled","todo"):
@@ -56,7 +56,7 @@ def qualify_source(q):
         q.pytest("DOCUMENT_REGRESSION",py,["tests/test_daily_driver.py","tests/test_workspace_composer_integration.py","tests/test_browser_document_actions.py"],timeout=480)
         q.pytest("SHARED_RESULT_REGRESSION",py,["tests/test_agent06_company_original_core_result.py","tests/test_agent06_company_saved_document_route.py","tests/test_agent0610_office_shared_result.py"],timeout=300)
         q.pytest("T4_EXISTING_INSTANCE",py,["tests/test_t4_discovery_registry_adoption.py"],timeout=240)
-    q.pytest("GRAPHICS_SHARED_OWNER_REGRESSION",py,["tests/test_graphics_local_route.py","tests/test_graphics_edit_source.py","tests/test_graphics_native_export.py","tests/test_graphics_edit_selection.py","tests/test_work_areas_interaction.py","tests/test_t3_mode.py","tests/test_agent04_product_version.py","tests/test_setup_core_release.py"],timeout=600) if py is not None else q.block("GRAPHICS_SHARED_OWNER_REGRESSION")
+    q.pytest("GRAPHICS_SHARED_OWNER_REGRESSION",py,["tests/test_graphics_local_route.py","tests/test_graphics_edit_source.py","tests/test_graphics_native_export.py","tests/test_graphics_edit_selection.py","tests/test_graphics_brush_mask.py","tests/test_work_areas_interaction.py","tests/test_t3_mode.py","tests/test_agent04_product_version.py","tests/test_setup_core_release.py"],timeout=600) if py is not None else q.block("GRAPHICS_SHARED_OWNER_REGRESSION")
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
     status("LIVE_PROVIDER_CALLS","NOT_RUN")
     return all(q.results.values())
