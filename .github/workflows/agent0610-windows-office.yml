@@ -1,7 +1,7 @@
 name: Agent 0.6.10 qualified temporary encrypted candidate delivery
 on:
   push:
-    branches: ['ci/once/agent0610-office-delivery/827c60f9']
+    branches: ['ci/once/agent0610-office-delivery/827c60f9-key84362d64']
     paths: ['.github/workflows/agent0610-windows-office.yml']
 permissions:
   contents: read
@@ -310,7 +310,7 @@ jobs:
       - name: Deliver temporary ciphertext and bounded metadata only
         uses: actions/upload-artifact@v4
         with:
-          name: IWXA-Agent-0.6.10-827c60f9-chat-encrypted
+          name: IWXA-Agent-0.6.10-827c60f9-key84362d64-chat-encrypted
           path: |
             ${{ runner.temp }}/agent0610-encrypted-delivery/IWXA-Personal-Agent-0.6.10-827c60f9.iwxae
             ${{ runner.temp }}/agent0610-encrypted-delivery/IWXA-Personal-Agent-0.6.10-827c60f9.iwxae.sha256
