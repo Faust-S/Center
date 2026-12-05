@@ -1,0 +1,28 @@
+name: T4 browser research native source qualification
+on:
+  push:
+    branches: ['ci/once/t4-browser-research/**']
+    paths: ['.github/ci-requests/t4-browser-research.json']
+permissions:
+  contents: read
+concurrency:
+  group: t4-browser-research
+  cancel-in-progress: false
+jobs:
+  qualify:
+    if: ${{ github.event.created == false && github.event.deleted == false && github.event.forced == false }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Test exact private source without publishing it
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python3 .ci/t4-browser-research/qualify.py
