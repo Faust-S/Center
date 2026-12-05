@@ -1,0 +1,11 @@
+{
+  "candidate": "d5b62674a21327a0b18d7b358a6830169a5e5f2f",
+  "tree": "4144b89489cba25c8bfb16a565d7af0fbc344018",
+  "original_t3": "70596406435db66d6fda82ea735906f43fa1025d",
+  "original_t3_tree": "0455a845e88a334a75aaa2e60d87569aff652959",
+  "scope": "MOBILE_0_5_2_PERSISTENT_MODELS",
+  "reason": "REPEAT_EXACT_IMG2IMG_MEDIASTORE_CANDIDATE_AFTER_MAVEN_429",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "06dd95c9e2bbb3d76ff36b4d6855c960ef1c6b50"
+}
