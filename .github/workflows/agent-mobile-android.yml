@@ -13,10 +13,10 @@ jobs:
   qualify:
     if: ${{ github.event.created == false && github.event.deleted == false && github.event.forced == false }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 110
+    timeout-minutes: 150
     env:
-      PRIVATE_PIN: '62240848bf52435876978ce287858d3f3ef26e06'
-      PRIVATE_TREE: '69b28b602cb5e9468c48bf2f1ba95b76cbc732b2'
+      PRIVATE_PIN: '46e7be0792b84fca2173137a18d29ea98fb38b6f'
+      PRIVATE_TREE: 'c657914c6af24c14dad34aaaaa7af4731d330075'
       T3_PIN: '70596406435db66d6fda82ea735906f43fa1025d'
       T3_TREE: '0455a845e88a334a75aaa2e60d87569aff652959'
     steps:
@@ -62,7 +62,7 @@ jobs:
         run: python3 .ci/agent-mobile-android/test_gradle_retry.py
       - name: Verify variable exact T3 asset inventory
         run: python3 .ci/agent-mobile-android/test_apk_t3_inventory.py
-      - name: Qualify complete source, Android assembly, existing installed routes and local app transport
+      - name: Qualify full Android regression and original offline img2img
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
         run: python3 .ci/agent-mobile-android/qualify-model-catalog-installed.py

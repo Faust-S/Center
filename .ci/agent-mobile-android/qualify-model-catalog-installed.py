@@ -121,7 +121,7 @@ def main():
                             "PYTHON_SOURCE_REVISION_MISMATCH","PYTHON_DEPENDENCIES_CHANGED","PYTHON_SCHEMA_INVALID"}:
                     status(label+"_CODE",code)
             for line in text.splitlines():
-                m=re.search(r"(OriginalMemoryProductInstalledTest\.java|OriginalTaskProductInstalledTest\.java|OriginalMemoryPlugin\.java|OriginalPythonCoreRuntime\.java|OriginalTaskModel\.kt|OriginalCalendarReader\.java|KnowledgeVaultPlugin\.java|DocumentsUiWitness\.java|OriginalWorkPlugin\.java|OriginalWorkWake\.java|OriginalWorkJobService\.java|OriginalWorkBackgroundInstalledTest\.java|NativeModelAdmission\.kt|ModelFileIntegrity\.kt|LocalModelPlugin\.kt|NativeReasoningReceipt\.kt|InstalledRouteTest\.java|OriginalT3InstalledTest\.java)(?::|\s*:)\(?(\d{1,4})(?:[:,]\s*(\d{1,3}))?",line)
+                m=re.search(r"(OriginalMemoryProductInstalledTest\.java|OriginalTaskProductInstalledTest\.java|OriginalMemoryPlugin\.java|OriginalPythonCoreRuntime\.java|OriginalTaskModel\.kt|OriginalCalendarReader\.java|KnowledgeVaultPlugin\.java|DocumentsUiWitness\.java|OriginalWorkPlugin\.java|OriginalWorkWake\.java|OriginalWorkJobService\.java|OriginalWorkBackgroundInstalledTest\.java|NativeModelAdmission\.kt|ModelFileIntegrity\.kt|LocalModelPlugin\.kt|NativeReasoningReceipt\.kt|InstalledRouteTest\.java|OriginalT3InstalledTest\.java|OriginalImageInstalledTest\.java|AndroidImageDecoder\.kt)(?::|\s*:)\(?(\d{1,4})(?:[:,]\s*(\d{1,3}))?",line)
                 if m and ("error:" in line or line.startswith("e:")):
                     status(label+"_LOCATION",m[1]+":"+m[2]+":"+(m[3] or "0"))
                     if "keySet" in line:status(label+"_CODE","ANDROID_JSON_KEYSET")
@@ -383,7 +383,10 @@ def main():
             sdk=tool("sdkmanager");avd=tool("avdmanager")
             stage("SDK_BUILD_INPUTS",[sdk,"--install","--channel=3","platforms;android-36","build-tools;36.0.0",
                    "ndk;"+native["ndk"],"cmake;"+native["cmake"]],timeout=1200,stdin=b"y\n"*100)
-            stage("ANDROID_CONFIGURATION",["node","scripts/prepare-android.mjs","--configuration-only"],mobile,180)
+            image_pin=json.loads((mobile/"native/image-source.json").read_text())
+            if image_pin["qa"]["ndk"] != native["ndk"]:
+                stage("GRAPHICS_NDK_INPUT",[sdk,"--install","--channel=3","ndk;"+image_pin["qa"]["ndk"]],timeout=1200,stdin=b"y\n"*100)
+            stage("ANDROID_CONFIGURATION",["node","scripts/prepare-android.mjs","--configuration-only","--local-image","--device"],mobile,180)
             stage("PYTHON_QA_PREPARE",[sys.executable,"mobile/scripts/prepare-original-python-qa.py",
                   "--product","--source",str(source),"--revision",pin,"--tree",tree,"--wheelhouse",
                   str(Path(env["RUNNER_TEMP"])/"iwxa-python-wheels")],timeout=180)
@@ -398,13 +401,17 @@ def main():
             stage("LLAMA_NATIVE_INPUTS",["node","scripts/prepare-llama.mjs","--fetch"],mobile,2400)
             stage("SPEECH_NATIVE_INPUTS",["node","scripts/prepare-speech.mjs","--fetch"],mobile,600)
             stage("PUBLIC_QA_MODEL_INPUT",["node","scripts/prepare-qa-model.mjs","--fetch"],mobile,300)
-            stage("ANDROID_NATIVE_INPUTS",["node","scripts/prepare-android.mjs","--native-inputs-only","--device"],mobile,600)
-            # Only the diagnostic module changed. Do not rebuild the already qualified release variant.
+            stage("GRAPHICS_NATIVE_INPUTS",["node","scripts/prepare-image.mjs","--fetch"],mobile,2700)
+            stage("ANDROID_NATIVE_INPUTS",["node","scripts/prepare-android.mjs","--native-inputs-only","--device","--local-image"],mobile,600)
+            # Disposable graphics QA build, not a release APK.
             stage("PYTHON_PRODUCT_DEBUG_APK",[ "bash","./gradlew",":app:assembleDebug",":app:assembleDebugAndroidTest","--no-daemon","--console=plain"],mobile/"android",3000)
             status("RELEASE_ASSEMBLY","NOT_RUN")
             apk=app/"build/outputs/apk/debug/app-debug.apk"
             testapk=app/"build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
             check(apk.is_file() and testapk.is_file(),"PYTHON_QA_APK_OUTPUT")
+            verified=stage("GRAPHICS_APK_IDENTITY",[py,"qualification/image_qualification.py","apk",
+                str(mobile/".native-inputs/iwxa-image/receipt.json"),str(apk),str(testapk)],mobile,180)
+            check(re.findall(rb"(?m)^IMAGE_APK_IDENTITY=(PASS)\s*$",verified)==[b"PASS"],"GRAPHICS_APK_RECEIPT")
             with zipfile.ZipFile(testapk) as test_archive:
                 qa_model=test_archive.read("assets/qa-model.gguf")
                 check(hashlib.sha256(qa_model).hexdigest()==native["fixture"]["sha256"],"QA_MODEL_APK_IDENTITY")
@@ -443,7 +450,7 @@ def main():
             with (root/"emulator.log").open("wb") as elog:
                 emulator=subprocess.Popen([str(sdkroot/"emulator/emulator"),"-avd","iwxa_mobile_ci","-no-window",
                     "-no-boot-anim","-no-snapshot","-gpu","swiftshader_indirect","-accel","on" if accelerated else "off",
-                    "-memory","4096","-cores","4","-partition-size","8192"],env=env,stdout=elog,stderr=subprocess.STDOUT)
+                    "-memory","8192","-cores","4","-partition-size","16384"],env=env,stdout=elog,stderr=subprocess.STDOUT)
                 end=time.monotonic()+(300 if accelerated else 600)
                 ready=False
                 while time.monotonic()<end and emulator.poll() is None:
@@ -567,6 +574,50 @@ def main():
                         if passed and not retained:passed=False;failures+=1
                     status(label,"PASS" if passed else "FAIL")
                 status("MODEL_ROUTE_INSTALLED","PASS" if failures==0 else "FAIL")
+                # Reset only the disposable app, before enabling shared storage. The original
+                # graphic route then uses its ordinary app-owned slot; no fixture is embedded.
+                stage("GRAPHICS_EDIT_APP_RESET",[adb,"shell","pm","clear","ru.iwxa.agent.mobile"],timeout=60)
+                status("STAGE_STARTED","NATIVE_REAL_IMG2IMG")
+                graphics_ok=False
+                try:
+                    edit=run([py,"qualification/image_qualification.py","device-edit",adb,
+                              str(mobile/"native/image-source.json")],mobile,timeout=4200)
+                    report=edit.stdout.decode("utf-8","replace")
+                    expected=("OFFLINE_START","ENGINE_PRESENT","MODEL_PICKER_CANCEL","MODEL_COPY_CANCEL",
+                              "MODEL_IMPORTED","MODEL_VERIFIED","UI_EDIT_SOURCE_SELECTED","UI_EDIT_BOUND",
+                              "UI_EDIT_PIXELS_CHANGED","UI_GENERATED","UI_PREVIEW","STALE_REJECTED",
+                              "UI_EXPORT_CANCEL","UI_EXPORT","UI_EXPORT_EXPECTED","UI_CANCEL_REPLACEMENT",
+                              "UI_CLEAR","MODEL_REMOVED","OFFLINE_END")
+                    observed=tuple(re.findall(r"(?m)^IMAGE_DEVICE_STAGE=([A-Z_]+)\s*$",report))
+                    for value in observed:
+                        if value in expected:status("IMG2IMG_STAGE",value)
+                    required=("IMAGE_DEVICE_FIXTURE_HOST","IMAGE_DEVICE_FIXTURE_READBACK",
+                              "IMAGE_EDIT_SOURCE_READBACK","IMAGE_EDIT_SOURCE_UNCHANGED",
+                              "IMAGE_DEVICE_EXPORT_READBACK","IMAGE_DEVICE_CLEANUP","IMAGE_DEVICE_ROUTE")
+                    markers=True
+                    for key in required:
+                        ok=re.findall(r"(?m)^"+key+r"=(PASS)\s*$",report)==["PASS"]
+                        status("IMG2IMG_"+key,"PASS" if ok else "NOT_CONFIRMED")
+                        markers=markers and ok
+                    profile=re.findall(r"(?m)^IMAGE_DEVICE_PROFILE=([A-Z_]+)\s*$",report)==["STANDARD"]
+                    operation=re.findall(r"(?m)^IMAGE_DEVICE_OPERATION=([A-Z0-9_]+)\s*$",report)==["IMG2IMG"]
+                    progress=re.findall(r"(?m)^IMAGE_DEVICE_PROGRESS=([A-Z_]+)\s*$",report)==["MISSING"]
+                    elapsed=re.findall(r"(?m)^IMAGE_DEVICE_GENERATION_MS=([1-9][0-9]{0,6})\s*$",report)
+                    timing=len(elapsed)==1 and 1<=int(elapsed[0])<=1300000
+                    if timing:status("IMG2IMG_GENERATION_MS",elapsed[0])
+                    for code in re.findall(r"(?m)^IMAGE_DEVICE_FAILURE_CLASS=(ENGINE|MEMORY|PICKER|MODEL|LCM|GENERATION|EDIT|PREVIEW|STALE|EXPORT|CANCEL|CLEANUP|OFFLINE|WEBVIEW)\s*$",report):
+                        status("IMG2IMG_FAILURE_CLASS",code)
+                    for code in re.findall(r"(?m)^IMAGE_QUALIFICATION_FAILURE=(IMAGE_[A-Z_]{1,60}|TimeoutExpired|OSError)\s*$",report):
+                        if code in ("IMAGE_DEVICE_RECEIPT_INVALID","IMAGE_EDIT_SOURCE_READBACK","IMAGE_EDIT_SOURCE_CHANGED","IMAGE_EDIT_PROGRESS_UNCONFIRMED","IMAGE_DEVICE_EXPORT_MISMATCH","IMAGE_ADB_OR_DOWNLOAD_FAILED","IMAGE_DEVICE_FIXTURE_HASH","IMAGE_DEVICE_CLEANUP","IMAGE_OFFLINE_NOT_CONFIRMED","IMAGE_MODEL_HASH","IMAGE_MODEL_SIZE","TimeoutExpired","OSError"):
+                            status("IMG2IMG_FAILURE_CODE",code)
+                    graphics_ok=edit.returncode==0 and observed==expected and markers and profile and operation and progress and timing
+                except subprocess.TimeoutExpired:
+                    status("IMG2IMG_FAILURE_CODE","TIMEOUT")
+                status("NATIVE_REAL_IMG2IMG","PASS" if graphics_ok else "FAIL")
+                # The image driver restores network settings on exit. Keep the
+                # persistent language model witness offline as before.
+                for args in (("cmd","connectivity","airplane-mode","enable"),("svc","wifi","disable"),("svc","data","disable")):
+                    stage("MODEL_ROUTE_OFFLINE",[adb,"shell",*args],timeout=30)
                 # Independently exercise persistent storage even when a non-storage route fails.
                 # The aggregate gate below still rejects any earlier route failure.
                 # Reinstall a real APK on the disposable emulator. No user device.
@@ -610,6 +661,7 @@ def main():
                 shared_witness("reinstall")
                 status("SHARED_STORAGE_REINSTALL_QUALIFICATION","PASS")
                 check(failures==0,"MODEL_ROUTE_INSTALLED")
+                check(graphics_ok,"NATIVE_REAL_IMG2IMG")
 
             status("MODEL_ROUTE_APK","PASS")
             status("ANDROID_HYBRID_REAL_WEIGHTS","NOT_RUN")

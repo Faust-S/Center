@@ -1,9 +1,9 @@
 {
-  "candidate": "62240848bf52435876978ce287858d3f3ef26e06",
-  "tree": "69b28b602cb5e9468c48bf2f1ba95b76cbc732b2",
+  "candidate": "46e7be0792b84fca2173137a18d29ea98fb38b6f",
+  "tree": "c657914c6af24c14dad34aaaaa7af4731d330075",
   "original_t3": "70596406435db66d6fda82ea735906f43fa1025d",
   "original_t3_tree": "0455a845e88a334a75aaa2e60d87569aff652959",
   "scope": "MOBILE_0_5_2_PERSISTENT_MODELS",
-  "reason": "REQUALIFY_MOBILE_IMG2IMG_COMPLETE_UI_FIXTURE",
+  "reason": "QUALIFY_REAL_OFFLINE_MOBILE_IMG2IMG_AND_PERSISTENT_STORAGE",
   "physical": "NOT_RUN"
 }
