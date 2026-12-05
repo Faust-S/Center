@@ -3,7 +3,7 @@ import base64,json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"c611359ad98f4f021852d28cd8959a93d8d23f7e\",\"agentTree\":\"351551fccf7a5329ffecd2443bea4f69d96bb671\",\"t4\":\"51bb9596305fd6d9114a209901561b32d3fc87cb\",\"t4Tree\":\"7952de7fb8a0d6b307233670675b52bd82a7f0c5\",\"scope\":\"T4_PAIRED_FOCUSED_COMPACT_EVIDENCE_REAL_MODEL\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"c611359ad98f4f021852d28cd8959a93d8d23f7e\",\"agentTree\":\"351551fccf7a5329ffecd2443bea4f69d96bb671\",\"t4\":\"d782715eeeefdd6d539237b8e37de5da8f3c0ac2\",\"t4Tree\":\"97a9af6c30639a2953dd5d4f0d6c2fc3c9df6f6f\",\"scope\":\"T4_REFERENCE_VERSUS_QUOTE_REAL_MODEL\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -46,9 +46,9 @@ def run(q,token):
     if not good:return False
     py=q.venv("t4live",["requirements-ci.txt"])
     if py is None:return False
-    witness=t4/"search/qualification/paired-model-research.py"
+    witness=t4/"search/qualification/referenced-model-research.py"
     if q.run("T4_WITNESS_SYNTAX",[py,"-m","py_compile",witness,"qualification/t4_publication_live.py"],timeout=60)[0]:return False
-    if q.run("T4_NODE_SYNTAX",["node","--check",t4/"search/qualification/paired-evidence.mjs"],timeout=60)[0]:return False
+    if q.run("T4_NODE_SYNTAX",["node","--check",t4/"search/qualification/referenced-evidence-cli.mjs"],timeout=60)[0]:return False
     q.env.update({"IWXA_T4_LIVE_PUBLIC":"1","IWXA_T4_REAL_MODEL":"1","IWXA_T4_GENERAL_WEB":"1","IWXA_T4_GENERAL_CASE":"ROBOTS_ERRORS",
                   "IWXA_T4_R2_DIAGNOSTIC":"CONTROL","IWXA_T4_R2_MODEL":"QWEN3_0_6B_Q8_0","IWXA_T4_U01_PUBLIC_ROOT":str(public),
                   "IWXA_T4_U01_CANDIDATE":str(candidate)})
@@ -61,21 +61,21 @@ def run(q,token):
     for stage in observed:status("T4_LIVE_STAGE",stage)
     status("T4_LIVE_STAGES",str(len(observed))+"/"+str(len(stages)))
     pair={}
-    names=r"(?:JOINT|SPLIT(?:_404|_503|_AUTHORIZATION)?|MISSING)"
+    names=r"(?:QUOTE|REFERENCE)(?:_404|_503|_AUTHORIZATION|_MISSING)?"
     for line in out.splitlines():
         value=line.strip()
-        if re.fullmatch(r"T4_PAIR_SOURCE_SHA256=[a-f0-9]{64}|T4_PAIR_SOURCE_MATCH_PRIOR=(?:PASS|CHANGED)|T4_PAIR_STATUS=COMPLETE|T4_PAIR_CALLS_OBSERVED=[0-5]|T4_PAIR_MISSING_ABSTENTION=(?:PASS|FAIL)",value) or re.fullmatch(r"T4_PAIR_"+names+r"_(?:(?:INPUT_CHARS|OUTPUT_CHARS|ELAPSED_MS|TOTAL_INPUT_CHARS|TOTAL_ELAPSED_MS|MATCHING_CLAIMS)=\d{1,8}|(?:CORRECT|SUPPORTED)=[0-3]/3|EVIDENCE_(?:404|503|AUTHORIZATION)=(?:PRESENT|OMITTED)|CALL=(?:OBSERVED|MODEL_CALL_FAILED)|PARSE=(?:PARSED|RESPONSE_MISSING|INVALID_MODEL_RESPONSE|MODEL_PROPOSAL|PARTIAL_MODEL_PROPOSAL|NO_CITED_CLAIMS|NO_READABLE_PASSAGES|MODEL_INPUT_LIMIT)|PARSE_ERROR=(?:MODEL_RESPONSE_LIMIT|MODEL_RESPONSE_JSON|MODEL_RESPONSE_SHAPE|MODEL_CLAIM_SHAPE|MODEL_CITATION_SHAPE|MODEL_UNKNOWN_REFERENCE|MODEL_QUOTE_NOT_EXACT_OR_AMBIGUOUS|MODEL_DUPLICATE_CITATION|MODEL_DUPLICATE_CLAIM|MODEL_UNANSWERED_SHAPE)|FAILURE=(?:AUTHORITY_REQUIRED|BINDING_CHANGED|TIMEOUT|CONTEXT_LIMIT|OUTPUT_FRAME|OUTPUT_EMPTY|OUTPUT_TRUNCATED|OUTPUT_INVALID|MEMORY|CLI_ARGUMENT|MODEL_LOAD|CLI_EXIT_1|CLI_EXIT_2|SERVER_GENERATION|SERVER_UNAVAILABLE|SERVER_STOPPED|BUSY|SCHEMA_UNSUPPORTED|PORT_ERROR|ASSERTION|OTHER_ERROR))",value):
+        if re.fullmatch(r"T4_REF_SOURCE_SHA256=[a-f0-9]{64}|T4_REF_SOURCE_MATCH_PRIOR=(?:PASS|CHANGED)|T4_REF_IDENTICAL_WINDOWS=PASS|T4_REF_EVIDENCE_(?:404|503|AUTHORIZATION|MISSING)=(?:PRESENT|OMITTED)|T4_REF_STATUS=COMPLETE|T4_REF_CALLS_OBSERVED=[0-8]",value) or re.fullmatch(r"T4_REF_"+names+r"_(?:(?:INPUT_CHARS|OUTPUT_CHARS|ELAPSED_MS|TOTAL_OUTPUT_CHARS|TOTAL_ELAPSED_MS|MATCHING_CLAIMS)=\d{1,8}|(?:CORRECT|SUPPORTED)=[0-3]/3|PARSED=[0-4]/4|MISSING_ABSTENTION=(?:PASS|FAIL)|CALL=(?:OBSERVED|MODEL_CALL_FAILED)|PARSE=(?:PARSED|RESPONSE_MISSING|INVALID_MODEL_RESPONSE|MODEL_PROPOSAL|PARTIAL_MODEL_PROPOSAL|NO_CITED_CLAIMS|NO_READABLE_PASSAGES|MODEL_INPUT_LIMIT)|PARSE_ERROR=(?:MODEL_RESPONSE_LIMIT|MODEL_RESPONSE_JSON|MODEL_RESPONSE_SHAPE|MODEL_CLAIM_SHAPE|MODEL_CITATION_SHAPE|MODEL_UNKNOWN_REFERENCE|MODEL_QUOTE_NOT_EXACT_OR_AMBIGUOUS|MODEL_DUPLICATE_CITATION|MODEL_DUPLICATE_CLAIM|MODEL_UNANSWERED_SHAPE)|FAILURE=(?:AUTHORITY_REQUIRED|BINDING_CHANGED|TIMEOUT|CONTEXT_LIMIT|OUTPUT_FRAME|OUTPUT_EMPTY|OUTPUT_TRUNCATED|OUTPUT_INVALID|MEMORY|CLI_ARGUMENT|MODEL_LOAD|CLI_EXIT_1|CLI_EXIT_2|SERVER_GENERATION|SERVER_UNAVAILABLE|SERVER_STOPPED|BUSY|SCHEMA_UNSUPPORTED|PORT_ERROR|ASSERTION|OTHER_ERROR))",value):
             key,observed_value=value.split("=",1)
             if key in pair:return False
             pair[key]=observed_value
             print(value,flush=True)
         if code:
-            m=re.search(r'File "[^"]*(?:paired-model-research|t4_publication_live)\.py", line (\d{1,5}),',value)
+            m=re.search(r'File "[^"]*(?:referenced-model-research|paired-model-research|t4_publication_live)\.py", line (\d{1,5}),',value)
             if m:status("T4_WITNESS_LINE",m[1])
-            m=re.fullmatch(r"(?:[A-Za-z_][A-Za-z0-9_]*\.)?([A-Za-z_][A-Za-z0-9_]*(?:Error|Exception))(?:: (paired_node_failed))?",value)
+            m=re.fullmatch(r"(?:[A-Za-z_][A-Za-z0-9_]*\.)?([A-Za-z_][A-Za-z0-9_]*(?:Error|Exception))(?:: (reference_node_failed))?",value)
             if m:status("T4_FINITE_FAILURE",m[1]+(":"+m[2] if m[2] else ""))
-    complete=pair.get("T4_PAIR_STATUS")=="COMPLETE" and pair.get("T4_PAIR_CALLS_OBSERVED")=="5" and all(
-        k in pair for k in ("T4_PAIR_JOINT_SUPPORTED","T4_PAIR_SPLIT_SUPPORTED","T4_PAIR_MISSING_ABSTENTION"))
+    complete=pair.get("T4_REF_STATUS")=="COMPLETE" and pair.get("T4_REF_CALLS_OBSERVED")=="8" and pair.get("T4_REF_IDENTICAL_WINDOWS")=="PASS" and all(
+        k in pair for k in ("T4_REF_QUOTE_SUPPORTED","T4_REF_REFERENCE_SUPPORTED","T4_REF_QUOTE_MISSING_ABSTENTION","T4_REF_REFERENCE_MISSING_ABSTENTION"))
     status("T4_PAIRED_EXECUTION","COMPLETE" if complete else "INCOMPLETE")
     status("SEMANTIC_INDEPENDENT_ACCEPTANCE","NOT_RUN")
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")

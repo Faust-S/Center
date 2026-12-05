@@ -1,4 +1,4 @@
-name: T4 paired compact focused real model research
+name: T4 exact source ID versus model-copied quotation
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
