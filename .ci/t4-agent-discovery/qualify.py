@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"031a13789cb9491385ca34204f2ddbeb1636b9bd\",\"agentTree\":\"aaae93e8f254309d490d263bf1d03c2c406b6469\",\"scope\":\"T4_AGENT0611_SAVED_RESEARCH_SOURCE_PREVIEW\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"55796f4025a19b83c139e93cd706e2def1cc837a\",\"agentTree\":\"f42f5da7b6a23ad578577b745cd3e0eb9b286645\",\"scope\":\"T4_AGENT0611_SAVED_SOURCE_AND_DASHBOARD_TYPE_FIX\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -29,7 +29,7 @@ def qualify_ui(q):
         status("T4_UI_TOOLCHAIN","BLOCKED");return False
     desktop=q.src/"desktop"
     if q.run("T4_UI_NPM_CI",[node,npmcli,"ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=900)[0]:return False
-    tests=["tests/preview-dock-model.test.mjs","tests/tools-read-execution-route.test.mjs","tests/tools-read-catalog-latency.test.mjs","tests/agent06-obscura-user-install.test.mjs","tests/task-composer-workspace.test.mjs","tests/graphics-edit-request.test.mjs","tests/graphics-edit-selection.test.mjs","tests/graphics-native-export.test.mjs","tests/graphics-result.test.mjs","tests/task-saved-tool-source.test.mjs","tests/work-area-flow.test.mjs"]
+    tests=["tests/preview-dock-model.test.mjs","tests/tools-read-execution-route.test.mjs","tests/tools-read-catalog-latency.test.mjs","tests/agent06-obscura-user-install.test.mjs","tests/task-composer-workspace.test.mjs","tests/graphics-edit-request.test.mjs","tests/graphics-edit-selection.test.mjs","tests/graphics-native-export.test.mjs","tests/graphics-result.test.mjs","tests/task-saved-tool-source.test.mjs","tests/work-area-flow.test.mjs","tests/trajectory-publication.test.mjs"]
     code,out=q.run("T4_UI_NODE",[node,"--test","--test-reporter=tap",*tests],cwd=desktop,timeout=240)
     counts={}
     for key in ("tests","pass","fail","skipped","cancelled","todo"):

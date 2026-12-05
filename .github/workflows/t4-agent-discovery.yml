@@ -1,4 +1,4 @@
-name: T4 Agent 0.6.11 saved research source preview
+name: T4 Agent 0.6.11 saved source and dashboard identity
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
