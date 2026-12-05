@@ -1,0 +1,8 @@
+{
+  "workflow": "desktop-graphics-public-mask",
+  "prepared_sha": "e1e2bc0820ec5672e505ca1e2b07210328012999",
+  "scope": "PUBLIC_ORIGINAL_SD15_MASK_CPU",
+  "engine": "e637c7bccd35aa8841d67fb942ba72918176826c",
+  "source_blob": "80579a184f1597d8eea1df05e5b8e94c67f2a907",
+  "archive_sha256": "dae8a190227736d987486ab7d7697616ad1dea872f758e5ca550ad7e6692311c"
+}
