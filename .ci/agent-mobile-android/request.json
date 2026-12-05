@@ -1,9 +1,9 @@
 {
-  "candidate": "80e7eb332182dd4776175575b6dbc9b0a6ddbff0",
-  "tree": "18b52e22312770a83abc52b33513c9a6b96f7c2e",
-  "original_t3": "ab8141536853cd19b043f922114bf2c1ce60c39c",
-  "original_t3_tree": "c15dba1d3a3e55d0edc332f0a480fe71490a24f1",
+  "candidate": "19843cfded088edf550763f8c83cab3e828940fe",
+  "tree": "2bcdae1af9469a3489f09c0d4238786b819fd123",
+  "original_t3": "70596406435db66d6fda82ea735906f43fa1025d",
+  "original_t3_tree": "0455a845e88a334a75aaa2e60d87569aff652959",
   "scope": "MOBILE_0_5_2_PERSISTENT_MODELS",
-  "reason": "QUALIFY_ORIGINAL_T3_041_ANDROID_ASSEMBLY_REPAIR",
+  "reason": "QUALIFY_RESTORED_MOBILE_WORKSPACE_AND_INDEPENDENT_REINSTALL",
   "physical": "NOT_RUN"
 }

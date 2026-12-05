@@ -15,10 +15,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     env:
-      PRIVATE_PIN: '80e7eb332182dd4776175575b6dbc9b0a6ddbff0'
-      PRIVATE_TREE: '18b52e22312770a83abc52b33513c9a6b96f7c2e'
-      T3_PIN: 'ab8141536853cd19b043f922114bf2c1ce60c39c'
-      T3_TREE: 'c15dba1d3a3e55d0edc332f0a480fe71490a24f1'
+      PRIVATE_PIN: '19843cfded088edf550763f8c83cab3e828940fe'
+      PRIVATE_TREE: '2bcdae1af9469a3489f09c0d4238786b819fd123'
+      T3_PIN: '70596406435db66d6fda82ea735906f43fa1025d'
+      T3_TREE: '0455a845e88a334a75aaa2e60d87569aff652959'
     steps:
       - uses: actions/checkout@v4
         with:

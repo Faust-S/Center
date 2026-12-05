@@ -556,7 +556,9 @@ def main():
                         status("WORKSPACE_NATIVE_RESIDENT_RETURN","PASS" if retained else "NOT_CONFIRMED")
                         if passed and not retained:passed=False;failures+=1
                     status(label,"PASS" if passed else "FAIL")
-                check(failures==0,"MODEL_ROUTE_INSTALLED")
+                status("MODEL_ROUTE_INSTALLED","PASS" if failures==0 else "FAIL")
+                # Independently exercise persistent storage even when a non-storage route fails.
+                # The aggregate gate below still rejects any earlier route failure.
                 # Reinstall a real APK on the disposable emulator. No user device.
                 check(run([adb,"shell","getprop","ro.kernel.qemu"],timeout=30).stdout.strip()==b"1" and
                       run([adb,"emu","avd","name"],timeout=30).stdout.splitlines()[0].strip()==b"iwxa_mobile_ci","SHARED_STORAGE_DISPOSABLE_EMULATOR")
@@ -585,6 +587,8 @@ def main():
                 stage("SHARED_STORAGE_REINSTALL_TEST",[adb,"install",str(testapk)],timeout=180)
                 grant_storage()
                 shared_witness("reinstall")
+                status("SHARED_STORAGE_REINSTALL_QUALIFICATION","PASS")
+                check(failures==0,"MODEL_ROUTE_INSTALLED")
 
             status("MODEL_ROUTE_APK","PASS")
             status("ANDROID_HYBRID_REAL_WEIGHTS","NOT_RUN")
