@@ -370,6 +370,10 @@ def main():
             for label,count in re.findall(rb"(?m)^(IMAGE_EDIT_INPUT|IMAGE_PROCESS_TESTS|IMAGE_GENERATION_COMPOSITION)=([0-9]{1,3}/[0-9]{1,3})(?: PASS)?\s*$",graphics):
                 status(label.decode("ascii"),count.decode("ascii"))
             check(re.search(rb"(?m)^IMAGE_EDIT_INPUT=9/9 PASS\s*$",graphics) is not None,"GRAPHICS_EDIT_INPUT_RECEIPT")
+            policy=stage("GRAPHICS_RECEIPT_POLICY",[sys.executable,"qualification/test_image_qualification.py"],mobile,120)
+            check(re.findall(rb"(?m)^Ran ([0-9]+) tests? in [0-9.]+s\s*$",policy)==[b"18"] and
+                  re.search(rb"(?m)^OK\s*$",policy) is not None,"GRAPHICS_RECEIPT_POLICY_COUNT")
+            status("GRAPHICS_RECEIPT_POLICY_TESTS","18/18")
             shared=root/"t3";shared.mkdir()
             stage("T3_INIT",["git","init","-q"],shared)
             stage("T3_FETCH",["git","fetch","--no-tags","--depth","1","https://github.com/Faust-S/knowledge.git",t3pin],shared,240)
@@ -574,24 +578,26 @@ def main():
                         if passed and not retained:passed=False;failures+=1
                     status(label,"PASS" if passed else "FAIL")
                 status("MODEL_ROUTE_INSTALLED","PASS" if failures==0 else "FAIL")
-                # Reset only the disposable app, before enabling shared storage. The original
-                # graphic route then uses its ordinary app-owned slot; no fixture is embedded.
-                stage("GRAPHICS_EDIT_APP_RESET",[adb,"shell","pm","clear","ru.iwxa.agent.mobile"],timeout=60)
-                status("STAGE_STARTED","NATIVE_REAL_IMG2IMG")
+                # The persistent route owns the isolated emulator reset, imports real
+                # weights through the native picker, migrates both slots and reinstalls.
+                status("STAGE_STARTED","NATIVE_REAL_IMG2IMG_AFTER_REINSTALL")
                 graphics_ok=False
                 try:
-                    edit=run([py,"qualification/image_qualification.py","device-edit",adb,
-                              str(mobile/"native/image-source.json")],mobile,timeout=4200)
+                    edit=run([py,"qualification/image_qualification.py","device-edit-persistent",adb,
+                              str(mobile/"native/image-source.json"),str(apk),str(testapk)],mobile,timeout=5400)
                     report=edit.stdout.decode("utf-8","replace")
-                    expected=("OFFLINE_START","ENGINE_PRESENT","MODEL_PICKER_CANCEL","MODEL_COPY_CANCEL",
-                              "MODEL_IMPORTED","MODEL_VERIFIED","UI_EDIT_SOURCE_SELECTED","UI_EDIT_BOUND",
-                              "UI_EDIT_PIXELS_CHANGED","UI_GENERATED","UI_PREVIEW","STALE_REJECTED",
-                              "UI_EXPORT_CANCEL","UI_EXPORT","UI_EXPORT_EXPECTED","UI_CANCEL_REPLACEMENT",
-                              "UI_CLEAR","MODEL_REMOVED","OFFLINE_END")
+                    expected=("OFFLINE_START","ENGINE_PRESENT","SHARED_MODELS_REDISCOVERED","SHARED_MODELS_VERIFIED",
+                              "UI_EDIT_SOURCE_SELECTED","UI_EDIT_BOUND","UI_EDIT_PIXELS_CHANGED","UI_GENERATED",
+                              "UI_PREVIEW","STALE_REJECTED","UI_EXPORT_CANCEL","UI_EXPORT","UI_EXPORT_EXPECTED",
+                              "UI_CANCEL_REPLACEMENT","UI_CLEAR","MODEL_REMOVED","SHARED_ADAPTER_RETAINED",
+                              "SHARED_ADAPTER_REMOVED","OFFLINE_END")
                     observed=tuple(re.findall(r"(?m)^IMAGE_DEVICE_STAGE=([A-Z_]+)\s*$",report))
                     for value in observed:
                         if value in expected:status("IMG2IMG_STAGE",value)
                     required=("IMAGE_DEVICE_FIXTURE_HOST","IMAGE_DEVICE_FIXTURE_READBACK",
+                              "IMAGE_DEVICE_LCM_FIXTURE_HOST","IMAGE_DEVICE_LCM_FIXTURE_READBACK",
+                              "IMAGE_STORAGE_SEED","IMAGE_STORAGE_MOVE","IMAGE_STORAGE_UNINSTALL",
+                              "IMAGE_STORAGE_SURVIVED_UNINSTALL","IMAGE_STORAGE_REINSTALL","IMAGE_STORAGE_DELETE",
                               "IMAGE_EDIT_SOURCE_READBACK","IMAGE_EDIT_SOURCE_UNCHANGED",
                               "IMAGE_DEVICE_EXPORT_READBACK","IMAGE_DEVICE_CLEANUP","IMAGE_DEVICE_ROUTE")
                     markers=True
@@ -605,15 +611,18 @@ def main():
                     elapsed=re.findall(r"(?m)^IMAGE_DEVICE_GENERATION_MS=([1-9][0-9]{0,6})\s*$",report)
                     timing=len(elapsed)==1 and 1<=int(elapsed[0])<=1300000
                     if timing:status("IMG2IMG_GENERATION_MS",elapsed[0])
-                    for code in re.findall(r"(?m)^IMAGE_DEVICE_FAILURE_CLASS=(ENGINE|MEMORY|PICKER|MODEL|LCM|GENERATION|EDIT|PREVIEW|STALE|EXPORT|CANCEL|CLEANUP|OFFLINE|WEBVIEW)\s*$",report):
+                    for code in re.findall(r"(?m)^IMAGE_DEVICE_FAILURE_CLASS=(ENGINE|MEMORY|PICKER|MODEL|LCM|GENERATION|EDIT|PERSISTENT|PREVIEW|STALE|EXPORT|CANCEL|CLEANUP|OFFLINE|WEBVIEW)\s*$",report):
                         status("IMG2IMG_FAILURE_CLASS",code)
                     for code in re.findall(r"(?m)^IMAGE_QUALIFICATION_FAILURE=(IMAGE_[A-Z_]{1,60}|TimeoutExpired|OSError)\s*$",report):
-                        if code in ("IMAGE_DEVICE_RECEIPT_INVALID","IMAGE_EDIT_SOURCE_READBACK","IMAGE_EDIT_SOURCE_CHANGED","IMAGE_EDIT_PROGRESS_UNCONFIRMED","IMAGE_DEVICE_EXPORT_MISMATCH","IMAGE_ADB_OR_DOWNLOAD_FAILED","IMAGE_DEVICE_FIXTURE_HASH","IMAGE_DEVICE_CLEANUP","IMAGE_OFFLINE_NOT_CONFIRMED","IMAGE_MODEL_HASH","IMAGE_MODEL_SIZE","TimeoutExpired","OSError"):
+                        if code in ("IMAGE_DEVICE_RECEIPT_INVALID","IMAGE_EDIT_SOURCE_READBACK","IMAGE_EDIT_SOURCE_CHANGED","IMAGE_EDIT_PROGRESS_UNCONFIRMED","IMAGE_DEVICE_EXPORT_MISMATCH","IMAGE_ADB_OR_DOWNLOAD_FAILED","IMAGE_DEVICE_FIXTURE_HASH","IMAGE_DEVICE_CLEANUP","IMAGE_OFFLINE_NOT_CONFIRMED","IMAGE_MODEL_HASH","IMAGE_MODEL_SIZE","IMAGE_LCM_SIZE","IMAGE_LCM_HASH","IMAGE_LCM_READBACK",
+                                    "IMAGE_STORAGE_APK_REQUIRED","IMAGE_STORAGE_COLLISION","IMAGE_STORAGE_RESET",
+                                    "IMAGE_STORAGE_SEED","IMAGE_STORAGE_MOVE","IMAGE_STORAGE_SHARED_HASH",
+                                    "IMAGE_STORAGE_UNINSTALL","IMAGE_STORAGE_REINSTALL","IMAGE_STORAGE_DELETE","TimeoutExpired","OSError"):
                             status("IMG2IMG_FAILURE_CODE",code)
                     graphics_ok=edit.returncode==0 and observed==expected and markers and profile and operation and progress and timing
                 except subprocess.TimeoutExpired:
                     status("IMG2IMG_FAILURE_CODE","TIMEOUT")
-                status("NATIVE_REAL_IMG2IMG","PASS" if graphics_ok else "FAIL")
+                status("NATIVE_REAL_IMG2IMG_AFTER_REINSTALL","PASS" if graphics_ok else "FAIL")
                 # The image driver restores network settings on exit. Keep the
                 # persistent language model witness offline as before.
                 for args in (("cmd","connectivity","airplane-mode","enable"),("svc","wifi","disable"),("svc","data","disable")):
@@ -661,7 +670,7 @@ def main():
                 shared_witness("reinstall")
                 status("SHARED_STORAGE_REINSTALL_QUALIFICATION","PASS")
                 check(failures==0,"MODEL_ROUTE_INSTALLED")
-                check(graphics_ok,"NATIVE_REAL_IMG2IMG")
+                check(graphics_ok,"NATIVE_REAL_IMG2IMG_AFTER_REINSTALL")
 
             status("MODEL_ROUTE_APK","PASS")
             status("ANDROID_HYBRID_REAL_WEIGHTS","NOT_RUN")
