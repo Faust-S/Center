@@ -1,4 +1,4 @@
-name: T4 browser research retention and human review
+name: T4 original browser assistant local delivery
 on:
   push:
     branches: ['ci/once/t4-browser-research/**']

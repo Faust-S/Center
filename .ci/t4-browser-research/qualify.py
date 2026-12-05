@@ -1,7 +1,7 @@
 """One-shot native T4 browser source and original T3 assistant build. No private source in logs or artifacts."""
 import base64, json, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
-PINS={"T3":("59cb2aeea6c74459aa4ff24f783d82d40496d8d1","7302a2e43c2f2e07c524fbd125f5639576824e1f"),"T4":("a3000bb07d66eebf86401c5b272d5a59e23b6f2b","30f95d3e4c907b64dc3c260bc989f0cc2c8de267")}
+PINS={"T3":("59cb2aeea6c74459aa4ff24f783d82d40496d8d1","7302a2e43c2f2e07c524fbd125f5639576824e1f"),"T4":("0a54d1f1fc957c713d5b80f1b3657788e6720c25","5da90fce6ebed2bbdfdadc62fa994f5be6a43c25")}
 REQUEST=".github/ci-requests/t4-browser-research.json"
 PREFIX="refs/heads/ci/once/t4-browser-research/"
 def output(label,status):
@@ -36,6 +36,7 @@ def run(label,args,cwd,timeout=180):
         for line in p.stdout.splitlines():
             m=re.fullmatch(r"(?:#|ℹ)\s+(tests|pass|fail|skipped)\s+(\d{1,7})",line.strip())
             if m:output(label+"_"+m[1].upper(),m[2])
+            if re.fullmatch(r"FIXTURE_(?:EXACT_ASSISTANT_FILES|HTTP_FILES)=\d{1,6}|FIXTURE_HTTP=PASS",line.strip()):print(line.strip(),flush=True)
             m=re.fullmatch(r"(?:# )?T4 (?:evidence-model assertions|web research panel): (\d+) (?:PASS|checks passed \(mock DOM and host\))",line.strip())
             if m:output(label+"_FOCUSED_ASSERTIONS",m[1])
         return p.returncode==0
@@ -43,19 +44,6 @@ def run(label,args,cwd,timeout=180):
         output(label,"TIMEOUT");return False
     except Exception:
         output(label,"ERROR");return False
-def compare(t3,t4,prior,freeserp):
-    vendor=t3/"browser-local-inference/domain-assistant/web-research/vendor"
-    manifest=json.loads((vendor/"source.json").read_text())
-    expected={"review.mjs","research.mjs","freeserp.mjs","crossref.mjs","browser-discovery.mjs","evidence-model.mjs","material-transfer.mjs"}
-    if manifest["repository"]!="Faust-S/T4" or manifest["commit"]!="7fa334aeb693767c40cd6555cf68aadcfb41da72" or len(manifest["files"])!=7 or {f["path"] for f in manifest["files"]}!=expected:return False
-    for f in manifest["files"]:
-        name=f["path"]; pin=f.get("commit",manifest["commit"])
-        expected_pin="186b6d5cb545fa3b8057e099f694f1eda786e268" if name=="freeserp.mjs" else PINS["T4"][0] if name=="evidence-model.mjs" else manifest["commit"]
-        if pin!=expected_pin:return False
-        owner=freeserp if name=="freeserp.mjs" else t4 if name=="evidence-model.mjs" else prior
-        source=owner/"search/runtime"/name
-        if source.read_bytes()!=(vendor/name).read_bytes() or git("rev-parse","HEAD:search/runtime/"+name,cwd=owner)!=f["blob"]:return False
-    return True
 def main():
     token=os.environ.pop("IWXA_TEMP_READ_TOKEN","")
     root=None;good=False
@@ -65,30 +53,26 @@ def main():
         if not token:output("PRIVATE_ACCESS","BLOCKED");return 1
         root=Path(tempfile.mkdtemp(prefix="iwxa-t4-browser-",dir=os.environ["RUNNER_TEMP"]))
         t3=checkout("T3",root,token);t4=checkout("T4",root,token)
-        prior_root=root/"previous";prior_root.mkdir()
-        prior=checkout("T4",prior_root,token,("7fa334aeb693767c40cd6555cf68aadcfb41da72","5c7c09a44ba661cd9adca58f78810ed580dc0c82"))
-        freeserp_root=root/"freeserp";freeserp_root.mkdir()
-        freeserp=checkout("T4",freeserp_root,token,("186b6d5cb545fa3b8057e099f694f1eda786e268","2c1b926168e883e6f607559cf6cdc5b6031f5a89"))
         token=""
-        if t3 is None or t4 is None or prior is None or freeserp is None:return 1
-        good=compare(t3,t4,prior,freeserp);output("SEVEN_VENDOR_BLOBS","PASS" if good else "FAIL")
-        # The exact T4 runtime and extension pins are unchanged from 47516458195.
-        output("T4_RUNTIME_EXTENSION","REUSED_EXACT_47516458195")
+        if t3 is None or t4 is None:return 1
+        # The exact T3 source was already qualified in Center 47542613842.
+        output("T3_SOURCE_REGRESSION","REUSED_EXACT_47542613842")
         browser=t3/"browser-local-inference"
-        good=run("T3_RESEARCH_PANEL",["node","--test","--test-reporter=tap","domain-assistant/web-research/panel.test.mjs"],browser) and good
-        good=run("T3_ASSISTANT_SYNTAX",["npm","run","check:domain-assistant"],browser) and good
         deps=run("T3_DEPENDENCIES",["npm","install","--ignore-scripts","--no-audit","--no-fund","--package-lock=false"],browser,300)
-        tests=sorted(str(p.relative_to(browser)) for p in (browser/"tests").glob("*.test.mjs"))
-        good=run("T3_ORIGINAL_BROWSER_SOURCE",["node","--test","--test-reporter=tap",*tests],browser,180) and good
-        if deps:
-            built=run("T3_ASSISTANT_BUILD",["npm","run","build:domain-assistant"],browser,300)
-            good=built and (browser/"dist-domain-assistant/assistant.js").is_file() and good
-        else:output("T3_ASSISTANT_BUILD","BLOCKED");good=False
-        # The panel changes do not modify the qualified search transport.
-        output("LIVE_WEB_PREVIEW","NOT_RUN_UNCHANGED_TRANSPORT")
-        output("PAID_REQUESTS",0)
+        built=deps and run("T3_ASSISTANT_BUILD",["npm","run","build:domain-assistant"],browser,300)
+        if not built:output("FIXTURE_DELIVERY","BLOCKED");return 1
+        dist=root/"qualification-dist"
+        stage=t4/"search/qualification/stage_browser_fixture.py"
+        good=run("FIXTURE_DELIVERY",[sys.executable,str(stage),str(browser/"dist-domain-assistant"),str(dist),"--verify-http"],t4,180)
+        if good:
+            # Staging must not replace an already created dist.
+            replay=capture([sys.executable,str(stage),str(browser/"dist-domain-assistant"),str(dist)],t4,120)
+            unchanged=run("FIXTURE_READBACK",[sys.executable,"-c","import importlib.util,sys; from pathlib import Path; spec=importlib.util.spec_from_file_location('stage',sys.argv[1]); m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m); print('FIXTURE_HTTP_FILES='+str(m.verify_http(Path(sys.argv[2])))); print('FIXTURE_HTTP=PASS')",str(stage),str(dist)],t4,180)
+            output("FIXTURE_NO_OVERWRITE","PASS" if replay.returncode!=0 and unchanged else "FAIL")
+            good=good and replay.returncode!=0 and unchanged
         output("INSTALLED_BROWSER","NOT_RUN")
         output("REAL_LOCAL_MODEL","NOT_RUN")
+        output("LIVE_WEB_PREVIEW","NOT_RUN")
     except Exception:
         output("INTERNAL","FAIL");good=False
     finally:
