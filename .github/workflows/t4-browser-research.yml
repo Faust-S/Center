@@ -1,4 +1,4 @@
-name: T4 focused evidence budget regression
+name: T4 referenced evidence regression
 on:
   push:
     branches: ['ci/once/t4-browser-research/**']
