@@ -1,4 +1,4 @@
-name: T4 Agent authorized CLI and chat transport evidence comparison
+name: T4 paired joint and per-question real model research
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
@@ -33,6 +33,9 @@ jobs:
           name: agent06-u01-owner-approved-unsigned-native-bundle
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/t4-u01-candidate
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
