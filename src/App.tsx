@@ -9,6 +9,7 @@ import CorporatePanel from './CorporatePanel';
 import ManagerContextPanel from './ManagerContextPanel';
 import ManagementStructurePanel,{type ManagementPlan} from './ManagementStructurePanel';
 import CorporateTeamReadback from './CorporateTeamReadback';
+import CorporateDocumentAuthority from './CorporateDocumentAuthority';
 import AdminDashboard, {AdminCompanyStructure} from './AdminDashboard';
 import AdminResultRoute from './AdminResultRoute';
 import {retainSignedWorkspaceForPage,mayOpenSignedWorkspaceOnPage} from './signed-workspace-navigation.mjs';
@@ -972,6 +973,8 @@ export default function App() {
         </section>
         <CorporateTeamReadback key={org.id+'|'+signedWorkspaceGeneration} organizationId={org.id} invoke={nativeHost?nativeInvoke:null}
           sourceGeneration={signedWorkspaceGeneration} onOpenSeats={openCorporateSeats}/>
+        <CorporateDocumentAuthority key={org.id+'|'+signedWorkspaceGeneration}
+          organizationId={org.id} sourceGeneration={signedWorkspaceGeneration} invoke={nativeHost?nativeInvoke:null}/>
         <section className="card v8-people-structure"><h2>Матрица сотрудников и подключений</h2>
           <div className="v8-role-grid">
             <div className="v8-role-head">Сотрудник / функция</div>
