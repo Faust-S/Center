@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P={"agent":"ee75be0856def4ea78484cde0d7fc35c50f78862","agentTree":"5f8cceceedbd6ec008fc826dc2d8722dc9397992","scope":"T4_CURRENT_PRODUCT_R1_R3_LIVE","installed_accepted":False}
+P={"agent":"2a929b51e89af82f846460da46cf396fbcc357da","agentTree":"738c9434b052669f46875441b469ff89d42061b2","scope":"T4_CURRENT_PRODUCT_R3_READ_DIAGNOSTIC","installed_accepted":False}
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -21,7 +21,7 @@ def admit():
         and json.loads(Path(REQUEST).read_text(encoding="utf-8"))=={**P,"prepared_sha":parent})
 def run(q,token):
     case=os.environ["T4_PRODUCT_CASE"]
-    if case not in ("R1","R3"):return False
+    if case!="R3":return False
     status("T4_PRODUCT_CASE",case)
     if not q.checkout(token,P["agent"],P["agentTree"]):return False
     public=Path(os.environ["GITHUB_WORKSPACE"])/".public-u01"
@@ -54,6 +54,10 @@ def run(q,token):
         if re.fullmatch(r"T4_INPUT_(?:ORIGINAL_BYTES|COMPACT_BYTES|PARTIAL_PAGES|STORED_RECEIPT_BYTES|DISCOVERED_RANK)=\d{1,8}",value):
             print(value,flush=True)
         if re.fullmatch(r"T4_R3_(?:(?:READ|INPUT|ANSWER)_(?:HUMAN_NUMBER|BACTERIA_NUMBER|REFERENCE_MASS)=(?:PRESENT|NOT_OBSERVED)|SELECTED_LEAD=(?:DOI|PUBLISHER)|EXACT_RESOURCE_LINK=(?:PRESENT|NOT_OBSERVED))",value):
+            print(value,flush=True)
+        if re.fullmatch(r"T4_R3_REQUEST_ORIGIN=(?:ARTICLE|RESOLVER|DOI)",value):
+            print(value,flush=True)
+        if re.fullmatch(r"T4_R3_READ_FAILURE=(?:ORIGIN_DENIED|ENGINE_MISSING|ENGINE_DIGEST_MISMATCH|ENGINE_UNREADABLE|FORMAT_DENIED|ENGINE_LAUNCH_FAILED|ENGINE_TIMEOUT|ENGINE_OUTPUT_LIMIT|ENGINE_FETCH_FAILED|ENGINE_EMPTY_OUTPUT|ENGINE_NON_UTF8_OUTPUT|ENGINE_WORKER_FAILED|WORKER_PROTOCOL_INVALID|WORKER_FINAL_ORIGIN_DENIED|WORKER_READY_TIMEOUT|WORKER_READY_INVALID|CA_SOURCE_SYMLINK_DENIED|CA_SOURCE_UNAVAILABLE|CA_SOURCE_INVALID|CA_SOURCE_UNREADABLE|CA_PIN_MISMATCH|CA_PEM_INVALID|CA_STAGE_FAILED|PORT_UNAVAILABLE|PORT_PROTOCOL_ERROR|READ_BINDING_CHANGED|UNCLASSIFIED)",value):
             print(value,flush=True)
         if code:
             m=re.fullmatch(r"(?:[A-Za-z_][A-Za-z0-9_]*\.)?([A-Za-z_][A-Za-z0-9_]*(?:Error|Exception))(?:: ([a-z][a-z0-9_]{2,100}))?",value)

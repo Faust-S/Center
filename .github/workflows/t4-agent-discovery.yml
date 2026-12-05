@@ -1,4 +1,4 @@
-name: T4 Agent integrated R1 licensing and R3 science practical research
+name: T4 Agent R3 scientific source read diagnostic
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: [R1, R3]
+        case: [R3]
     runs-on: windows-2022
     timeout-minutes: 50
     steps:
