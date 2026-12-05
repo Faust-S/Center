@@ -1,0 +1,11 @@
+{
+  "candidate": "d5b62674a21327a0b18d7b358a6830169a5e5f2f",
+  "tree": "4144b89489cba25c8bfb16a565d7af0fbc344018",
+  "original_t3": "70596406435db66d6fda82ea735906f43fa1025d",
+  "original_t3_tree": "0455a845e88a334a75aaa2e60d87569aff652959",
+  "scope": "MOBILE_0_5_2_PERSISTENT_MODELS",
+  "reason": "QUALIFY_IMG2IMG_WITH_ORIGINAL_MEDIASTORE_PHOTO_SELECTION_AND_PERSISTENCE",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "72cc68a92528b5dff64a59314f3cf145af08d759"
+}
