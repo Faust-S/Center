@@ -1,0 +1,31 @@
+name: T4 current Agent Desktop research qualification
+on:
+  push:
+    branches: ['ci/once/t4-agent-desktop-current/**']
+    paths: ['.github/ci-requests/t4-agent-desktop-current.json']
+permissions:
+  contents: read
+concurrency:
+  group: iwxa-t4-agent-desktop-current
+  cancel-in-progress: false
+jobs:
+  source:
+    if: ${{ github.event.created == false && github.event.deleted == false && github.event.forced == false }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Qualify Desktop after dependency installation
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python .ci/t4-agent-discovery/qualify.py
