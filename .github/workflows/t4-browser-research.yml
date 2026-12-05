@@ -1,4 +1,4 @@
-name: T4 browser research retention and human review
+name: T4 domain research entry qualification
 on:
   push:
     branches: ['ci/once/t4-browser-research/**']
