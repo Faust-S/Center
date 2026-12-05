@@ -1,7 +1,7 @@
 """One-shot native T4 browser source and original T3 assistant build. No private source in logs or artifacts."""
 import base64, json, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
-PINS={"T4":("ff3ec425ee39efdabe2134436648a35abb21b8a8","e770c4a18a8860b873f7c19a5ebc36824e967bee")}
+PINS={"T4":("b8d33dfa831a2fd24a86f44bd27db6abe7ef753b","6ac486d613ac72db770ed6746ac12adc4926a618")}
 REQUEST=".github/ci-requests/t4-browser-research.json"
 PREFIX="refs/heads/ci/once/t4-browser-research/"
 def output(label,status):
@@ -38,10 +38,10 @@ def run(label,paths,cwd):
         for line in p.stdout.splitlines():
             m=re.fullmatch(r"#\s+(tests|pass|fail|skipped|cancelled|todo)\s+(\d{1,7})",line.strip())
             if m:counts[m[1]]=int(m[2])
-            m=re.fullmatch(r"# T4 ([A-Za-z -]+) assertions: (\d+) PASS",line.strip())
+            m=re.fullmatch(r"# T4 ([A-Za-z /-]+) assertions: (\d+) PASS",line.strip())
             if m:assertions[m[1]]=int(m[2])
         for k,v in counts.items():output(label+"_"+k.upper(),v)
-        for k,v in sorted(assertions.items()):output(label+"_"+k.upper().replace(" ","_").replace("-","_"),v)
+        for k,v in sorted(assertions.items()):output(label+"_"+k.upper().replace(" ","_").replace("-","_").replace("/","_"),v)
         required={"tests","pass","fail","skipped","cancelled","todo"}
         ok=p.returncode==0 and counts.keys()==required and counts["tests"]>0 and counts["pass"]==counts["tests"] and not any(counts[k] for k in ("fail","skipped","cancelled","todo"))
         output(label,"PASS" if ok else "FAIL")
