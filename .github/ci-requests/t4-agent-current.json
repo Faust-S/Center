@@ -1,0 +1,10 @@
+{
+  "agent": "8931550facd191fca4129e53fdc06dfeda6382e5",
+  "agentTree": "6533fa9f0412478c267506ac6ec5f8185f1454a4",
+  "agentVersion": "0.6.10",
+  "scope": "T4_AGENT_CURRENT_RESEARCH_SOURCE_ONLY",
+  "productionAccepted": false,
+  "previousInstalledResearch": "dab6c37cb75642d41f875051642b76b4a8d3d7e3",
+  "nativeQualificationRun": 47499517000,
+  "prepared_sha": "ac5d15c2a4a53e996b1ec1131acf2130df853b15"
+}
