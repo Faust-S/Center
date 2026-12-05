@@ -8,6 +8,7 @@ type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
 type Props={invoke:Invoke;brandMark:string;initial:any;onExit:()=>void};
 const groups=[
  {id:'observe',title:'Просмотр работы и деятельности',available:true},
+ {id:'observeAssigned',title:'Просмотр собственных поручений',available:true},
  {id:'issue',title:'Назначение поручений',available:true},
  {id:'review',title:'Приёмка результатов',available:true},
  {id:'apply',title:'Применение результатов',available:true},
@@ -200,6 +201,7 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
          {groups.filter(group=>Object.hasOwn(h.groupStates??{},group.id)).map(group=><div className="simple-row" key={group.id}>
            <div><strong>{group.title}</strong>
              <small>{group.id==='observe'?'Просмотр исходных данных в доступной рабочей области':
+               group.id==='observeAssigned'?'Чтение назначенных вами поручений и адресованных документов без общего доступа к рабочей области':
                group.id==='issue'?(view.taskAvailable===true?'Назначение и передача только разрешённым получателям':'Необходим действующий подписанный маршрут назначения'):
                group.id==='review'?(view.resultAvailable===true?'Приёмка результатов собственных поручений':'Необходим действующий подписанный маршрут приёмки'):
                group.id==='provision'?'Отдельное право подготовки области для исходных записей применения':

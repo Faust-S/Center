@@ -324,7 +324,7 @@ export function readOriginalManagementGrantView(value,args){
  return v;
 }
 
-const managementGroupSizes=Object.freeze({observe:2,issue:1,review:1,apply:1,provision:1,receive:2});
+const managementGroupSizes=Object.freeze({observe:2,observeAssigned:1,issue:1,review:1,apply:1,provision:1,receive:2});
 const managementGroupKeys=Object.keys(managementGroupSizes);
 const managementSetSchema='IWXA_T3_ORIGINAL_MANAGEMENT_GRANT_SET_VIEW/1';
 /** @param {any} owner @param {any} observation @param {string} employeePersonId */
@@ -336,12 +336,13 @@ export function prepareOriginalManagementRightsRead(owner,observation,employeePe
 /** @param {any} value @param {any} args */
 export function readOriginalManagementRightsView(value,args){
  const code='CEN_D3_MANAGEMENT_GRANT_SET_READBACK_INVALID',write=args?.operation==='d3EmployeeManagementRightsIssue';
- const observedGroups=managementGroupKeys.filter(k=>!['provision','receive'].includes(k)||Object.hasOwn(value?.groupStates??{},k));
+ const observedGroups=managementGroupKeys.filter(k=>!['provision','receive','observeAssigned'].includes(k)||Object.hasOwn(value?.groupStates??{},k));
  check((write||args?.operation==='d3EmployeeManagementRightsReadback')&&
    exactManagement(value,[...managementKeys,'groupStates','managementGrantIds','maxTtlSeconds'])&&
    value.schema===managementSetSchema&&value.grantIssued===write&&
    exactManagement(value.groupStates,observedGroups)&&observedGroups.every(k=>
      ['NOT_ISSUED','POLICY_UNAVAILABLE','HOLD','SIGNED_ACTIVE'].includes(value.groupStates[k]))&&
+   !(value.groupStates.observe==='SIGNED_ACTIVE'&&value.groupStates.observeAssigned==='SIGNED_ACTIVE')&&
    count(value.maxTtlSeconds)&&Array.isArray(value.managementGrantIds)&&
    value.managementGrantIds.length===observedGroups.reduce((sum,k)=>
      sum+(value.groupStates[k]==='SIGNED_ACTIVE'?managementGroupSizes[k]:0),0)&&
@@ -371,6 +372,8 @@ export function prepareOriginalManagementRightsIssue(owner,observation,view,grou
  const elapsed=Math.max(0,Math.ceil((now-Date.parse(view.observedAt))/1000));
  check(Array.isArray(groups)&&groups.length>0&&groups.length<=managementGroupKeys.length&&new Set(groups).size===groups.length&&
    groups.every(k=>managementGroupKeys.includes(k)&&view.groupStates[k]==='NOT_ISSUED')&&
+   !(groups.includes('observe')&&(groups.includes('observeAssigned')||view.groupStates.observeAssigned==='SIGNED_ACTIVE'))&&
+   !(groups.includes('observeAssigned')&&view.groupStates.observe==='SIGNED_ACTIVE')&&
    Number.isSafeInteger(ttlSeconds)&&ttlSeconds>0&&ttlSeconds<=view.maxTtlSeconds-elapsed,
    'CEN_D3_MANAGEMENT_INTENT_INVALID');
  return {...args,operation:'d3EmployeeManagementRightsIssue',

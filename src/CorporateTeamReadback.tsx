@@ -7,7 +7,8 @@ type Observation={view:any;observedAt:string;actorId:string;contextId:string;con
 const labels:Record<string,string>={ACTIVE:'Действующее место',SUSPENDED:'Приостановлено',REVOKED:'Отозвано',SUPERSEDED:'Заменено'};
 
 const managementGroups=[
- {id:'observe',name:'Просматривать работу',description:'Чтение рабочей области и деятельности'},
+ {id:'observe',name:'Просматривать всю работу',description:'Чтение рабочей области и деятельности'},
+ {id:'observeAssigned',name:'Просматривать свои поручения',description:'Только назначенные руководителем поручения и адресованные рабочие документы. Без общего доступа к рабочей области.'},
  {id:'issue',name:'Назначать поручения',description:'Назначение, без автоматического права передачи Task'},
  {id:'review',name:'Принимать результаты',description:'Приёмка или отклонение результата'},
  {id:'apply',name:'Применять результаты',description:'Отдельное действие после приёмки'},
@@ -231,8 +232,11 @@ export default function CorporateTeamReadback({organizationId,invoke,sourceGener
          {managementGroups.filter(group=>Object.hasOwn(grantView.groupStates,group.id)).map(group=><div key={group.id} className="simple-row">
            <label>
              <input type="checkbox" checked={groups.includes(group.id)}
-               disabled={grantView.groupStates[group.id]!=='NOT_ISSUED'}
-               onChange={event=>setGroups(old=>event.target.checked?[...old,group.id]:old.filter(id=>id!==group.id))}/>
+               disabled={grantView.groupStates[group.id]!=='NOT_ISSUED'||
+                 (group.id==='observe'&&grantView.groupStates.observeAssigned==='SIGNED_ACTIVE')||
+                 (group.id==='observeAssigned'&&grantView.groupStates.observe==='SIGNED_ACTIVE')}
+               onChange={event=>setGroups(old=>event.target.checked?[...old.filter(id=>
+                 !(group.id==='observe'&&id==='observeAssigned')&&!(group.id==='observeAssigned'&&id==='observe')),group.id]:old.filter(id=>id!==group.id))}/>
              <strong>{group.name}</strong>
              <small>{group.description}</small>
            </label>
