@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile,xml.etree.ElementTree as ET
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"2349f3ddc308b04fa1c2ec38038cd80294845f16\",\"agentTree\":\"17d24657894b9faed81919c95553e2282c4278ba\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"scope\":\"SOURCE_ATLAS_STABLE_T3_041_PERSONAL_MATERIAL_WITHOUT_PROTECTED_HISTORY\",\"installed_accepted\":false,\"knowledge\":\"7363c694473b31a673437e15146e86792e21f151\",\"knowledgeTree\":\"6db3bdee108896900b977e309074f1792bd8bc2d\"}")
+P=json.loads("{\"agent\":\"fc143bd878be115b18b96b1b51afdd2db5ae708b\",\"agentTree\":\"35326cf4480e96081f1ea600db19288342c491fe\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"scope\":\"SOURCE_ATLAS_STABLE_T3_041_PERSONAL_MATERIAL_WITHOUT_PROTECTED_HISTORY\",\"installed_accepted\":false,\"knowledge\":\"591d98cff4e1c2c7568ca8ef66bb61dc3c24810e\",\"knowledgeTree\":\"59b67a7441cef9fe5c164e700347c5de2d37a981\"}")
 REQUEST=".github/ci-requests/agent-atlas013-source.json"
 PREFIX="refs/heads/ci/once/agent-atlas013-source/"
 def git(*args):
@@ -127,13 +127,15 @@ def run(q,token):
             q.pytest("UNIFIED_OFFICE_SOURCE",python,office,timeout=600)
         else:q.block("UNIFIED_OFFICE_SOURCE")
         q.run("UNIFIED_COMPANY_MATERIAL_SOURCE",["node","--test","tests/test_agent06_company_material_source.mjs"],timeout=180)
+        q.run("ATLAS_MATERIAL_DRAFT_NATIVE_PORT",["node","--test","tests/test_atlas_material_draft_native_port.mjs"],timeout=180)
+        q.pytest("ORIGINAL_COMPOSER_REGRESSION",python,["tests/test_original_personal_workflow_composer.py"],timeout=180)
         witness=q.src/"qualification/atlas013/workflow_material_chain.mjs"
         code,out=q.run("ORIGINAL_W05_ATLAS_MATERIAL_CHAIN",["node",witness,q.src,knowledge,atlas,python],timeout=600,report=False)
         good=code==0 and "ORIGINAL_ATLAS_W05_ACCEPTED_CHAIN_PASS" in out.splitlines()
         q.results["ORIGINAL_W05_ATLAS_MATERIAL_CHAIN"]=good
         status("ORIGINAL_W05_ATLAS_MATERIAL_CHAIN","PASS" if good else "FAIL")
         if not good:
-            for phase in ("SETUP","ORIGINAL_ATLAS_CALCULATION","ORIGINAL_MATERIAL_SAVE","ROOT_DRAFT","ROOT_SUBMIT","ROOT_BEFORE_REVIEW","ROOT_REVIEW","ROOT_ACCEPTED_READBACK","NEXT_STAGE","NEXT_SUBMIT","NEXT_REVIEW","RECOVER","COLD_REOPEN","CHANGED_MATERIAL"):
+            for phase in ("SETUP","ORIGINAL_ATLAS_CALCULATION","ORIGINAL_MATERIAL_SAVE","ATLAS_MATERIAL_DRAFT","ROOT_DRAFT","ROOT_SUBMIT","ROOT_BEFORE_REVIEW","ROOT_REVIEW","ROOT_ACCEPTED_READBACK","NEXT_STAGE","NEXT_SUBMIT","NEXT_REVIEW","RECOVER","COLD_REOPEN","CHANGED_MATERIAL"):
                 if "WORKFLOW_WITNESS_PHASE="+phase in out.splitlines():status("ORIGINAL_W05_ATLAS_PHASE",phase)
             for code in ("T3_ATLAS_MATERIAL_NATIVE_READBACK_CHANGED","T3_ATLAS_MATERIAL_CALCULATION_REQUIRED",
                          "T3_ATLAS_MATERIAL_OBJECT_CHANGED","T3_ATLAS_MATERIAL_EVENT_CHANGED",
