@@ -4,8 +4,8 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification, cleanup_private, status
 
-PIN = "2e802817530d391b88e59bc4cc50e5c118998724"
-TREE = "4c7a952698ae0d29b90ab9a4583dd43466b307bf"
+PIN = "67b6932b6b4eb434dfb980124475f858656b388a"
+TREE = "9139237c1fdcfea8a60484fcdd8a6a90c36195fb"
 FILES = [885,890,901,905,927,960,965,1021,1040,1045,1053,1057,1059,1079,1081,1085]
 
 def frontend(q):
@@ -37,13 +37,34 @@ def frontend(q):
             if i:status("AFFECTED_ASSERTION",f"{i}:{line}:{col}")
         kind=re.search(r"(?m)^\s*name: '(AssertionError|ReferenceError|TypeError|Error)'",part)
         if kind:status("AFFECTED_FAILURE_KIND",kind.group(1))
-    return code==0 and rc==0
+    # Keep the affected report, then execute the complete original Desktop
+    # test catalogue with no selection or skipped failing tests.
+    full_suite=[p[len("desktop/"):] for p in q.files if re.fullmatch(r"desktop/tests/[A-Za-z0-9_.-]+\.test\.mjs",p)]
+    status("FULL_DESKTOP_TEST_FILES",len(full_suite))
+    full_rc,full_out=q.run("FULL_DESKTOP_REGRESSION",["node","--test","--test-reporter=tap",*full_suite],cwd=desktop,timeout=600,report=False)
+    for name,count in re.findall(r"(?m)^# (tests|pass|fail|skipped|cancelled) (\d+)$",full_out):
+        status("FULL_DESKTOP_"+name.upper(),count)
+    q.node_locations(full_out)
+    full_counts=dict(re.findall(r"(?m)^# (tests|pass|fail|skipped|cancelled) (\d+)$",full_out))
+    full_ok=full_rc==0 and int(full_counts.get("tests","0"))>0 and int(full_counts.get("fail","1"))==0 and int(full_counts.get("cancelled","1"))==0
+    status("FULL_DESKTOP_REGRESSION","PASS" if full_ok else "FAIL")
+    return code==0 and rc==0 and full_ok
 
 def bootstrap(q):
     p=q.venv("qa",["requirements-ci.txt"])
     if p is None:return False
     good=q.pytest("RUNTIME_LOCK",p,["tests/test_runtime_release_manifest_authority.py","tests/test_runtime_dependency_boundaries.py"],timeout=180)
-    q.pytest("EXACT_WHEELHOUSE_CONTRACT",p,["tests/test_runtime_release_manifest_authority.py","tests/test_runtime_dependency_boundaries.py::test_runtime_requirements_are_exactly_pinned_and_windows_wheelhouse_is_authoritative"],timeout=180)
+    exact=q.pytest("EXACT_WHEELHOUSE_CONTRACT",p,["tests/test_runtime_release_manifest_authority.py","tests/test_runtime_dependency_boundaries.py::test_runtime_requirements_are_exactly_pinned_and_windows_wheelhouse_is_authoritative"],timeout=180)
+    graph_rc,graph_out=q.run("DEPENDENCY_GRAPH",[p,q.src/"tools/dependency_graph_check.py"],timeout=120,report=False)
+    status("DEPENDENCY_GRAPH","PASS" if graph_rc==0 else "FAIL")
+    try:
+        for issue in json.loads(graph_out).get("issues",[]):
+            rule=issue.get("rule","")
+            coord=q.coordinates.get(issue.get("path",""))
+            if coord and re.fullmatch(r"(?:FD|CR)-[0-9]{2}",rule):
+                status("DEPENDENCY_GRAPH_ISSUE",f"{rule}:{coord}")
+    except (ValueError,TypeError,AttributeError):
+        status("DEPENDENCY_GRAPH_REPORT","INVALID")
     runtime=q.root/"managed-python"
     cache=q.root/"release-cache"
     env=dict(q.env);env.pop("PSModulePath",None)
@@ -56,6 +77,14 @@ def bootstrap(q):
         if b"\x00" in raw:
             out=out+"\n"+raw.decode("utf-16-le",errors="replace")
         out=out.replace("\x00","")
+        # The product emits a finite stage code before the local error text.
+        stages=("RUNTIME_ROOT","EXISTING_IDENTITY","STAGING_ROOT","PYTHON_ARCHIVE_FETCH","PIP_ARCHIVE_FETCH","PYTHON_ARCHIVE_EXPAND","PIP_ARCHIVE_EXPAND","PYTHON_PATH_CONFIGURATION","RUNTIME_REPLACE","POST_PROVISION_IDENTITY","POINTER_WRITE")
+        for stage in stages:
+            if "IWXA_MANAGED_PYTHON_FAILED_STAGE="+stage in out:
+                status("ORIGINAL_MANAGED_PYTHON_FAILED_STAGE",stage)
+        status("ORIGINAL_PYTHON_EXE_PRESENT",int(any(runtime.glob("python-*-embed/python.exe"))))
+        status("ORIGINAL_PYTHON_PTH_PRESENT",int(any(runtime.glob("python-*-embed/python*._pth"))))
+        status("ORIGINAL_PIP_MODULE_PRESENT",int(any(runtime.glob("python-*-embed/Lib/site-packages/pip/__init__.py"))))
         # Emit only known error classes, original fixed code vocabulary and
         # cache-stage counts. Never publish raw PowerShell exceptions.
         for kind in ("CommandNotFoundException","ParameterBindingException","InvalidOperationException","UnauthorizedAccessException","IOException","PathTooLongException","WebException","ItemNotFoundException","DirectoryNotFoundException","FileNotFoundException","NativeCommandError","Expand-Archive","Invoke-WebRequest","Get-Command","ConvertFrom-Json","Access is denied","Cannot find path","The term","PSModulePath","Cannot bind argument","The remote server returned an error","The operation has timed out","Unable to find type"):
@@ -80,7 +109,9 @@ def bootstrap(q):
     install=q.run("ORIGINAL_OFFLINE_DEPENDENCIES",[managed,"-I","-m","pip","install","--no-index","--find-links",wheelhouse,"-r",q.src/"requirements.txt"],env=env,timeout=300)[0]==0
     if not install:return False
     smoke=q.run("INSTALLED_PILLOW_NATIVE",[managed,"-I","-c","from PIL import Image;import PIL,pypdfium2;assert PIL.__version__=='12.3.0';assert Image.new('RGB',(16,16),'red').getpixel((0,0))==(255,0,0)"],env=env,timeout=60)[0]==0
-    return good and smoke
+    # Reuse must also pass without a second interpreter installation.
+    reused=q.run("ORIGINAL_MANAGED_PYTHON_REUSE",[ps,"-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass","-File",q.src/"tools/ensure_windows_python_runtime.ps1","-RuntimeRoot",runtime,"-ManifestPath",q.src/"config/runtime-bootstrap/windows-python.json","-CacheRoot",cache,"-RuntimeWheelManifest",q.src/"config/runtime-bootstrap/windows-runtime-wheels.json"],env=env,timeout=180)[0]==0
+    return good and exact and graph_rc==0 and smoke and reused
 
 def main():
     token=os.environ.pop("IWXA_TEMP_READ_TOKEN","")

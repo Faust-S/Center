@@ -1,7 +1,7 @@
 name: Admin06 Agent exact runtime and desktop repair diagnostics
 on:
   push:
-    branches: ['ci/once/admin06-agent-repair/2e802817530d391b88e59bc4cc50e5c118998724']
+    branches: ['ci/once/admin06-agent-repair/67b6932b6b4eb434dfb980124475f858656b388a']
     paths: ['.github/ci-requests/admin06-agent-repair.json']
 permissions:
   contents: read
