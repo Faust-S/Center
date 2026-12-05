@@ -371,9 +371,9 @@ def main():
                 status(label.decode("ascii"),count.decode("ascii"))
             check(re.search(rb"(?m)^IMAGE_EDIT_INPUT=9/9 PASS\s*$",graphics) is not None,"GRAPHICS_EDIT_INPUT_RECEIPT")
             policy=stage("GRAPHICS_RECEIPT_POLICY",[sys.executable,"qualification/test_image_qualification.py"],mobile,120)
-            check(re.findall(rb"(?m)^Ran ([0-9]+) tests? in [0-9.]+s\s*$",policy)==[b"18"] and
+            check(re.findall(rb"(?m)^Ran ([0-9]+) tests? in [0-9.]+s\s*$",policy)==[b"19"] and
                   re.search(rb"(?m)^OK\s*$",policy) is not None,"GRAPHICS_RECEIPT_POLICY_COUNT")
-            status("GRAPHICS_RECEIPT_POLICY_TESTS","18/18")
+            status("GRAPHICS_RECEIPT_POLICY_TESTS","19/19")
             shared=root/"t3";shared.mkdir()
             stage("T3_INIT",["git","init","-q"],shared)
             stage("T3_FETCH",["git","fetch","--no-tags","--depth","1","https://github.com/Faust-S/knowledge.git",t3pin],shared,240)
@@ -590,7 +590,7 @@ def main():
                               "UI_EDIT_SOURCE_SELECTED","UI_EDIT_BOUND","UI_EDIT_PIXELS_CHANGED","UI_GENERATED",
                               "UI_PREVIEW","STALE_REJECTED","UI_EXPORT_CANCEL","UI_EXPORT","UI_EXPORT_EXPECTED",
                               "UI_CANCEL_REPLACEMENT","UI_CLEAR","MODEL_REMOVED","SHARED_ADAPTER_RETAINED",
-                              "SHARED_ADAPTER_REMOVED","OFFLINE_END")
+                              "SHARED_ADAPTER_REMOVED","UI_EDIT_ORIGINAL_UNCHANGED","OFFLINE_END")
                     observed=tuple(re.findall(r"(?m)^IMAGE_DEVICE_STAGE=([A-Z_]+)\s*$",report))
                     for value in observed:
                         if value in expected:status("IMG2IMG_STAGE",value)
@@ -598,7 +598,7 @@ def main():
                               "IMAGE_DEVICE_LCM_FIXTURE_HOST","IMAGE_DEVICE_LCM_FIXTURE_READBACK",
                               "IMAGE_STORAGE_SEED","IMAGE_STORAGE_MOVE","IMAGE_STORAGE_UNINSTALL",
                               "IMAGE_STORAGE_SURVIVED_UNINSTALL","IMAGE_STORAGE_REINSTALL","IMAGE_STORAGE_DELETE",
-                              "IMAGE_EDIT_SOURCE_READBACK","IMAGE_EDIT_SOURCE_UNCHANGED",
+                              "IMAGE_EDIT_SOURCE_READBACK","IMAGE_EDIT_SOURCE_UNCHANGED","IMAGE_EDIT_MEDIA_SOURCE_UNCHANGED",
                               "IMAGE_DEVICE_EXPORT_READBACK","IMAGE_DEVICE_CLEANUP","IMAGE_DEVICE_ROUTE")
                     markers=True
                     for key in required:
@@ -613,8 +613,10 @@ def main():
                     if timing:status("IMG2IMG_GENERATION_MS",elapsed[0])
                     for code in re.findall(r"(?m)^IMAGE_DEVICE_FAILURE_CLASS=(ENGINE|MEMORY|PICKER|MODEL|LCM|GENERATION|EDIT|PERSISTENT|PREVIEW|STALE|EXPORT|CANCEL|CLEANUP|OFFLINE|WEBVIEW)\s*$",report):
                         status("IMG2IMG_FAILURE_CLASS",code)
+                    for code in re.findall(r"(?m)^IMAGE_DEVICE_EDIT_FAILURE=(FIXTURE|FIXTURE_HASH|FIXTURE_BYTES|MEDIA_INSERT|MEDIA_WRITE|MEDIA_PUBLISH|MEDIA_READBACK|MEDIA_CHANGED|MEDIA_CLEANUP|PICKER_PICKER_LOST|PICKER_ROOTS_UNAVAILABLE|PICKER_ROOT_UNAVAILABLE|PICKER_LOCATION_UNCONFIRMED|PICKER_ALBUM_UNAVAILABLE|PICKER_ALBUM_UNCONFIRMED|PICKER_FILE_UNAVAILABLE|PICKER_RETURN|PICKER_RESUMED|SOURCE|STRENGTH|SELECTED|PREPARED|PIXELS)\s*$",report):
+                        status("IMG2IMG_EDIT_FAILURE",code)
                     for code in re.findall(r"(?m)^IMAGE_QUALIFICATION_FAILURE=(IMAGE_[A-Z_]{1,60}|TimeoutExpired|OSError)\s*$",report):
-                        if code in ("IMAGE_DEVICE_RECEIPT_INVALID","IMAGE_EDIT_SOURCE_READBACK","IMAGE_EDIT_SOURCE_CHANGED","IMAGE_EDIT_PROGRESS_UNCONFIRMED","IMAGE_DEVICE_EXPORT_MISMATCH","IMAGE_ADB_OR_DOWNLOAD_FAILED","IMAGE_DEVICE_FIXTURE_HASH","IMAGE_DEVICE_CLEANUP","IMAGE_OFFLINE_NOT_CONFIRMED","IMAGE_MODEL_HASH","IMAGE_MODEL_SIZE","IMAGE_LCM_SIZE","IMAGE_LCM_HASH","IMAGE_LCM_READBACK",
+                        if code in ("IMAGE_DEVICE_RECEIPT_INVALID","IMAGE_EDIT_FIXTURE_BYTES","IMAGE_EDIT_SOURCE_READBACK","IMAGE_EDIT_SOURCE_CHANGED","IMAGE_EDIT_PROGRESS_UNCONFIRMED","IMAGE_DEVICE_EXPORT_MISMATCH","IMAGE_ADB_OR_DOWNLOAD_FAILED","IMAGE_DEVICE_FIXTURE_HASH","IMAGE_DEVICE_CLEANUP","IMAGE_OFFLINE_NOT_CONFIRMED","IMAGE_MODEL_HASH","IMAGE_MODEL_SIZE","IMAGE_LCM_SIZE","IMAGE_LCM_HASH","IMAGE_LCM_READBACK",
                                     "IMAGE_STORAGE_APK_REQUIRED","IMAGE_STORAGE_COLLISION","IMAGE_STORAGE_RESET",
                                     "IMAGE_STORAGE_SEED","IMAGE_STORAGE_MOVE","IMAGE_STORAGE_SHARED_HASH",
                                     "IMAGE_STORAGE_UNINSTALL","IMAGE_STORAGE_REINSTALL","IMAGE_STORAGE_DELETE","TimeoutExpired","OSError"):
