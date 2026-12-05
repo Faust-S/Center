@@ -82,7 +82,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          if($env:GITHUB_REPOSITORY -cne 'Faust-S/Center' -or $env:GITHUB_REF -cne 'refs/heads/ci/once/admin06-installed-pair/526389c0f7234ba4d7a00165beefcbfcf4e09102' -or (& git rev-parse HEAD^).Trim() -cne 'ca1ddad6129e72d02c04dc7947c29ae7c626d176'){throw 'ADMIN06_REQUEST_PIN_INVALID'}
+          if($env:GITHUB_REPOSITORY -cne 'Faust-S/Center' -or $env:GITHUB_REF -cne 'refs/heads/ci/once/admin06-installed-pair/526389c0f7234ba4d7a00165beefcbfcf4e09102' -or (& git rev-parse HEAD^).Trim() -cne '8b3eaa57ca31147f87ffe6dd2ba8939a0d933829'){throw 'ADMIN06_REQUEST_PIN_INVALID'}
           $q=Get-Content -LiteralPath '.github/ci-requests/admin06-combined-setup.json' -Raw|ConvertFrom-Json
           if($q.oneCore -cne 'a905ba6ed5c53ae7ee20f732e35f44ca4eb250ce' -or $q.originalT2 -cne '2a85af7bb28c84eba3e2a69f4191707d3347c107' -or $q.nativeT3 -cne '5499e5e5c37208074f0e3f0bb218a69076d2f42c' -or $q.agent -cne '526389c0f7234ba4d7a00165beefcbfcf4e09102' -or $q.center -cne '0c714f656b71558ce363508c3726ddb4bea733d9' -or $q.setupCore -cne 'c10e193846a0ea4c73cabe3744aa7db82439d54e' -or $q.agentAtlas -cne '649ceccec0aeb104f0d92d026d1ef2c0e2b96f49' -or $q.installedWitness -cne 'af48262935e749675e02765c8b619a35760d09aa' -or $q.publish -ne $false){throw 'ADMIN06_REQUEST_SCOPE_INVALID'}
           $allowed=@('.github/workflows/admin06-combined-setup.yml','.github/ci-requests/admin06-combined-setup.json')
@@ -424,16 +424,7 @@ jobs:
             $rc=$LASTEXITCODE
             $lines=@(Get-Content -LiteralPath $log)
             foreach($line in $lines){
-              if($line -cmatch '^(?:G4_[A-Z0-9_]+_PASS|ADMIN06_INSTALLED_PAIR_[A-Z0-9_]+=PASS|ADMIN06_INSTALLED_THREE_PROFILE_DOCUMENT_CYCLE=NOT_RUN|ADMIN06_INSTALLED_RESULT_ACCEPT_APPLY=NOT_RUN|ADMIN06_PRODUCTION_ACTIVATION=FALSE)
-        if: always()
-        shell: pwsh
-        run: |
-          foreach($path in @('installed-witness','request','exact-t2','private-t3','private-agent','center','agent-atlas','setup-core','one-core',(Join-Path $env:RUNNER_TEMP 'admin06-combined-native'))){
-            if(Test-Path -LiteralPath $path){Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction SilentlyContinue}
-            if(Test-Path -LiteralPath $path){throw 'ADMIN06_PRIVATE_CLEANUP_FAILED'}
-          }
-          Write-Host 'ADMIN06_PRIVATE_SOURCE_AND_BINARIES_NOT_PUBLISHED'
-){Write-Host $line}
+              if($line -cmatch '^(?:G4_[A-Z0-9_]+_PASS|ADMIN06_INSTALLED_PAIR_[A-Z0-9_]+=PASS|ADMIN06_INSTALLED_THREE_PROFILE_DOCUMENT_CYCLE=NOT_RUN|ADMIN06_INSTALLED_RESULT_ACCEPT_APPLY=NOT_RUN|ADMIN06_PRODUCTION_ACTIVATION=FALSE)$'){Write-Host $line}
             }
             if($rc -ne 0 -or !($lines -ccontains 'ADMIN06_INSTALLED_PAIR_PREFLIGHT=PASS')){throw 'ADMIN06_INSTALLED_PAIR_WITNESS_FAILED'}
           }catch{

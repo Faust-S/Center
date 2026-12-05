@@ -7,5 +7,6 @@
   "setupCore": "c10e193846a0ea4c73cabe3744aa7db82439d54e",
   "agentAtlas": "649ceccec0aeb104f0d92d026d1ef2c0e2b96f49",
   "publish": false,
-  "installedWitness": "af48262935e749675e02765c8b619a35760d09aa"
+  "installedWitness": "af48262935e749675e02765c8b619a35760d09aa",
+  "retry": 1
 }
