@@ -1,4 +1,4 @@
-name: T4 Agent 0.6.11 integration source and UI
+name: T4 Agent 0.6.11 saved research source preview
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: [UI, SOURCE]
+        case: [UI]
     runs-on: ${{ matrix.case == 'SOURCE' && 'ubuntu-24.04' || 'windows-2022' }}
     timeout-minutes: 50
     steps:
