@@ -1,0 +1,42 @@
+name: T4 Agent Qwen3 4B controlled evidence and multilingual reading
+on:
+  push:
+    branches: ['ci/once/t4-agent-discovery/**']
+    paths: ['.github/ci-requests/t4-agent-discovery.json']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: t4-agent-discovery-real-model
+  cancel-in-progress: false
+jobs:
+  live:
+    if: ${{ github.event.created == false && github.event.deleted == false && github.event.forced == false }}
+    runs-on: windows-2022
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/Br-test
+          ref: afb49d5912b9f6ab8fc8054d8b554079a6bbda2e
+          path: .public-u01
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          repository: Faust-S/Br-test
+          run-id: 43913122794
+          name: agent06-u01-owner-approved-unsigned-native-bundle
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/t4-u01-candidate
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Qualify real public reads in disposable exact private checkout
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python .ci/t4-agent-discovery/qualify.py
