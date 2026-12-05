@@ -1,4 +1,4 @@
-name: Agent 0.6.11 focused research user entry qualification
+name: Agent 0.6.11 focused UX failure isolation
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']

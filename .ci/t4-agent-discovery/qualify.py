@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"77060610e9abd91bec50a77ede3083c0be7e44fb\",\"agentTree\":\"bad6811cd47182ea080d85563dea14962ed1640f\",\"scope\":\"T4_AGENT0611_RESEARCH_UX_ENTRY\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"77060610e9abd91bec50a77ede3083c0be7e44fb\",\"agentTree\":\"bad6811cd47182ea080d85563dea14962ed1640f\",\"scope\":\"T4_AGENT0611_RESEARCH_UX_DIAGNOSTIC\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -30,23 +30,22 @@ def qualify_ui(q):
     desktop=q.src/"desktop"
     if q.run("T4_UI_NPM_CI",[node,npmcli,"ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=900)[0]:return False
     tests=["tests/preview-dock-model.test.mjs","tests/tools-read-execution-route.test.mjs","tests/tools-read-catalog-latency.test.mjs","tests/agent06-obscura-user-install.test.mjs","tests/task-composer-workspace.test.mjs","tests/graphics-edit-request.test.mjs","tests/graphics-edit-selection.test.mjs","tests/graphics-native-export.test.mjs","tests/graphics-result.test.mjs","tests/task-saved-tool-source.test.mjs","tests/work-area-flow.test.mjs","tests/trajectory-publication.test.mjs","tests/graphics-brush-mask.test.mjs","tests/web-research-entry.test.mjs","tests/agent-02-navigation.test.mjs","tests/navigation-view-persistence.test.mjs","tests/workbench-navigation-isolation.test.mjs","tests/workbench-presentation-projections.test.mjs","tests/workspace-navigation-integration.test.mjs","tests/workspace-navigation.test.mjs","tests/task-composer-native-return.test.mjs","tests/home-dashboard-062.test.mjs","tests/home-dashboard-render-isolation.test.mjs","tests/task-plan-navigation.test.mjs","tests/meta-harness-composer-integration.test.mjs"]
-    code,out=q.run("T4_UI_NODE",[node,"--test","--test-reporter=tap",*tests],cwd=desktop,timeout=240)
-    counts={}
-    for key in ("tests","pass","fail","skipped","cancelled","todo"):
-        found=re.findall(r"(?m)^# "+key+r" (\d+)\s*$",out)
-        if len(found)==1:
-            counts[key]=int(found[0]);status("T4_UI_"+key.upper(),counts[key])
-    test_ok=code==0 and len(counts)==6 and counts["tests"]>0 and counts["pass"]==counts["tests"] and not any(counts[k] for k in ("fail","skipped","cancelled","todo"))
-    status("T4_UI_COMPLETE","PASS" if test_ok else "FAIL")
-    tc,ts_output=q.run("T4_UI_TYPECHECK",[node,desktop/"node_modules"/"typescript"/"bin"/"tsc","--noEmit","--pretty","false"],cwd=desktop,timeout=300)
-    check=tc==0
-    if not check:
-        for match in re.finditer(r"(?m)^([^\r\n]+)\((\d{1,7}),(\d{1,5})\): error (TS[0-9]{4,5}):",ts_output):
-            location=q.coordinate(match[1],match[2],match[3],cwd="desktop")
-            if location:status("T4_UI_TYPECHECK_LOCATION",match[4]+":"+location)
-    build=q.run("T4_UI_CORE_VITE",[node,desktop/"node_modules"/"vite"/"bin"/"vite.js","build","--mode","core-only"],cwd=desktop,timeout=600)[0]==0
+    failed=0
+    for index,test_path in enumerate(tests,1):
+        code,out=q.run("UX_FILE_"+str(index),[node,"--test","--test-reporter=tap",test_path],cwd=desktop,timeout=180,report=False)
+        status("UX_FILE_RESULT",str(index)+":"+("PASS" if code==0 else "FAIL"))
+        if code:
+            failed+=1
+            for m in re.finditer(r"(?m)^not ok (\d{1,6}) - (.+)$",out):
+                import hashlib
+                status("UX_FAIL_CASE",str(index)+":"+m[1]+":"+hashlib.sha256(m[2].strip().encode()).hexdigest())
+            q.node_locations(out)
+            for line in re.findall(r"(?m)^\s*at (?:[^\n]*?\()?[^\n]*?[\\/]tests[\\/][^\n:]+:(\d{1,7}):(\d{1,5})\)?\s*$",out):
+                status("UX_FAIL_TEST_LINE",str(index)+":"+":".join(line))
+    status("UX_FAILED_FILES",failed)
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
-    return test_ok and check and build and all(q.results.values())
+    return failed==0
+
 def qualify_source(q):
     q.run("PYTHON_SYNTAX",[sys.executable,"-m","py_compile","runtime/web_research_materials.py","runtime/daily_driver_engine.py","runtime/session_runtime.py","tests/test_crossref_agent_tool_runtime.py"],timeout=120)
     py=q.venv("t4qa",["requirements-ci.txt"])
