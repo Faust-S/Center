@@ -1,0 +1,11 @@
+{
+  "candidate": "80e7eb332182dd4776175575b6dbc9b0a6ddbff0",
+  "tree": "18b52e22312770a83abc52b33513c9a6b96f7c2e",
+  "original_t3": "ab8141536853cd19b043f922114bf2c1ce60c39c",
+  "original_t3_tree": "c15dba1d3a3e55d0edc332f0a480fe71490a24f1",
+  "scope": "MOBILE_0_5_2_PERSISTENT_MODELS",
+  "reason": "QUALIFY_ORIGINAL_T3_041_ANDROID_ASSEMBLY_REPAIR",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "df5144558219b817d107e3be6faa5bfebc05ba31"
+}
