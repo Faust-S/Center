@@ -4,8 +4,8 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification, cleanup_private, status
 
-PIN = "67b6932b6b4eb434dfb980124475f858656b388a"
-TREE = "9139237c1fdcfea8a60484fcdd8a6a90c36195fb"
+PIN = "526389c0f7234ba4d7a00165beefcbfcf4e09102"
+TREE = "5414ca93ed96cca5669d16674b8d9b64521a0144"
 FILES = [885,890,901,905,927,960,965,1021,1040,1045,1053,1057,1059,1079,1081,1085]
 
 def frontend(q):
@@ -82,6 +82,9 @@ def bootstrap(q):
         for stage in stages:
             if "IWXA_MANAGED_PYTHON_FAILED_STAGE="+stage in out:
                 status("ORIGINAL_MANAGED_PYTHON_FAILED_STAGE",stage)
+        for kind in ("MethodInvocationException","FileNotFoundException","FileLoadException","IOException","InvalidDataException","UnauthorizedAccessException","DirectoryNotFoundException","CommandNotFoundException","TypeLoadException","RuntimeException"):
+            if "IWXA_MANAGED_PYTHON_FAILURE_TYPE="+kind in out:
+                status("ORIGINAL_MANAGED_PYTHON_FAILURE_TYPE",kind)
         status("ORIGINAL_PYTHON_EXE_PRESENT",int(any(runtime.glob("python-*-embed/python.exe"))))
         status("ORIGINAL_PYTHON_PTH_PRESENT",int(any(runtime.glob("python-*-embed/python*._pth"))))
         status("ORIGINAL_PIP_MODULE_PRESENT",int(any(runtime.glob("python-*-embed/Lib/site-packages/pip/__init__.py"))))
