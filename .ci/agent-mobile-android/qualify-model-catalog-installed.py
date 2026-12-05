@@ -53,6 +53,12 @@ def main():
         def diagnose(label,output):
             # Do not reveal private compiler text, test names, payloads or paths.
             text=output.decode("utf-8","replace")
+            if label=="GRAPHICS_EDIT_SOURCE":
+                for filename,line in sorted(set(re.findall(r"\b(ImageEditInput\.kt|OriginalImageProcess\.kt|ImageGeneration\.kt|ImageEditInputTest\.kt|OriginalImageProcessTest\.kt|ImageGenerationTest\.kt):(\d{1,4})",text)))[:10]:
+                    status("GRAPHICS_EDIT_SOURCE_LOCATION",filename+":"+line)
+                for marker in ("IMAGE_EDIT_INPUT","IMAGE_PROCESS_TESTS","IMAGE_GENERATION_COMPOSITION"):
+                    match=re.search(r"(?m)^"+marker+r"=([0-9]{1,3}/[0-9]{1,3})(?: PASS)?\s*$",text)
+                    if match:status(marker,match.group(1))
             if label=="ORIGINAL_T3_BUILD":
                 # Only fixed public stage names and bounded codes emitted by the original adapter.
                 allowed={"OUTPUT_SCOPE","SOURCE_PIN","EXCHANGE_PROFILE","SOURCE_LOCK","KERNEL_ARCHIVE","KERNEL_PIN",
@@ -360,6 +366,10 @@ def main():
                 jar=root/(case+".jar")
                 stage(case+"_COMPILE",["kotlinc","native/android/ModelFileIntegrity.kt","native/android/ImageModelFile.kt","qualification/"+test,"-include-runtime","-d",str(jar)],mobile,180)
                 stage(case+"_TEST",["java","-jar",str(jar)],mobile,180)
+            graphics=stage("GRAPHICS_EDIT_SOURCE",["npm","run","check:image"],mobile,900)
+            for label,count in re.findall(rb"(?m)^(IMAGE_EDIT_INPUT|IMAGE_PROCESS_TESTS|IMAGE_GENERATION_COMPOSITION)=([0-9]{1,3}/[0-9]{1,3})(?: PASS)?\s*$",graphics):
+                status(label.decode("ascii"),count.decode("ascii"))
+            check(re.search(rb"(?m)^IMAGE_EDIT_INPUT=9/9 PASS\s*$",graphics) is not None,"GRAPHICS_EDIT_INPUT_RECEIPT")
             shared=root/"t3";shared.mkdir()
             stage("T3_INIT",["git","init","-q"],shared)
             stage("T3_FETCH",["git","fetch","--no-tags","--depth","1","https://github.com/Faust-S/knowledge.git",t3pin],shared,240)
