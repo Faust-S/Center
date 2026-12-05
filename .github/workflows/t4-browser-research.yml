@@ -1,4 +1,4 @@
-name: T4 common research planning and evidence native qualification
+name: T4 focused evidence budget regression
 on:
   push:
     branches: ['ci/once/t4-browser-research/**']
