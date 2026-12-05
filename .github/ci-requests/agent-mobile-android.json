@@ -1,0 +1,11 @@
+{
+  "candidate": "19843cfded088edf550763f8c83cab3e828940fe",
+  "tree": "2bcdae1af9469a3489f09c0d4238786b819fd123",
+  "original_t3": "70596406435db66d6fda82ea735906f43fa1025d",
+  "original_t3_tree": "0455a845e88a334a75aaa2e60d87569aff652959",
+  "scope": "MOBILE_0_5_2_PERSISTENT_MODELS",
+  "reason": "QUALIFY_RESTORED_MOBILE_WORKSPACE_AND_INDEPENDENT_REINSTALL",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "868188b9d48b14741545a94ea12543435cad5fb5"
+}
