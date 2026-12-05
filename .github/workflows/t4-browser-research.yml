@@ -1,4 +1,4 @@
-name: T4 browser research native source qualification
+name: T4 browser research retention and human review
 on:
   push:
     branches: ['ci/once/t4-browser-research/**']

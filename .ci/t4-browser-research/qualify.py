@@ -1,7 +1,7 @@
 """One-shot native T4 browser source and original T3 assistant build. No private source in logs or artifacts."""
 import base64, json, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
-PINS={"T3":("56cdee9825867b0bf7c5f5aaa80ade7ed3402d3b","ca06db67eda476dfdd6fba7689cb0068b3bdcc56"),"T4":("a3000bb07d66eebf86401c5b272d5a59e23b6f2b","30f95d3e4c907b64dc3c260bc989f0cc2c8de267")}
+PINS={"T3":("59cb2aeea6c74459aa4ff24f783d82d40496d8d1","7302a2e43c2f2e07c524fbd125f5639576824e1f"),"T4":("a3000bb07d66eebf86401c5b272d5a59e23b6f2b","30f95d3e4c907b64dc3c260bc989f0cc2c8de267")}
 REQUEST=".github/ci-requests/t4-browser-research.json"
 PREFIX="refs/heads/ci/once/t4-browser-research/"
 def output(label,status):
@@ -72,10 +72,8 @@ def main():
         token=""
         if t3 is None or t4 is None or prior is None or freeserp is None:return 1
         good=compare(t3,t4,prior,freeserp);output("SEVEN_VENDOR_BLOBS","PASS" if good else "FAIL")
-        runtime=sorted(str(p.relative_to(t4)) for p in (t4/"search/runtime").glob("*.test.mjs"))
-        ext=sorted(str(p.relative_to(t4)) for p in (t4/"search/browser-extension").glob("*.test.mjs"))
-        good=run("T4_RUNTIME",["node","--test","--test-reporter=tap",*runtime],t4) and good
-        good=run("T4_EXTENSION",["node","--test","--test-reporter=tap",*ext],t4) and good
+        # The exact T4 runtime and extension pins are unchanged from 47516458195.
+        output("T4_RUNTIME_EXTENSION","REUSED_EXACT_47516458195")
         browser=t3/"browser-local-inference"
         good=run("T3_RESEARCH_PANEL",["node","--test","--test-reporter=tap","domain-assistant/web-research/panel.test.mjs"],browser) and good
         good=run("T3_ASSISTANT_SYNTAX",["npm","run","check:domain-assistant"],browser) and good
@@ -86,7 +84,7 @@ def main():
             built=run("T3_ASSISTANT_BUILD",["npm","run","build:domain-assistant"],browser,300)
             good=built and (browser/"dist-domain-assistant/assistant.js").is_file() and good
         else:output("T3_ASSISTANT_BUILD","BLOCKED");good=False
-        # Local evidence ranking changes do not modify the qualified search transport.
+        # The panel changes do not modify the qualified search transport.
         output("LIVE_WEB_PREVIEW","NOT_RUN_UNCHANGED_TRANSPORT")
         output("PAID_REQUESTS",0)
         output("INSTALLED_BROWSER","NOT_RUN")
