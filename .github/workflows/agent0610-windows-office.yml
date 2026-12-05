@@ -1,7 +1,7 @@
 name: Agent 0.6.10 native Setup Core with reviewed Office supply
 on:
   push:
-    branches: ['ci/once/agent0610-windows-office/6211f45c']
+    branches: ['ci/once/agent0610-windows-office/8931550f']
     paths: ['.github/workflows/agent0610-windows-office.yml']
 permissions:
   contents: read
@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Faust-S/iwxa-personal-agent
-          ref: 6211f45c1a41b98f3047b2675473769f812ee945
+          ref: 8931550facd191fca4129e53fdc06dfeda6382e5
           token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
           path: private-agent
           persist-credentials: false
@@ -67,7 +67,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          if((git rev-parse HEAD) -cne '6211f45c1a41b98f3047b2675473769f812ee945' -or (git rev-parse 'HEAD^{tree}') -cne '5e3b9c1d4f8d8145b5ad5c6749430d1043ca9861'){throw 'AGENT_PIN_MISMATCH'}
+          if((git rev-parse HEAD) -cne '8931550facd191fca4129e53fdc06dfeda6382e5' -or (git rev-parse 'HEAD^{tree}') -cne '6533fa9f0412478c267506ac6ec5f8185f1454a4'){throw 'AGENT_PIN_MISMATCH'}
           $log=Join-Path $env:RUNNER_TEMP 'iwxa0610-office-witness-preflight.log'
           python -m pip install -r requirements-ci.txt *> $log
           if($LASTEXITCODE -ne 0){throw 'REQUIREMENTS_FAILED'}
@@ -84,8 +84,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          if ((git -C private-agent rev-parse HEAD) -ne '6211f45c1a41b98f3047b2675473769f812ee945') { throw 'AGENT_PIN_MISMATCH' }
-          if ((git -C private-agent rev-parse 'HEAD^{tree}') -ne '5e3b9c1d4f8d8145b5ad5c6749430d1043ca9861') { throw 'AGENT_TREE_MISMATCH' }
+          if ((git -C private-agent rev-parse HEAD) -ne '8931550facd191fca4129e53fdc06dfeda6382e5') { throw 'AGENT_PIN_MISMATCH' }
+          if ((git -C private-agent rev-parse 'HEAD^{tree}') -ne '6533fa9f0412478c267506ac6ec5f8185f1454a4') { throw 'AGENT_TREE_MISMATCH' }
           if ((git -C original-powerpoint rev-parse HEAD) -ne '336d827060dd217f27d6e750606329d141f39415') { throw 'OFFICE_PIN_MISMATCH' }
           python private-agent/tools/prepare_agent0610_powerpoint_attach.py original-powerpoint --reviewed-edit
           if ($LASTEXITCODE -ne 0 -or @(git -C original-powerpoint diff --name-only).Count -ne 6) { throw 'PATCH_SCOPE_MISMATCH' }
@@ -175,7 +175,7 @@ jobs:
           $sha=(Get-FileHash -LiteralPath $bundle -Algorithm SHA256).Hash.ToLowerInvariant()
           $env:IWXA_AGENT0610_EXPECT_POWERPOINT_EDIT_BUNDLE_SHA256=$sha
           foreach($item in @(
-            @{root=$agent;commit='6211f45c1a41b98f3047b2675473769f812ee945';tree='5e3b9c1d4f8d8145b5ad5c6749430d1043ca9861'},
+            @{root=$agent;commit='8931550facd191fca4129e53fdc06dfeda6382e5';tree='6533fa9f0412478c267506ac6ec5f8185f1454a4'},
             @{root=$owner;commit='029c43c203cb2198e5ede8d482a3ffcdd9256c33';tree='b41aa615f660acf319efe764197b9fa9197a266d'},
             @{root=$knowledge;commit='ce2ad361fc8db2b106062606bd108b76d9058ffe';tree='88ccbb96addad54ced121ad008079756810d297e'},
             @{root=$atlas;commit='6a8526b407416539646b32f9e253c7f0afee0d29';tree='66f9eee3b21c5dac4801409321126212c509025d'}
@@ -199,7 +199,7 @@ jobs:
             if($LASTEXITCODE -ne 0){throw 'NATIVE_QA_DEPENDENCIES_FAILED'}
             & $py -B -c 'from tools.build_setup_core_release import require_setup_owner_revision,read_native_product_version,ROOT; require_setup_owner_revision("029c43c203cb2198e5ede8d482a3ffcdd9256c33"); assert read_native_product_version(ROOT)=="0.6.10"' *> $log
             if($LASTEXITCODE -ne 0){throw 'NATIVE_RELEASE_OWNER_PREFLIGHT_FAILED'}
-            & $py -m pytest -q tests/test_agent06_setup_core_script_integrity.py tests/test_agent0610_t3_041_adoption.py tests/test_setup_core_release.py tests/test_agent06_company_original_core_result.py --tb=short *> $log
+            & $py -m pytest -q tests/test_agent06_setup_core_script_integrity.py tests/test_agent0610_t3_041_adoption.py tests/test_setup_core_release.py tests/test_agent06_company_original_core_result.py tests/test_agent06_company_saved_document_route.py --tb=short *> $log
             $rc=$LASTEXITCODE
             [regex]::Matches((Get-Content $log -Raw),'(?m)(?:[0-9]+ (?:passed|failed|skipped|errors?)(?:, )?)+ in [0-9.]+s') | ForEach-Object {Write-Host $_.Value}
             if($rc -ne 0){
@@ -222,8 +222,8 @@ jobs:
             if((Test-Path -LiteralPath $setup -PathType Leaf) -and (Test-Path -LiteralPath $receiptPath -PathType Leaf)){
               $receipt=Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json
               $setupSha=(Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant()
-              if($receipt.status -cne 'BUILT_UNQUALIFIED' -or $receipt.private_source_commit -cne '6211f45c1a41b98f3047b2675473769f812ee945' -or
-                 $receipt.private_source_tree -cne '5e3b9c1d4f8d8145b5ad5c6749430d1043ca9861' -or $receipt.version -cne '0.6.10' -or
+              if($receipt.status -cne 'BUILT_UNQUALIFIED' -or $receipt.private_source_commit -cne '8931550facd191fca4129e53fdc06dfeda6382e5' -or
+                 $receipt.private_source_tree -cne '6533fa9f0412478c267506ac6ec5f8185f1454a4' -or $receipt.version -cne '0.6.10' -or
                  $receipt.public_setup_core_commit -cne '029c43c203cb2198e5ede8d482a3ffcdd9256c33' -or $receipt.setup_sha256 -cne $setupSha){
                 throw 'NATIVE_SETUP_BUILD_IDENTITY'
               }
@@ -258,8 +258,8 @@ jobs:
               throw 'ORIGINAL_NATIVE_SETUP_OR_INSTALL_FAILED'
             }
             $result=Get-Content -LiteralPath $nativeLog -Raw | ConvertFrom-Json
-            if($result.status -cne 'PRIVATE_NATIVE_WINDOW_CORE_REPAIR_UNINSTALL_PASS' -or $result.source_commit -cne '6211f45c1a41b98f3047b2675473769f812ee945' -or
-               $result.source_tree -cne '5e3b9c1d4f8d8145b5ad5c6749430d1043ca9861' -or $result.version -cne '0.6.10' -or $result.setup_sha256 -cne $setupSha -or
+            if($result.status -cne 'PRIVATE_NATIVE_WINDOW_CORE_REPAIR_UNINSTALL_PASS' -or $result.source_commit -cne '8931550facd191fca4129e53fdc06dfeda6382e5' -or
+               $result.source_tree -cne '6533fa9f0412478c267506ac6ec5f8185f1454a4' -or $result.version -cne '0.6.10' -or $result.setup_sha256 -cne $setupSha -or
                $result.private_artifacts_uploaded_to_public -ne $false -or $result.installed_runtime_launch_accepted -ne $true -or
                $result.native_gui_window_accepted -ne $true -or $result.native_clean_install_and_repair_accepted -ne $true -or
                $result.native_same_version_repair_rollback_accepted -ne $true -or $result.installed_native_modeling_verified -ne $true -or
