@@ -4,8 +4,8 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification, cleanup_private, status
 
-PIN = "526389c0f7234ba4d7a00165beefcbfcf4e09102"
-TREE = "5414ca93ed96cca5669d16674b8d9b64521a0144"
+PIN = "373c92e4c8907fbcccc6c6cbb5103e90abe24ce4"
+TREE = "1ab9b2e43aa273a35cf621ff3861b9f737ae4d15"
 FILES = [885,890,901,905,927,960,965,1021,1040,1045,1053,1057,1059,1079,1081,1085]
 
 def frontend(q):
@@ -116,6 +116,63 @@ def bootstrap(q):
     reused=q.run("ORIGINAL_MANAGED_PYTHON_REUSE",[ps,"-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass","-File",q.src/"tools/ensure_windows_python_runtime.ps1","-RuntimeRoot",runtime,"-ManifestPath",q.src/"config/runtime-bootstrap/windows-python.json","-CacheRoot",cache,"-RuntimeWheelManifest",q.src/"config/runtime-bootstrap/windows-runtime-wheels.json"],env=env,timeout=180)[0]==0
     return good and exact and graph_rc==0 and smoke and reused
 
+
+def package(q):
+    # Actual original package gate; no native UI or candidate Kernel claim.
+    # Check the same staging path that follows the original wheel download.
+    import hashlib, zipfile
+    p=q.venv("qa",["requirements-ci.txt"])
+    if p is None:return False
+    contract=q.pytest("EXACT_WHEELHOUSE_CONTRACT",p,["tests/test_runtime_release_manifest_authority.py","tests/test_runtime_dependency_boundaries.py::test_runtime_requirements_are_exactly_pinned_and_windows_wheelhouse_is_authoritative"],timeout=180)
+    ps=Path(os.environ["SystemRoot"])/"System32/WindowsPowerShell/v1.0/powershell.exe"
+    build=q.root/"package"
+    logs=q.root/"package-gate"
+    cache=q.root/"release-cache"
+    # Preserve the actual inherited Windows PowerShell environment. The
+    # product must not depend on the test removing PSModulePath.
+    rc,_=q.run("ORIGINAL_PACKAGE_GATE",[ps,"-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass","-File",q.src/"tools/qualify_explorer_windows_phase1_package.ps1","-BuildDir",build,"-LogsDir",logs,"-CacheRoot",cache,"-BuildOnly"],timeout=900,report=False)
+    status("ORIGINAL_PACKAGE_GATE_EXIT",rc)
+    stages=("bootstrap","release_manifest","python_bootstrap","runtime_dependencies","k03_public_owner","u01_public_owner","package_build","package_extract")
+    if rc:
+        failure=logs/"package-gate-failure.json"
+        if failure.is_file():
+            row=json.loads(failure.read_text(encoding="utf-8-sig"))
+            stage=row.get("stage")
+            if stage in stages:status("ORIGINAL_PACKAGE_GATE_FAILED_STAGE",stage)
+            msg=str(row.get("error_code",""))
+            codes=("phase1_package_runtime_wheel_cache_oversize","phase1_package_runtime_wheel_cache_digest_mismatch","phase1_package_runtime_wheel_cache_missing","phase1_package_runtime_wheel_identity_invalid","Managed release Python bootstrap failed","Managed runtime dependency provisioning failed","Managed CPython capsule build failed","K03 pinned owner source preparation failed","U01 pinned owner source preparation failed","Stable core package A build failed")
+            for code in codes:
+                if msg.startswith(code):status("ORIGINAL_PACKAGE_GATE_CODE",code.replace(" ","_"))
+        status("ORIGINAL_PACKAGE_GATE","FAIL")
+        return False
+    target=build/"IWXA-Personal-Agent-Windows-Explorer-Prototype.zip"
+    wheel_manifest=json.loads((q.src/"config/runtime-bootstrap/windows-runtime-wheels.json").read_text())
+    expected={r["name"]:r["version"] for r in wheel_manifest["wheels"]}
+    evidence=json.loads((logs/"runtime-wheelhouse.json").read_text(encoding="utf-8-sig"))
+    assert len(evidence)==len(expected)==8
+    assert {r["name"]:r["sha256"] for r in evidence}=={r["name"]:r["sha256"] for r in wheel_manifest["wheels"]}
+    for wheel in wheel_manifest["wheels"]:
+        actual=build/"runtime-wheelhouse"/wheel["artifact"]
+        assert hashlib.sha256(actual.read_bytes()).hexdigest()==wheel["sha256"]
+    status("ORIGINAL_PACKAGE_STAGED_WHEELS",len(evidence))
+    with zipfile.ZipFile(target) as z:
+        manifest=json.loads(z.read("IWXA_EXPLORER/package-manifest.json"))
+        assert manifest["source_commit"]==PIN and manifest["source_tree"]==TREE
+        assert len(manifest["managed_runtime_artifacts"])==1
+        row=manifest["managed_runtime_artifacts"][0]
+        assert row["dependency_id"]=="CPYTHON" and row["version"]==wheel_manifest["python"]["version"]
+        assert row["platform_profile"]=="WINDOWS_NATIVE_X64"
+        assert {r["name"]:r["version"] for r in row["runtime_dependencies"]}==expected
+        digest=hashlib.sha256()
+        count=0
+        with z.open("IWXA_EXPLORER/"+row["capsule_member"]) as f:
+            for chunk in iter(lambda:f.read(1024*1024),b""):
+                digest.update(chunk);count+=len(chunk)
+        assert digest.hexdigest()==row["capsule_sha256"] and count==row["capsule_bytes"]
+    status("ORIGINAL_PACKAGE_CAPSULE_IDENTITY","PASS")
+    status("ORIGINAL_PACKAGE_GATE","PASS")
+    return contract
+
 def main():
     token=os.environ.pop("IWXA_TEMP_READ_TOKEN","")
     root=Path(tempfile.mkdtemp(prefix="iwxa-agent065-",dir=os.environ["RUNNER_TEMP"]))
@@ -123,7 +180,7 @@ def main():
     try:
         q=Qualification(root)
         if q.checkout(token,PIN,TREE):
-            good={"frontend":frontend,"bootstrap":bootstrap}[os.environ["QUALIFICATION_GROUP"]](q)
+            good={"frontend":frontend,"bootstrap":bootstrap,"package":package}[os.environ["QUALIFICATION_GROUP"]](q)
     except Exception:
         status("ADMIN06_DIAGNOSTIC_INTERNAL","FAIL")
     finally:
