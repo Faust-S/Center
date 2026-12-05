@@ -1,0 +1,163 @@
+name: IWXA technology catalogue exact source and SSR qualification
+on:
+  push:
+    branches: ['ci/once/iwxa-technology-catalogue/**']
+    paths: ['.github/ci-requests/iwxa-technology-catalogue.json']
+permissions:
+  contents: read
+concurrency:
+  group: iwxa-technology-catalogue-release
+  cancel-in-progress: false
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    env:
+      SITE_PIN: dd35e6811fd927f96b865b3c16b38d3ab1fbf216
+      SITE_TREE: 8045fbe127aa8dbb776433e875206a17044fb4f0
+      PUPPETEER_SKIP_DOWNLOAD: 'true'
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      NODE_OPTIONS: '--max-old-space-size=6144'
+      LOVABLE_BUILD_TARGET: static
+      NITRO_PRESET: node-server
+      SERVER_PRESET: node-server
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Validate the one-shot request and source pins before using access
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, re, subprocess
+          from pathlib import Path
+          def git(*args):
+              return subprocess.check_output(['git',*args],text=True).strip()
+          path='.github/ci-requests/iwxa-technology-catalogue.json'
+          req=json.loads(Path(path).read_text())
+          parent=git('rev-parse','HEAD^')
+          assert re.fullmatch(r'[a-f0-9]{40}',parent), 'PARENT_FORMAT'
+          assert git('rev-list','--parents','-n','1','HEAD').split()[1:]==[parent], 'SINGLE_PARENT'
+          assert os.environ['GITHUB_REF_NAME']=='ci/once/iwxa-technology-catalogue/'+parent, 'BRANCH_PIN'
+          assert git('rev-parse','HEAD')==os.environ['GITHUB_SHA'], 'REQUEST_SHA'
+          assert git('diff','--name-status',parent,'HEAD')=='A\t'+path, 'SINGLE_NEW_REQUEST'
+          assert req==dict(prepared=parent,site=os.environ['SITE_PIN'],siteTree=os.environ['SITE_TREE'],scope='SOURCE_BUILD_TYPECHECK_AND_TWO_TECHNOLOGY_SSR_PAGES',product_accepted=False), 'REQUEST_PIN'
+          print('ONE_SHOT_REQUEST=PASS')
+          PY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.10'
+      - name: Fetch only the exact authorized private candidate
+        shell: bash
+        env:
+          PRIVATE_SOURCE_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          set +x
+          umask 077
+          stage="$RUNNER_TEMP/iwxa-technology-catalogue"
+          mkdir -p "$stage"
+          if [[ -z "$PRIVATE_SOURCE_READ_TOKEN" ]]; then
+            echo PRIVATE_SOURCE_ACCESS=ABSENT
+            exit 1
+          fi
+          status="$(curl --silent --connect-timeout 10 --max-time 30 --output /dev/null --write-out '%{http_code}' --header "Authorization: Bearer $PRIVATE_SOURCE_READ_TOKEN" --header 'Accept: application/vnd.github+json' "https://api.github.com/repos/Faust-S/iwxa-ru-1/git/commits/$SITE_PIN")" || status=000
+          if [[ "$status" != 200 ]]; then
+            echo "PRIVATE_SOURCE_API=$status"
+            exit 1
+          fi
+          echo PRIVATE_SOURCE_API=PASS
+          auth="$(printf 'x-access-token:%s' "$PRIVATE_SOURCE_READ_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+          export GIT_CONFIG_VALUE_0="Authorization: Basic $auth"
+          export GIT_TERMINAL_PROMPT=0
+          git init -q exact-site
+          if ! git -C exact-site fetch --quiet --no-tags --depth=1 https://github.com/Faust-S/iwxa-ru-1.git "$SITE_PIN" >"$stage/fetch.log" 2>&1; then
+            echo PRIVATE_SOURCE_FETCH=FAIL
+            exit 1
+          fi
+          unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0 PRIVATE_SOURCE_READ_TOKEN auth
+          if ! git -C exact-site checkout --quiet --detach FETCH_HEAD >"$stage/checkout.log" 2>&1; then
+            echo PRIVATE_SOURCE_CHECKOUT=FAIL
+            exit 1
+          fi
+          test "$(git -C exact-site rev-parse HEAD)" = "$SITE_PIN"
+          test "$(git -C exact-site rev-parse 'HEAD^{tree}')" = "$SITE_TREE"
+          test -z "$(git -C exact-site status --porcelain)"
+          echo EXACT_PRIVATE_SOURCE=PASS
+      - name: Compile and test original source without exporting source or logs
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          stage="$RUNNER_TEMP/iwxa-technology-catalogue"
+          cd exact-site
+          phase() {
+            local label="$1"; shift
+            if "$@" >"$stage/$label.log" 2>&1; then
+              echo "$label=PASS"
+              result=0
+            else
+              echo "$label=FAIL"
+              result=1
+            fi
+            node --input-type=module - "$stage/$label.log" "$label" <<'JS'
+          import {readFileSync} from 'node:fs';
+          const s=readFileSync(process.argv[2],'utf8'), phase=process.argv[3];
+          for(const m of s.matchAll(/^# (tests|pass|fail|skipped) (\d+)$/gm))console.log(phase+'_'+m[1].toUpperCase()+'='+m[2]);
+          for(const code of [...new Set(s.match(/\b(?:TS[0-9]{4}|ERR_[A-Z0-9_]{3,60})\b/g)||[])].slice(0,25))console.log(phase+'_ERROR_CODE='+code);
+          if(phase==='SSR')for(const l of s.split('\n')){if(/^SSR_PAGES=2 SSR_ASSERTIONS=8$/.test(l))console.log(l);}
+          JS
+            return "$result"
+          }
+          phase DEPENDENCIES bun install --frozen-lockfile --ignore-scripts
+          failed=0
+          phase ROUTE_TREE node scripts/sync-route-tree.mjs || failed=1
+          phase ASSETS node --import tsx scripts/verify-assets.ts || failed=1
+          phase SITEMAP node --import tsx scripts/generate-sitemap.ts || failed=1
+          phase TECHNOLOGY_SOURCE npm run check:technologies || failed=1
+          phase SOFTWARE_REGRESSION npm run check:software || failed=1
+          phase CATALOG_NAVIGATION node --import tsx --test scripts/check-publication-catalogue.test.ts scripts/check-site-navigation-migration.test.ts scripts/check-projects-and-first-essays.test.ts || failed=1
+          phase PUBLICATION_ENTRYPOINT_TESTS node --test scripts/verify-publication-entrypoints.test.mjs || failed=1
+          built=0
+          if phase VITE_BUILD ./node_modules/.bin/vite build; then built=1; else failed=1; fi
+          phase TYPECHECK ./node_modules/.bin/tsc --noEmit || failed=1
+          ssr() {
+            (
+              export HOST=127.0.0.1 PORT=4319 NITRO_HOST=127.0.0.1 NITRO_PORT=4319
+              test -s .output/server/index.mjs || exit 1
+              node .output/server/index.mjs >"$stage/server.log" 2>&1 &
+              server=$!
+              trap 'kill "$server" 2>/dev/null || true; wait "$server" 2>/dev/null || true' EXIT
+              ready=0
+              for i in $(seq 1 90); do
+                if curl --silent --fail --max-time 3 --output /dev/null http://127.0.0.1:4319/; then ready=1; break; fi
+                if ! kill -0 "$server" 2>/dev/null; then break; fi
+                sleep 1
+              done
+              test "$ready" = 1 || exit 1
+              node --input-type=module -e 'import assert from "node:assert/strict"; const routes=[["/technologies/","Технологии и разработки Ивиксы","/technologies/managed-agent-execution/"],["/technologies/managed-agent-execution/","Управляемое агентное исполнение","47179908506"]]; let checks=0; for(const [route,title,marker] of routes){const r=await fetch("http://127.0.0.1:4319"+route); assert.equal(r.status,200); checks++; const html=await r.text(); assert.ok(html.includes(title));checks++;assert.ok(html.includes("https://iwxa.ru"+route));checks++;assert.ok(html.includes(marker));checks++;} console.log("SSR_PAGES=2 SSR_ASSERTIONS="+checks);'
+            )
+          }
+          if [[ "$built" == 1 ]]; then
+            phase SSR ssr || failed=1
+          else
+            echo SSR=NOT_RUN_BUILD_FAILED
+          fi
+          echo STATIC_HOSTING=NOT_RUN
+          echo BROWSER_VISUAL=NOT_RUN
+          echo PRODUCT_ACCEPTED=false
+          exit "$failed"
+      - name: Remove private source and all build outputs and logs
+        if: always()
+        shell: bash
+        run: |
+          rm -rf -- "$GITHUB_WORKSPACE/exact-site" "$RUNNER_TEMP/iwxa-technology-catalogue"
+          echo PRIVATE_SOURCE_CLEANUP=PASS
