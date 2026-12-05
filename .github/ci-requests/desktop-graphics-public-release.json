@@ -1,0 +1,13 @@
+{
+  "workflow": "desktop-graphics-public-release",
+  "prepared_sha": "b652e54851f192810cf54d6981f8c5da970bbf0c",
+  "scope": "WINDOWS_X64_CPU_PUBLIC_RELEASE_LCM",
+  "engine": "e637c7bccd35aa8841d67fb942ba72918176826c",
+  "engine_tree": "1e65ac8902d729a62e0720056090d1a498bbec04",
+  "ggml": "eeda9ec48fc84a3df0bb9dcc19ae9053075a2539",
+  "model_sha256": "c2f6e92f9d08d69cc673a1003528ac8199274b3c0eaec88d5fbefe5af67bd42b",
+  "lcm_sha256": "8f90d840e075ff588a58e22c6586e2ae9a6f7922996ee6649a7f01072333afe4",
+  "archive_sha256": "dae8a190227736d987486ab7d7697616ad1dea872f758e5ca550ad7e6692311c",
+  "archive_bytes": 19123577,
+  "reason": "Qualify exact official release archive and one real LCM execution; previous public experiment built from source instead. Public sources only, no private checkout."
+}
