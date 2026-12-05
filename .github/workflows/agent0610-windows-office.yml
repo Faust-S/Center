@@ -1,7 +1,7 @@
-name: Agent 0.6.10 native Setup Core with reviewed Office supply
+name: Agent 0.6.10 qualified temporary encrypted candidate delivery
 on:
   push:
-    branches: ['ci/once/agent0610-windows-office/8931550f']
+    branches: ['ci/once/agent0610-office-delivery/8931550f']
     paths: ['.github/workflows/agent0610-windows-office.yml']
 permissions:
   contents: read
@@ -18,6 +18,11 @@ jobs:
         run: |
           git config --global core.autocrlf false
           git config --global core.longpaths true
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: delivery-owner
+          persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: Faust-S/iwxa-personal-agent
@@ -62,6 +67,14 @@ jobs:
         with:
           dotnet-version: '10.0.x'
           global-json-file: original-powerpoint/global.json
+      - name: Prepare original encrypted delivery implementation
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          python -m pip install --disable-pip-version-check --no-cache-dir cryptography==46.0.4
+          if($LASTEXITCODE -ne 0){throw 'DELIVERY_DEPENDENCY'}
+          python -m py_compile delivery-owner/.ci/agent0610-office-delivery/delivery_crypto.py delivery-owner/.ci/agent0610-office-delivery/seal.py
+          if($LASTEXITCODE -ne 0){throw 'DELIVERY_SYNTAX'}
       - name: Exact Windows PowerShell Office witness preflight
         working-directory: private-agent
         shell: pwsh
@@ -274,12 +287,27 @@ jobs:
             Write-Host LIVE_OFFICE_COM=NOT_RUN
             Write-Host INDEPENDENT_FINAL_ACCEPTANCE=NOT_RUN
             Write-Host PRODUCT_ACCEPTED=false
+            $seal=Join-Path $root 'delivery-owner/.ci/agent0610-office-delivery/seal.py'
+            $delivery=Join-Path $env:RUNNER_TEMP 'agent0610-encrypted-delivery'
+            python $seal $setup $receiptPath $nativeLog $bundle $delivery
+            if($LASTEXITCODE -ne 0){throw 'ENCRYPTED_DELIVERY_FAILED'}
           } finally { Pop-Location }
+      - name: Deliver temporary ciphertext and bounded metadata only
+        uses: actions/upload-artifact@v4
+        with:
+          name: IWXA-Agent-0.6.10-8931550f-chat-encrypted
+          path: |
+            ${{ runner.temp }}/agent0610-encrypted-delivery/IWXA-Personal-Agent-0.6.10-8931550f.iwxae
+            ${{ runner.temp }}/agent0610-encrypted-delivery/IWXA-Personal-Agent-0.6.10-8931550f.iwxae.sha256
+            ${{ runner.temp }}/agent0610-encrypted-delivery/metadata.json
+          retention-days: 3
+          if-no-files-found: error
+          compression-level: 0
       - name: Remove private code, built candidate and logs
         if: always()
         shell: pwsh
         run: |
-          foreach ($path in @('private-agent','original-powerpoint','setup-owner','knowledge-owner','atlas-owner')) {
+          foreach ($path in @('private-agent','original-powerpoint','setup-owner','knowledge-owner','atlas-owner','delivery-owner')) {
             if (Test-Path $path) { Remove-Item -LiteralPath $path -Recurse -Force }
           }
           Get-ChildItem $env:RUNNER_TEMP -Filter 'ppt-borrowed-*.log' | Remove-Item -Force
@@ -287,3 +315,5 @@ jobs:
 
           Remove-Item (Join-Path $env:RUNNER_TEMP 'ppt-borrowed-edit.zip') -Force -ErrorAction SilentlyContinue
           Remove-Item (Join-Path $env:RUNNER_TEMP 'ppt-borrowed-standalone') -Recurse -Force -ErrorAction SilentlyContinue
+
+          Remove-Item (Join-Path $env:RUNNER_TEMP 'agent0610-encrypted-delivery') -Recurse -Force -ErrorAction SilentlyContinue
