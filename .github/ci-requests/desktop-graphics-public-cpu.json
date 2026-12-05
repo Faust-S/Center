@@ -1,0 +1,11 @@
+{
+  "workflow": "desktop-graphics-public-cpu",
+  "prepared_sha": "e8a8454377009f453b6db6d3f058769685155fec",
+  "scope": "WINDOWS_X64_CPU_ORIGINAL_PUBLIC_PAIR",
+  "engine": "e637c7bccd35aa8841d67fb942ba72918176826c",
+  "engine_tree": "1e65ac8902d729a62e0720056090d1a498bbec04",
+  "ggml": "eeda9ec48fc84a3df0bb9dcc19ae9053075a2539",
+  "model_sha256": "c2f6e92f9d08d69cc673a1003528ac8199274b3c0eaec88d5fbefe5af67bd42b",
+  "lcm_sha256": "8f90d840e075ff588a58e22c6586e2ae9a6f7922996ee6649a7f01072333afe4",
+  "reason": "Local Linux container cannot execute Windows binaries or download real public weights. One Windows CPU baseline and LCM comparison. No private checkout."
+}
