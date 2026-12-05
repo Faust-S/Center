@@ -1,4 +1,4 @@
-name: T4 paired joint and per-question real model research
+name: T4 paired compact focused real model research
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
