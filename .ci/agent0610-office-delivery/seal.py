@@ -7,7 +7,7 @@ import sys
 from delivery_crypto import encrypt_file, PIN, TREE, HEADER, MAGIC, digest_stream
 
 KEY_SHA = "a385bf25e487093c40163fb138c79d3e0506742e52fe003e70d49b0ccaf9f8c2"
-NAME = "IWXA-Personal-Agent-0.6.10-97613a14.iwxae"
+NAME = "IWXA-Personal-Agent-0.6.10-827c60f9.iwxae"
 
 def sha(path):
     with path.open("rb") as stream:
