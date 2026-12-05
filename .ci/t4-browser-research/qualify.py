@@ -1,5 +1,5 @@
 """One-shot native T4 browser source and original T3 assistant build. No private source in logs or artifacts."""
-import base64, json, os, re, shutil, subprocess, sys, tempfile
+import base64, hashlib, json, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 PINS={"T3":("59cb2aeea6c74459aa4ff24f783d82d40496d8d1","7302a2e43c2f2e07c524fbd125f5639576824e1f"),"T4":("0a54d1f1fc957c713d5b80f1b3657788e6720c25","5da90fce6ebed2bbdfdadc62fa994f5be6a43c25")}
 REQUEST=".github/ci-requests/t4-browser-research.json"
@@ -66,9 +66,14 @@ def main():
         good=run("FIXTURE_DELIVERY",[sys.executable,str(stage),str(browser/"dist-domain-assistant"),str(dist),"--verify-http"],t4,180)
         if good:
             # Staging must not replace an already created dist.
-            replay=capture([sys.executable,str(stage),str(browser/"dist-domain-assistant"),str(dist)],t4,120)
+            def manifest():
+                return {p.relative_to(dist).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+                        for p in dist.rglob("*") if p.is_file()}
+            before=manifest()
+            replay=capture([sys.executable,str(stage),str(browser/"dist-domain-assistant"),str(dist)],t4,timeout=120)
+            exact=before==manifest()
             unchanged=run("FIXTURE_READBACK",[sys.executable,"-c","import importlib.util,sys; from pathlib import Path; spec=importlib.util.spec_from_file_location('stage',sys.argv[1]); m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m); print('FIXTURE_HTTP_FILES='+str(m.verify_http(Path(sys.argv[2])))); print('FIXTURE_HTTP=PASS')",str(stage),str(dist)],t4,180)
-            output("FIXTURE_NO_OVERWRITE","PASS" if replay.returncode!=0 and unchanged else "FAIL")
+            output("FIXTURE_NO_OVERWRITE","PASS" if replay.returncode!=0 and exact and unchanged else "FAIL")
             good=good and replay.returncode!=0 and unchanged
         output("INSTALLED_BROWSER","NOT_RUN")
         output("REAL_LOCAL_MODEL","NOT_RUN")
