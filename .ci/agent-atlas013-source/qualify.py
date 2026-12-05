@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile,xml.etree.ElementTree as ET
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"5ce59867352de4f9be61f613daba3d9d582639a0\",\"agentTree\":\"cbc2db0da57ad7f8034b2e27addc59357289fb9b\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"scope\":\"SOURCE_ATLAS_STABLE_T3_041_PERSONAL_MATERIAL_WITHOUT_PROTECTED_HISTORY\",\"installed_accepted\":false,\"knowledge\":\"bc26567115e4395c4ccb7c171cb240c3b00c7ef0\",\"knowledgeTree\":\"420b6d25b89eb11054394846528bfcc427b1cf7b\"}")
+P=json.loads("{\"agent\":\"c1dfba4ecbf05ea63140b8e8a6c23348db81549e\",\"agentTree\":\"c04380549d4a18247d766c5195ea4025236090c6\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"scope\":\"SOURCE_ATLAS_STABLE_T3_041_PERSONAL_MATERIAL_WITHOUT_PROTECTED_HISTORY\",\"installed_accepted\":false,\"knowledge\":\"5d7a3889aa315bf2636125a4310ca6246d5bd54b\",\"knowledgeTree\":\"7e77909db2fa77a465ac9b956ea486a99993d78f\"}")
 REQUEST=".github/ci-requests/agent-atlas013-source.json"
 PREFIX="refs/heads/ci/once/agent-atlas013-source/"
 def git(*args):
@@ -44,7 +44,7 @@ def run(q,token):
     q.run("PERSONAL_NATIVE_WORKFLOW_PORT_SYNTAX",["node","--check","runtime/t3_original_personal_workflow_port.mjs"],timeout=60)
     q.run("NATIVE_PERSONAL_MATERIAL_WORKER_SYNTAX",["node","--check","runtime/t3_original_employee_worker.mjs"],timeout=60)
     python=q.venv("atlasqa",["requirements-ci.txt"])
-    if python is None:q.block("ATLAS_REGRESSION")
+    if python is None:q.block("ATLAS_REGRESSION","ATLAS_MATERIAL_VIEW_REAL_INPUTS","T3_ATLAS_REAL_RESPONSES")
     else:
         tests=[p for p in q.files if re.fullmatch(r"tests/test_atlas_.*\.py",p)]
         good=q.pytest("ATLAS_REGRESSION",python,tests,timeout=600)
@@ -54,6 +54,17 @@ def run(q,token):
         q.results["ATLAS_REQUIRED_TESTS"]=good and skips==0
         status("ATLAS_REQUIRED_TESTS","PASS" if q.results["ATLAS_REQUIRED_TESTS"] else "FAIL")
         q.pytest("ORIGINAL_T3_SETUP_PAYLOAD",python,["tests/test_agent06_t3_setup_payload.py"],timeout=600)
+        view_fixture=q.root/"atlas-material-view-calculations.json"
+        view_code,view_out=q.run("ATLAS_MATERIAL_VIEW_GENERATOR",[python,"-m","qualification.atlas013.material_view_witness",view_fixture],timeout=300,report=False)
+        try: view_count=len(json.loads(view_fixture.read_text(encoding="utf-8")))
+        except (OSError,ValueError,TypeError):view_count=0
+        view_ok=(view_code==0 and view_count==14 and "ORIGINAL_ATLAS_MATERIAL_VIEW_RESPONSES=14" in view_out.splitlines())
+        q.results["ATLAS_MATERIAL_VIEW_REAL_INPUTS"]=view_ok
+        status("ATLAS_MATERIAL_VIEW_REAL_INPUTS","PASS" if view_ok else "FAIL")
+        if view_ok:
+            status("ATLAS_MATERIAL_VIEW_RESPONSE_COUNT","14")
+            q.env["IWXA_ATLAS_MATERIAL_VIEW_FIXTURE"]=str(view_fixture)
+        else:q.diagnostics("ATLAS_MATERIAL_VIEW_GENERATOR",view_out)
         # Qualify the exact stable Kernel and original assembled product, not
         # only the synthetic passport fixture. No candidate or browser driver.
         core=knowledge/"packages/t3-core"
@@ -78,8 +89,18 @@ def run(q,token):
                    "t3-original-company-workspace-persistence.test.mjs","t3-personal-workflow-route-port.test.mjs",
                    "t3-d1-signed-control-dist.test.mjs"]
             q.run("T3_ATLAS_SOURCE",["node","--test",*["tests/"+name for name in tests]],cwd=core,timeout=180)
-            q.run("T3_ATLAS_INTERFACE",["npm","run","test:workspace","--",
-                "tests/workspace-atlas-materials.dom.test.tsx","tests/workspace-method-route-selection.dom.test.tsx"],cwd=core,timeout=180)
+            view_report=q.root/"atlas-material-view-interface.json"
+            interface_ok=q.run("T3_ATLAS_INTERFACE",["npm","run","test:workspace","--",
+                "tests/workspace-atlas-materials.dom.test.tsx","tests/workspace-method-route-selection.dom.test.tsx",
+                "--reporter=json","--outputFile",view_report],cwd=core,timeout=180)[0]==0
+            try:
+                report=json.loads(view_report.read_text(encoding="utf-8"))
+                matching=[a for test in report["testResults"] for a in test["assertionResults"]
+                    if a.get("title")=="renders all seven actual original Atlas calculations from both verified source routes"]
+                real_views=len(matching)==1 and matching[0].get("status")=="passed"
+            except (OSError,ValueError,KeyError,TypeError):real_views=False
+            q.results["T3_ATLAS_REAL_RESPONSES"]=view_ok and interface_ok and real_views
+            status("T3_ATLAS_REAL_RESPONSES","PASS" if q.results["T3_ATLAS_REAL_RESPONSES"] else "FAIL")
             q.run("T3_041_TYPECHECK",["npm","run","typecheck"],cwd=core,timeout=300)
             compiled=q.run("T3_041_BUILD",["npm","run","build"],cwd=core,timeout=600)[0]==0
             if compiled:
