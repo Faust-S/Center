@@ -229,7 +229,7 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
          <h2>Мои полномочия</h2>
          {groups.filter(group=>Object.hasOwn(h.groupStates??{},group.id)).map(group=><div className="simple-row" key={group.id}>
            <div><strong>{group.title}</strong>
-             <small>{group.id==='observeAssigned'?'Чтение записей собственных подтверждённых поручений, без общего просмотра рабочей области':
+             <small>{group.id==='observeAssigned'?'Чтение собственных подтверждённых поручений и адресованных документов, без общего просмотра рабочей области':
                group.id==='observe'?'Просмотр исходных данных в доступной рабочей области':
                group.id==='issue'?(view.taskAvailable===true?'Назначение и передача только разрешённым получателям':'Необходим действующий подписанный маршрут назначения'):
                group.id==='review'?(view.resultAvailable===true?'Приёмка результатов собственных поручений':'Необходим действующий подписанный маршрут приёмки'):

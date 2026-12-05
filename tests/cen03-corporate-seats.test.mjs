@@ -257,6 +257,11 @@ test('management issue and invitation stay bound to the exact original readback'
   managementGrantIds:[],maxTtlSeconds:3600,
   originalReadback:true,authorizationEstablished:false,independentManagementSession:false,grantIssued:false,productionActivation:false};
  assert.equal(readOriginalManagementRightsView(initial,args),initial);
+ const scopedInitial={...initial,groupStates:{...initial.groupStates,observeAssigned:'NOT_ISSUED'}};
+ const scopedIssue=prepareOriginalManagementRightsIssue(owner,observation,scopedInitial,['observeAssigned','issue'],900,Date.parse(time));
+ assert.deepEqual(scopedIssue.input.groups,['observeAssigned','issue']);
+ assert.throws(()=>prepareOriginalManagementRightsIssue(owner,observation,scopedInitial,['observeAssigned','observe'],900,Date.parse(time)),/INTENT_INVALID/);
+ assert.throws(()=>prepareOriginalManagementRightsIssue(owner,observation,initial,['observeAssigned'],900,Date.parse(time)),/INTENT_INVALID/);
  // Old issuer views must continue to work without inventing the new right.
  assert.throws(()=>prepareOriginalManagementRightsIssue(owner,observation,initial,['receive'],900,Date.parse(time)),/INTENT_INVALID/);
  const receiveInitial={...initial,groupStates:{...initial.groupStates,receive:'NOT_ISSUED'}};

@@ -13,7 +13,7 @@ type Observation={view:any;observedAt:string;actorId:string;contextId:string;con
 const labels:Record<string,string>={ACTIVE:'Действующее место',SUSPENDED:'Приостановлено',REVOKED:'Отозвано',SUPERSEDED:'Заменено'};
 
 const managementGroups=[
- {id:'observeAssigned',name:'Просматривать порученную работу',description:'Записи собственных подписанных поручений. Не открывает всю рабочую область или деятельность.'},
+ {id:'observeAssigned',name:'Просматривать порученную работу',description:'Собственные подписанные поручения и адресованные документы. Не открывает всю рабочую область или деятельность.'},
  {id:'observe',name:'Просматривать всю рабочую область',description:'Чтение рабочей области и деятельности'},
  {id:'issue',name:'Назначать поручения',description:'Назначение, без автоматического права передачи Task'},
  {id:'review',name:'Принимать результаты',description:'Приёмка или отклонение результата'},

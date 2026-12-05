@@ -107,6 +107,62 @@ fn valid_management_department_plan(plan:&Value)->bool{
     true
 }
 
+const DOCUMENT_SELECTION_FIELDS:[&str;8]=["employeePersonId","enrollmentId","assignerPersonId",
+    "assignerEnrollmentId","taskId","taskRevisionId","taskPackageSha256","delegationGrantId"];
+fn valid_document_selection(input:&Value,write:bool)->bool{
+    input.as_object().is_some_and(|m|m.len()==(if write{11}else{8})&&
+        DOCUMENT_SELECTION_FIELDS.iter().all(|k|m.contains_key(*k)))&&
+    ["employeePersonId","enrollmentId","assignerPersonId","assignerEnrollmentId","delegationGrantId"]
+        .iter().all(|k|input[*k].as_str().is_some_and(t3::valid_identifier))&&
+    input["employeePersonId"]!=input["assignerPersonId"]&&
+    input["taskId"].as_str().is_some_and(|s|s.len()>5&&s.len()<=105&&s.starts_with("task:")&&
+        s[5..].bytes().all(|b|b.is_ascii_alphanumeric()||b==b'-'))&&
+    validate_hex(input["taskRevisionId"].as_str())&&validate_hex(input["taskPackageSha256"].as_str())&&
+    (!write||(input["confirmed"]==true&&validate_hex(input["expectedRegistryDigest"].as_str())&&
+        input["ttlSeconds"].as_u64().is_some_and(|n|n>0&&n<=315360000)))
+}
+fn verify_document_grant_view(view:&Value,selection:&Value,observed:&Value)->bool{
+    let scope=&observed["snapshot"];
+    let active=view["recordState"]=="SIGNED_ACTIVE";
+    valid_document_selection(selection,false)&&
+    view["organizationId"]==scope["organizationId"]&&view["workspaceId"]==scope["workspaceId"]&&
+    view["executorId"]==selection["employeePersonId"]&&view["recipientId"]==selection["assignerPersonId"]&&
+    view["executorId"]!=scope["actorId"]&&view["recipientId"]!=scope["actorId"]&&
+    ["taskId","taskRevisionId","taskPackageSha256","delegationGrantId"].iter().all(|k|view[*k]==selection[*k])&&
+    view["originalReadback"]==true&&view["safeToReissue"]==false&&view["documentSigned"]==false&&
+    view["documentDelivered"]==false&&validate_hex(view["registryDigest"].as_str())&&
+    view["statusSequence"].as_u64().is_some_and(|n|n>0)&&
+    view["maxTtlSeconds"].as_u64().is_some_and(|n|n<=315360000)&&
+    matches!(view["recordState"].as_str(),Some("NOT_ISSUED"|"POLICY_UNAVAILABLE"|"HOLD"|"SIGNED_ACTIVE"))&&
+    (if active{view["grantId"].as_str().is_some_and(t3::valid_identifier)&&
+        view["expiresAt"].as_str().is_some_and(|s|s.len()==24&&s.ends_with('Z'))}
+      else{view["grantId"].is_null()&&view["expiresAt"].is_null()})
+}
+fn verify_document_authority_readback(result:&Value,input:&Value,operation:&str,observed:&Value)->bool{
+    match operation{
+      "d3EmployeeDocumentPolicyReadback"|"d3EmployeeDocumentPolicyEnable"=>{
+        result["organizationId"]==observed["snapshot"]["organizationId"]&&
+        result["workspaceId"]==observed["snapshot"]["workspaceId"]&&
+        result["originalReadback"]==true&&result["grantIssued"]==false&&
+        result["enabled"].is_boolean()&&validate_hex(result["registryDigest"].as_str())&&
+        result["statusSequence"].as_u64().is_some_and(|n|n>0)&&
+        (operation!="d3EmployeeDocumentPolicyEnable"||
+         (result["enabled"]==true&&result["registryDigest"]!=input["expectedRegistryDigest"]))
+      },
+      "d3EmployeeDocumentTaskSelect"=>{
+        result.as_object().is_some_and(|m|m.len()==4)&&result["signatureVerified"]==true&&
+        result["taskSummary"].as_str().is_some_and(|s|!s.trim().is_empty()&&original_text_len(s)<=240)&&
+        verify_document_grant_view(&result["view"],&result["selection"],observed)
+      },
+      "d3EmployeeDocumentGrantIssue"=>{
+        let mut selected=serde_json::Map::new();
+        for field in DOCUMENT_SELECTION_FIELDS{selected.insert(field.to_owned(),input[field].clone());}
+        verify_document_grant_view(result,&Value::Object(selected),observed)&&
+        result["recordState"]=="SIGNED_ACTIVE"&&result["registryDigest"]!=input["expectedRegistryDigest"]
+      },
+      _=>false
+    }
+}
 fn check_bound_request(input:&Value,operation:&str)->Result<(),String>{
     if !input.is_object(){return Err("CEN_D3_INPUT_INVALID".into());}
     let sha=input["packageSha256"].as_str();
@@ -118,6 +174,22 @@ fn check_bound_request(input:&Value,operation:&str)->Result<(),String>{
           // caller's schema bindings, workspace list or resource selector.
           if !input.as_object().is_some_and(|map|map.is_empty()){
               return Err("CEN_D2_ORIGINAL_READ_ONLY_INPUT_REQUIRED".into());
+          }
+      },
+      "d3EmployeeDocumentPolicyReadback"|"d3EmployeeDocumentTaskSelect"=>{
+          if !input.as_object().is_some_and(|m|m.is_empty()){
+              return Err("CEN_D3_DOCUMENT_SELECTION_INPUT_INVALID".into());
+          }
+      },
+      "d3EmployeeDocumentPolicyEnable"=>{
+          if !input.as_object().is_some_and(|m|m.len()==2)||input["confirmed"]!=true||
+             !validate_hex(input["expectedRegistryDigest"].as_str()){
+              return Err("CEN_D3_DOCUMENT_POLICY_CONFIRMATION_REQUIRED".into());
+          }
+      },
+      "d3EmployeeDocumentGrantIssue"=>{
+          if !valid_document_selection(input,true){
+              return Err("CEN_D3_DOCUMENT_GRANT_SELECTION_INVALID".into());
           }
       },
       "d3EmployeeSeatView"=>{
@@ -485,6 +557,8 @@ fn supported_state(result:&Value,organization_id:&str,
         !view["snapshot"]["d3EmployeeManagementRightsAvailable"].is_boolean())||
        (view["snapshot"]["d3EmployeeDelegatedTaskDataAvailable"]!=Value::Null&&
         !view["snapshot"]["d3EmployeeDelegatedTaskDataAvailable"].is_boolean())||
+       (view["snapshot"]["d3EmployeeDocumentAuthorityAvailable"]!=Value::Null&&
+        !view["snapshot"]["d3EmployeeDocumentAuthorityAvailable"].is_boolean())||
        !view["snapshot"]["tasks"].is_array()||
        !view["snapshot"]["totalTasks"].as_u64().is_some_and(|n|n<=256){
 
@@ -506,7 +580,8 @@ fn supported_state(result:&Value,organization_id:&str,
                  "d3EmployeeCorporateSeatsAvailable",
                  "d3EmployeeManagementGrantReadbackAvailable",
                  "d3EmployeeManagementRightsAvailable",
-                 "d3EmployeeDelegatedTaskDataAvailable"] {
+                 "d3EmployeeDelegatedTaskDataAvailable",
+                 "d3EmployeeDocumentAuthorityAvailable"] {
         if projected["snapshot"][name]==Value::Null {
             projected["snapshot"][name]=Value::Bool(false);
         }
@@ -668,6 +743,10 @@ fn exact_kernel_apply_capability(view:&Value,operation:&str)->bool{
         "d3EmployeeDelegatedTaskGrantIssue"|"d3EmployeeDelegatedTaskGrantReadback"=>
             snapshot["d3EmployeeEnrollmentAvailable"]==true&&
             snapshot["d3EmployeeDelegatedTaskDataAvailable"]==true,
+        "d3EmployeeDocumentPolicyReadback"|"d3EmployeeDocumentPolicyEnable"|
+        "d3EmployeeDocumentTaskSelect"|"d3EmployeeDocumentGrantIssue"=>
+            snapshot["d3EmployeeEnrollmentAvailable"]==true&&
+            snapshot["d3EmployeeDocumentAuthorityAvailable"]==true,
         "d3EmployeeTaskGrantIssue"|"d3EmployeeTaskGrantReadback"=>
             snapshot["d3EmployeeEnrollmentAvailable"]==true,
         "d3EmployeeWorkspaceGrantIssue"|"d3EmployeeWorkspaceGrantReadback"=>
@@ -1573,6 +1652,9 @@ fn management_holder_view(result:&Value,organization_id:&str)->Result<Value,Stri
           (s["originalKernelAttached"]!=true||(h["groupStates"]["observe"]!="SIGNED_ACTIVE"&&
            !task_observation_active(&h["groupStates"]))||
            h["groupStates"]["review"]!="SIGNED_ACTIVE"||s["managementResultAvailable"]!=true))||
+       (!s["managementDocumentAvailable"].is_null()&&!s["managementDocumentAvailable"].is_boolean())||
+       (s["managementDocumentAvailable"]==true&&
+          (!task_observation_active(&h["groupStates"])||s["managementTaskAvailable"]!=true))||
        (!s["managementTaskInventoryAvailable"].is_null()&&!s["managementTaskInventoryAvailable"].is_boolean())||
        (s["managementTaskInventoryAvailable"]==true&&s["managementTaskAvailable"]!=true)||
        (!s["managementTaskAvailable"].is_null()&&!s["managementTaskAvailable"].is_boolean())||
@@ -1671,6 +1753,7 @@ fn public_management_holder_state(view:Value,visible:bool)->Value{
         "taskScopedQueueAvailable":projected["snapshot"]["managementTaskScopedQueueAvailable"]==true,
         "taskAvailable":projected["snapshot"]["managementTaskAvailable"]==true,
         "taskInventoryAvailable":projected["snapshot"]["managementTaskInventoryAvailable"]==true,
+        "documentAvailable":projected["snapshot"]["managementDocumentAvailable"]==true,
         "resultAvailable":projected["snapshot"]["managementResultAvailable"]==true,
         "workspaceResultAvailable":projected["snapshot"]["managementWorkspaceResultAvailable"]==true,
         "decisionExportAvailable":projected["snapshot"]["managementDecisionExportAvailable"]==true,
@@ -2408,6 +2491,177 @@ pub async fn center_management_holder_result(app:AppHandle,binding:Value,operati
     }).await.map_err(|_|"CEN_D3_MANAGEMENT_HOLDER_WORKER_FAILED".to_owned())?
 }
 
+
+const MANAGEMENT_DOCUMENT_SCOPE:[&str;4]=["taskId","taskRevisionId","taskPackageSha256","executorId"];
+fn management_document_input(operation:&str,input:&Value)->bool{
+    let extra:&[&str]=match operation{
+        "d3ManagementDocumentReceive"=>&[],
+        "d3ManagementDocumentReadback"=>&["packageSha256","offset"],
+        "d3ManagementDocumentCatalog"=>&["offset","expectedCatalogDigest"],
+        _=>return false
+    };
+    input.as_object().is_some_and(|m|m.len()==MANAGEMENT_DOCUMENT_SCOPE.len()+extra.len()&&
+        MANAGEMENT_DOCUMENT_SCOPE.iter().chain(extra.iter()).all(|k|m.contains_key(*k)))&&
+    management_task_id(&input["taskId"])&&input["executorId"].as_str().is_some_and(t3::valid_identifier)&&
+    ["taskRevisionId","taskPackageSha256"].iter().all(|k|validate_hex(input[*k].as_str()))&&
+    (operation=="d3ManagementDocumentReceive"||management_queue_count(&input["offset"]).is_some())&&
+    (operation!="d3ManagementDocumentReadback"||validate_hex(input["packageSha256"].as_str()))&&
+    (operation!="d3ManagementDocumentCatalog"||input["expectedCatalogDigest"].is_null()||
+        validate_hex(input["expectedCatalogDigest"].as_str()))
+}
+fn management_document_summary(r:&Value)->bool{
+    ["packageSha256","documentRevisionId","artifactSha256"].iter().all(|k|validate_hex(r[*k].as_str()))&&
+    r["transferId"].as_str().is_some_and(t3::valid_identifier)&&
+    r["artifactId"].as_str().is_some_and(|s|s.starts_with("document:TXR-")&&s.len()<=160&&
+        s.rsplit_once(':').is_some_and(|(prefix,hash)|prefix.len()>13&&Some(hash)==r["artifactSha256"].as_str()))&&
+    matches!(r["mimeType"].as_str(),Some("text/plain"|"text/markdown"|"application/json"))&&
+    r["totalTextLength"].as_u64().is_some_and(|n|n>0&&n<=1024*1024)&&
+    r["title"].as_str().is_some_and(|s|original_text_len(s)<=160)&&
+    r["signatureVerified"]==true&&r["originalSenderProvenance"]==true&&r["quarantined"]==true&&
+    r["accepted"]==false&&r["applied"]==false&&r["acknowledged"]==false
+}
+fn management_document_readback(reply:&Value,binding:&Value,operation:&str,input:&Value)->Result<Value,String>{
+    let invalid=||"CEN_D3_MANAGEMENT_DOCUMENT_READBACK_INVALID".to_owned();
+    let r=&reply["result"];
+    if reply["schema"]!=SCHEMA||reply["operation"]!="D3_ACTION"||
+       reply["ownerMode"]!="ORIGINAL_SIGNED_CORPORATE_D3"||reply["organizationId"]!=binding["organizationId"]||
+       reply["productionActivation"]!=false||reply["T3_READY"]!=false||reply["activeSeats"]!=0||
+       !["organizationId","workspaceId","actorId","contextId","contextEpoch"].iter().all(|k|r[*k]==binding[*k])||
+       !MANAGEMENT_DOCUMENT_SCOPE.iter().all(|k|r[*k]==input[*k])||
+       r["executorId"]==binding["actorId"]||r["accepted"]!=false||r["applied"]!=false||r["acknowledged"]!=false{
+       return Err(invalid());
+    }
+    let exact=|fields:&[&str]|r.as_object().is_some_and(|m|m.len()==fields.len()&&fields.iter().all(|k|m.contains_key(*k)));
+    if r["state"]=="SOURCE_HOLD"{
+        if r["schema"]!="IWXA_T3_MANAGEMENT_DOCUMENT_HOLD/1"||r["originalReadback"]!=false||
+           !exact(&["schema","state","taskId","taskRevisionId","taskPackageSha256","executorId",
+              "originalReadback","accepted","applied","acknowledged","organizationId","workspaceId","actorId","contextId","contextEpoch"]){
+            return Err(invalid());
+        }
+        return Ok(r.clone());
+    }
+    if r["originalReadback"]!=true{return Err(invalid());}
+    if operation=="d3ManagementDocumentCatalog"{
+        let rows=r["rows"].as_array().ok_or_else(invalid)?;
+        let offset=management_queue_count(&r["offset"]).ok_or_else(invalid)?;
+        let scanned=management_queue_count(&r["scanned"]).ok_or_else(invalid)?;
+        let held=management_queue_count(&r["held"]).ok_or_else(invalid)?;
+        if r["schema"]!="IWXA_T3_MANAGEMENT_DOCUMENT_CATALOG/1"||
+           !exact(&["schema","state","taskId","taskRevisionId","taskPackageSha256","executorId",
+             "catalogDigest","originalReadback","accepted","applied","acknowledged","offset","scanned","held","rows","nextOffset",
+             "organizationId","workspaceId","actorId","contextId","contextEpoch"])||
+           !validate_hex(r["catalogDigest"].as_str())||r["offset"]!=input["offset"]||
+           scanned>16||held>scanned||rows.len() as u64>scanned-held{
+            return Err(invalid());
+        }
+        if r["state"]=="SOURCE_CHANGED"{
+            if input["expectedCatalogDigest"].is_null()||r["catalogDigest"]==input["expectedCatalogDigest"]||
+              scanned!=0||held!=0||!rows.is_empty()||!r["nextOffset"].is_null(){return Err(invalid());}
+            return Ok(r.clone());
+        }
+        if r["state"]!="CURRENT_LOCAL_READBACK"||
+           (!input["expectedCatalogDigest"].is_null()&&r["catalogDigest"]!=input["expectedCatalogDigest"])||
+           (!r["nextOffset"].is_null()&&(scanned!=16||r["nextOffset"]!=json!(offset+scanned))){return Err(invalid());}
+        let mut seen=std::collections::HashSet::new();
+        if !rows.iter().all(|row|management_document_summary(row)&&
+            row.as_object().is_some_and(|m|m.len()==14)&&
+            row.get("text").is_none()&&row.get("document").is_none()&&
+            row["packageSha256"].as_str().is_some_and(|s|seen.insert(s))){return Err(invalid());}
+        return Ok(r.clone());
+    }
+    let offset=management_queue_count(&r["offset"]).ok_or_else(invalid)?;
+    let total=management_queue_count(&r["totalTextLength"]).ok_or_else(invalid)?;
+    let text=r["text"].as_str().ok_or_else(invalid)?;
+    let n=original_text_len(text) as u64;
+    let end=offset.checked_add(n).ok_or_else(invalid)?;
+    if r["schema"]!="IWXA_T3_MANAGEMENT_DOCUMENT_PAGE/1"||r["state"]!="SIGNED_DOCUMENT_READABLE"||
+       !exact(&["schema","state","taskId","taskRevisionId","taskPackageSha256","executorId",
+         "packageSha256","documentRevisionId","artifactId","artifactSha256","transferId","mimeType","totalTextLength","title",
+         "signatureVerified","originalSenderProvenance","quarantined","accepted","applied","acknowledged",
+         "recipientId","offset","text","nextOffset","originalReadback","organizationId","workspaceId","actorId","contextId","contextEpoch"])||
+       !management_document_summary(r)||r["recipientId"]!=binding["actorId"]||
+       n==0||n>8000||end>total||
+       r["nextOffset"]!=(if end<total{json!(end)}else{Value::Null})||
+       (operation=="d3ManagementDocumentReceive"&&offset!=0)||
+       (operation=="d3ManagementDocumentReadback"&&(r["packageSha256"]!=input["packageSha256"]||r["offset"]!=input["offset"])){
+        return Err(invalid());
+    }
+    Ok(r.clone())
+}
+#[tauri::command]
+pub async fn center_management_holder_document(app:AppHandle,binding:Value,operation:String,input:Value)->Result<Value,String>{
+    if !management_document_input(&operation,&input){return Err("CEN_D3_MANAGEMENT_DOCUMENT_INTENT_INVALID".into());}
+    tauri::async_runtime::spawn_blocking(move||{
+        let state=app.state::<Mutex<Session>>();
+        let matches=|view:&Value|{
+            let s=&view["snapshot"];
+            binding==json!({"organizationId":s["organizationId"],"workspaceId":s["workspaceId"],
+                "actorId":s["actorId"],"contextId":s["contextId"],"contextEpoch":s["contextEpoch"]})&&
+              s["managementDocumentAvailable"]==true&&input["executorId"]!=s["actorId"]
+        };
+        {
+            let mut guard=state.lock().map_err(|_|"CEN_D3_ORIGINAL_HOST_SESSION_UNAVAILABLE")?;
+            if !matches(&read_management_holder_locked(&app,&mut guard)?){
+                return Err("CEN_D3_MANAGEMENT_DOCUMENT_CONTEXT_CHANGED".into());
+            }
+        }
+        let path=if operation=="d3ManagementDocumentReceive"{
+            let Some(path)=rfd::FileDialog::new().set_title("Получить подписанный рабочий документ IWXA")
+                .add_filter("IWXA",&["iwxa"]).pick_file()
+                else{return Ok(json!({"status":"CANCELLED"}));};
+            source_file(&path)?;
+            if fs::symlink_metadata(&path).map_err(|_|"CEN_D3_IWXA_SOURCE_INVALID")?.len()>5*1024*1024{
+                return Err("CEN_D3_IWXA_SOURCE_INVALID".into());
+            }
+            Some(path)
+        }else{None};
+        let mut guard=state.lock().map_err(|_|"CEN_D3_ORIGINAL_HOST_SESSION_UNAVAILABLE")?;
+        let view=read_management_holder_locked(&app,&mut guard)?;
+        if !matches(&view){return Err("CEN_D3_MANAGEMENT_DOCUMENT_CONTEXT_CHANGED".into());}
+        let owner=guard.owner.as_mut().filter(|o|o.holder_mode).ok_or("CEN_D3_MANAGEMENT_HOLDER_NOT_SELECTED")?;
+        let reply=owner.call("action",&json!({"operation":operation,"organizationId":binding["organizationId"],
+            "binding":binding,"input":input,"archivePath":path.as_ref().map(|p|p.to_string_lossy().to_string())}));
+        let result=reply.and_then(|r|management_document_readback(&r,&binding,&operation,&input));
+        if result.is_err(){
+            let _=close_original_signed_workspace(&app);
+            release_original_owner_in_session(&mut guard);
+        }
+        result
+    }).await.map_err(|_|"CEN_D3_MANAGEMENT_HOLDER_WORKER_FAILED".to_owned())?
+}
+#[cfg(test)]
+mod management_document_boundary_tests{
+    use super::*;
+    #[test]
+    fn management_document_exact_task_scope_and_bounded_readback(){
+        let op="d3ManagementDocumentReadback";
+        let binding=json!({"organizationId":"org:one","workspaceId":"workspace:one","actorId":"person:manager",
+           "contextId":"context:one","contextEpoch":1});
+        let input=json!({"taskId":"task:one","taskRevisionId":"a".repeat(64),"taskPackageSha256":"b".repeat(64),
+           "executorId":"person:worker","packageSha256":"c".repeat(64),"offset":0});
+        assert!(management_document_input(op,&input));
+        let mut forged=input.clone();forged["path"]=json!("C:/untrusted.iwxa");
+        assert!(!management_document_input(op,&forged));
+        let result=json!({"schema":"IWXA_T3_MANAGEMENT_DOCUMENT_PAGE/1","state":"SIGNED_DOCUMENT_READABLE",
+          "organizationId":"org:one","workspaceId":"workspace:one","actorId":"person:manager","contextId":"context:one","contextEpoch":1,
+          "taskId":"task:one","taskRevisionId":"a".repeat(64),"taskPackageSha256":"b".repeat(64),"executorId":"person:worker",
+          "packageSha256":"c".repeat(64),"documentRevisionId":"d".repeat(64),"artifactId":format!("document:TXR-one:{}","e".repeat(64)),
+          "artifactSha256":"e".repeat(64),"transferId":"transfer:one","mimeType":"text/plain","totalTextLength":4,"title":"A🚀B",
+          "signatureVerified":true,"originalSenderProvenance":true,"quarantined":true,"accepted":false,"applied":false,"acknowledged":false,
+          "recipientId":"person:manager","offset":0,"text":"A🚀B","nextOffset":null,"originalReadback":true});
+        let reply=json!({"schema":SCHEMA,"operation":"D3_ACTION","ownerMode":"ORIGINAL_SIGNED_CORPORATE_D3",
+          "organizationId":"org:one","productionActivation":false,"T3_READY":false,"activeSeats":0,"result":result});
+        assert!(management_document_readback(&reply,&binding,op,&input).is_ok());
+        for (k,v) in [("accepted",json!(true)),("recipientId",json!("person:other")),("taskRevisionId",json!("f".repeat(64))),
+          ("signatureVerified",json!(false)),("nextOffset",json!(4)),("offset",json!(1)),("totalTextLength",json!(3))]{
+            let mut bad=reply.clone();bad["result"][k]=v;
+            assert!(management_document_readback(&bad,&binding,op,&input).is_err());
+        }
+        let mut bad=reply.clone();bad["result"]["document"]=json!("extra");
+        assert!(management_document_readback(&bad,&binding,op,&input).is_err());
+    }
+}
+
 #[tauri::command]
 pub async fn center_management_holder_close(app:AppHandle)->Result<(),String>{
     tauri::async_runtime::spawn_blocking(move||{
@@ -2722,6 +2976,31 @@ pub async fn center_corporate_action(
             return Err("CEN_D3_EMPLOYEE_WORKSPACE_RIGHTS_HUMAN_CANCELLED".into());
         }
     }
+    if operation.starts_with("d3EmployeeDocument"){
+        if app.get_webview(SIGNED_WORKSPACE_WEBVIEW).is_none(){
+            return Err("CEN_D3_ORIGINAL_WORKSPACE_NOT_RUNNING".into());
+        }
+        let verified=private_owner_state(&app,&organization_id)?;
+        if !exact_binding(&verified,&organization_id,&binding)||
+           !exact_kernel_apply_capability(&verified,&operation){
+            return Err("CEN_D3_CONTEXT_CHANGED".into());
+        }
+        if matches!(operation.as_str(),"d3EmployeeDocumentPolicyEnable"|"d3EmployeeDocumentGrantIssue"){
+            let description=if operation=="d3EmployeeDocumentPolicyEnable"{
+                "Разрешить выдачу отдельных прав на передачу документов в исходной политике организации? Существующие полномочия и данные не изменяются.".to_owned()
+            }else{
+                format!("Разрешить передачу документов от {} руководителю {} по выбранному подписанному поручению? Срок в секундах: {}. Право будет записано в исходный реестр. Передача самого документа не выполняется.",
+                    input["employeePersonId"].as_str().unwrap_or(""),
+                    input["assignerPersonId"].as_str().unwrap_or(""),
+                    input["ttlSeconds"].as_u64().unwrap_or(0))
+            };
+            let answer=rfd::MessageDialog::new()
+                .set_title("IWXA T3: полномочия передачи документов")
+                .set_description(&description).set_buttons(rfd::MessageButtons::YesNo)
+                .set_level(rfd::MessageLevel::Warning).show();
+            if answer!=rfd::MessageDialogResult::Yes{return Ok(json!({"status":"CANCELLED"}));}
+        }
+    }
     if operation=="d3EmployeeDelegatedTaskGrantIssue"{
         let holder=input["assignerPersonId"].as_str().unwrap_or("");
         let who=input["employeePersonId"].as_str().unwrap_or("");
@@ -2801,6 +3080,17 @@ pub async fn center_corporate_action(
         // same Setup Core data location. No second durable Result ledger.
         let directory=atlas_handoff_directory(&app)?;
         Some(directory.join(format!("{}.iwxa",handoff_id)))
+    }else if operation=="d3EmployeeDocumentTaskSelect"{
+        let Some(path)=rfd::FileDialog::new()
+            .set_title("Выбрать подписанное поручение")
+            .add_filter("IWXA",&["iwxa"]).pick_file() else{
+                return Ok(json!({"status":"CANCELLED"}));
+            };
+        source_file(&path)?;
+        if fs::metadata(&path).map_err(|_|"CEN_D3_DOCUMENT_TASK_FILE_INVALID")?.len()>4*1024*1024{
+            return Err("CEN_D3_DOCUMENT_TASK_FILE_INVALID".into());
+        }
+        Some(path)
     }else if operation=="d3Receive"{
         let selection=rfd::FileDialog::new()
             .set_title("Admin Center - получить подписанный Result T3")
@@ -2868,7 +3158,7 @@ pub async fn center_corporate_action(
         // Human APPLY dialog was visible. This check still precedes the
         // private owner's first Kernel dispatch and cannot cause a replay.
         if (matches!(operation.as_str(),"d3ApplyAccepted"|"d3RecoverApplied")||
-            operation.starts_with("d3Atlas"))&&
+            operation.starts_with("d3Atlas")||operation.starts_with("d3EmployeeDocument"))&&
             app.get_webview(SIGNED_WORKSPACE_WEBVIEW).is_none(){
             close_original_owner(&app)?;
             return Err("CEN_D3_ORIGINAL_WORKSPACE_NOT_RUNNING".into());
@@ -3053,6 +3343,11 @@ pub async fn center_corporate_action(
                 return Err("CEN_D3_EMPLOYEE_BOOTSTRAP_READBACK_INVALID".into());
             }
         }
+        if operation.starts_with("d3EmployeeDocument")&&
+           !verify_document_authority_readback(&result,&input,&operation,&observed){
+            let _=close_original_owner(&app);
+            return Err("CEN_D3_DOCUMENT_AUTHORITY_READBACK_INVALID".into());
+        }
         if matches!(operation.as_str(),"d3EmployeeSeatView"|"d3EmployeeSeatPolicyEnable"|"d3EmployeeSeatChange"|"d3EmployeeSeatCommandReadback"){
             if let Err(error)=verify_corporate_seat_readback(&result,&input,&operation,&organization_id,&observed){
                 let _=close_original_owner(&app);
@@ -3171,6 +3466,36 @@ pub async fn center_corporate_action(
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test]
+    fn document_authority_checks_exact_native_selection_and_signed_readback(){
+        let selection=json!({"employeePersonId":"person:worker","enrollmentId":"enrollment:worker",
+            "assignerPersonId":"person:manager","assignerEnrollmentId":"enrollment:manager",
+            "taskId":"task:one","taskRevisionId":"a".repeat(64),"taskPackageSha256":"b".repeat(64),
+            "delegationGrantId":"grant:assignment"});
+        let observed=json!({"snapshot":{"organizationId":"org:one","workspaceId":"ws:one","actorId":"person:director",
+            "d3EmployeeEnrollmentAvailable":true,"d3EmployeeDocumentAuthorityAvailable":true}});
+        let view=json!({"organizationId":"org:one","workspaceId":"ws:one","executorId":"person:worker",
+            "recipientId":"person:manager","taskId":"task:one","taskRevisionId":"a".repeat(64),
+            "taskPackageSha256":"b".repeat(64),"delegationGrantId":"grant:assignment",
+            "registryDigest":"c".repeat(64),"statusSequence":1,"recordState":"NOT_ISSUED",
+            "grantId":null,"expiresAt":null,"maxTtlSeconds":300,"originalReadback":true,
+            "safeToReissue":false,"documentSigned":false,"documentDelivered":false});
+        let preview=json!({"selection":selection.clone(),"taskSummary":"Prepare work",
+            "signatureVerified":true,"view":view});
+        assert!(check_bound_request(&json!({}),"d3EmployeeDocumentTaskSelect").is_ok());
+        assert!(check_bound_request(&json!({"archivePath":"C:/wrong.iwxa"}),"d3EmployeeDocumentTaskSelect").is_err());
+        assert!(verify_document_authority_readback(&preview,&json!({}),"d3EmployeeDocumentTaskSelect",&observed));
+        let mut bad=preview.clone();bad["view"]["recipientId"]=json!("person:other");
+        assert!(!verify_document_authority_readback(&bad,&json!({}),"d3EmployeeDocumentTaskSelect",&observed));
+        let mut issue=selection;
+        issue["confirmed"]=json!(true);issue["expectedRegistryDigest"]=json!("c".repeat(64));issue["ttlSeconds"]=json!(60);
+        assert!(check_bound_request(&issue,"d3EmployeeDocumentGrantIssue").is_ok());
+        issue["ttlSeconds"]=json!(0);
+        assert!(check_bound_request(&issue,"d3EmployeeDocumentGrantIssue").is_err());
+        assert!(exact_kernel_apply_capability(&observed,"d3EmployeeDocumentGrantIssue"));
+        let mut old=observed;old["snapshot"]["d3EmployeeDocumentAuthorityAvailable"]=Value::Null;
+        assert!(!exact_kernel_apply_capability(&old,"d3EmployeeDocumentGrantIssue"));
+    }
     #[test]
     fn pre_apply_workspace_refusal_keeps_original_native_owner_live(){
         let apply=json!({"operation":"d3ApplyAccepted"});

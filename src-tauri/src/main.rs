@@ -513,6 +513,7 @@ fn main() {
             cen03_native::center_management_holder_state,
             cen03_native::center_management_holder_queue,
             cen03_native::center_management_holder_task,
+            cen03_native::center_management_holder_document,
             cen03_native::center_management_holder_result,
             cen03_native::center_management_holder_workspace,
             cen03_native::center_management_holder_close,
