@@ -17,12 +17,19 @@ def require(ok, code):
     if not ok:
         raise SystemExit(code)
 
+def read_receipt(path):
+    # Windows PowerShell 5.1 can write UTF-16LE BOM; pwsh writes UTF-8.
+    raw = path.read_bytes()
+    value = json.loads(raw.decode("utf-16" if raw.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig"))
+    require(isinstance(value, dict), "DELIVERY_RECEIPT_TYPE")
+    return value
+
 def main():
     setup, receipt_file, accepted_file, bundle, output = map(Path, sys.argv[1:])
     key = Path(__file__).with_name("recipient.pub.pem").read_bytes()
     require(hashlib.sha256(key).hexdigest() == KEY_SHA, "RECIPIENT_PIN")
-    receipt = json.loads(receipt_file.read_text(encoding="utf-8-sig"))
-    accepted = json.loads(accepted_file.read_text(encoding="utf-8-sig"))
+    receipt = read_receipt(receipt_file)
+    accepted = read_receipt(accepted_file)
     expected = sha(setup)
     require(receipt.get("status") == "BUILT_UNQUALIFIED"
             and receipt.get("private_source_commit") == PIN

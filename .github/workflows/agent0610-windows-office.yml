@@ -75,6 +75,8 @@ jobs:
           if($LASTEXITCODE -ne 0){throw 'DELIVERY_DEPENDENCY'}
           python -m py_compile delivery-owner/.ci/agent0610-office-delivery/delivery_crypto.py delivery-owner/.ci/agent0610-office-delivery/seal.py
           if($LASTEXITCODE -ne 0){throw 'DELIVERY_SYNTAX'}
+          python delivery-owner/.ci/agent0610-office-delivery/test_seal.py
+          if($LASTEXITCODE -ne 0){throw 'DELIVERY_SEAL_PREFLIGHT_FAILED'}
       - name: Exact Windows PowerShell Office witness preflight
         working-directory: private-agent
         shell: pwsh
