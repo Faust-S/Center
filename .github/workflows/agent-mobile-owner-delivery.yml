@@ -123,6 +123,7 @@ jobs:
           python3 -m venv "${RUNNER_TEMP}/iwxa-owner-crypto"
           "${RUNNER_TEMP}/iwxa-owner-crypto/bin/python" -m pip install --disable-pip-version-check --no-cache-dir cryptography==46.0.4
           "${RUNNER_TEMP}/iwxa-owner-crypto/bin/python" .ci/agent-mobile-owner-delivery/test_delivery.py
+          PYTHONPATH=.ci/agent-mobile-android "${RUNNER_TEMP}/iwxa-owner-crypto/bin/python" .ci/agent-mobile-owner-delivery/test_owner_release_retry.py
           "${RUNNER_TEMP}/iwxa-owner-crypto/bin/python" .ci/agent-mobile-android/test_apk_t3_inventory.py
       - name: Build and encrypt exact ARM64 owner candidate
         shell: bash

@@ -277,8 +277,15 @@ def main():
                     native["ndk"] == "29.0.13113456" and native["cmake"] == "3.31.6", "OWNER_NATIVE_TOOLCHAIN")
             stage("OWNER_SDK_INPUTS", [sdk, "--install", "--channel=3", "platforms;android-36", "build-tools;36.0.0",
                   "ndk;" + native["ndk"], "cmake;" + native["cmake"]], source, env, 1200, b"y\n" * 100)
-            result = checked(["npm", "run", "qualify:release", "--", "--owner-arm64", "--fetch-public-inputs"],
-                             mobile, env, 5400)
+            sys.path.insert(0,str(Path(__file__).resolve().parent.parent/"agent-mobile-android"))
+            from owner_release_retry import run_owner_release, reset_generated_android
+            def reset_for_retry():
+                reset_generated_android(source,PIN,TREE,checked,env)
+                status("OWNER_GENERATED_ANDROID_RESET","PASS")
+            result = run_owner_release(
+                lambda timeout: checked(["npm","run","qualify:release","--","--owner-arm64","--fetch-public-inputs"],
+                                        mobile,env,timeout),
+                reset_for_retry,status,1352)
             report = result.stdout.decode("utf-8", errors="replace")
             status("OWNER_ASSEMBLY", "PASS" if result.returncode == 0 else "FAIL")
             if result.returncode:
