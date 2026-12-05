@@ -1,0 +1,11 @@
+{
+  "candidate": "9bdefce113edc2de357a362f7b3bb40d4c5ffe27",
+  "tree": "7ca6039d4795994a7e8d62cbcebf2d71fde17fb5",
+  "original_t3": "70596406435db66d6fda82ea735906f43fa1025d",
+  "original_t3_tree": "0455a845e88a334a75aaa2e60d87569aff652959",
+  "scope": "MOBILE_0_5_2_PERSISTENT_MODELS",
+  "reason": "QUALIFY_MOBILE_IMG2IMG_SOURCE_AND_ANDROID_REGRESSION",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "639b1c7adba72e3fd8e2dcc7bbcaff16e9a1a6ed"
+}
