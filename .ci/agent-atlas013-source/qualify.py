@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile,xml.etree.ElementTree as ET
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"899abc28d1579d5bf6432e4083c287c7bb912d97\",\"agentTree\":\"134022ab87a0439824e757725307585f0572bbc6\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"scope\":\"SOURCE_ATLAS_STABLE_T3_041_PERSONAL_MATERIAL_WITHOUT_PROTECTED_HISTORY\",\"installed_accepted\":false,\"knowledge\":\"7363c694473b31a673437e15146e86792e21f151\",\"knowledgeTree\":\"6db3bdee108896900b977e309074f1792bd8bc2d\"}")
+P=json.loads("{\"agent\":\"2349f3ddc308b04fa1c2ec38038cd80294845f16\",\"agentTree\":\"17d24657894b9faed81919c95553e2282c4278ba\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"scope\":\"SOURCE_ATLAS_STABLE_T3_041_PERSONAL_MATERIAL_WITHOUT_PROTECTED_HISTORY\",\"installed_accepted\":false,\"knowledge\":\"7363c694473b31a673437e15146e86792e21f151\",\"knowledgeTree\":\"6db3bdee108896900b977e309074f1792bd8bc2d\"}")
 REQUEST=".github/ci-requests/agent-atlas013-source.json"
 PREFIX="refs/heads/ci/once/agent-atlas013-source/"
 def git(*args):
@@ -108,6 +108,25 @@ def run(q,token):
         if all(p in q.files for p in compatibility):
             q.pytest("CORE_COMPATIBILITY",python,compatibility,timeout=600)
         else:q.block("CORE_COMPATIBILITY")
+        corporate=[
+            "tests/test_agent06_company_original_core_result.py",
+            "tests/test_agent06_company_saved_document_route.py",
+            "tests/test_agent06_corporate_t3_employee.py",
+        ]
+        if all(p in q.files for p in corporate):
+            q.pytest("UNIFIED_CORPORATE_REGRESSION",python,corporate,timeout=600)
+        else:q.block("UNIFIED_CORPORATE_REGRESSION")
+        office=[
+            "tests/test_agent0610_powerpoint_attach_candidate.py",
+            "tests/test_agent0610_powerpoint_borrowed_bundle.py",
+            "tests/test_agent0610_powerpoint_live_selection.py",
+            "tests/test_agent0610_powerpoint_install_supply.py",
+            "tests/test_agent06_setup_core_script_integrity.py",
+        ]
+        if all(p in q.files for p in office):
+            q.pytest("UNIFIED_OFFICE_SOURCE",python,office,timeout=600)
+        else:q.block("UNIFIED_OFFICE_SOURCE")
+        q.run("UNIFIED_COMPANY_MATERIAL_SOURCE",["node","--test","tests/test_agent06_company_material_source.mjs"],timeout=180)
         witness=q.src/"qualification/atlas013/workflow_material_chain.mjs"
         code,out=q.run("ORIGINAL_W05_ATLAS_MATERIAL_CHAIN",["node",witness,q.src,knowledge,atlas,python],timeout=600,report=False)
         good=code==0 and "ORIGINAL_ATLAS_W05_ACCEPTED_CHAIN_PASS" in out.splitlines()
@@ -128,7 +147,7 @@ def run(q,token):
 
     desktop=q.src/"desktop"
     if q.run("DESKTOP_NPM_CI",["npm","ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=600)[0]==0:
-        suite=["tests/atlas-planning-form.test.mjs","tests/pe04-request-model-guidance.test.mjs","tests/agent05-graph-full-result-readback.test.mjs","tests/agent06-current-google-telegram-accounts.test.mjs","tests/agent06-current-online-accounts.test.mjs","tests/agent062-v8-shell.test.mjs","tests/native-setup-optional-args.test.mjs","tests/program-availability.test.mjs","tests/program-management-model.test.mjs","tests/workspace-navigation-integration.test.mjs","tests/agent-02-navigation.test.mjs","tests/agent062-v8-progressive-ux.test.mjs"]
+        suite=["tests/atlas-planning-form.test.mjs","tests/pe04-request-model-guidance.test.mjs","tests/agent05-graph-full-result-readback.test.mjs","tests/agent06-current-google-telegram-accounts.test.mjs","tests/agent06-current-online-accounts.test.mjs","tests/agent062-v8-shell.test.mjs","tests/native-setup-optional-args.test.mjs","tests/program-availability.test.mjs","tests/program-management-model.test.mjs","tests/workspace-navigation-integration.test.mjs","tests/agent-02-navigation.test.mjs","tests/agent062-v8-progressive-ux.test.mjs","tests/corporate-work-flow.test.mjs","tests/office-native-live-task-ui.test.mjs","tests/office-word-result-append.test.mjs","tests/office-task-entry.test.mjs"]
         code,out=q.run("ATLAS_FRONTEND_REGRESSION",["node","--test","--test-reporter=tap",*suite],cwd=desktop,timeout=180)
         if code:
             q.node_locations(out)
