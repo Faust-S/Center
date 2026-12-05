@@ -19,3 +19,19 @@ test("ordered stages cannot be omitted or repeated",()=>{for(const stage of IMAG
 test("regression counts cannot decrease, fail, skip or disagree",()=>{reject("OWNER_RECEIPT_FULL_MOBILE_SOURCE_REGRESSION_TESTS",f=>{f.log=f.log.replace("TESTS=1352","TESTS=1349");});reject("OWNER_SOURCE_REGRESSION",f=>{f.log=f.log.replace("REGRESSION_PASS=1352","REGRESSION_PASS=1351");});for(const k of ["FAIL","SKIPPED"])reject("OWNER_RECEIPT_FULL_MOBILE_SOURCE_REGRESSION_"+k,f=>{f.log=f.log.replace("REGRESSION_"+k+"=0","REGRESSION_"+k+"=1");});});
 test("T3 count is variable but exact within bounds",()=>{for(const n of [1,87,113,6000]){const f=fixture();f.log=f.log.replace("APK_T3_VERIFIED_FILES=92","APK_T3_VERIFIED_FILES="+n);assert.equal(qualifyOwnerEvidence(f).t3Files,n);}for(const n of [0,6001])reject("OWNER_RECEIPT_APK_T3_VERIFIED_FILES",f=>{f.log=f.log.replace("APK_T3_VERIFIED_FILES=92","APK_T3_VERIFIED_FILES="+n);});});
 test("missing timing, altered receipt policy or physical scope is rejected",()=>{reject("OWNER_RECEIPT_IMG2IMG_GENERATION_MS",f=>{f.log=f.log.replace("IMG2IMG_GENERATION_MS=340000","");});reject("OWNER_GRAPHICS_POLICY",f=>{f.log=f.log.replace("19/19","18/19");});reject("OWNER_PHYSICAL_SCOPE",f=>{f.log=f.log.replace("PHYSICAL_ARM64=NOT_RUN","PHYSICAL_ARM64=PASS");});});
+
+test("terminal control sequences in unrelated log lines are inert",()=>{
+  const f=fixture();
+  f.log="\x1b[31mCompiler notice\x1b[0m\n\x1b]0;terminal title\x07\n"+f.log+"\n\x1b[32mFinished\x1b[0m";
+  assert.equal(qualifyOwnerEvidence(f).imageStages,20);
+});
+test("decorated or rewritten mandatory receipts are not accepted",()=>{
+  for(const text of ["\x1b[32mFULL_MOBILE_SOURCE_REGRESSION=PASS\x1b[0m",
+    "FULL_MOBILE_SOURCE_REGRESSION=FAIL\rFULL_MOBILE_SOURCE_REGRESSION=PASS",
+    "FULL_MOBILE_SOURCE_REGRESSION=PASS\x1b[K",
+    "\x1b]0;FULL_MOBILE_SOURCE_REGRESSION=PASS\x07"]){
+    reject("OWNER_RECEIPT_FULL_MOBILE_SOURCE_REGRESSION",f=>{
+      f.log=f.log.replace("FULL_MOBILE_SOURCE_REGRESSION=PASS",text);
+    });
+  }
+});

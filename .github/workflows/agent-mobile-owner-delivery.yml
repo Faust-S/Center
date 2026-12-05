@@ -48,12 +48,19 @@ jobs:
         run: |
           set -euo pipefail
           evidence="$RUNNER_TEMP/iwxa-owner-qualification"
+          umask 077
           mkdir "$evidence"
           gh api repos/Faust-S/Center/actions/runs/47537248282 > "$evidence/run.json"
+          echo OWNER_EVIDENCE_RUN_FETCH=PASS
           gh api 'repos/Faust-S/Center/contents/.ci/agent-mobile-android/request.json?ref=c5562f903c0d283982a155ff0bc9e3c089e74fb4' | python3 -c 'import base64,json,sys; sys.stdout.buffer.write(base64.b64decode(json.load(sys.stdin)["content"]))' > "$evidence/request.json"
+          echo OWNER_EVIDENCE_REQUEST_FETCH=PASS
           gh api 'repos/Faust-S/Center/actions/runs/47537248282/jobs?filter=latest&per_page=100' > "$evidence/jobs.json"
           job="$(python3 -c 'import json,sys; j=json.load(open(sys.argv[1])); assert j["total_count"]==1 and len(j["jobs"])==1; x=j["jobs"][0]; assert x["run_id"]==47537248282 and x["name"]=="qualify" and x["status"]=="completed" and x["conclusion"]=="success" and x["id"]==145727314708; print(x["id"])' "$evidence/jobs.json")"
-          gh api "repos/Faust-S/Center/actions/jobs/$job/logs" > "$evidence/job.log"
+          echo OWNER_EVIDENCE_JOB_ID=PASS
+          # The log is untrusted terminal data. Preserve raw bytes in a private
+          # file only; never render, source or evaluate the downloaded text.
+          gh api --allow-escape-sequences "repos/Faust-S/Center/actions/jobs/$job/logs" > "$evidence/job.log"
+          echo OWNER_EVIDENCE_LOG_FETCH=PASS
           node --test .ci/agent-mobile-owner-delivery/test-qualified-owner-receipt.mjs
           node .ci/agent-mobile-owner-delivery/qualified-owner-receipt-cli.mjs "$evidence/run.json" "$evidence/request.json" "$evidence/job.log" "$RUNNER_TEMP/iwxa-qualified-owner-receipt.json"
       - uses: actions/download-artifact@v4
