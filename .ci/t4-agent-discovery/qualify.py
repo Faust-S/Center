@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"3c92b4581086e8497feefc1b0ed773849155ae92\",\"agentTree\":\"694a7e5f33d254f4a5a562028a38ddf36ba96c79\",\"scope\":\"T4_AGENT0611_EXISTING_PREVIEW_RESEARCH_RECHECK\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"a7a30adde061508632cbc1d236f37a1fd03b6c9b\",\"agentTree\":\"542d06a5b16630567323dd21bc09af859e051f2a\",\"scope\":\"T4_AGENT0611_DISTINCT_BROWSER_IWXA_SEARCH\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -29,7 +29,7 @@ def qualify_ui(q):
         status("T4_UI_TOOLCHAIN","BLOCKED");return False
     desktop=q.src/"desktop"
     if q.run("T4_UI_NPM_CI",[node,npmcli,"ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=900)[0]:return False
-    tests=["tests/preview-dock-model.test.mjs","tests/tools-read-execution-route.test.mjs","tests/tools-read-catalog-latency.test.mjs","tests/agent06-obscura-user-install.test.mjs","tests/task-composer-workspace.test.mjs","tests/graphics-edit-request.test.mjs","tests/graphics-edit-selection.test.mjs","tests/graphics-native-export.test.mjs","tests/graphics-result.test.mjs","tests/task-saved-tool-source.test.mjs","tests/work-area-flow.test.mjs","tests/trajectory-publication.test.mjs","tests/graphics-brush-mask.test.mjs","tests/web-research-entry.test.mjs","tests/agent-02-navigation.test.mjs","tests/navigation-view-persistence.test.mjs","tests/workbench-navigation-isolation.test.mjs","tests/workbench-presentation-projections.test.mjs","tests/workspace-navigation-integration.test.mjs","tests/workspace-navigation.test.mjs","tests/task-composer-native-return.test.mjs","tests/home-dashboard-062.test.mjs","tests/home-dashboard-render-isolation.test.mjs","tests/task-plan-navigation.test.mjs","tests/meta-harness-composer-integration.test.mjs"]
+    tests=["tests/preview-dock-model.test.mjs","tests/tools-read-execution-route.test.mjs","tests/tools-read-catalog-latency.test.mjs","tests/agent06-obscura-user-install.test.mjs","tests/task-composer-workspace.test.mjs","tests/graphics-edit-request.test.mjs","tests/graphics-edit-selection.test.mjs","tests/graphics-native-export.test.mjs","tests/graphics-result.test.mjs","tests/task-saved-tool-source.test.mjs","tests/work-area-flow.test.mjs","tests/trajectory-publication.test.mjs","tests/graphics-brush-mask.test.mjs","tests/web-research-entry.test.mjs","tests/agent-02-navigation.test.mjs","tests/navigation-view-persistence.test.mjs","tests/workbench-navigation-isolation.test.mjs","tests/workbench-presentation-projections.test.mjs","tests/workspace-navigation-integration.test.mjs","tests/workspace-navigation.test.mjs","tests/task-composer-native-return.test.mjs","tests/home-dashboard-062.test.mjs","tests/home-dashboard-render-isolation.test.mjs","tests/task-plan-navigation.test.mjs","tests/meta-harness-composer-integration.test.mjs","tests/browser-pane-model.test.mjs","tests/browser-pane-queue-race.test.mjs"]
     code,out=q.run("T4_UI_NODE",[node,"--test","--test-reporter=tap",*tests],cwd=desktop,timeout=240)
     counts={}
     for key in ("tests","pass","fail","skipped","cancelled","todo"):
