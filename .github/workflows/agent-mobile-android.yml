@@ -1,4 +1,4 @@
-name: IWXA Mobile 0.5.2 persistent model Android qualification
+name: Mobile 0.5.3 live workbench qualification
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
-      PRIVATE_PIN: 'd5b62674a21327a0b18d7b358a6830169a5e5f2f'
-      PRIVATE_TREE: '4144b89489cba25c8bfb16a565d7af0fbc344018'
+      PRIVATE_PIN: 'b2c00e04155881343778b38b90d5e61d40f1ee76'
+      PRIVATE_TREE: 'a39c92601c1aa1475213ebf5afe893c5667f7f46'
       T3_PIN: '70596406435db66d6fda82ea735906f43fa1025d'
       T3_TREE: '0455a845e88a334a75aaa2e60d87569aff652959'
     steps:
