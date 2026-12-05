@@ -53,6 +53,20 @@ def main():
         def diagnose(label,output):
             # Do not reveal private compiler text, test names, payloads or paths.
             text=output.decode("utf-8","replace")
+            if label=="ORIGINAL_T3_BUILD":
+                # Only fixed public stage names and bounded codes emitted by the original adapter.
+                allowed={"OUTPUT_SCOPE","SOURCE_PIN","EXCHANGE_PROFILE","SOURCE_LOCK","KERNEL_ARCHIVE","KERNEL_PIN",
+                         "KERNEL_ARCHIVE_MEMBERS","KERNEL_ARCHIVE_ENTRY","KERNEL_BYTES","NPM_REQUIRED","NATIVE_MODULE_REQUIRED",
+                         "MODULE_SOURCE","MODULE_IMPORT_MISSING","MODULE_STAGE_FAILED","DEPENDENCIES_FAILED",
+                         "EXCHANGE_ADAPTER_TEST_FAILED","CONVERSATION_REGISTRATION_TEST_FAILED","MOBILE_WORKSPACE_PRESENTATION_TESTS_FAILED",
+                         "TYPECHECK_FAILED","ORIGINAL_BUILD_FAILED","SOURCE_CHANGED","ASSEMBLER_FAILED","ORIGINAL_RECEIPT",
+                         "DIST_ROOT","DIST_ENTRY","DIST_PATH","DIST_SIZE"}
+                for code in sorted(set(re.findall(r"\bMOBILE_T3_([A-Z0-9_]{1,100})\b",text)) & allowed):
+                    status("ORIGINAL_T3_BUILD_CODE",code)
+                for code in sorted(set(re.findall(r"(?m)^MOBILE_T3_ASSEMBLER_CODE=((?:T3_AGENT_ONE_DIST_|T3_D1_DIST_|T2_QUALIFIED_KERNEL_STAGE_|T3_D5_MODULE_|T2_EXTERNAL_MODULE_|FACTORY2_WITNESS_|ERR_)[A-Z0-9_]{1,100})\s*$",text)))[:12]:
+                    status("ORIGINAL_T3_BUILD_ASSEMBLER",code)
+                for code in sorted(set(re.findall(r"(?m)^MOBILE_T3_TYPE_LOCATION=((?:NativeInferencePanel\.tsx|NativeInferenceLauncher\.tsx|ConversationArchivePanel\.tsx|native-t3-session\.d\.mts|ExportView\.tsx|ImportView\.tsx|android-package-file\.d\.mts|index\.ts):\d{1,5}:\d{1,4}:TS\d{4,5})\s*$",text)))[:12]:
+                    status("ORIGINAL_T3_BUILD_TYPE_LOCATION",code)
             if label=="FULL_MOBILE_SOURCE_REGRESSION":
                 source_summary(output)
                 if "SOURCE_SUITE_INVENTORY_CHANGED" in text:
@@ -342,6 +356,10 @@ def main():
             t3pin,t3tree=env["T3_PIN"],env["T3_TREE"]
             spec=json.loads((mobile/"product/t3-source.json").read_text())
             check(spec.get("repository")=="Faust-S/knowledge" and spec.get("revision")==t3pin and spec.get("tree")==t3tree,"T3_PIN")
+            for case,test in (("GRAPHICS_LOCATION","ImageModelLocationTest.kt"),("GRAPHICS_MOVE","ImageModelMoveTest.kt")):
+                jar=root/(case+".jar")
+                stage(case+"_COMPILE",["kotlinc","native/android/ModelFileIntegrity.kt","native/android/ImageModelFile.kt","qualification/"+test,"-include-runtime","-d",str(jar)],mobile,180)
+                stage(case+"_TEST",["java","-jar",str(jar)],mobile,180)
             shared=root/"t3";shared.mkdir()
             stage("T3_INIT",["git","init","-q"],shared)
             stage("T3_FETCH",["git","fetch","--no-tags","--depth","1","https://github.com/Faust-S/knowledge.git",t3pin],shared,240)
