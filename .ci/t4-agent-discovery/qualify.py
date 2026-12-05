@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"1728961f452aed520abc83a7663650c317c6d72d\",\"agentTree\":\"7af7d25ec469c653b0953b903b55c7dc080e4dfa\",\"scope\":\"T4_AGENT0611_EXACT_GRAPHICS_UNION\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"77060610e9abd91bec50a77ede3083c0be7e44fb\",\"agentTree\":\"bad6811cd47182ea080d85563dea14962ed1640f\",\"scope\":\"T4_AGENT0611_RESEARCH_UX_ENTRY\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -29,7 +29,7 @@ def qualify_ui(q):
         status("T4_UI_TOOLCHAIN","BLOCKED");return False
     desktop=q.src/"desktop"
     if q.run("T4_UI_NPM_CI",[node,npmcli,"ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=900)[0]:return False
-    tests=["tests/preview-dock-model.test.mjs","tests/tools-read-execution-route.test.mjs","tests/tools-read-catalog-latency.test.mjs","tests/agent06-obscura-user-install.test.mjs","tests/task-composer-workspace.test.mjs","tests/graphics-edit-request.test.mjs","tests/graphics-edit-selection.test.mjs","tests/graphics-native-export.test.mjs","tests/graphics-result.test.mjs","tests/task-saved-tool-source.test.mjs","tests/work-area-flow.test.mjs","tests/trajectory-publication.test.mjs","tests/graphics-brush-mask.test.mjs"]
+    tests=["tests/preview-dock-model.test.mjs","tests/tools-read-execution-route.test.mjs","tests/tools-read-catalog-latency.test.mjs","tests/agent06-obscura-user-install.test.mjs","tests/task-composer-workspace.test.mjs","tests/graphics-edit-request.test.mjs","tests/graphics-edit-selection.test.mjs","tests/graphics-native-export.test.mjs","tests/graphics-result.test.mjs","tests/task-saved-tool-source.test.mjs","tests/work-area-flow.test.mjs","tests/trajectory-publication.test.mjs","tests/graphics-brush-mask.test.mjs","tests/web-research-entry.test.mjs","tests/agent-02-navigation.test.mjs","tests/navigation-view-persistence.test.mjs","tests/workbench-navigation-isolation.test.mjs","tests/workbench-presentation-projections.test.mjs","tests/workspace-navigation-integration.test.mjs","tests/workspace-navigation.test.mjs","tests/task-composer-native-return.test.mjs","tests/home-dashboard-062.test.mjs","tests/home-dashboard-render-isolation.test.mjs","tests/task-plan-navigation.test.mjs","tests/meta-harness-composer-integration.test.mjs"]
     code,out=q.run("T4_UI_NODE",[node,"--test","--test-reporter=tap",*tests],cwd=desktop,timeout=240)
     counts={}
     for key in ("tests","pass","fail","skipped","cancelled","todo"):
