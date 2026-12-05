@@ -1,4 +1,4 @@
-name: T4 Agent long native research material
+name: T4 Agent 0.6.11 integration source and UI
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: [R3, UI, SOURCE]
+        case: [UI, SOURCE]
     runs-on: ${{ matrix.case == 'SOURCE' && 'ubuntu-24.04' || 'windows-2022' }}
     timeout-minutes: 50
     steps:
@@ -25,21 +25,6 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 2
           persist-credentials: false
-      - uses: actions/checkout@v4
-        if: matrix.case == 'R3'
-        with:
-          repository: Faust-S/Br-test
-          ref: afb49d5912b9f6ab8fc8054d8b554079a6bbda2e
-          path: .public-u01
-          persist-credentials: false
-      - uses: actions/download-artifact@v4
-        if: matrix.case == 'R3'
-        with:
-          repository: Faust-S/Br-test
-          run-id: 43913122794
-          name: agent06-u01-owner-approved-unsigned-native-bundle
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/t4-u01-candidate
       - uses: actions/setup-node@v4
         if: matrix.case == 'UI'
         with:
@@ -47,7 +32,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Qualify real public reads in disposable exact private checkout
+      - name: Qualify exact integrated sources in disposable private checkout
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
           T4_PRODUCT_CASE: ${{ matrix.case }}
