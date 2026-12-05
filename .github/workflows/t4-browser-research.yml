@@ -1,4 +1,4 @@
-name: T4 browser research native source qualification
+name: T4 common research planning and evidence native qualification
 on:
   push:
     branches: ['ci/once/t4-browser-research/**']
