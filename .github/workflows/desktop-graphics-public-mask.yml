@@ -1,0 +1,48 @@
+name: Public original Windows SD15 masked editing
+on:
+  push:
+    branches:
+      - 'ci/once/desktop-graphics-public-mask/*'
+    paths:
+      - '.github/ci-requests/desktop-graphics-public-mask.json'
+permissions:
+  contents: read
+jobs:
+  original-mask:
+    if: ${{ github.event.created == false && github.event.deleted == false && github.event.forced == false }}
+    runs-on: windows-2022
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Admit exact public-only mask experiment
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $parent = (git rev-parse HEAD^).Trim()
+          if ($LASTEXITCODE -ne 0 -or $env:GITHUB_REF_NAME -cne "ci/once/desktop-graphics-public-mask/$parent") { throw 'REQUEST_BRANCH' }
+          $parents = (git rev-list --parents -n 1 HEAD).Trim().Split(' ')
+          if ($LASTEXITCODE -ne 0 -or $parents.Count -ne 2) { throw 'REQUEST_PARENT' }
+          $diff = @(git diff --name-status HEAD^ HEAD)
+          if ($LASTEXITCODE -ne 0 -or $diff.Count -ne 1 -or $diff[0] -cne "A`t.github/ci-requests/desktop-graphics-public-mask.json") { throw 'REQUEST_DIFF' }
+          $r = Get-Content '.github/ci-requests/desktop-graphics-public-mask.json' -Raw | ConvertFrom-Json
+          if ($r.workflow -cne 'desktop-graphics-public-mask' -or $r.prepared_sha -cne $parent -or $r.scope -cne 'PUBLIC_ORIGINAL_SD15_MASK_CPU' -or $r.engine -cne 'e637c7bccd35aa8841d67fb942ba72918176826c' -or $r.source_blob -cne '80579a184f1597d8eea1df05e5b8e94c67f2a907' -or $r.archive_sha256 -cne 'dae8a190227736d987486ab7d7697616ad1dea872f758e5ca550ad7e6692311c') { throw 'REQUEST_PINS' }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install Pillow==12.3.0 psutil==7.2.2
+      - name: Compare real masked and unmasked SD15
+        shell: pwsh
+        run: python .ci/agent-mobile-public-image/qualify_mask_windows.py --result "$env:RUNNER_TEMP/iwxa-public-mask"
+      - name: Preserve only public images and measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iwxa-public-mask-SD15
+          path: |
+            ${{ runner.temp }}/iwxa-public-mask/receipt.json
+            ${{ runner.temp }}/iwxa-public-mask/*.png
+          if-no-files-found: warn
+          retention-days: 7
