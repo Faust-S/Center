@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"77060610e9abd91bec50a77ede3083c0be7e44fb\",\"agentTree\":\"bad6811cd47182ea080d85563dea14962ed1640f\",\"scope\":\"T4_AGENT0611_RESEARCH_UX_ENTRY\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"12a801221b671195029064410ae94dacbdafd4bd\",\"agentTree\":\"b5afdda8ffb51c8f0ab81428c64196db8f26a07a\",\"scope\":\"T4_AGENT0611_RESEARCH_UX_ENTRY_RECHECK\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -36,6 +36,7 @@ def qualify_ui(q):
         found=re.findall(r"(?m)^# "+key+r" (\d+)\s*$",out)
         if len(found)==1:
             counts[key]=int(found[0]);status("T4_UI_"+key.upper(),counts[key])
+    if code:q.node_locations(out)
     test_ok=code==0 and len(counts)==6 and counts["tests"]>0 and counts["pass"]==counts["tests"] and not any(counts[k] for k in ("fail","skipped","cancelled","todo"))
     status("T4_UI_COMPLETE","PASS" if test_ok else "FAIL")
     tc,ts_output=q.run("T4_UI_TYPECHECK",[node,desktop/"node_modules"/"typescript"/"bin"/"tsc","--noEmit","--pretty","false"],cwd=desktop,timeout=300)
