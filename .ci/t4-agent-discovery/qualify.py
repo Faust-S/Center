@@ -1,9 +1,9 @@
 """One focused T4 source qualification using the established ephemeral Agent checkout."""
-import json,os,re,subprocess,sys,tempfile
+import json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P={"agent":"2a929b51e89af82f846460da46cf396fbcc357da","agentTree":"738c9434b052669f46875441b469ff89d42061b2","scope":"T4_CURRENT_PRODUCT_R3_READ_DIAGNOSTIC","installed_accepted":False}
+P={"agent":"97dd0cd59c40e641501079e0de373096194cf342","agentTree":"e179bacc567ce50da2568311c4e12b981bb5afad","scope":"T4_DIRECT_PAGE_READ_UI_AND_R3_MANUAL_DIRECT","installed_accepted":False}
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -19,11 +19,35 @@ def admit():
         and git("rev-list","--parents","-n","1",head).split()==[head,parent]
         and git("diff-tree","--no-commit-id","--name-status","-r",parent,head)=="A\t"+REQUEST
         and json.loads(Path(REQUEST).read_text(encoding="utf-8"))=={**P,"prepared_sha":parent})
+def qualify_ui(q):
+    node=shutil.which("node")
+    npm=shutil.which("npm.cmd")
+    if not node or not npm:
+        status("T4_UI_TOOLCHAIN","BLOCKED");return False
+    npmcli=Path(npm).parent/"node_modules"/"npm"/"bin"/"npm-cli.js"
+    if not npmcli.is_file():
+        status("T4_UI_TOOLCHAIN","BLOCKED");return False
+    desktop=q.src/"desktop"
+    if q.run("T4_UI_NPM_CI",[node,npmcli,"ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=900)[0]:return False
+    tests=["tests/preview-dock-model.test.mjs","tests/tools-read-execution-route.test.mjs","tests/tools-read-catalog-latency.test.mjs","tests/agent06-obscura-user-install.test.mjs"]
+    code,out=q.run("T4_UI_NODE",[node,"--test","--test-reporter=tap",*tests],cwd=desktop,timeout=240)
+    counts={}
+    for key in ("tests","pass","fail","skipped","cancelled","todo"):
+        found=re.findall(r"(?m)^# "+key+r" (\d+)\s*$",out)
+        if len(found)==1:
+            counts[key]=int(found[0]);status("T4_UI_"+key.upper(),counts[key])
+    test_ok=code==0 and len(counts)==6 and counts["tests"]>0 and counts["pass"]==counts["tests"] and not any(counts[k] for k in ("fail","skipped","cancelled","todo"))
+    status("T4_UI_COMPLETE","PASS" if test_ok else "FAIL")
+    check=q.run("T4_UI_TYPECHECK",[node,desktop/"node_modules"/"typescript"/"bin"/"tsc","--noEmit"],cwd=desktop,timeout=300)[0]==0
+    build=q.run("T4_UI_CORE_VITE",[node,desktop/"node_modules"/"vite"/"bin"/"vite.js","build","--mode","core-only"],cwd=desktop,timeout=600)[0]==0
+    status("INSTALLED_WINDOWS_GUI","NOT_RUN")
+    return test_ok and check and build and all(q.results.values())
 def run(q,token):
     case=os.environ["T4_PRODUCT_CASE"]
-    if case!="R3":return False
+    if case not in ("R3","UI"):return False
     status("T4_PRODUCT_CASE",case)
     if not q.checkout(token,P["agent"],P["agentTree"]):return False
+    if case=="UI":return qualify_ui(q)
     public=Path(os.environ["GITHUB_WORKSPACE"])/".public-u01"
     candidate=Path(os.environ["RUNNER_TEMP"])/"t4-u01-candidate"
     code,head=q.run("U01_PUBLIC_PIN",["git","rev-parse","HEAD"],cwd=public,report=False)
@@ -33,10 +57,10 @@ def run(q,token):
     py=q.venv("t4live",["requirements-ci.txt"])
     if py is None:return False
     if q.run("T4_WITNESS_SYNTAX",[py,"-m","py_compile","qualification/t4_publication_live.py","runtime/web_research_materials.py"],timeout=60)[0]:return False
-    status("T4_UNCHANGED_PRODUCT_SOURCE_REGRESSION","REUSED_47527686979_158_PASS")
+    status("T4_UNCHANGED_PYTHON_PRODUCT_REGRESSION","REUSED_47527686979_158_PASS")
     q.env.update({"IWXA_T4_LIVE_PUBLIC":"1","IWXA_T4_REAL_MODEL":"1","IWXA_T4_CURRENT_PRODUCT":"1",
                   "IWXA_T4_GENERAL_WEB":"1" if case=="R1" else "0","IWXA_T4_GENERAL_CASE":"OSM",
-                  "IWXA_T4_SENDER_PUBLICATION":"1" if case=="R3" else "0",
+                  "IWXA_T4_SENDER_PUBLICATION":"1","IWXA_T4_R3_MANUAL_DIRECT":"1",
                   "IWXA_T4_U01_PUBLIC_ROOT":str(public),"IWXA_T4_U01_CANDIDATE":str(candidate)})
     code,out=q.run("T4_LIVE_PUBLICATION",[py,"-m","qualification.t4_publication_live"],timeout=2400)
     discovery=("GENERAL_DISCOVERY_PASS","DISCOVERED_SOURCE_SELECTED_PASS","DISCOVERED_PAGE_READ_PASS") if case=="R1" else (
@@ -54,6 +78,8 @@ def run(q,token):
         if re.fullmatch(r"T4_INPUT_(?:ORIGINAL_BYTES|COMPACT_BYTES|PARTIAL_PAGES|STORED_RECEIPT_BYTES|DISCOVERED_RANK)=\d{1,8}",value):
             print(value,flush=True)
         if re.fullmatch(r"T4_R3_(?:(?:READ|INPUT|ANSWER)_(?:HUMAN_NUMBER|BACTERIA_NUMBER|REFERENCE_MASS)=(?:PRESENT|NOT_OBSERVED)|SELECTED_LEAD=(?:DOI|PUBLISHER)|EXACT_RESOURCE_LINK=(?:PRESENT|NOT_OBSERVED))",value):
+            print(value,flush=True)
+        if value=="T4_R3_READ_SELECTION=MANUAL_DIRECT":
             print(value,flush=True)
         if re.fullmatch(r"T4_R3_REQUEST_ORIGIN=(?:ARTICLE|RESOLVER|DOI)",value):
             print(value,flush=True)
@@ -87,6 +113,6 @@ def main():
     finally:
         if root is not None:
             clean=cleanup_private(root);status("PRIVATE_CLEANUP","PASS" if clean else "FAIL");good=good and clean
-    status("T4_AGENT_REAL_LOCAL_MODEL","PASS" if good else "FAIL")
+    status("T4_AGENT_DIRECT_PAGE_QUALIFICATION","PASS" if good else "FAIL")
     return 0 if good else 1
 if __name__=="__main__":sys.exit(main())

@@ -1,4 +1,4 @@
-name: T4 Agent R3 scientific source read diagnostic
+name: T4 Agent direct page read UI and scientific source
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: [R3]
+        case: [R3, UI]
     runs-on: windows-2022
     timeout-minutes: 50
     steps:
@@ -26,18 +26,24 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
       - uses: actions/checkout@v4
+        if: matrix.case == 'R3'
         with:
           repository: Faust-S/Br-test
           ref: afb49d5912b9f6ab8fc8054d8b554079a6bbda2e
           path: .public-u01
           persist-credentials: false
       - uses: actions/download-artifact@v4
+        if: matrix.case == 'R3'
         with:
           repository: Faust-S/Br-test
           run-id: 43913122794
           name: agent06-u01-owner-approved-unsigned-native-bundle
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/t4-u01-candidate
+      - uses: actions/setup-node@v4
+        if: matrix.case == 'UI'
+        with:
+          node-version: '22'
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
