@@ -410,7 +410,7 @@ def main():
             testapk=app/"build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
             check(apk.is_file() and testapk.is_file(),"PYTHON_QA_APK_OUTPUT")
             verified=stage("GRAPHICS_APK_IDENTITY",[py,"qualification/image_qualification.py","apk",
-                str(mobile/".native-inputs/iwxa-image/receipt.json"),str(apk),str(testapk)],mobile,180)
+                str(mobile/".native-inputs/iwxa-image"),str(apk),str(testapk)],mobile,180)
             check(re.findall(rb"(?m)^IMAGE_APK_IDENTITY=(PASS)\s*$",verified)==[b"PASS"],"GRAPHICS_APK_RECEIPT")
             with zipfile.ZipFile(testapk) as test_archive:
                 qa_model=test_archive.read("assets/qa-model.gguf")
