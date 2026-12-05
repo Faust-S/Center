@@ -1,6 +1,7 @@
 import {prepareManagementAnalysisFollowup,recheckManagementAnalysisFollowup,managementAnalysisReference,managementFollowupTaskText} from './management-analysis-followup.mjs';
 type AnalysisSource=ReturnType<typeof prepareManagementAnalysisFollowup>;
 import {useEffect,useRef,useState} from 'react';
+import ManagementDocumentPanel from './ManagementDocumentPanel';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
 type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean;
  recoveryTaskId:string;initialNewTask?:boolean;initialAnalysis?:AnalysisSource|null;onRememberTaskId:(id:string)=>void;onClearInitialAnalysis?:()=>void};
@@ -163,6 +164,9 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
          <small style={{overflowWrap:'anywhere',display:'block'}}>Редакция: {receipt.taskRevisionId}</small>
          <button className="primary" disabled={busy||!targets} onClick={exportTask}>Сохранить .iwxa</button>
          {!targets&&<p className="muted">Перечитайте получателей перед передачей файла.</p>}
+         {view.documentAvailable===true&&receipt.found===true&&<ManagementDocumentPanel
+           key={receipt.taskId+'|'+receipt.taskRevisionId+'|'+receipt.packageSha256}
+           receipt={receipt} binding={binding} invoke={invoke} run={run} busy={busy}/>}
        </div>}
        {notice&&<p role="status">{notice}</p>}
      </section>
