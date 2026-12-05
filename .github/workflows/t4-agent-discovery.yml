@@ -1,4 +1,4 @@
-name: T4 Agent direct page read UI and scientific source
+name: T4 Agent long native research material
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
@@ -16,8 +16,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: [R3, UI]
-    runs-on: windows-2022
+        case: [R3, UI, SOURCE]
+    runs-on: ${{ matrix.case == 'SOURCE' && 'ubuntu-24.04' || 'windows-2022' }}
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
