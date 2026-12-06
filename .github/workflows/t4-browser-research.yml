@@ -1,4 +1,4 @@
-name: T4 common evidence modes regression
+name: T4 bounded factual evidence regression
 on:
   push:
     branches: ['ci/once/t4-browser-research/**']
