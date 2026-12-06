@@ -1,0 +1,45 @@
+name: Public original Windows Vulkan distribution
+on:
+  push:
+    branches:
+      - 'ci/once/desktop-graphics-public-vulkan/*'
+    paths:
+      - '.github/ci-requests/desktop-graphics-public-vulkan.json'
+permissions:
+  contents: read
+jobs:
+  public-vulkan:
+    if: ${{ github.event.created == false && github.event.deleted == false && github.event.forced == false }}
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Admit exact public-only Vulkan request
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $parent = (git rev-parse HEAD^).Trim()
+          if ($LASTEXITCODE -ne 0 -or $env:GITHUB_REF_NAME -cne "ci/once/desktop-graphics-public-vulkan/$parent") { throw 'REQUEST_BRANCH' }
+          $parents = (git rev-list --parents -n 1 HEAD).Trim().Split(' ')
+          if ($LASTEXITCODE -ne 0 -or $parents.Count -ne 2) { throw 'REQUEST_PARENT' }
+          $diff = @(git diff --name-status HEAD^ HEAD)
+          if ($LASTEXITCODE -ne 0 -or $diff.Count -ne 1 -or $diff[0] -cne "A`t.github/ci-requests/desktop-graphics-public-vulkan.json") { throw 'REQUEST_DIFF' }
+          $r = Get-Content '.github/ci-requests/desktop-graphics-public-vulkan.json' -Raw | ConvertFrom-Json
+          if ($r.workflow -cne 'desktop-graphics-public-vulkan' -or $r.prepared_sha -cne $parent -or $r.scope -cne 'PUBLIC_ORIGINAL_WINDOWS_VULKAN_DISTRIBUTION' -or $r.engine -cne 'e637c7bccd35aa8841d67fb942ba72918176826c' -or $r.archive_sha256 -cne '85759479401535711cf8c43e60de9e64ff67a30fbbb76828eb20dcca432155fa') { throw 'REQUEST_PINS' }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Verify upstream Vulkan distribution and native discovery
+        shell: pwsh
+        run: python .ci/agent-mobile-public-image/qualify_vulkan_windows.py --result "$env:RUNNER_TEMP/iwxa-public-vulkan"
+      - name: Preserve public manifest and probe only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iwxa-public-vulkan-distribution
+          path: ${{ runner.temp }}/iwxa-public-vulkan/receipt.json
+          if-no-files-found: warn
+          retention-days: 7
