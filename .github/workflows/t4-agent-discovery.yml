@@ -1,4 +1,4 @@
-name: T4 original quantity owner through Agent Task Result
+name: T4 pinned calculation evidence source qualification
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: [SOURCE, UI]
+        case: [SOURCE]
     runs-on: ${{ matrix.case == 'SOURCE' && 'ubuntu-24.04' || 'windows-2022' }}
     timeout-minutes: 50
     steps:
