@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P={"agent":"163e17a41f4537eb2e906db62a781e71d692a80f","agentTree":"2e98b516ef6bd9731983fd745980535c3dada969","scope":"NEXT_AGENT_WORKSPACE_T4_GRAPHICS_SOURCE_COMPOSITION","installed_accepted":False}
+P={"agent":"4049c0f8010927e6779ef7e4c071cd321c58780d","agentTree":"34419b01a8c2965a8b089ef09106795c27e9507f","scope":"NEXT_AGENT_WORKSPACE_T4_GRAPHICS_SOURCE_COMPOSITION","installed_accepted":False}
 REQUEST=".github/ci-requests/agent-next-integrations-refresh.json"
 PREFIX="refs/heads/ci/once/agent-next-integrations/"
 def git(*args):
@@ -29,7 +29,7 @@ def qualify_ui(q):
         status("T4_UI_TOOLCHAIN","BLOCKED");return False
     desktop=q.src/"desktop"
     if q.run("T4_UI_NPM_CI",[node,npmcli,"ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=900)[0]:return False
-    tests=["tests/preview-dock-model.test.mjs","tests/tools-read-execution-route.test.mjs","tests/tools-read-catalog-latency.test.mjs","tests/agent06-obscura-user-install.test.mjs","tests/task-composer-workspace.test.mjs","tests/graphics-edit-request.test.mjs","tests/graphics-edit-selection.test.mjs","tests/graphics-native-export.test.mjs","tests/graphics-result.test.mjs","tests/task-saved-tool-source.test.mjs","tests/work-area-flow.test.mjs","tests/trajectory-publication.test.mjs","tests/graphics-brush-mask.test.mjs","tests/web-research-entry.test.mjs","tests/agent-02-navigation.test.mjs","tests/navigation-view-persistence.test.mjs","tests/workbench-navigation-isolation.test.mjs","tests/workbench-presentation-projections.test.mjs","tests/workspace-navigation-integration.test.mjs","tests/workspace-navigation.test.mjs","tests/task-composer-native-return.test.mjs","tests/home-dashboard-062.test.mjs","tests/home-dashboard-render-isolation.test.mjs","tests/task-plan-navigation.test.mjs","tests/meta-harness-composer-integration.test.mjs","tests/browser-pane-model.test.mjs","tests/browser-pane-queue-race.test.mjs","tests/research-quantity-control.test.mjs","tests/combined-research-control.test.mjs"]
+    tests=["tests/preview-dock-model.test.mjs","tests/tools-read-execution-route.test.mjs","tests/tools-read-catalog-latency.test.mjs","tests/agent06-obscura-user-install.test.mjs","tests/task-composer-workspace.test.mjs","tests/graphics-edit-request.test.mjs","tests/graphics-edit-selection.test.mjs","tests/graphics-native-export.test.mjs","tests/graphics-result.test.mjs","tests/task-saved-tool-source.test.mjs","tests/work-area-flow.test.mjs","tests/trajectory-publication.test.mjs","tests/graphics-brush-mask.test.mjs","tests/web-research-entry.test.mjs","tests/agent-02-navigation.test.mjs","tests/navigation-view-persistence.test.mjs","tests/workbench-navigation-isolation.test.mjs","tests/workbench-presentation-projections.test.mjs","tests/workspace-navigation-integration.test.mjs","tests/workspace-navigation.test.mjs","tests/task-composer-native-return.test.mjs","tests/home-dashboard-062.test.mjs","tests/home-dashboard-render-isolation.test.mjs","tests/task-plan-navigation.test.mjs","tests/meta-harness-composer-integration.test.mjs","tests/browser-pane-model.test.mjs","tests/browser-pane-queue-race.test.mjs","tests/research-quantity-control.test.mjs","tests/combined-research-control.test.mjs","tests/research-followup-control.test.mjs"]
     code,out=q.run("T4_UI_NODE",[node,"--test","--test-reporter=tap",*tests],cwd=desktop,timeout=240)
     counts={}
     for key in ("tests","pass","fail","skipped","cancelled","todo"):
@@ -49,7 +49,7 @@ def qualify_ui(q):
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
     return test_ok and check and build and all(q.results.values())
 def qualify_source(q):
-    q.run("PYTHON_SYNTAX",[sys.executable,"-m","py_compile","runtime/web_research_materials.py","runtime/daily_driver_engine.py","tests/test_crossref_agent_tool_runtime.py","runtime/t4_quantities_tool.py","tests/test_t4_quantities_tool.py"],timeout=120)
+    q.run("PYTHON_SYNTAX",[sys.executable,"-m","py_compile","runtime/web_research_materials.py","runtime/daily_driver_engine.py","tests/test_crossref_agent_tool_runtime.py","runtime/t4_quantities_tool.py","runtime/t4_research_task.py","runtime/t4_gap_task.py","cells/interaction_surface.py","tests/test_t4_quantities_tool.py"],timeout=120)
     py=q.venv("t4qa",["requirements-ci.txt"])
     if py is None:
         q.block("T4_RESEARCH_REGRESSION","DOCUMENT_REGRESSION","READ_RECEIPT_REGRESSION","SHARED_RESULT_REGRESSION","T4_EXISTING_INSTANCE")
@@ -65,6 +65,8 @@ def qualify_source(q):
         q.pytest("WORKSPACE_ORIGINAL_SETUP_REGRESSION",py,["tests/test_t3_kernel_candidate.py","tests/test_agent06_t3_setup_payload.py","tests/test_setup_core_release.py","tests/test_agent06_t3_installed_kernel_origin.py"],timeout=480)
         q.pytest("MANAGED_RUNTIME_MANIFEST_REGRESSION",py,["tests/test_runtime_release_manifest_authority.py"],timeout=120)
         q.pytest("WORKSPACE_PERSISTED_SEARCH_REGRESSION",py,["tests/test_work_areas_interaction.py","tests/test_agent067_installed_personal_workspace.py"],timeout=300)
+        q.pytest("WORKSPACE_METHOD_RECOVERY",py,["tests/test_agent067_method_attempt_process_recovery.py"],timeout=300)
+        q.run("WORKSPACE_NATIVE_METHOD_RECOVERY",[shutil.which("node") or "node","--test","tests/test_agent067_native_method_recovery.test.mjs"],timeout=120)
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
     status("LIVE_PROVIDER_CALLS","NOT_RUN")
     return all(q.results.values())
