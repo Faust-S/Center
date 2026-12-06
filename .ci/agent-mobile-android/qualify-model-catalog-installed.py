@@ -352,7 +352,8 @@ def main():
                 fail=re.match(r"not ok ([0-9]+)(?: |$)",line)
                 if fail:status("M3413_T3_FAILED_INDEX",fail[1])
             for key,value in sorted(counts.items()):status("M3413_T3_NODE_"+key.upper(),value)
-            check(js.returncode==0 and counts.get("tests")==61 and counts.get("pass")==61 and
+            # Exact inventory for the pinned candidate: 42 + 21 T3 tests.
+            check(js.returncode==0 and counts.get("tests")==63 and counts.get("pass")==63 and
                   counts.get("fail")==0 and counts.get("skipped")==0,"M3413_T3_NODE")
             stage("BACKGROUND_WITNESS_SYNTAX",[sys.executable,"-m","py_compile",
                   "mobile/qualification/installed-background-work-route.py","mobile/scripts/prepare-original-python-qa.py"],timeout=120)
