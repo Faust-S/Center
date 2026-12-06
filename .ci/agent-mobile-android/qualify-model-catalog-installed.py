@@ -500,7 +500,12 @@ def main():
                          "LLAMA_PROCESS_RSS","LLAMA_UNLOAD_DRAFT","LLAMA_UNLOAD_OPEN","LLAMA_UNLOAD_CLICK","LLAMA_UNLOAD_ACK","LLAMA_UNLOAD_NATIVE","LLAMA_UNLOAD_CONTINUATION","LLAMA_UNLOAD_MODEL_FILES",
                          "LLAMA_NATIVE_CONTEXT","LLAMA_CONTEXT_RESTORED","LLAMA_RECREATED",
                          "LLAMA_NATIVE_CANCEL_RECOVERY","LLAMA_NATIVE_REFRESH","LLAMA_PICKER_CANCEL",
-                         "NETWORK_BROWSER_PROFILE_WINDOW","NETWORK_BROWSER_SURFACE_READY","NETWORK_BROWSER_SURFACE_ERROR","NETWORK_BROWSER_SURFACE_ATTACHED","NETWORK_BROWSER_AGENT_RETAINED","NETWORK_BROWSER_SURFACE_RESIZE","IME_EDITOR_HIT_TARGET",
+                         "NETWORK_BROWSER_PROFILE_WINDOW","NETWORK_BROWSER_SURFACE_READY","NETWORK_BROWSER_SURFACE_ERROR","NETWORK_BROWSER_SURFACE_ATTACHED","NETWORK_BROWSER_AGENT_RETAINED","NETWORK_BROWSER_SURFACE_RESIZE","NETWORK_BROWSER_SURFACE_CLOSED","NETWORK_BROWSER_SURFACE_CLOSE_ERROR","IME_EDITOR_HIT_TARGET",
+                         "WB_BROWSER_WEBVIEW","WB_BROWSER_HOME","WB_BROWSER_CHAT_OPEN","WB_BROWSER_CHAT","WB_BROWSER_DRAFT","WB_BROWSER_TAB",
+                         "WB_BROWSER_ADDRESS","WB_BROWSER_OPEN","WB_BROWSER_READY","WB_BROWSER_NATIVE_VIEW","WB_BROWSER_VISIBLE",
+                         "WB_BROWSER_NATIVE_TAB_CONTROL","WB_BROWSER_NATIVE_TAB_ADDED","WB_BROWSER_FILES","WB_BROWSER_FILES_HIDDEN",
+                         "WB_BROWSER_RETURN","WB_BROWSER_SAME_SURFACE","WB_BROWSER_TAB_RETAINED","WB_BROWSER_HISTORY","WB_BROWSER_HISTORY_HIDDEN",
+                         "WB_BROWSER_HISTORY_CLOSE","WB_BROWSER_HISTORY_RETURN","WB_BROWSER_CHAT_PRESERVED","WB_BROWSER_CLOSE","WB_BROWSER_CLOSED","WB_BROWSER_NATIVE_REMOVED",
                          "LLAMA_PICKER_RETURN","LLAMA_PICKER_IMPORT","WEBVIEW_TIMEOUT","FIELD_MUTATION"}
                 for label,klass,method in (
                         ("INSTALLED_CATALOG","InstalledRouteTest","installedNavigationAndNativeStatus"),
@@ -508,7 +513,8 @@ def main():
                         ("INSTALLED_T3_SHARED_CONTEXT","OriginalT3InstalledTest","installedSharedContextPreference"),
                         ("INSTALLED_LOCAL_APP_TRANSPORT","NetworkRouteInstalledTest","localAppDirectListUsesOnlyLoopbackAndRejectsRedirect"),
                         ("INSTALLED_PROFILE_BROWSER_WINDOW","NetworkRouteInstalledTest","installedProfileBrowserUsesProxy"),
-                        ("INSTALLED_PROFILE_BROWSER_SURFACE","NetworkRouteInstalledTest","installedEmbeddedProfileBrowserUsesProxy")):
+                        ("INSTALLED_PROFILE_BROWSER_SURFACE","NetworkRouteInstalledTest","installedEmbeddedProfileBrowserUsesProxy"),
+                        ("INSTALLED_WORKBENCH_BROWSER","NetworkRouteInstalledTest","installedWorkbenchBrowserKeepsChat")):
                     cleared=stage("MODEL_ROUTE_RESET",[adb,"shell","pm","clear","ru.iwxa.agent.mobile"],timeout=60)
                     check(cleared.strip()==b"Success","MODEL_ROUTE_RESET")
                     status("STAGE_STARTED",label)
