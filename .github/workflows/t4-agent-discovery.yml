@@ -1,4 +1,4 @@
-name: T4 Agent combined research receipt bridge source qualification
+name: T4 Agent original combined research Task Result source qualification
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
