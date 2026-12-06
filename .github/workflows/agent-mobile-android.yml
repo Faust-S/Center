@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
-      PRIVATE_PIN: 'd5eb89f199d3efff95fca74d782ee8851bdae39d'
-      PRIVATE_TREE: '2e9849123b0c0b6fab192bbd2f1c306fb88590a2'
+      PRIVATE_PIN: 'b8c7f23d3492c657f6f462e747427b0b2fb3a13f'
+      PRIVATE_TREE: 'ae34e403ac7f22dca2c850dcbbc140949aca2825'
       T3_PIN: '70596406435db66d6fda82ea735906f43fa1025d'
       T3_TREE: '0455a845e88a334a75aaa2e60d87569aff652959'
     steps:
