@@ -1,9 +1,9 @@
 {
-  "candidate": "b4fdc35932414c6a586e0c94293b8b0df11226ea",
-  "tree": "c5ca432eb4a34a130f449cc9aedeed1c396176b2",
+  "candidate": "40e2a0b855f3f504d469bd043dda563f7a169567",
+  "tree": "cfb7129085e4fa8a3bfed45f013cd19ceae78284",
   "original_t3": "70596406435db66d6fda82ea735906f43fa1025d",
   "original_t3_tree": "0455a845e88a334a75aaa2e60d87569aff652959",
   "scope": "MOBILE_0_5_3_WORKBENCH",
-  "reason": "QUALIFY_WORKBENCH_DEV16_COMPLETE_UI_FIXTURE",
+  "reason": "QUALIFY_WORKBENCH_DEV19_COMPACT_BROWSER_GEOMETRY",
   "physical": "NOT_RUN"
 }
