@@ -154,6 +154,10 @@ def preflight_managed_python(q):
             ('MANAGED_PYTHON_NATIVE_PARSE_LINE',r'(?m)^MANAGED_PYTHON_NATIVE_PARSE_LINE=([0-9]{1,5})\r?$'),
             ('MANAGED_PYTHON_NATIVE_PARSE_KIND',r'(?m)^MANAGED_PYTHON_NATIVE_PARSE_KIND=([A-Za-z]{1,70})\r?$')):
             for value in sorted(set(re.findall(pattern,out))):status(label,value)
+        for stage in ('STAGING','PYTHON_DOWNLOAD','PIP_DOWNLOAD','PYTHON_EXTRACT','PIP_EXTRACT','PATH_CONFIGURATION','PUBLISH','IDENTITY_READBACK','POINTER_WRITE'):
+            if 'IWXA_MANAGED_PYTHON_FAILURE_STAGE='+stage in out:status('MANAGED_PYTHON_FAILURE_STAGE',stage)
+        for name in ('DirectoryNotFoundException','PathTooLongException','IOException','InvalidDataException','FileNotFoundException','UnauthorizedAccessException','MethodInvocationException','NotSupportedException','SecurityException','WebException','ArgumentException','ArgumentNullException','RuntimeException'):
+            if 'MANAGED_PYTHON_INNER_TYPE='+name in out:status('MANAGED_PYTHON_INNER_TYPE',name)
         for reason in known:
             if reason in out:status('MANAGED_PYTHON_FAILURE_REASON',reason)
         for name in ('attrs','jsonschema','jsonschema-specifications','pillow','pypdf','pypdfium2','referencing','rpds-py'):
@@ -196,6 +200,15 @@ def run(q,token):
     auth.update({'GIT_CONFIG_COUNT':'1','GIT_CONFIG_KEY_0':'http.https://github.com/.extraheader',
         'GIT_CONFIG_VALUE_0':'AUTHORIZATION: basic '+base64.b64encode(('x-access-token:'+token).encode()).decode()})
     if not q.checkout(token,P['agent'],P['agentTree']):return False
+    bootstrap_env=dict(q.env)
+    bootstrap_env.pop('PSModulePath',None)
+    code,test_out=q.run('MANAGED_PYTHON_ORIGINAL_FAILURE_CLEANUP',['powershell.exe','-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',q.src/'tests/qualify_managed_python_bootstrap_failure.ps1','-AgentRoot',q.src,'-ScratchRoot',q.root/'bootstrap-failure-fixture'],env=bootstrap_env,cwd=q.src,timeout=120,report=False)
+    test_ok=code==0 and 'MANAGED_PYTHON_ORIGINAL_FAILURE_CLEANUP=PASS' in test_out.replace('\x00','')
+    status('MANAGED_PYTHON_ORIGINAL_FAILURE_CLEANUP','PASS' if test_ok else 'FAIL')
+    if not test_ok:
+        for reason in ('PYTHON_BOOTSTRAP_PARSE_FAILED','PYTHON_BOOTSTRAP_SCRATCH_NOT_EMPTY','PYTHON_BOOTSTRAP_FAILURE_NOT_PROPAGATED','PYTHON_BOOTSTRAP_ORIGINAL_ERROR_MASKED','PYTHON_BOOTSTRAP_STAGE_NOT_OBSERVED','PYTHON_BOOTSTRAP_STAGING_NOT_REMOVED','PYTHON_BOOTSTRAP_INVALID_POINTER_PUBLISHED'):
+            if reason in test_out.replace('\x00',''):status('MANAGED_PYTHON_FAILURE_TEST_REASON',reason)
+        return False
     if not preflight_managed_python(q):return False
     if not checkout(q,core,'knowledge',P['core'],P['coreTree']):return False
     if not checkout(q,t2,'T2',P['t2'],P['t2Tree'],auth):return False

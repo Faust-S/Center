@@ -39,6 +39,12 @@ try{
     [Console]::WriteLine('MANAGED_PYTHON_NATIVE_CATEGORY='+[string]$err.CategoryInfo.Category)
     $type=$err.Exception.GetType().Name
     if($type -cmatch '^[A-Za-z]{1,100}$'){[Console]::WriteLine('MANAGED_PYTHON_NATIVE_TYPE='+$type)}
+    $exception=$err.Exception
+    for($depth=0; $null -ne $exception -and $depth -lt 6; $depth++){
+        $name=$exception.GetType().Name
+        if($name -cmatch '^[A-Za-z]{1,100}$'){[Console]::WriteLine('MANAGED_PYTHON_INNER_TYPE='+$name)}
+        $exception=$exception.InnerException
+    }
     $allowed=@('windows_python_release_manifest_missing','windows_python_release_manifest_invalid','windows_python_release_manifest_schema_invalid','windows_python_release_manifest_authority_invalid','windows_runtime_wheel_manifest_missing','windows_runtime_wheel_manifest_invalid','windows_runtime_wheel_platform_or_python_mismatch','windows_runtime_requirements_missing','windows_runtime_requirement_not_pinned','windows_runtime_requirement_duplicate','windows_runtime_wheel_requirements_mismatch','windows_runtime_wheel_identity_invalid','windows_runtime_wheel_url_identity_invalid','windows_runtime_wheel_byte_limit_invalid','windows_runtime_wheel_fetch_failed','windows_release_pinned_download_failed','windows_release_pinned_file_oversize','windows_python_release_digest_mismatch','windows_python_release_post_provision_verification_failed','CommandNotFoundException','CouldNotAutoloadMatchingModule','NativeCommandError','Expand-Archive','Invoke-WebRequest')
     $msg=[string]$err.Exception.Message
     foreach($marker in $allowed){
