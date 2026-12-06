@@ -1,4 +1,4 @@
-name: T4 paired real model response schema qualification
+name: T4 real durable combined research Task Result
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
