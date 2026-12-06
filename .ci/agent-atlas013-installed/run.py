@@ -8,7 +8,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
 from release_gate import verify_receipt_preflight,read_json
 
-P=json.loads("{\"agent\":\"196677f0363857f9fc351cf78e8e5bb48bf742ff\",\"agentTree\":\"7d7e31c05126721012efbfe75bf1985d4d78ff83\",\"atlas\":\"6a8526b407416539646b32f9e253c7f0afee0d29\",\"atlasTree\":\"66f9eee3b21c5dac4801409321126212c509025d\",\"atlasArtifact\":15526982950,\"atlasRun\":46716434076,\"atlasArchiveSha256\":\"7d251d3e68abfa91efafb0e35ff2eb469488810d9fec193213b6f305d2b8da6e\",\"atlasSetupSha256\":\"4091a1fd0f27340c172f0b3f459f11fbaef998edcaa4df5e89790d4c328c5efb\",\"knowledge\":\"7933f74cbe4c268f77c81826a6f21cc50b258f69\",\"knowledgeTree\":\"de29dfa8b857666ae4c19d83ed448f2f0b8d2cd1\",\"scope\":\"INSTALLED_ATLAS_AGENT0610_T3_041_STABLE_PERSONAL_MATERIAL_WITHOUT_PROTECTED_HISTORY\",\"productionAccepted\":false,\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"agentVersion\":\"0.6.10\",\"sourceRun\":47530593487,\"sourceRequest\":\"fdab8bd431b679f6123f6bbb31f455de551837a2\",\"kernelCandidateActivated\":false,\"nativeOwner\":\"98755b1214e6b0cf4ca775370c62805a505b60c7\",\"nativeOwnerTree\":\"d33299f7c7b84d1a208863402286921e38dfdccc\",\"kernelArtifact\":\"iwxa-kernel-k036-security-20261204-qualified.1\",\"kernelSha256\":\"3c7dbbb0fe4d2ee4ac24d4f90b9eccf3fd069ee2b8e708791bb92c94181f07cd\",\"kernelRuntimeSha256\":\"6faf7e4f8d2b0d986d3113e11a039ffa934d086735524bc59400e2ae387aac75\"}")
+P=json.loads("{\"agent\":\"8c1e79986b5bd06aa5c531853d0d2c3ebec36917\",\"agentTree\":\"d9aa7ff0f4a3fb6a323b3d822b3adda02b36242a\",\"atlas\":\"6fa3389e1f3cac3fe23eaac851c25a0367aed7e3\",\"atlasTree\":\"749fb5b07d5f5c73c9d0b4e120e3bf7131fb12e1\",\"atlasArtifact\":15980292325,\"atlasRun\":47630843293,\"atlasArchiveSha256\":\"58f0561006f970f45c593c7ba5fdea7a99aa778ee8af4027252048b431d41b40\",\"atlasSetupSha256\":\"01b2ae99de207c7a05404518c9a58a417673a284fc4197edb89e4a0b976a431c\",\"knowledge\":\"7933f74cbe4c268f77c81826a6f21cc50b258f69\",\"knowledgeTree\":\"de29dfa8b857666ae4c19d83ed448f2f0b8d2cd1\",\"scope\":\"INSTALLED_ATLAS0131_AGENT0610_COMPATIBILITY_STABLE_T3_041_PERSONAL_MATERIAL_WITHOUT_PROTECTED_HISTORY\",\"productionAccepted\":false,\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"agentVersion\":\"0.6.10\",\"sourceRun\":47634802910,\"sourceRequest\":\"5731d2f23ac887ca94f9b55075917875059beca7\",\"kernelCandidateActivated\":false,\"nativeOwner\":\"98755b1214e6b0cf4ca775370c62805a505b60c7\",\"nativeOwnerTree\":\"d33299f7c7b84d1a208863402286921e38dfdccc\",\"kernelArtifact\":\"iwxa-kernel-k036-security-20261204-qualified.1\",\"kernelSha256\":\"3c7dbbb0fe4d2ee4ac24d4f90b9eccf3fd069ee2b8e708791bb92c94181f07cd\",\"kernelRuntimeSha256\":\"6faf7e4f8d2b0d986d3113e11a039ffa934d086735524bc59400e2ae387aac75\"}")
 REQUEST=".github/ci-requests/agent-atlas013-installed.json"
 PREFIX="refs/heads/ci/once/agent067-unified/"
 STAGES=("INSTALL_OWNER","ATLAS_IMPORT","AGENT_COLD_LAUNCH","NATIVE_READ","NATIVE_COMPARE",
@@ -228,7 +228,7 @@ def get_atlas_setup(q,token):
     meta=subprocess.run(["gh","api",url],env=env,cwd=q.root,
         stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=60,check=True)
     a=json.loads(meta.stdout)
-    require(a["id"]==P["atlasArtifact"] and a["name"]=="IWXA-Atlas-0.13.0-Setup"
+    require(a["id"]==P["atlasArtifact"] and a["name"]=="Atlas-0.13.1-qualified-development-6fa3389e1f3cac3fe23eaac851c25a0367aed7e3"
         and a["expired"] is False and a["workflow_run"]["id"]==P["atlasRun"]
         and a["digest"]=="sha256:"+P["atlasArchiveSha256"],"ARTIFACT_IDENTITY")
     archive=q.root/"atlas-accepted.zip"
@@ -236,7 +236,7 @@ def get_atlas_setup(q,token):
         run=subprocess.run(["gh","api",url+"/zip"],env=env,cwd=q.root,stdout=out,
             stderr=subprocess.DEVNULL,timeout=180)
     require(run.returncode==0 and sha(archive)==P["atlasArchiveSha256"],"ARTIFACT_DOWNLOAD")
-    exe=q.root/"IWXA-Atlas-0.13.0-Setup.exe"
+    exe=q.root/"IWXA-Atlas-0.13.1-Setup.exe"
     with zipfile.ZipFile(archive) as z:
         name=exe.name
         require(sorted(z.namelist())==sorted([name,name+".sha256"]),"ARTIFACT_MEMBERS")
