@@ -1,0 +1,11 @@
+{
+  "candidate": "18487dd7f9196024a18a6bb0c5e836a1636794c7",
+  "tree": "fddcb38e1030d2cce8251d79a1c625ed790914ae",
+  "original_t3": "70596406435db66d6fda82ea735906f43fa1025d",
+  "original_t3_tree": "0455a845e88a334a75aaa2e60d87569aff652959",
+  "scope": "MOBILE_0_5_4_CHAT_ANDROID",
+  "reason": "QUALIFY_EXACT_EXPANDED_T3_INVENTORY_AND_ANDROID_ROUTES",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "94160b656c2b4c5a4d7696ca2ffedfc13c99a456"
+}
