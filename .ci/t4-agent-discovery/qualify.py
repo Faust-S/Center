@@ -3,7 +3,7 @@ import base64,json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"c611359ad98f4f021852d28cd8959a93d8d23f7e\",\"agentTree\":\"351551fccf7a5329ffecd2443bea4f69d96bb671\",\"t4\":\"b71219b42c244cd96028a5709cfa0d75940f74bd\",\"t4Tree\":\"55683a6bbde96dfbe77c9a95f56ec118c4d37e7e\",\"scope\":\"T4_TWO_REAL_PUBLICATION_RECEIPTS_RETRIEVAL_WITHOUT_MODEL\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"c611359ad98f4f021852d28cd8959a93d8d23f7e\",\"agentTree\":\"351551fccf7a5329ffecd2443bea4f69d96bb671\",\"t4\":\"52cbc31e70b32272dd715f15acaddeb8cf46a97c\",\"t4Tree\":\"c7894bd7c6954b157b4ac0a32c619467712991c8\",\"scope\":\"T4_TECHNICAL_SOURCE_QUANTITIES_WITH_ORIGINAL_AGENT_READS\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -46,43 +46,32 @@ def run(q,token):
     if not good:return False
     py=q.venv("t4live",["requirements-ci.txt"])
     if py is None:return False
-    witness=t4/"search/qualification/scientific-retrieval-live.py"
+    witness=t4/"search/qualification/technical-quantity-live.py"
     if q.run("T4_WITNESS_SYNTAX",[py,"-m","py_compile",witness,"qualification/t4_publication_live.py"],timeout=60)[0]:return False
-    if q.run("T4_NODE_SYNTAX",["node","--check",t4/"search/qualification/scientific-evidence-cli.mjs"],timeout=60)[0]:return False
-    q.env.update({"IWXA_T4_LIVE_PUBLIC":"1","IWXA_T4_MULTI_PUBLICATION":"1","IWXA_T4_U01_PUBLIC_ROOT":str(public),
-                  "IWXA_T4_U01_CANDIDATE":str(candidate)})
-    code,out=q.run("T4_RETRIEVAL_ONLY",[py,witness],timeout=300)
-    stages=("ARTIFACT_PIN_PASS","NATIVE_INSTALL_PASS","BINDINGS_PASS","CROSSREF_HTTP_PASS","EXPECTED_DOI_PASS",
-            "DEPOSITED_RESOURCE_PASS","NATIVE_PAGE_PASS","SECOND_DISCOVERY_PASS","SECOND_PAGE_PASS","FOUR_ATTACHMENTS_PASS",
-            "COLD_RECEIPTS_PASS","ORIGINAL_ATTACHMENTS_INTACT_PASS","DEMO_TASK_PROVENANCE_PASS","CLEANUP_PASS")
-    observed=[s for s in stages if re.search(r"(?m)^T4_LIVE_STAGE_"+s+r"\r?$",out)]
-    for stage in observed:status("T4_LIVE_STAGE",stage)
-    status("T4_LIVE_STAGES",str(len(observed))+"/"+str(len(stages)))
+    if q.run("T4_NODE_SYNTAX",["node","--check",t4/"search/qualification/technical-quantity-cli.mjs"],timeout=60)[0]:return False
+    q.env.update({"IWXA_T4_LIVE_PUBLIC":"1","IWXA_T4_U01_PUBLIC_ROOT":str(public),"IWXA_T4_U01_CANDIDATE":str(candidate)})
+    code,out=q.run("T4_TECHNICAL_LIVE",[py,witness],timeout=300)
     pair={}
     for line in out.splitlines():
         value=line.strip()
-        if re.fullmatch(r"T4_RETRIEVAL_SOURCE_[12]_SHA256=[a-f0-9]{64}|T4_RETRIEVAL_SOURCE_[12]_MATCH_PRIOR=(?:PASS|CHANGED)|T4_RETRIEVAL_(?:EARLIER|DATE|LICENSE|MISSING|OPEN)_(?:OBSERVATIONS=[0-2]/2|INPUT_CHARS=\d{1,8}|EVIDENCE=(?:PRESENT|OMITTED))|T4_RETRIEVAL_POSITIVE_EVIDENCE=[0-3]/3|T4_RETRIEVAL_EXACT_EXCERPTS=PASS|T4_RETRIEVAL_MODEL=NOT_RUN|T4_RETRIEVAL_STATUS=COMPLETE|T4_RETRIEVAL_DIAG_(?:BASE|FIELD|SINGLE_TERM|WIDE|FIELD_WIDE|PER_DOCUMENT)_(?:DOC_[12]=(?:PRESENT|OMITTED)|EVIDENCE=[0-2]/2|INPUT_CHARS=\d{1,8})|T4_RETRIEVAL_DIAG_STATUS=COMPLETE",value):
-            key,observed_value=value.split("=",1)
+        if re.fullmatch(r"T4_TECH_(?:SOURCE_[12]_SHA256=[a-f0-9]{64}|(?:ARTIFACT_PIN|NATIVE_INSTALL|BINDINGS|PAGE_[12]|COLD_RECEIPTS|EXACT_SPANS|DIFFERENT_METRIC|DIFFERENT_PROFILE|UNKNOWN_BASIS|COMBINED|CLEANUP)=PASS|(?:VOLTAGE|CURRENT|POWER|IDLE)_(?:RELATION=(?:EQUAL|LEFT_LESS|LEFT_GREATER|NOT_COMPARABLE)|CANDIDATES=\d{1,6})|COMPUTED_ROWS=3|UNRESOLVED_ROWS=2|MODEL=NOT_RUN|STATUS=COMPLETE|NODE_FAILURE=[A-Z_]{1,100})",value):
+            key,val=value.split("=",1)
             if key in pair:return False
-            pair[key]=observed_value
+            pair[key]=val
             print(value,flush=True)
         if code:
-            m=re.search(r'File "[^"]*(?:scientific-retrieval-live|scientific-model-research|paired-model-research|t4_publication_live)\.py", line (\d{1,5}),',value)
+            m=re.search(r'File "[^"]*technical-quantity-live\.py", line (\d{1,5}),',value)
             if m:status("T4_WITNESS_LINE",m[1])
-            m=re.fullmatch(r"(?:[A-Za-z_][A-Za-z0-9_]*\.)?([A-Za-z_][A-Za-z0-9_]*(?:Error|Exception))(?:: (scientific_node_failed))?",value)
-            if m:status("T4_FINITE_FAILURE",m[1]+(":"+m[2] if m[2] else ""))
-    complete=pair.get("T4_RETRIEVAL_STATUS")=="COMPLETE" and pair.get("T4_RETRIEVAL_EXACT_EXCERPTS")=="PASS" and pair.get("T4_RETRIEVAL_MODEL")=="NOT_RUN" and all(
-        k in pair for k in ("T4_RETRIEVAL_SOURCE_1_SHA256","T4_RETRIEVAL_SOURCE_2_SHA256","T4_RETRIEVAL_POSITIVE_EVIDENCE"))
-    diag_complete=pair.get("T4_RETRIEVAL_DIAG_STATUS")=="COMPLETE"
-    for label in ("BASE","FIELD","SINGLE_TERM","WIDE","FIELD_WIDE","PER_DOCUMENT"):
-        prefix="T4_RETRIEVAL_DIAG_"+label+"_"
-        docs=[pair.get(prefix+"DOC_"+str(i)) for i in (1,2)]
-        diag_complete=diag_complete and all(v in ("PRESENT","OMITTED") for v in docs) and pair.get(prefix+"EVIDENCE")==str(docs.count("PRESENT"))+"/2" and prefix+"INPUT_CHARS" in pair
-    complete=complete and diag_complete
-    status("T4_PAIRED_EXECUTION","COMPLETE" if complete else "INCOMPLETE")
-    status("SEMANTIC_INDEPENDENT_ACCEPTANCE","NOT_RUN")
-    status("INSTALLED_WINDOWS_GUI","NOT_RUN")
-    return code==0 and tuple(observed)==stages and complete and all(q.results.values())
+            m=re.fullmatch(r"(?:[A-Za-z_][A-Za-z0-9_]*\.)?([A-Za-z_][A-Za-z0-9_]*(?:Error|Exception))(?:: technical_node_failed)?",value)
+            if m:status("T4_FINITE_FAILURE",m[1])
+    required={**dict.fromkeys(("ARTIFACT_PIN","NATIVE_INSTALL","BINDINGS","PAGE_1","PAGE_2","COLD_RECEIPTS","EXACT_SPANS","DIFFERENT_METRIC","DIFFERENT_PROFILE","UNKNOWN_BASIS","COMBINED","CLEANUP"),"PASS"),
+        "VOLTAGE_RELATION":"EQUAL","CURRENT_RELATION":"LEFT_LESS","POWER_RELATION":"LEFT_LESS","IDLE_RELATION":"NOT_COMPARABLE",
+        "COMPUTED_ROWS":"3","UNRESOLVED_ROWS":"2","MODEL":"NOT_RUN","STATUS":"COMPLETE"}
+    complete=all(pair.get("T4_TECH_"+key)==val for key,val in required.items()) and all("T4_TECH_SOURCE_"+str(i)+"_SHA256" in pair for i in (1,2))
+    status("T4_TECHNICAL_EXECUTION","COMPLETE" if complete else "INCOMPLETE")
+    status("PRODUCT_INTEGRATION","NOT_RUN")
+    return code==0 and complete and all(q.results.values())
+
 def main():
     token=os.environ.pop("IWXA_TEMP_READ_TOKEN","")
     root=None;good=False

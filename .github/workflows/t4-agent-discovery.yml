@@ -1,4 +1,4 @@
-name: T4 scientific page retrieval without local model
+name: T4 live technical quantity comparison through Agent
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
