@@ -1,0 +1,10 @@
+{
+  "agent": "ca535aa4f8f3b7f81fff9586d7b6ac8c9766a8b7",
+  "core": "cba2c4b6d09f0665ae07091f632602b280ed222a",
+  "kernelSource": "2a85af7bb28c84eba3e2a69f4191707d3347c107",
+  "native": "98755b1214e6b0cf4ca775370c62805a505b60c7",
+  "scope": "COMBINED_PRODUCT_GRAPH_TECHNICAL_ONLY",
+  "productionActivation": false,
+  "publish": false,
+  "prepared_sha": "e0f2b1047bee7c615ec6479ae6d77075914015b3"
+}
