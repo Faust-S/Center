@@ -1,0 +1,66 @@
+name: Public replay of actual Qwen project visualization
+on:
+  push:
+    branches:
+      - 'ci/once/desktop-flint-public-replay/*'
+    paths:
+      - '.github/ci-requests/desktop-flint-public-replay.json'
+permissions:
+  contents: read
+concurrency:
+  group: desktop-flint-public-replay
+  cancel-in-progress: false
+jobs:
+  original-flint-replay:
+    if: ${{ github.event.created == false && github.event.deleted == false && github.event.forced == false }}
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Admit exact public replay
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $parent = (git rev-parse HEAD^).Trim()
+          if ($LASTEXITCODE -ne 0 -or $env:GITHUB_REF_NAME -cne "ci/once/desktop-flint-public-replay/$parent") { throw 'REQUEST_BRANCH' }
+          $parents = (git rev-list --parents -n 1 HEAD).Trim().Split(' ')
+          if ($LASTEXITCODE -ne 0 -or $parents.Count -ne 2) { throw 'REQUEST_PARENT' }
+          $diff = @(git diff --name-status HEAD^ HEAD)
+          if ($LASTEXITCODE -ne 0 -or $diff.Count -ne 1 -or $diff[0] -cne "A`t.github/ci-requests/desktop-flint-public-replay.json") { throw 'REQUEST_DIFF' }
+          $r = Get-Content '.github/ci-requests/desktop-flint-public-replay.json' -Raw | ConvertFrom-Json
+          if ($r.workflow -cne 'desktop-flint-public-replay' -or $r.prepared_sha -cne $parent -or $r.scope -cne 'PUBLIC_QWEN_FLINT_EXACT_REPLAY' -or $r.request_sha256 -cne 'a847905de3c938018b2f08b5f7a4923cf92d62c7f115256c230e83326d2759ce' -or $r.source_artifact -ne 15985421475) { throw 'REQUEST_PINS' }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install identical public Flint dependency lock
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP 'flint'
+          New-Item -ItemType Directory -Path $root | Out-Null
+          Set-Location $root
+          '{"name":"flint-public-qualification","version":"1.0.0","private":true,"dependencies":{"flint-chart-mcp":"1.1.1"}}' | Set-Content -Encoding utf8 package.json
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org/
+          if ($LASTEXITCODE -ne 0 -or (Get-FileHash package-lock.json -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'bed6470bb030b7a6267d89ab33a06ce07ca4c6e8d3b1fcc17dc05771c71f46fa') { throw 'EXACT_LOCK' }
+          npm ci --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org/
+          if ($LASTEXITCODE -ne 0) { throw 'NPM_INSTALL' }
+      - name: Render original Qwen proposal and localized field names
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          python .ci/flint-public/replay_qwen_project.py "$env:RUNNER_TEMP/flint" "$env:RUNNER_TEMP/flint-replay-result"
+          if ($LASTEXITCODE -ne 0) { throw 'FLINT_REPLAY' }
+      - name: Preserve public replay evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flint-qwen-replay-evidence
+          path: ${{ runner.temp }}/flint-replay-result
+          retention-days: 7
+          if-no-files-found: warn
