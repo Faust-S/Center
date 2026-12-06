@@ -1,4 +1,4 @@
-name: T4 pinned calculation evidence source qualification
+name: T4 Agent combined research receipt bridge source qualification
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
