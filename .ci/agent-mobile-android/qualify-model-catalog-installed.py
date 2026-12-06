@@ -56,7 +56,7 @@ def main():
             ordinal={x.name:i+1 for i,x in enumerate(inventory)}
             for match in list(re.finditer(r"(?ms)^not ok ([0-9]{1,5})(?: |$).*?(?=^(?:ok|not ok) [0-9]|^# tests |\\Z)",text))[:80]:
                 block=match.group(0)
-                locations=re.findall(r"/qualification/([A-Za-z0-9_.-]+\\.test\\.mjs):(\\d{1,5}):(\\d{1,5})",block)
+                locations=re.findall(r'[/]qualification[/]([A-Za-z0-9_.-]+[.]test[.]mjs):([0-9]{1,5}):([0-9]{1,5})',block)
                 if locations:
                     name,line,col=locations[0]
                     if name in ordinal:
