@@ -57,7 +57,7 @@ CASES = {
 }
 
 
-def main():
+def main(case_provider=None):
     root, out = map(Path, sys.argv[1:3])
     root, out = root.resolve(), out.resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -121,7 +121,9 @@ def main():
             require(len(skill) > 1000, 'SKILL')
             (out/'original-chart-skill.md').write_text(skill, encoding='utf-8')
             call('list_chart_types', {'backend': 'vegalite'})
-            for name, spec in CASES.items():
+            cases = CASES if case_provider is None else case_provider(call, out)
+            require(bool(cases), 'NO_ACCEPTED_MODEL_CASES')
+            for name, spec in cases.items():
                 start = time.monotonic()
                 validation = json_content(call('validate_chart', spec))
                 require(validation.get('valid') is True, name + ':INVALID:' + str(validation)[:1000])

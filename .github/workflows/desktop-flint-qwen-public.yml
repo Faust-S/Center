@@ -1,0 +1,84 @@
+name: Public Qwen3 and original Flint end-to-end visualization
+on:
+  push:
+    branches:
+      - 'ci/once/desktop-flint-qwen-public/*'
+    paths:
+      - '.github/ci-requests/desktop-flint-qwen-public.json'
+permissions:
+  contents: read
+concurrency:
+  group: desktop-flint-qwen-public
+  cancel-in-progress: false
+jobs:
+  original-model-and-flint:
+    if: ${{ github.event.created == false && github.event.deleted == false && github.event.forced == false }}
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Admit exact public experiment
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $parent = (git rev-parse HEAD^).Trim()
+          if ($LASTEXITCODE -ne 0 -or $env:GITHUB_REF_NAME -cne "ci/once/desktop-flint-qwen-public/$parent") { throw 'REQUEST_BRANCH' }
+          $parents = (git rev-list --parents -n 1 HEAD).Trim().Split(' ')
+          if ($LASTEXITCODE -ne 0 -or $parents.Count -ne 2) { throw 'REQUEST_PARENT' }
+          $diff = @(git diff --name-status HEAD^ HEAD)
+          if ($LASTEXITCODE -ne 0 -or $diff.Count -ne 1 -or $diff[0] -cne "A`t.github/ci-requests/desktop-flint-qwen-public.json") { throw 'REQUEST_DIFF' }
+          $r = Get-Content '.github/ci-requests/desktop-flint-qwen-public.json' -Raw | ConvertFrom-Json
+          if ($r.workflow -cne 'desktop-flint-qwen-public' -or $r.prepared_sha -cne $parent -or $r.scope -cne 'PUBLIC_QWEN_FLINT_VISUALIZATION' -or $r.flint -cne 'flint-chart-mcp@1.1.1' -or $r.llama -cne 'b11827' -or $r.model_sha256 -cne '9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031') { throw 'REQUEST_PINS' }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install original Flint npm package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP 'flint'
+          New-Item -ItemType Directory -Path $root | Out-Null
+          Set-Location $root
+          '{"name":"flint-public-qualification","version":"1.0.0","private":true,"dependencies":{"flint-chart-mcp":"1.1.1"}}' | Set-Content -Encoding utf8 package.json
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org/
+          if ($LASTEXITCODE -ne 0) { throw 'NPM_LOCK' }
+          $lock = Get-Content package-lock.json -Raw | ConvertFrom-Json
+          if ($lock.packages.'node_modules/flint-chart-mcp'.integrity -cne 'sha512-LuttMZDuZTW+bql7PeVVyFybI+7/7VOtkrwJAcI/v7ERpHD0AAjvmBZBd9EEH6iJ3Xsjqw3YHUgYuD6yMKddnQ==') { throw 'FLINT_PACKAGE_CHANGED' }
+          npm ci --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org/
+          if ($LASTEXITCODE -ne 0) { throw 'NPM_INSTALL' }
+      - name: Download pinned public CPU runtime and original Qwen weights
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Join-Path $env:RUNNER_TEMP 'llama.zip'
+          $dir = Join-Path $env:RUNNER_TEMP 'llama'
+          $model = Join-Path $env:RUNNER_TEMP 'Qwen3-0.6B-Q8_0.gguf'
+          curl.exe -fL --retry 2 --max-time 300 'https://github.com/ggml-org/llama.cpp/releases/download/b11827/llama-b11827-bin-win-cpu-x64.zip' -o $zip
+          if ($LASTEXITCODE -ne 0 -or (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -cne '2740eeac6ed9b727a3a1002f5a42e74defa3c4cbb9a8b42b11356a07f969cb13') { throw 'LLAMA_ARCHIVE' }
+          Expand-Archive -LiteralPath $zip -DestinationPath $dir
+          $server = @(Get-ChildItem $dir -Recurse -File -Filter llama-server.exe)
+          if ($server.Count -ne 1) { throw 'LLAMA_SERVER' }
+          curl.exe -fL --retry 2 --max-time 600 'https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/1eaf4d9/Qwen3-0.6B-Q8_0.gguf' -o $model
+          if ($LASTEXITCODE -ne 0 -or (Get-FileHash $model -Algorithm SHA256).Hash.ToLowerInvariant() -cne '9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031') { throw 'QWEN_MODEL' }
+          "IWXA_LLAMA_SERVER=$($server[0].FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "IWXA_QWEN_MODEL=$model" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Run real Qwen extraction, chart selection and original Flint
+        timeout-minutes: 12
+        shell: pwsh
+        run: |
+          python .ci/flint-public/qualify_qwen_flint.py "$env:RUNNER_TEMP/flint" "$env:RUNNER_TEMP/flint-qwen-result"
+          if ($LASTEXITCODE -ne 0) { throw 'QWEN_FLINT_QUALIFICATION' }
+      - name: Preserve model replies and rendered public evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flint-qwen-public-evidence
+          path: ${{ runner.temp }}/flint-qwen-result
+          retention-days: 7
+          if-no-files-found: warn
