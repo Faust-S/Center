@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P="{\"agent\":\"4f30609c81d923ba247f45a997f2f253ce437b88\",\"agentTree\":\"3a856918593e510fcc0b8a55998437329c55e243\",\"scope\":\"AGENT0611_FLINT_TASK_SOURCE_QUALIFICATION\",\"installed_accepted\":false}"
+P="{\"agent\":\"45e31f8e10ec0d79c7f6b28ebda009d911f7819f\",\"agentTree\":\"ee3293b111441dacb9c7a10a6bee5a4e24c0a769\",\"scope\":\"AGENT0611_FLINT_NATURAL_LANGUAGE_TASK_REGRESSION\",\"installed_accepted\":false}"
 
 def git(*args):
     return subprocess.check_output(["git",*args],stderr=subprocess.DEVNULL).decode().strip()
@@ -38,12 +38,17 @@ def run(q,token):
         existing=[p for p in regress if p in q.files]
         status("U01_REGRESSION_FILES",len(existing))
         q.pytest("U01_REGRESSION",py,existing,timeout=600)
+        q.pytest("EXISTING_TASK_REGRESSION",py,["tests/test_daily_driver.py::test_demo_daily_driver_full_core_lifecycle","tests/test_daily_driver.py::test_plain_local_dialogue_is_not_replaced_by_automatic_operational_skill","tests/test_daily_driver.py::test_attachment_becomes_exact_context_source","tests/test_u01_cli_core_roundtrip.py"],timeout=600)
     desktop=q.src/"desktop"
     if q.run("DESKTOP_NPM_CI",["npm","ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=600)[0]==0:
         tests=["tests/flint-chart-result.test.mjs","tests/graphics-result.test.mjs","tests/public-program-result-readback.test.mjs","tests/program-management-model.test.mjs","tests/public-program-operation-fields.test.mjs"]
         selected=[p for p in tests if (desktop/p).is_file()]
         status("NODE_TEST_FILES",len(selected))
-        q.run("NODE_REGRESSION",["node","--test",*selected],cwd=desktop,timeout=300)
+        code,out=q.run("NODE_REGRESSION",["node","--test",*selected],cwd=desktop,timeout=300)
+        for field in ("tests","pass","fail","skipped"):
+            match=re.search(r"(?m)^# "+field+r" (\d+)\s*$",out)
+            if match:status("NODE_"+field.upper(),int(match.group(1)))
+        if code:q.node_locations(out)
         q.run("DESKTOP_TYPECHECK",["node","node_modules/typescript/bin/tsc","--noEmit"],cwd=desktop,timeout=300)
     else:q.block("NODE_REGRESSION","DESKTOP_TYPECHECK")
     return bool(q.results) and all(q.results.values())
