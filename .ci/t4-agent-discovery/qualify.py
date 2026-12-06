@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"7504d7fdd06d25c4978db670c83b6be6d8092330\",\"agentTree\":\"35476815b7e5a1289be668a82197fa43b4f088ba\",\"scope\":\"T4_READINESS_ACCEPTED_SYNTHESIS_BATCHES_AND_EXISTING_RESULT_VIEW\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"ceb7b2e7709e9069affd2eaf1add4c87a227d2e5\",\"agentTree\":\"a44771758e86d6583b01ec63f5ee90bd2086ced8\",\"scope\":\"T4_NEXT_ACTIONS_ORIGINAL_LINEAGE_EXISTING_SYNTHESIS_TASK\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -50,7 +50,7 @@ def qualify_ui(q):
     return test_ok and check and build and all(q.results.values())
 def qualify_source(q,token):
     syntax=q.run("PYTHON_SYNTAX",[sys.executable,"-m","py_compile","runtime/t4_research_readiness.py","runtime/t4_synthesis_task.py","runtime/t4_synthesis_bridge.py","runtime/t4_continuation_task.py","runtime/t4_gap_task.py","runtime/t4_research_task.py","runtime/daily_driver_engine.py","cells/interaction_surface.py","tests/test_t4_quantities_tool.py"],timeout=120)[0]==0
-    js=all(q.run("T4_NODE_SYNTAX_"+str(i),["node","--check",path],timeout=60)[0]==0 for i,path in enumerate(("runtime/t4_combined_worker.mjs","runtime/t4_quantity_entry.mjs","runtime/t4_synthesis_worker.mjs","runtime/t4-original/research-synthesis.mjs","runtime/t4-original/research-readiness.mjs")))
+    js=all(q.run("T4_NODE_SYNTAX_"+str(i),["node","--check",path],timeout=60)[0]==0 for i,path in enumerate(("runtime/t4_combined_worker.mjs","runtime/t4_quantity_entry.mjs","runtime/t4_synthesis_worker.mjs","runtime/t4-original/research-synthesis.mjs","runtime/t4-original/research-readiness.mjs","runtime/t4-original/research-next-actions.mjs")))
     py=q.venv("t4qa",["requirements-ci.txt"])
     if py is None:
         q.block("T4_READINESS_BATCHES","T4_DISCOVERY_REGRESSION");return False
