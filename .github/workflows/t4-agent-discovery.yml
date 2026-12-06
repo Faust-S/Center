@@ -1,4 +1,4 @@
-name: T4 original quantity owner through Agent Task Result
+name: T4 Agent combined Task and existing research panel
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
