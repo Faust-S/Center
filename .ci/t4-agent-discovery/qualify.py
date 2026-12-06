@@ -3,7 +3,7 @@ import base64,json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"c611359ad98f4f021852d28cd8959a93d8d23f7e\",\"agentTree\":\"351551fccf7a5329ffecd2443bea4f69d96bb671\",\"t4\":\"c1e95e4cd9e03096f7b4de40b0a8fe176a1a255c\",\"t4Tree\":\"32cf88e81fa45f1b0f5afc58c38519d4381c2e8c\",\"scope\":\"T4_TWO_REAL_SCIENTIFIC_PUBLICATIONS_CHOICE_AND_OPEN_RESEARCH\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"c611359ad98f4f021852d28cd8959a93d8d23f7e\",\"agentTree\":\"351551fccf7a5329ffecd2443bea4f69d96bb671\",\"t4\":\"2d76c58fb871ca645ec93347a34b33c2c6e7c7e5\",\"t4Tree\":\"efd2c28a9f79f1670384591cdaf52466e095c628\",\"scope\":\"T4_COMBINED_LIVE_METADATA_AND_LOCAL_MODEL_RESEARCH\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -49,7 +49,7 @@ def run(q,token):
     witness=t4/"search/qualification/scientific-model-research.py"
     if q.run("T4_WITNESS_SYNTAX",[py,"-m","py_compile",witness,"qualification/t4_publication_live.py"],timeout=60)[0]:return False
     if q.run("T4_NODE_SYNTAX",["node","--check",t4/"search/qualification/scientific-evidence-cli.mjs"],timeout=60)[0]:return False
-    q.env.update({"IWXA_T4_LIVE_PUBLIC":"1","IWXA_T4_REAL_MODEL":"1","IWXA_T4_MULTI_PUBLICATION":"1","IWXA_T4_SCIENCE_REFINED":"1","IWXA_T4_R2_MODEL":"QWEN3_0_6B_Q8_0","IWXA_T4_U01_PUBLIC_ROOT":str(public),
+    q.env.update({"IWXA_T4_LIVE_PUBLIC":"1","IWXA_T4_REAL_MODEL":"1","IWXA_T4_MULTI_PUBLICATION":"1","IWXA_T4_SCIENCE_COMBINED":"1","IWXA_T4_R2_MODEL":"QWEN3_0_6B_Q8_0","IWXA_T4_U01_PUBLIC_ROOT":str(public),
                   "IWXA_T4_U01_CANDIDATE":str(candidate)})
     code,out=q.run("T4_PAIRED_MODEL",[py,witness],timeout=2400)
     stages=("ARTIFACT_PIN_PASS","NATIVE_INSTALL_PASS","BINDINGS_PASS","CROSSREF_HTTP_PASS","EXPECTED_DOI_PASS",
@@ -63,7 +63,7 @@ def run(q,token):
     names=r"(?:EARLIER|DATE|LICENSE|MISSING|OPEN)"
     for line in out.splitlines():
         value=line.strip()
-        if re.fullmatch(r"T4_SCIENCE_SOURCE_[12]_SHA256=[a-f0-9]{64}|T4_SCIENCE_RETRIEVAL_MODE=REFINED|T4_SCIENCE_STATUS=COMPLETE|T4_SCIENCE_CALLS_OBSERVED=[0-5]|T4_SCIENCE_SUPPORTED=[0-3]/3|T4_SCIENCE_MISSING_CONTROL=(?:ADMISSIBLE|REVIEW_REQUIRED)|T4_SCIENCE_MISSING_ABSTENTION=(?:PASS|FAIL|REVIEW_REQUIRED)|T4_SCIENCE_OPEN_(?:CITED_DOCUMENTS|CLAIMS|UNANSWERED)=\d{1,2}",value) or re.fullmatch(r"T4_SCIENCE_"+names+r"_(?:(?:INPUT_CHARS|OUTPUT_CHARS|ELAPSED_MS)=\d{1,8}|EVIDENCE=(?:PRESENT|OMITTED)|SUPPORTED=(?:PASS|FAIL)|ANSWER=(?:A|B|UNKNOWN|UNPARSED)|CALL=(?:OBSERVED|MODEL_CALL_FAILED)|PARSE=(?:PARSED|MODEL_PROPOSED|NOT_ESTABLISHED_BY_MODEL|RESPONSE_MISSING|INVALID_MODEL_RESPONSE)|FAILURE=(?:AUTHORITY_REQUIRED|BINDING_CHANGED|TIMEOUT|CONTEXT_LIMIT|OUTPUT_FRAME|OUTPUT_EMPTY|OUTPUT_TRUNCATED|OUTPUT_INVALID|MEMORY|CLI_ARGUMENT|MODEL_LOAD|CLI_EXIT_1|CLI_EXIT_2|SERVER_GENERATION|SERVER_UNAVAILABLE|SERVER_STOPPED|BUSY|SCHEMA_UNSUPPORTED|PORT_ERROR|ASSERTION|OTHER_ERROR))",value):
+        if re.fullmatch(r"T4_SCIENCE_SOURCE_[12]_SHA256=[a-f0-9]{64}|T4_SCIENCE_COMBINED_(?:DATE_RELATION=LEFT_EARLIER|MODEL_REQUESTS=1|(?:METADATA|EXACT_EXCERPTS|MISSING_MODEL|INVALID_MODEL|REVIEW|FINAL_COMPUTED)=PASS|STATUS=COMPLETE|MODEL_CALL=(?:OBSERVED|MODEL_CALL_FAILED)|MODEL_STATUS=(?:MODEL_PROPOSAL|PARTIAL_MODEL_PROPOSAL|NO_CITED_CLAIMS|RESPONSE_MISSING|INVALID_MODEL_RESPONSE)|(?:CLAIMS|UNANSWERED|CITED_DOCUMENTS|MODEL_INPUT_CHARS|MODEL_OUTPUT_CHARS|MODEL_ELAPSED_MS)=\d{1,8}|MODEL_FAILURE=(?:AUTHORITY_REQUIRED|BINDING_CHANGED|TIMEOUT|CONTEXT_LIMIT|OUTPUT_FRAME|OUTPUT_EMPTY|OUTPUT_TRUNCATED|OUTPUT_INVALID|MEMORY|CLI_ARGUMENT|MODEL_LOAD|CLI_EXIT_1|CLI_EXIT_2|SERVER_GENERATION|SERVER_UNAVAILABLE|SERVER_STOPPED|BUSY|SCHEMA_UNSUPPORTED|PORT_ERROR|ASSERTION|OTHER_ERROR))",value):
             key,observed_value=value.split("=",1)
             if key in pair:return False
             pair[key]=observed_value
@@ -73,8 +73,12 @@ def run(q,token):
             if m:status("T4_WITNESS_LINE",m[1])
             m=re.fullmatch(r"(?:[A-Za-z_][A-Za-z0-9_]*\.)?([A-Za-z_][A-Za-z0-9_]*(?:Error|Exception))(?:: (scientific_node_failed))?",value)
             if m:status("T4_FINITE_FAILURE",m[1]+(":"+m[2] if m[2] else ""))
-    complete=pair.get("T4_SCIENCE_RETRIEVAL_MODE")=="REFINED" and pair.get("T4_SCIENCE_STATUS")=="COMPLETE" and pair.get("T4_SCIENCE_CALLS_OBSERVED")=="5" and all(
-        k in pair for k in ("T4_SCIENCE_SOURCE_1_SHA256","T4_SCIENCE_SOURCE_2_SHA256","T4_SCIENCE_SUPPORTED","T4_SCIENCE_MISSING_ABSTENTION","T4_SCIENCE_OPEN_CITED_DOCUMENTS"))
+    complete=all(pair.get("T4_SCIENCE_COMBINED_"+key)==value for key,value in (
+        ("DATE_RELATION","LEFT_EARLIER"),("METADATA","PASS"),("MODEL_REQUESTS","1"),("EXACT_EXCERPTS","PASS"),
+        ("MISSING_MODEL","PASS"),("INVALID_MODEL","PASS"),("MODEL_CALL","OBSERVED"),("REVIEW","PASS"),
+        ("FINAL_COMPUTED","PASS"),("STATUS","COMPLETE"))) and all(k in pair for k in (
+        "T4_SCIENCE_SOURCE_1_SHA256","T4_SCIENCE_SOURCE_2_SHA256","T4_SCIENCE_COMBINED_MODEL_STATUS",
+        "T4_SCIENCE_COMBINED_CLAIMS","T4_SCIENCE_COMBINED_UNANSWERED","T4_SCIENCE_COMBINED_CITED_DOCUMENTS"))
     status("T4_PAIRED_EXECUTION","COMPLETE" if complete else "INCOMPLETE")
     status("SEMANTIC_INDEPENDENT_ACCEPTANCE","NOT_RUN")
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")

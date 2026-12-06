@@ -1,4 +1,4 @@
-name: T4 two scientific publication pages research
+name: T4 combined scientific research with real local model
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
