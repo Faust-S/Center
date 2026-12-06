@@ -402,6 +402,136 @@ def run(q,token):
     if npm is None:return False
     npm_cli=Path(npm).parent/'node_modules'/'npm'/'bin'/'npm-cli.js'
     if not npm_cli.is_file():return False
+    # Qualify the exact React opening route before the costly Setup build.
+    desktop=q.src/'desktop'
+    if not do('WORKSPACE_UI_DEPENDENCIES',['node',npm_cli,'ci','--ignore-scripts','--no-audit','--no-fund'],cwd=desktop):return False
+    code,ui_out=q.run('WORKSPACE_UI_OPEN_ROUTE',['node','--test','--test-reporter=tap',
+        'tests/work-area-flow.test.mjs','tests/workspace-navigation-integration.test.mjs',
+        'tests/task-draft-startup.test.mjs','tests/workbench-navigation-isolation.test.mjs'],
+        cwd=desktop,timeout=300,report=False)
+    counts={}
+    for key in ('tests','pass','fail','skipped','cancelled','todo'):
+        rows=re.findall(r'(?m)^# '+key+r' (\d+)\s*
+    q.env['RUNNER_TEMP']=str(q.root/'temp')
+    if not do('ORIGINAL_DEPENDENCY_OVERLAY',['node',helper,'prepare',target/'protected',core/'qualified-runtime-source/k036-security-20261204']):return False
+    if not do('ORIGINAL_KERNEL_DEPENDENCIES',['node',npm_cli,'ci','--ignore-scripts','--include=dev','--no-audit','--no-fund'],cwd=target/'protected'):return False
+    if not do('ORIGINAL_KERNEL_BUILD',['node','scripts/build.mjs'],cwd=target/'protected'):return False
+    if not do('ORIGINAL_DEPENDENCY_VERIFY',['node',helper,'verify',target/'protected']):return False
+    artifact='iwxa-kernel-k036-protected-history-20261204-candidate.3'
+    pin=read_json(core/'scripts/protected-k036-combined-security-candidate-identity.json')
+    assert pin['artifactId']==artifact and pin['archiveSha256']=='fe04ed17c7f7caf3354e3e576224b8693df2df699e22b83e30643c665375365e'
+    assert pin['releaseAccepted'] is False and pin['productionActivation'] is False and len(pin['files'])==4
+    dist=q.root/'qualified-kernel'
+    dist.mkdir()
+    for f in pin['files']:
+        src=target/'protected'/'dist'/f['path']
+        assert src.is_file() and not src.is_symlink() and hashlib.sha256(src.read_bytes()).hexdigest()==f['sha256']
+        dst=dist/f['path'];dst.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(src,dst)
+        assert dst.read_bytes()==src.read_bytes()
+    status('EXACT_PROTECTED_KERNEL_WINDOWS','PASS')
+    if not do('T3_CORE_DEPENDENCIES',['node',npm_cli,'ci','--ignore-scripts','--no-audit','--no-fund'],cwd=core):return False
+    if not do('T3_CORE_TYPECHECK',['node',npm_cli,'run','typecheck'],cwd=core):return False
+    if not do('PERSONAL_SIGNED_ROUTE_DOM',['node',npm_cli,'run','test:product:workspace','--','tests/t3-d1-signed-selected-workspace.dom.test.tsx','tests/workspace-method-route-selection.dom.test.tsx','tests/workspace-method-authoring.dom.test.tsx'],cwd=core):return False
+    if not do('T3_CORE_BUILD',['node',npm_cli,'run','build'],cwd=core):return False
+    out=q.root/'setup-output'
+    env=dict(q.env)
+    env['IWXA_AGENT06_QUALIFICATION_SCOPE']='PERSONAL_RELEASE'
+    env['QUALIFICATION_GROUP']='protected-history-owner-preview'
+    # No migration/upgrade of 0.6.6; test clean installation. Extended
+    # modeling is a separate already existing native qualification.
+    env.pop('IWXA_AGENT065_MODELING_PYTHON',None)
+    env.pop('CARGO_TARGET_DIR',None)
+    # The original Setup owner runs Windows PowerShell 5.1. Do not pass
+    # module search paths inherited from PowerShell 7's runner shell.
+    env.pop('PSModulePath',None)
+    if not direct_setup_probe(q,owner,out,artifact,env,'preflight'):return False
+    cmd=['powershell.exe','-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass',
+        '-File',q.src/'tools/build_setup_core_windows_candidate.ps1','-CenterRoot',owner,
+        '-CenterCommit',SETUP_PIN,'-ReleaseCacheRoot',q.root/'release-cache','-OutputRoot',out,
+        '-PublicT3CoreRoot',core,'-OriginalQualifiedKernelDist',dist,'-CompiledT3Ui',core/'dist',
+        '-OriginalT3OwnerRoot',native,'-PublicAtlasRoot',atlas,'-QualificationKernelCandidate',artifact,'-RequireOriginalT3']
+    code,data=q.run('ORIGINAL_SETUP_AND_CLEAN_INSTALL',cmd,env=env,report=False,timeout=10200)
+    built=verify_receipt_preflight(out) and verify_setup_build(out,P['agent'],P['agentTree'],P['version'])
+    status('PROTECTED_AGENT_SETUP_BUILD','PASS' if built else 'FAIL')
+    if built:
+        receipt=read_json(out/'logs/private-setup-core-build.json')
+        assert receipt['t3_original_kernel_candidate_artifact']==artifact
+        assert receipt['t3_original_kernel_release_accepted'] is False
+        assembly=read_json(out/'build/original-agent-one-dist-receipt.json')
+        assert assembly['original_protected_history_write_activated'] is False
+        assert assembly['original_protected_history_read_registered'] is True
+        assert assembly['original_runtime_sha256']=='0428bdfeade544f3c962cb2913f3c48c98f1069b4928130a2bd225afa80c823e'
+        status('ORIGINAL_COMBINED_ONE_DIST','PASS')
+        status('PROTECTED_AGENT_SETUP_BYTES',receipt['setup_bytes'])
+        status('PROTECTED_AGENT_SETUP_SHA256',receipt['setup_sha256'])
+    witness=None
+    try:witness=read_json(out/'temporary-installed-fixture/installed-witness.json')
+    except (OSError,ValueError):pass
+    personal_fields=('installed_original_personal_workspace_catalog_verified',
+        'installed_original_personal_workspace_cold_catalog_verified',
+        'installed_original_personal_read_only_method_preview_verified')
+    personal_ok=(isinstance(witness,dict) and all(witness.get(field) is True for field in personal_fields) and
+        all(witness.get(field) is False for field in ('installed_original_personal_saved_method_verified','installed_original_personal_revised_method_cold_verified','installed_original_personal_method_history_verified')))
+    if isinstance(witness,dict) and witness.get('status')=='PASS':
+        fields=('installed_native_cold_launch_verified','installed_native_gui_task_draft_saved',
+            'installed_native_gui_task_draft_reopened','installed_real_qwen_task_review_verified',
+            'installed_real_qwen_result_restart_verified','installed_real_qwen_independent_import_verified',
+            'installed_real_qwen_native_gui_result_verified','installed_real_qwen_native_gui_submit_review_verified',
+            'installed_real_qwen_native_gui_cold_import_verified')+personal_fields
+        for field in fields:status(field.upper(),'PASS' if witness.get(field) is True else 'FAIL')
+    if code or not built or not isinstance(witness,dict) or witness.get('status')!='PASS' or not personal_ok:
+        status('PROTECTED_AGENT_CLEAN_INSTALL','FAIL')
+        status('PROTECTED_AGENT_SETUP_EXIT',code)
+        for key,value in witness_diagnostics(out).items():status(key,value)
+        for marker in ('original_t3_qualified_product_one_dist_build_failed','private_setup_core_package_build_failed',
+            'private_setup_native_product_package_build_failed','private_setup_core_local_acceptance_failed',
+            'private_setup_core_rollback_failed','private_setup_core_installed_runtime_not_verified','private_setup_core_installed_personal_workspace_not_verified','private_setup_core_installed_personal_method_preview_not_verified',
+            'private_setup_core_installed_modeling_not_verified','native_candidate_tauri_build_failed',
+            'private_setup_core_expected_agent06_consistent_version'):
+            if marker in data:status('PROTECTED_AGENT_SETUP_REASON',marker)
+        report_native_failure(out,data)
+        q.diagnostics('ORIGINAL_SETUP_AND_CLEAN_INSTALL',data)
+        if not built and 'private_setup_core_package_build_failed' in data:
+            direct_setup_probe(q,owner,out,artifact,env,'replay')
+        return False
+    result=json.loads(data)
+    good=(result['status']=='PRIVATE_NATIVE_WINDOW_CORE_REPAIR_UNINSTALL_PASS'
+        and result['source_commit']==P['agent'] and result['source_tree']==P['agentTree']
+        and result['version']==P['version'] and result['t3_original_kernel_release_accepted'] is False
+        and result['setup_sha256']==receipt['setup_sha256']
+        and result['native_clean_install_and_repair_accepted'] is True
+        and result['native_same_version_repair_rollback_accepted'] is True)
+    status('PROTECTED_AGENT_CLEAN_INSTALL','PASS' if good else 'FAIL')
+    return good
+
+def main():
+    token=os.environ.pop('IWXA_TEMP_READ_TOKEN','')
+    root=None;good=False
+    try:
+        admit()
+        root=Path(tempfile.mkdtemp(prefix='iwxa-agent065-protected-',dir=os.environ['RUNNER_TEMP']))
+        good=run(Qualification(root),token)
+    except Exception as error:
+        if type(error).__name__ in ('AssertionError','ValueError','KeyError','OSError','JSONDecodeError','TypeError'):
+            status('PROTECTED_AGENT_INTERNAL_REASON',type(error).__name__)
+        status('PROTECTED_AGENT_INTERNAL','FAIL')
+    finally:
+        token=''
+        if root is not None:
+            clean=cleanup_private(root)
+            status('PRIVATE_CLEANUP','PASS' if clean else 'FAIL');good=good and clean
+    status('PRODUCTION_WRITE_ACTIVATED','false')
+    status('PRODUCT_ACCEPTED','false')
+    return 0 if good else 1
+if __name__=='__main__':raise SystemExit(main())
+,ui_out)
+        if len(rows)==1:counts[key]=int(rows[0]);status('WORKSPACE_UI_'+key.upper(),counts[key])
+    ui_ok=code==0 and len(counts)==6 and counts['tests']>0 and counts['pass']==counts['tests'] and not any(counts[k] for k in ('fail','skipped','cancelled','todo'))
+    status('WORKSPACE_UI_OPEN_ROUTE','PASS' if ui_ok else 'FAIL')
+    if not ui_ok:
+        q.node_locations(ui_out)
+        return False
+    if not do('WORKSPACE_UI_TYPECHECK',['node',desktop/'node_modules/typescript/bin/tsc','--noEmit','--pretty','false'],cwd=desktop):return False
     helper=overlay/'tools/ci/t3-041-original-k036-build.mjs'
     q.env['RUNNER_TEMP']=str(q.root/'temp')
     if not do('ORIGINAL_DEPENDENCY_OVERLAY',['node',helper,'prepare',target/'protected',core/'qualified-runtime-source/k036-security-20261204']):return False
