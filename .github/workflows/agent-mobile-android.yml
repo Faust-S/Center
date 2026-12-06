@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
-      PRIVATE_PIN: '3d057793238145b041468249e4ca0c6e21b8b587'
-      PRIVATE_TREE: '20be5e1d1c84f24ed8caa552bd034814f2ec69d0'
+      PRIVATE_PIN: '37bd13c39f384c9a59b85513cf63d7559a86e640'
+      PRIVATE_TREE: '45f30cef103aa47da7d767c6c820562c918fe2f6'
       T3_PIN: '70596406435db66d6fda82ea735906f43fa1025d'
       T3_TREE: '0455a845e88a334a75aaa2e60d87569aff652959'
       IWXA_SOURCE_ONLY: '1'
