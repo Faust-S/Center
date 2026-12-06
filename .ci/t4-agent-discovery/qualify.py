@@ -3,7 +3,7 @@ import base64,json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"be2a7a1be1e89f8f07d821ffb50e8b69b2973442\",\"agentTree\":\"97f827411fad77b436640f6ea0cd88e73b904fbb\",\"t4\":\"6ad6b913d9e45fb9ec0e56dee79412b6e5f55216\",\"t4Tree\":\"117618b4816a2b9e47f203bc6806706e39661384\",\"scope\":\"T4_REAL_DISCOVERED_ORIGIN_CONSENT_AND_LINKED_EVIDENCE\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"be2a7a1be1e89f8f07d821ffb50e8b69b2973442\",\"agentTree\":\"97f827411fad77b436640f6ea0cd88e73b904fbb\",\"t4\":\"e950ccc8d22c554fee05f2826ede11c7330f72fc\",\"t4Tree\":\"7e69bdd5303727e4f24e7c59068001ad3b757165\",\"scope\":\"T4_REAL_LINKED_RESEARCH_SYNTHESIS_READINESS\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -49,10 +49,10 @@ def run(q,token):
     witness=t4/"search/qualification/agent-technical-frequency-live.py"
     helper=t4/"search/qualification/technical_model_witness.py"
     cli=t4/"search/qualification/technical-dependent-evidence-cli.mjs"
-    if q.run("T4_WITNESS_SYNTAX",[py,"-m","py_compile",witness,helper,t4/"search/qualification/technical_product_research_witness.py",t4/"search/qualification/technical_selected_gap_witness.py",t4/"search/qualification/technical_durable_gap_witness.py",t4/"search/qualification/technical_live_followup_witness.py","qualification/t4_publication_live.py"],timeout=60)[0]:return False
+    if q.run("T4_WITNESS_SYNTAX",[py,"-m","py_compile",witness,helper,t4/"search/qualification/technical_product_research_witness.py",t4/"search/qualification/technical_selected_gap_witness.py",t4/"search/qualification/technical_durable_gap_witness.py",t4/"search/qualification/technical_live_followup_witness.py",t4/"search/qualification/technical_real_synthesis_witness.py","qualification/t4_publication_live.py"],timeout=60)[0]:return False
     if q.run("T4_NODE_SYNTAX",["node","--check",cli],timeout=60)[0]:return False
     if q.run("T4_GAP_NODE_SYNTAX",["node","--check",t4/"search/qualification/technical-selected-gap-cli.mjs"],timeout=60)[0]:return False
-    q.env.update({"IWXA_T4_LIVE_FOLLOWUP":"1","IWXA_T4_DURABLE_GAP_MODEL":"1","IWXA_T4_LIVE_PUBLIC":"1","IWXA_T4_REAL_MODEL":"1","IWXA_T4_PRODUCT_COMBINED":"1","IWXA_T4_U01_PUBLIC_ROOT":str(public),
+    q.env.update({"IWXA_T4_LINKED_SYNTHESIS":"1","IWXA_T4_LIVE_FOLLOWUP":"1","IWXA_T4_DURABLE_GAP_MODEL":"1","IWXA_T4_LIVE_PUBLIC":"1","IWXA_T4_REAL_MODEL":"1","IWXA_T4_PRODUCT_COMBINED":"1","IWXA_T4_U01_PUBLIC_ROOT":str(public),
                   "IWXA_T4_U01_CANDIDATE":str(candidate)})
     code,out=q.run("T4_REAL_TECHNICAL_MODEL",[py,witness],timeout=2400,report=False)
     status("T4_REAL_TECHNICAL_MODEL","PASS" if code==0 else "TIMEOUT" if code==-2 else "FAIL")
@@ -61,14 +61,15 @@ def run(q,token):
     model=r"T4_MODEL_(?:(?:RUNTIME|PIN|SMOKE|PRODUCT_PREPARATION|PRODUCT_DURABLE_ADMISSION|PRODUCT_SCHEDULER|PRODUCT_RUN_RECORD|PRODUCT_COMPUTED_CLAIM|PRODUCT_RESULT|PRODUCT_PLAN_BINDING|PRODUCT_RESULT_COLD_RESTART|PRODUCT_HUMAN_REVIEW_ROUTE)=PASS|PRODUCT_SCHEMA_CALL=OBSERVED|PRODUCT_(?:PINNED_PASSAGES|INPUT_CHARS|PROPOSALS|UNANSWERED|CITED_DOCUMENTS)=\d{1,8}|PRODUCT_PARSE=(?:MODEL_PROPOSAL|PARTIAL_MODEL_PROPOSAL|NO_CITED_CLAIMS|INVALID_MODEL_RESPONSE|RESPONSE_MISSING|NO_READABLE_PASSAGES|MODEL_INPUT_LIMIT)|PRODUCT_JOB_FAILURE=[A-Z_]{1,100}|SEMANTIC_ACCEPTANCE=NOT_RUN)"
     gap=r"T4_MODEL_GAP_(?:SELECTION=(?:PASS|NOT_OBSERVED)|(?:PREPARATION|REPEAT_FENCE|CONFIRMATION_REQUIRED|RESULT_UNCHANGED|PRODUCT_ADMISSION|PRODUCT_SCHEDULER|PRODUCT_RUN_RECORD|PRODUCT_RESULT|PRODUCT_REVIEW|PRODUCT_COLD_RESTART)=PASS|PRODUCT_JOB=FAIL|SCHEMA_CALL=OBSERVED|PARSE=(?:PROPOSED|NEEDS_USER_QUERY|REJECTED)|(?:PARSE_ERROR|NODE_FAILURE)=[A-Z_]{3,80}|QUERY_COUNT=[0-2]|SEARCH_EXECUTION=NOT_REQUESTED)"
     followup=r"T4_MODEL_FOLLOWUP_(?:DISCOVERY=(?:PASS|UNAVAILABLE|NOT_REQUESTED)|SOURCE=(?:PASS|NO_ALLOWED_NEW_LEAD|UNREADABLE)|(?:LEADS|ELIGIBLE_LEADS|PAGE_COUNT|PROPOSALS|NEW_ORIGINS)=\d{1,8}|(?:ADMISSION|SCHEDULER|RUN_RECORD|RESULT|REVIEW|PREVIOUS_UNCHANGED|COLD_RESTART|PERMISSION|COLD_PERMISSION)=PASS|SCHEMA_CALL=OBSERVED|PARSE=(?:MODEL_PROPOSAL|PARTIAL_MODEL_PROPOSAL|NO_CITED_CLAIMS|INVALID_MODEL_RESPONSE))"
+    synthesis=r"T4_MODEL_SYNTHESIS_(?:(?:ORIGINAL_CALCULATION|ADMISSION|SCHEDULER|RUN_RECORD|CALCULATION_PRESERVED|GAPS_PRESERVED|RESULT|REVIEW|SOURCE_UNCHANGED|COLD_RESTART|LINKED_READINESS|LINKED_NEXT_ACTIONS)=PASS|INPUT=(?:PASS|NO_MODEL_STATEMENT|INPUT_LIMIT)|REFERENCES=(?:PASS|NOT_OBSERVED)|SCHEMA_CALL=OBSERVED|JOB=FAIL|PARSE=(?:MODEL_PROPOSAL|INVALID_MODEL_RESPONSE|NO_SYNTHESIZED_FINDINGS)|LINKED_COMPARISON=(?:PASS|NOT_OBSERVED)|(?:SELECTED_ITEMS|SELECTED_GAPS|FINDINGS|RELATIONS|LINKED_ORIGINAL_RESULTS|LINKED_FINDING_STAGES|LINKED_CITATION_STAGES|LINKED_CROSS_FINDINGS|LINKED_CROSS_RELATIONS|LINKED_COVERAGE_ITEMS|LINKED_TOTAL_ITEMS|LINKED_COVERAGE_GAPS|LINKED_TOTAL_GAPS)=\d{1,8})"
     for line in out.splitlines():
         value=line.strip()
-        if re.fullmatch(tech,value) or re.fullmatch(model,value) or re.fullmatch(gap,value) or re.fullmatch(followup,value):
+        if re.fullmatch(tech,value) or re.fullmatch(model,value) or re.fullmatch(gap,value) or re.fullmatch(followup,value) or re.fullmatch(synthesis,value):
             k,v=value.split("=",1)
             if k in observed:return False
             observed[k]=v;print(value,flush=True)
         if code:
-            m=re.search(r'File "[^"]*(?:agent-technical-frequency-live|technical_product_research_witness|technical_model_witness|technical_selected_gap_witness|technical_durable_gap_witness|technical_live_followup_witness|t4_publication_live)\.py", line (\d{1,5}),',value)
+            m=re.search(r'File "[^"]*(?:agent-technical-frequency-live|technical_product_research_witness|technical_model_witness|technical_selected_gap_witness|technical_durable_gap_witness|technical_live_followup_witness|technical_real_synthesis_witness|t4_publication_live)\.py", line (\d{1,5}),',value)
             if m:status("T4_WITNESS_LINE",m[1])
             m=re.fullmatch(r"(?:[A-Za-z_][A-Za-z0-9_]*\.)?([A-Za-z_][A-Za-z0-9_]*(?:Error|Exception))",value)
             if m:status("T4_FINITE_FAILURE",m[1])
@@ -90,7 +91,13 @@ def run(q,token):
     continued=all(observed.get("T4_MODEL_FOLLOWUP_"+k)=="PASS" for k in ("DISCOVERY","SOURCE","PERMISSION","COLD_PERMISSION","ADMISSION","SCHEDULER","RUN_RECORD","RESULT","REVIEW","PREVIOUS_UNCHANGED","COLD_RESTART"))
     continued=continued and observed.get("T4_MODEL_FOLLOWUP_NEW_ORIGINS") in ("1","2","3") and observed.get("T4_MODEL_FOLLOWUP_SCHEMA_CALL")=="OBSERVED" and observed.get("T4_MODEL_FOLLOWUP_PAGE_COUNT") in ("1","2") and observed.get("T4_MODEL_FOLLOWUP_PARSE") in ("MODEL_PROPOSAL","PARTIAL_MODEL_PROPOSAL","NO_CITED_CLAIMS")
     status("LINKED_REAL_EVIDENCE","PASS" if continued else "NOT_QUALIFIED")
-    return code==0 and product and parsed and planning and proposed and continued and all(q.results.values())
+    synth=all(observed.get("T4_MODEL_SYNTHESIS_"+k)=="PASS" for k in (
+        "ORIGINAL_CALCULATION","INPUT","ADMISSION","SCHEDULER","RUN_RECORD","CALCULATION_PRESERVED",
+        "GAPS_PRESERVED","REFERENCES","RESULT","REVIEW","SOURCE_UNCHANGED","COLD_RESTART",
+        "LINKED_READINESS","LINKED_NEXT_ACTIONS","LINKED_COMPARISON"))
+    synth=synth and observed.get("T4_MODEL_SYNTHESIS_SCHEMA_CALL")=="OBSERVED" and observed.get("T4_MODEL_SYNTHESIS_PARSE")=="MODEL_PROPOSAL" and observed.get("T4_MODEL_SYNTHESIS_LINKED_ORIGINAL_RESULTS")=="2" and observed.get("T4_MODEL_SYNTHESIS_LINKED_CITATION_STAGES")=="2"
+    status("LINKED_REAL_SYNTHESIS","PASS" if synth else "NOT_QUALIFIED")
+    return code==0 and product and parsed and planning and proposed and continued and synth and all(q.results.values())
 
 def main():
     token=os.environ.pop("IWXA_TEMP_READ_TOKEN","")
