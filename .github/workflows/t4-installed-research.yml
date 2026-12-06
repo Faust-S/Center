@@ -1,4 +1,4 @@
-name: T4 exact managed Python bootstrap diagnostic
+name: T4 verify exact managed Python after native ZIP repair
 on:
   push:
     branches: ['ci/once/agent067-unified/*']
