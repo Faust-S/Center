@@ -1,4 +1,4 @@
-name: T4 real durable combined research Task Result
+name: T4 real structured local planner from restored research Result
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
