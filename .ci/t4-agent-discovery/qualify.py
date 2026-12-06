@@ -3,7 +3,7 @@ import base64,json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"c611359ad98f4f021852d28cd8959a93d8d23f7e\",\"agentTree\":\"351551fccf7a5329ffecd2443bea4f69d96bb671\",\"t4\":\"c1e95e4cd9e03096f7b4de40b0a8fe176a1a255c\",\"t4Tree\":\"32cf88e81fa45f1b0f5afc58c38519d4381c2e8c\",\"scope\":\"T4_TWO_REAL_SCIENTIFIC_PUBLICATIONS_CHOICE_AND_OPEN_RESEARCH\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"602e1ff76424fc7b5a8ef821f3eec9f788ad4f7b\",\"agentTree\":\"877da89842fcdc7d3e42eef810c57d44b2ced592\",\"t4\":\"0f4a2915a0fba3b314cafc0d814e8dc5c84b6140\",\"t4Tree\":\"1b864b93f2733a8ca1bf427de4fa400d178b4989\",\"scope\":\"T4_REAL_TECHNICAL_TASK_AND_DEPENDENT_EVIDENCE_WITNESS\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -46,39 +46,42 @@ def run(q,token):
     if not good:return False
     py=q.venv("t4live",["requirements-ci.txt"])
     if py is None:return False
-    witness=t4/"search/qualification/scientific-model-research.py"
-    if q.run("T4_WITNESS_SYNTAX",[py,"-m","py_compile",witness,"qualification/t4_publication_live.py"],timeout=60)[0]:return False
-    if q.run("T4_NODE_SYNTAX",["node","--check",t4/"search/qualification/scientific-evidence-cli.mjs"],timeout=60)[0]:return False
-    q.env.update({"IWXA_T4_LIVE_PUBLIC":"1","IWXA_T4_REAL_MODEL":"1","IWXA_T4_MULTI_PUBLICATION":"1","IWXA_T4_SCIENCE_REFINED":"1","IWXA_T4_R2_MODEL":"QWEN3_0_6B_Q8_0","IWXA_T4_U01_PUBLIC_ROOT":str(public),
+    witness=t4/"search/qualification/agent-technical-frequency-live.py"
+    helper=t4/"search/qualification/technical_model_witness.py"
+    cli=t4/"search/qualification/technical-dependent-evidence-cli.mjs"
+    if q.run("T4_WITNESS_SYNTAX",[py,"-m","py_compile",witness,helper,"qualification/t4_publication_live.py"],timeout=60)[0]:return False
+    if q.run("T4_NODE_SYNTAX",["node","--check",cli],timeout=60)[0]:return False
+    q.env.update({"IWXA_T4_LIVE_PUBLIC":"1","IWXA_T4_REAL_MODEL":"1","IWXA_T4_U01_PUBLIC_ROOT":str(public),
                   "IWXA_T4_U01_CANDIDATE":str(candidate)})
-    code,out=q.run("T4_PAIRED_MODEL",[py,witness],timeout=2400)
-    stages=("ARTIFACT_PIN_PASS","NATIVE_INSTALL_PASS","BINDINGS_PASS","CROSSREF_HTTP_PASS","EXPECTED_DOI_PASS",
-            "DEPOSITED_RESOURCE_PASS","NATIVE_PAGE_PASS","SECOND_DISCOVERY_PASS","SECOND_PAGE_PASS","FOUR_ATTACHMENTS_PASS",
-            "LOCAL_RUNTIME_PASS","LOCAL_MODEL_PIN_PASS","COLD_RECEIPTS_PASS","REAL_SMOKE_PASS","COMPACT_VIEW_PASS",
-            "EXACT_MODEL_INPUT_PASS","REAL_RESULT_PASS","ORIGINAL_ATTACHMENTS_INTACT_PASS","REAL_TASK_PROVENANCE_PASS","CLEANUP_PASS")
-    observed=[s for s in stages if re.search(r"(?m)^T4_LIVE_STAGE_"+s+r"\r?$",out)]
-    for stage in observed:status("T4_LIVE_STAGE",stage)
-    status("T4_LIVE_STAGES",str(len(observed))+"/"+str(len(stages)))
-    pair={}
-    names=r"(?:EARLIER|DATE|LICENSE|MISSING|OPEN)"
+    code,out=q.run("T4_REAL_TECHNICAL_MODEL",[py,witness],timeout=2400,report=False)
+    status("T4_REAL_TECHNICAL_MODEL","PASS" if code==0 else "TIMEOUT" if code==-2 else "FAIL")
+    observed={}
+    tech=r"T4_TECH_(?:SOURCE_[12]_SHA256=[a-f0-9]{64}|PAGE_[12]_(?:HTTP=(?:[1-5]\d{2}|UNKNOWN)|FORMAT=(?:TEXT|OTHER)|(?:REQUEST|ORIGIN)_MATCH=(?:PASS|FAIL)|READABLE=(?:PASS|UNAVAILABLE))|(?:ARTIFACT_PIN|NATIVE_INSTALL|BINDINGS|DEFAULT_LOCAL_MODE|EXPLICIT_PUBLIC_ROUTE|PAGE_[12]|COLD_RECEIPTS|COLD_ATTACHMENTS|EXACT_SPANS|UNKNOWN_BASIS|CALCULATION_LOCAL_MODE|PRODUCT_TOOL_RECEIPTS|PRODUCT_DRAFT_ATTACHMENT|PRODUCT_COLD_RESTART|DIAGNOSTIC_SAVED|CLEANUP)=PASS|CLOCK_(?:RELATION=(?:EQUAL|LEFT_LESS|LEFT_GREATER|NOT_COMPARABLE)|CANDIDATES=\d{1,6})|NODE_SCOPE=WINDOWS_SOURCE_RUNNER|MODEL=OBSERVED|TASK_SUBMISSION=PASS|STATUS=(?:COMPLETE|SOURCE_UNAVAILABLE)|READ_FAILURE=[A-Z_]{1,100})"
+    model=r"T4_MODEL_(?:(?:RUNTIME|PIN|SMOKE|DEPENDENT_PREPARATION|DEPENDENT_COMPUTATION_RETAINED|DEPENDENT_REVIEW_DRAFT|PRODUCT_RESULT|PRODUCT_COMPUTED_CLAIM|PRODUCT_RESULT_COLD_RESTART|PRODUCT_HUMAN_REVIEW_ROUTE)=PASS|PRODUCT_PROMPT=(?:COMPACT_EXACT|FULL_EXACT)|PRODUCT_CALL=OBSERVED|DEPENDENT_CALL=(?:OBSERVED|FAILED)|DEPENDENT_FAILURE=(?:ASSERTION|PORT_ERROR)|DEPENDENT_PARSE=(?:MODEL_PROPOSAL|PARTIAL_MODEL_PROPOSAL|NO_CITED_CLAIMS|RESPONSE_MISSING|INVALID_MODEL_RESPONSE|NO_READABLE_PASSAGES|MODEL_INPUT_LIMIT)|DEPENDENT_(?:INPUT_CHARS|OUTPUT_CHARS|PINNED_PASSAGES|CLAIMS|UNANSWERED|CITED_OBSERVATIONS)=\d{1,8}|NODE_FAILURE=[A-Z_]{1,100}|SEMANTIC_ACCEPTANCE=NOT_RUN)"
     for line in out.splitlines():
         value=line.strip()
-        if re.fullmatch(r"T4_SCIENCE_SOURCE_[12]_SHA256=[a-f0-9]{64}|T4_SCIENCE_RETRIEVAL_MODE=REFINED|T4_SCIENCE_STATUS=COMPLETE|T4_SCIENCE_CALLS_OBSERVED=[0-5]|T4_SCIENCE_SUPPORTED=[0-3]/3|T4_SCIENCE_MISSING_CONTROL=(?:ADMISSIBLE|REVIEW_REQUIRED)|T4_SCIENCE_MISSING_ABSTENTION=(?:PASS|FAIL|REVIEW_REQUIRED)|T4_SCIENCE_OPEN_(?:CITED_DOCUMENTS|CLAIMS|UNANSWERED)=\d{1,2}",value) or re.fullmatch(r"T4_SCIENCE_"+names+r"_(?:(?:INPUT_CHARS|OUTPUT_CHARS|ELAPSED_MS)=\d{1,8}|EVIDENCE=(?:PRESENT|OMITTED)|SUPPORTED=(?:PASS|FAIL)|ANSWER=(?:A|B|UNKNOWN|UNPARSED)|CALL=(?:OBSERVED|MODEL_CALL_FAILED)|PARSE=(?:PARSED|MODEL_PROPOSED|NOT_ESTABLISHED_BY_MODEL|RESPONSE_MISSING|INVALID_MODEL_RESPONSE)|FAILURE=(?:AUTHORITY_REQUIRED|BINDING_CHANGED|TIMEOUT|CONTEXT_LIMIT|OUTPUT_FRAME|OUTPUT_EMPTY|OUTPUT_TRUNCATED|OUTPUT_INVALID|MEMORY|CLI_ARGUMENT|MODEL_LOAD|CLI_EXIT_1|CLI_EXIT_2|SERVER_GENERATION|SERVER_UNAVAILABLE|SERVER_STOPPED|BUSY|SCHEMA_UNSUPPORTED|PORT_ERROR|ASSERTION|OTHER_ERROR))",value):
-            key,observed_value=value.split("=",1)
-            if key in pair:return False
-            pair[key]=observed_value
-            print(value,flush=True)
+        if re.fullmatch(tech,value) or re.fullmatch(model,value):
+            k,v=value.split("=",1)
+            if k in observed:return False
+            observed[k]=v;print(value,flush=True)
         if code:
-            m=re.search(r'File "[^"]*(?:scientific-model-research|paired-model-research|t4_publication_live)\.py", line (\d{1,5}),',value)
+            m=re.search(r'File "[^"]*(?:agent-technical-frequency-live|technical_model_witness|t4_publication_live)\.py", line (\d{1,5}),',value)
             if m:status("T4_WITNESS_LINE",m[1])
-            m=re.fullmatch(r"(?:[A-Za-z_][A-Za-z0-9_]*\.)?([A-Za-z_][A-Za-z0-9_]*(?:Error|Exception))(?:: (scientific_node_failed))?",value)
-            if m:status("T4_FINITE_FAILURE",m[1]+(":"+m[2] if m[2] else ""))
-    complete=pair.get("T4_SCIENCE_RETRIEVAL_MODE")=="REFINED" and pair.get("T4_SCIENCE_STATUS")=="COMPLETE" and pair.get("T4_SCIENCE_CALLS_OBSERVED")=="5" and all(
-        k in pair for k in ("T4_SCIENCE_SOURCE_1_SHA256","T4_SCIENCE_SOURCE_2_SHA256","T4_SCIENCE_SUPPORTED","T4_SCIENCE_MISSING_ABSTENTION","T4_SCIENCE_OPEN_CITED_DOCUMENTS"))
-    status("T4_PAIRED_EXECUTION","COMPLETE" if complete else "INCOMPLETE")
+            m=re.fullmatch(r"(?:[A-Za-z_][A-Za-z0-9_]*\.)?([A-Za-z_][A-Za-z0-9_]*(?:Error|Exception))(?:: technical_dependent_node_failed)?",value)
+            if m:status("T4_FINITE_FAILURE",m[1])
+    required={**{"T4_TECH_"+key:"PASS" for key in ("ARTIFACT_PIN","NATIVE_INSTALL","BINDINGS","DEFAULT_LOCAL_MODE","EXPLICIT_PUBLIC_ROUTE","PAGE_1","PAGE_2","PAGE_1_READABLE","PAGE_2_READABLE","COLD_RECEIPTS","COLD_ATTACHMENTS","EXACT_SPANS","UNKNOWN_BASIS","CALCULATION_LOCAL_MODE","PRODUCT_TOOL_RECEIPTS","PRODUCT_DRAFT_ATTACHMENT","PRODUCT_COLD_RESTART","CLEANUP","TASK_SUBMISSION")},
+        **{"T4_MODEL_"+key:"PASS" for key in ("RUNTIME","PIN","SMOKE","DEPENDENT_PREPARATION","DEPENDENT_COMPUTATION_RETAINED","DEPENDENT_REVIEW_DRAFT","PRODUCT_RESULT","PRODUCT_COMPUTED_CLAIM","PRODUCT_RESULT_COLD_RESTART","PRODUCT_HUMAN_REVIEW_ROUTE")},
+        "T4_TECH_CLOCK_RELATION":"LEFT_GREATER","T4_TECH_NODE_SCOPE":"WINDOWS_SOURCE_RUNNER","T4_TECH_MODEL":"OBSERVED","T4_TECH_STATUS":"COMPLETE",
+        "T4_MODEL_PRODUCT_CALL":"OBSERVED","T4_MODEL_SEMANTIC_ACCEPTANCE":"NOT_RUN"}
+    product=all(observed.get(k)==v for k,v in required.items()) and observed.get("T4_MODEL_PRODUCT_PROMPT") in ("COMPACT_EXACT","FULL_EXACT") and all("T4_TECH_SOURCE_"+str(i)+"_SHA256" in observed for i in (1,2))
+    dependent=observed.get("T4_MODEL_DEPENDENT_CALL")=="OBSERVED" and "T4_MODEL_DEPENDENT_PARSE" in observed
+    status("PRODUCT_SOURCE_TASK_RESULT","PASS" if product else "NOT_QUALIFIED")
+    status("DEPENDENT_WITNESS_EXECUTION","COMPLETE" if dependent else "INCOMPLETE")
     status("SEMANTIC_INDEPENDENT_ACCEPTANCE","NOT_RUN")
+    status("DEPENDENT_PRODUCT_INTEGRATION","NOT_RUN")
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
-    return code==0 and tuple(observed)==stages and complete and all(q.results.values())
+    return code==0 and product and dependent and all(q.results.values())
+
 def main():
     token=os.environ.pop("IWXA_TEMP_READ_TOKEN","")
     root=None;good=False

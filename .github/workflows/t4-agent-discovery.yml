@@ -1,4 +1,4 @@
-name: T4 two scientific publication pages research
+name: T4 original technical Task Result and real dependent local model
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
