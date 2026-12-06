@@ -2,7 +2,7 @@ name: Next Agent original Workspace T4 graphics source composition
 on:
   push:
     branches: ['ci/once/agent-next-integrations/**']
-    paths: ['.github/ci-requests/agent-next-integrations.json']
+    paths: ['.github/ci-requests/agent-next-integrations-refresh.json']
 permissions:
   contents: read
   actions: read

@@ -4,7 +4,7 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
 P={"agent":"163e17a41f4537eb2e906db62a781e71d692a80f","agentTree":"2e98b516ef6bd9731983fd745980535c3dada969","scope":"NEXT_AGENT_WORKSPACE_T4_GRAPHICS_SOURCE_COMPOSITION","installed_accepted":False}
-REQUEST=".github/ci-requests/agent-next-integrations.json"
+REQUEST=".github/ci-requests/agent-next-integrations-refresh.json"
 PREFIX="refs/heads/ci/once/agent-next-integrations/"
 def git(*args):
     return subprocess.check_output(["git",*args],stderr=subprocess.DEVNULL).decode().strip()
