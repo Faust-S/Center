@@ -97,7 +97,7 @@ def main():
     p.add_argument("mode",choices=("preflight","replay"))
     for arg in ("repo","owner","package","output","report"):
         p.add_argument("--"+arg,type=Path,required=True)
-    for arg in ("commit","tree","owner-pin","candidate"):
+    for arg in ("commit","tree","owner-pin","candidate","version"):
         p.add_argument("--"+arg,required=True)
     args=p.parse_args()
     repo=args.repo.resolve();owner=args.owner.resolve()
@@ -119,7 +119,7 @@ def main():
         if release._git(repo,"status","--porcelain"):
             raise release.SetupCoreReleaseError("product_checkout_not_clean")
         stage="PRODUCT_VERSION"
-        if release.read_native_product_version(repo)!="0.6.11":
+        if release.read_native_product_version(repo)!=args.version:
             raise release.SetupCoreReleaseError("native_product_version_mismatch")
         stage="OWNER_FILES"
         if not all(x.is_file() for x in (owner/"installer/build_bundle.py",
@@ -137,6 +137,7 @@ def main():
             if (result.get("status")!="BUILT_UNQUALIFIED" or
                     result.get("private_source_commit")!=args.commit or
                     result.get("private_source_tree")!=args.tree or
+                    result.get("version")!=args.version or
                     result.get("t3_original_kernel_candidate_artifact")!=args.candidate or
                     result.get("t3_original_kernel_release_accepted") is not False or
                     result.get("setup_sha256")!=release._sha(args.output)):

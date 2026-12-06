@@ -7,8 +7,8 @@ import sys
 
 OCR_MODULE = 'tests/test_agent06_pdf_ocr_direct_real_e2e.py'
 OCR_PIN = '17.14.2'
-SETUP_PIN = 'c10e193846a0ea4c73cabe3744aa7db82439d54e'
-SETUP_TREE = 'f94c6cf728af3484716cdab3e624169d83db483f'
+SETUP_PIN = '029c43c203cb2198e5ede8d482a3ffcdd9256c33'
+SETUP_TREE = 'b41aa615f660acf319efe764197b9fa9197a266d'
 SETUP_STATUS = 'PRIVATE_NATIVE_WINDOW_CORE_REPAIR_UNINSTALL_PASS'
 SETUP_REQUIRED = ('installed_runtime_launch_accepted', 'native_gui_window_accepted',
                   'native_same_version_repair_rollback_accepted',

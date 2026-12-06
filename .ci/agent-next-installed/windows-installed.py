@@ -8,7 +8,7 @@ from admit import admit,EXPECTED as P
 from direct_setup_diagnostics import safe_report
 sys.path.insert(1,str(Path(__file__).resolve().parents[1]/'agent065-modeling'))
 from qualify import Qualification,cleanup_private,status
-from release_gate import (SETUP_PIN,checkout_setup_owner,verify_receipt_preflight,
+from release_gate import (SETUP_PIN,SETUP_TREE,checkout_setup_owner,verify_receipt_preflight,
                           verify_setup_build,read_json,witness_diagnostics)
 
 def checkout(q,folder,repo,pin,tree,auth=None):
@@ -290,7 +290,7 @@ def direct_setup_probe(q,owner,out,artifact,env,mode):
     code,_=q.run(label,[python,'-B',Path(__file__).parent/'direct_setup_diagnostics.py',mode,
         '--repo',q.src,'--owner',owner,'--package',package,'--output',output,
         '--report',report,'--commit',P['agent'],'--tree',P['agentTree'],
-        '--owner-pin',SETUP_PIN,'--candidate',artifact],cwd=q.src,env=env,timeout=1800,report=False)
+        '--owner-pin',SETUP_PIN,'--candidate',artifact,'--version',P['version']],cwd=q.src,env=env,timeout=1800,report=False)
     try:obs=safe_report(read_json(report))
     except (OSError,ValueError,TypeError,KeyError):obs=None
     if obs is None:
@@ -375,6 +375,9 @@ def run(q,token):
     status('WINDOWS_POWERSHELL_SOURCE_CONTROLS','PASS' if code==0 else 'FAIL')
     if code:return False
     core=core/'packages'/'t3-core'
+    if SETUP_PIN!=P['setup'] or SETUP_TREE!=P['setupTree']:
+        status('SETUP_OWNER_REQUEST_IDENTITY','FAIL')
+        return False
     owner=checkout_setup_owner(q)
     if owner is None:return False
     source=t2/'t2'/'current'/'final-successor'
@@ -439,7 +442,7 @@ def run(q,token):
         '-PublicT3CoreRoot',core,'-OriginalQualifiedKernelDist',dist,'-CompiledT3Ui',core/'dist',
         '-OriginalT3OwnerRoot',native,'-PublicAtlasRoot',atlas,'-QualificationKernelCandidate',artifact,'-RequireOriginalT3']
     code,data=q.run('ORIGINAL_SETUP_AND_CLEAN_INSTALL',cmd,env=env,report=False,timeout=10200)
-    built=verify_receipt_preflight(out) and verify_setup_build(out,P['agent'],P['agentTree'],'0.6.11')
+    built=verify_receipt_preflight(out) and verify_setup_build(out,P['agent'],P['agentTree'],P['version'])
     status('PROTECTED_AGENT_SETUP_BUILD','PASS' if built else 'FAIL')
     if built:
         receipt=read_json(out/'logs/private-setup-core-build.json')
@@ -485,7 +488,7 @@ def run(q,token):
     result=json.loads(data)
     good=(result['status']=='PRIVATE_NATIVE_WINDOW_CORE_REPAIR_UNINSTALL_PASS'
         and result['source_commit']==P['agent'] and result['source_tree']==P['agentTree']
-        and result['version']=='0.6.11' and result['t3_original_kernel_release_accepted'] is False
+        and result['version']==P['version'] and result['t3_original_kernel_release_accepted'] is False
         and result['setup_sha256']==receipt['setup_sha256']
         and result['native_clean_install_and_repair_accepted'] is True
         and result['native_same_version_repair_rollback_accepted'] is True)
