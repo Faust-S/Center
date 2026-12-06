@@ -1,0 +1,17 @@
+{
+  "agent": "63f84662fb26a488347bc311812e2c2114ef2e11",
+  "agentTree": "0b844fc4cf2b105c76ba29e92124b8ba17d825a6",
+  "t4": "5caaf7e3fd10f034c416e806f7abbbdfd212de98",
+  "t4Tree": "2e02e3a9a3f517a01394593c959f5f7517c0bd76",
+  "knowledge": "ce2ad361fc8db2b106062606bd108b76d9058ffe",
+  "knowledgeTree": "88ccbb96addad54ced121ad008079756810d297e",
+  "atlas": "649ceccec0aeb104f0d92d026d1ef2c0e2b96f49",
+  "atlasTree": "e266b7166ce9eeb580351db8795289222d644fd0",
+  "setup": "029c43c203cb2198e5ede8d482a3ffcdd9256c33",
+  "setupTree": "b41aa615f660acf319efe764197b9fa9197a266d",
+  "sourceRun": 47656559325,
+  "liveRun": 47656774169,
+  "scope": "EXACT_ISOLATED_T4_INSTALLED_RESEARCH_GUI",
+  "installed_accepted": false,
+  "prepared_sha": "435b7fe98677509c4bee977713d34e499c046abc"
+}
