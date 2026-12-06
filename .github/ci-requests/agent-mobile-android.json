@@ -1,0 +1,11 @@
+{
+  "candidate": "126a958c50735e924ae64edd398f82b418f00c52",
+  "tree": "fedbaf2aaa120f700964da2973b046dc1e5b7493",
+  "original_t3": "70596406435db66d6fda82ea735906f43fa1025d",
+  "original_t3_tree": "0455a845e88a334a75aaa2e60d87569aff652959",
+  "scope": "MOBILE_0_5_3_WORKBENCH",
+  "reason": "QUALIFY_WORKBENCH_DEV3_REGRESSION_REPAIR",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "1f0123035758d15f36fd514e5ef80ad01454b139"
+}
