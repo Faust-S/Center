@@ -1,0 +1,9 @@
+{
+  "agent": "63f84662fb26a488347bc311812e2c2114ef2e11",
+  "agentTree": "0b844fc4cf2b105c76ba29e92124b8ba17d825a6",
+  "t4": "dca2a36f317c91bcd7b3402f964b192d79a62347",
+  "t4Tree": "579abaeb4fcd3cb8e738a6745ba031eda65ad843",
+  "scope": "T4_REAL_DURABLE_COMBINED_PRODUCT_TASK",
+  "installed_accepted": false,
+  "prepared_sha": "ba9c9c2e3577c96139825cdf43495f97faf5a5b5"
+}
