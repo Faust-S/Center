@@ -104,6 +104,71 @@ def report_native_failure(out, data):
         if marker in joined:status('OWNER_NATIVE_REASON',label)
 
 
+
+# Run the original bootstrap before the expensive native build. The exact
+# verified wheel cache is reused by Setup; never substitute runner Python.
+def preflight_managed_python(q):
+    import re
+    env=dict(q.env)
+    env.pop('PSModulePath',None)
+    ps=Path(os.environ['SystemRoot'])/'System32/WindowsPowerShell/v1.0/powershell.exe'
+    runtime=q.root/'python-preflight'
+    cache=q.root/'release-cache'
+    manifests=q.src/'config/runtime-bootstrap'
+    args=[ps,'-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass',
+          '-File',q.src/'tools/ensure_windows_python_runtime.ps1',
+          '-RuntimeRoot',runtime,'-ManifestPath',manifests/'windows-python.json',
+          '-CacheRoot',cache,'-RuntimeWheelManifest',manifests/'windows-runtime-wheels.json']
+    code,out=q.run('MANAGED_PYTHON_BOOTSTRAP_PREFLIGHT',args,env=env,cwd=q.src,timeout=900,report=False)
+    status('MANAGED_PYTHON_BOOTSTRAP_PREFLIGHT','PASS' if code==0 else 'FAIL')
+    # Only finite error identifiers and approved package identities can leave
+    # this disposable qualification checkout. Do not print private paths or logs.
+    known=('windows_python_release_manifest_missing','windows_python_release_manifest_invalid',
+           'windows_python_release_manifest_schema_invalid','windows_python_release_manifest_authority_invalid',
+           'windows_runtime_wheel_manifest_missing','windows_runtime_wheel_manifest_invalid',
+           'windows_runtime_wheel_platform_or_python_mismatch','windows_runtime_requirements_missing',
+           'windows_runtime_requirement_not_pinned','windows_runtime_requirement_duplicate',
+           'windows_runtime_wheel_requirements_mismatch','windows_runtime_wheel_identity_invalid',
+           'windows_runtime_wheel_url_identity_invalid','windows_runtime_wheel_byte_limit_invalid',
+           'windows_runtime_wheel_fetch_failed','windows_release_pinned_download_failed',
+           'windows_release_pinned_file_oversize','windows_python_release_digest_mismatch',
+           'windows_python_release_post_provision_verification_failed',
+           'CommandNotFoundException','CouldNotAutoloadMatchingModule','NativeCommandError',
+           'ParameterBindingException','ParameterBindingArgumentTransformationException',
+           'InvalidOperationException','UnauthorizedAccessException','PathTooLongException',
+           'WebException','ZipArchive','Expand-Archive','Invoke-WebRequest')
+    if code:
+        for reason in known:
+            if reason in out:status('MANAGED_PYTHON_FAILURE_REASON',reason)
+        for name in ('attrs','jsonschema','jsonschema-specifications','pillow','pypdf','pypdfium2','referencing','rpds-py'):
+            if any(prefix+':'+name in out for prefix in ('windows_runtime_wheel_fetch_failed','windows_runtime_wheel_identity_invalid','windows_runtime_wheel_url_identity_invalid')):
+                status('MANAGED_PYTHON_FAILURE_WHEEL',name)
+        status('MANAGED_PYTHON_EXIT',code)
+        return False
+    try:
+        manifest=read_json(manifests/'windows-runtime-wheels.json')
+        release=read_json(manifests/'windows-python.json')
+        pointer=runtime/'current-python.txt'
+        exe=Path(pointer.read_text(encoding='utf-8-sig').strip())
+        expected=runtime/('python-'+release['python']['version']+'-embed')/'python.exe'
+        assert exe.resolve()==expected.resolve() and exe.is_file()
+        for wheel in manifest['wheels']:
+            path=cache/(wheel['sha256']+'-'+wheel['artifact'])
+            assert path.is_file() and not path.is_symlink()
+            assert path.stat().st_size<=wheel.get('max_bytes',5242880)
+            assert hashlib.sha256(path.read_bytes()).hexdigest()==wheel['sha256']
+        status('MANAGED_PYTHON_VERIFIED_WHEELS',len(manifest['wheels']))
+        status('MANAGED_PYTHON_POINTER_AND_CACHE','PASS')
+        # Test the existing idempotent cache-hit path without a different
+        # Python installer, and require the same verified runtime pointer.
+        code,out=q.run('MANAGED_PYTHON_REOPEN',args,env=env,cwd=q.src,timeout=120,report=False)
+        good=code==0 and pointer.read_text(encoding='utf-8-sig').strip()==str(exe)
+        status('MANAGED_PYTHON_REOPEN','PASS' if good else 'FAIL')
+        return good
+    except (OSError,ValueError,KeyError,AssertionError,TypeError):
+        status('MANAGED_PYTHON_POINTER_AND_CACHE','FAIL')
+        return False
+
 def run(q,token):
     if not token:return False
     # Disable checkout newline conversion only in this disposable runner.
@@ -115,6 +180,7 @@ def run(q,token):
     auth.update({'GIT_CONFIG_COUNT':'1','GIT_CONFIG_KEY_0':'http.https://github.com/.extraheader',
         'GIT_CONFIG_VALUE_0':'AUTHORIZATION: basic '+base64.b64encode(('x-access-token:'+token).encode()).decode()})
     if not q.checkout(token,P['agent'],P['agentTree']):return False
+    if not preflight_managed_python(q):return False
     if not checkout(q,core,'knowledge',P['core'],P['coreTree']):return False
     if not checkout(q,t2,'T2',P['t2'],P['t2Tree'],auth):return False
     if not checkout(q,native,'T3',P['t3'],P['t3Tree'],auth):return False
