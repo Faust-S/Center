@@ -1,0 +1,30 @@
+name: Agent 0.6.11 Flint exact source qualification
+on:
+  push:
+    branches: ['ci/once/agent-flint-source/**']
+    paths: ['.github/ci-requests/agent-flint-source.json']
+permissions:
+  contents: read
+concurrency:
+  group: agent-flint-source
+  cancel-in-progress: false
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Exact source regression without private artifacts
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python .ci/agent-flint-source/qualify.py

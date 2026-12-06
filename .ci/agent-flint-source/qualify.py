@@ -1,0 +1,71 @@
+"""Exact source-only Flint qualification. No private source/logs published."""
+import json,os,re,subprocess,sys,tempfile
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
+from qualify import Qualification,cleanup_private,status
+P="{\"agent\":\"4f30609c81d923ba247f45a997f2f253ce437b88\",\"agentTree\":\"3a856918593e510fcc0b8a55998437329c55e243\",\"scope\":\"AGENT0611_FLINT_TASK_SOURCE_QUALIFICATION\",\"installed_accepted\":false}"
+
+def git(*args):
+    return subprocess.check_output(["git",*args],stderr=subprocess.DEVNULL).decode().strip()
+
+REQUEST=".github/ci-requests/agent-flint-source.json"
+PREFIX="refs/heads/ci/once/agent-flint-source/"
+P=json.loads(P)
+
+def admit():
+    event=json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+    ref=os.environ["GITHUB_REF"]; head=git("rev-parse","HEAD")
+    if os.environ["GITHUB_REPOSITORY"]!="Faust-S/Center" or os.environ["GITHUB_EVENT_NAME"]!="push" or not ref.startswith(PREFIX):
+        return False
+    parent=ref[len(PREFIX):]
+    return (bool(re.fullmatch("[0-9a-f]{40}",parent)) and all(event.get(k) is False for k in ("created","deleted","forced"))
+        and event.get("ref")==ref and event.get("before")==parent and event.get("after")==head==os.environ["GITHUB_SHA"]
+        and git("rev-list","--parents","-n","1",head).split()==[head,parent]
+        and git("diff-tree","--no-commit-id","--name-status","-r",parent,head)=="A\t"+REQUEST
+        and json.loads(Path(REQUEST).read_text(encoding="utf-8"))=={**P,"prepared_sha":parent})
+
+def run(q,token):
+    if not q.checkout(token,P["agent"],P["agentTree"]):return False
+    q.run("PYTHON_COMPILE",[sys.executable,"-m","compileall","-q","adapters","runtime","cells","providers","surfaces"],timeout=180)
+    py=q.venv("flintqa",["requirements-ci.txt"])
+    if py is None:
+        q.block("FLINT_SOURCE_TESTS","U01_REGRESSION")
+    else:
+        files=[p for p in q.files if re.fullmatch(r"tests/test_flint_.*\.py",p)]
+        status("FLINT_TEST_FILES",len(files))
+        q.pytest("FLINT_SOURCE_TESTS",py,files,timeout=600)
+        regress=["tests/test_u01_owner_program_connection.py","tests/test_u01_saved_output_projection.py","tests/test_programs_center_task_use.py","tests/test_graphics_program_output.py"]
+        existing=[p for p in regress if p in q.files]
+        status("U01_REGRESSION_FILES",len(existing))
+        q.pytest("U01_REGRESSION",py,existing,timeout=600)
+    desktop=q.src/"desktop"
+    if q.run("DESKTOP_NPM_CI",["npm","ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=600)[0]==0:
+        tests=["tests/flint-chart-result.test.mjs","tests/graphics-result.test.mjs","tests/public-program-result-readback.test.mjs","tests/program-management-model.test.mjs","tests/public-program-operation-fields.test.mjs"]
+        selected=[p for p in tests if (desktop/p).is_file()]
+        status("NODE_TEST_FILES",len(selected))
+        q.run("NODE_REGRESSION",["node","--test",*selected],cwd=desktop,timeout=300)
+        q.run("DESKTOP_TYPECHECK",["node","node_modules/typescript/bin/tsc","--noEmit"],cwd=desktop,timeout=300)
+    else:q.block("NODE_REGRESSION","DESKTOP_TYPECHECK")
+    return bool(q.results) and all(q.results.values())
+
+def main():
+    if not admit():
+        status("ADMISSION","FAIL");return 1
+    status("ADMISSION","PASS")
+    token=os.environ.pop("IWXA_TEMP_READ_TOKEN","")
+    root=Path(tempfile.mkdtemp(prefix="iwxa-agent065-flint-",dir=os.environ["RUNNER_TEMP"]))
+    ok=False
+    try:
+        q=Qualification(root)
+        ok=run(q,token)
+    except Exception:
+        status("QUALIFICATION","ERROR")
+    finally:
+        del token
+        clean=cleanup_private(root)
+        status("PRIVATE_CLEANUP","PASS" if clean else "FAIL")
+    status("SOURCE_QUALIFICATION","PASS" if ok and clean else "FAIL")
+    status("INSTALLED_ACCEPTED","false")
+    return 0 if ok and clean else 1
+
+if __name__=="__main__":sys.exit(main())
