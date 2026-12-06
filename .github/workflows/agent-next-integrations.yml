@@ -1,0 +1,35 @@
+name: Next Agent original Workspace T4 graphics source composition
+on:
+  push:
+    branches: ['ci/once/agent-next-integrations/**']
+    paths: ['.github/ci-requests/agent-next-integrations.json']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  source-composition:
+    if: ${{ github.event.created == false && github.event.deleted == false && github.event.forced == false }}
+    name: Exact next composition ${{ matrix.case }}
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [SOURCE, UI]
+    runs-on: ${{ matrix.case == 'SOURCE' && 'ubuntu-24.04' || 'windows-2022' }}
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Qualify exact integrated sources in disposable private checkout
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          T4_PRODUCT_CASE: ${{ matrix.case }}
+        run: python .ci/agent-next-integrations/qualify.py
