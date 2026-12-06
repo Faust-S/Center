@@ -58,6 +58,25 @@ def report_native_failure(out, data):
         'native_candidate_tauri_build_failed':'TAURI_BUILD',
         'native_candidate_rust_test_compile_failed':'RUST_TEST_COMPILE',
         'native_candidate_package_build_failed':'PACKAGE_BUILD',
+        'atlas_planning_original_file_unavailable':'ATLAS_FILE_MISSING',
+        'atlas_planning_original_revision_changed':'ATLAS_SOURCE_MISMATCH',
+        'atlas_planning_original_root_link':'ATLAS_ROOT_LINK',
+        'atlas_planning_original_file_limit':'ATLAS_FILE_LIMIT',
+        'atlas_planning_pinned_node_required':'ATLAS_NODE_REQUIRED',
+        'native_browser_mcp_pins_failed':'BROWSER_MCP_PINS',
+        'Stable core package A build failed':'CORE_PACKAGE_BUILD',
+        'phase1_package_runtime_wheel_cache_missing':'WHEEL_CACHE_MISSING',
+        'phase1_package_runtime_wheel_cache_oversize':'WHEEL_CACHE_OVERSIZE',
+        'phase1_package_runtime_wheel_cache_digest_mismatch':'WHEEL_CACHE_DIGEST',
+        'original_stable_041_personal_owner_required':'ORIGINAL_PERSONAL_OWNER_REQUIRED',
+        'agent06_original_t3_candidate_native_owner_required':'ORIGINAL_CANDIDATE_OWNER_REQUIRED',
+        'agent06_original_t3_original_agent_atlas_material_declaration_invalid':'ORIGINAL_ATLAS_DECLARATION',
+        'release_worktree_not_clean':'SOURCE_NOT_CLEAN',
+        'desktop_native_modeling_build_required':'NATIVE_MODELING_REQUIRED',
+        'desktop_u04_owner_modules_incomplete':'U04_MODULES_INCOMPLETE',
+        'desktop_frontend_assets_missing_or_excessive':'FRONTEND_ASSETS',
+        'managed_runtime_capsule_invalid':'RUNTIME_CAPSULE',
+        'public_disposable_runner_required':'CANDIDATE_RUNNER_SCOPE',
         'native_candidate_setup_build_failed':'SETUP_BUNDLE',
         'CommandNotFoundException':'COMMAND_NOT_FOUND',
         'NativeCommandError':'NATIVE_STDERR',
@@ -79,6 +98,13 @@ def report_native_failure(out, data):
         'native-desktop-build.log':'TAURI',
         'native-rust-test-compile.log':'RUST_TEST',
         'package-build-only.json':'PACKAGE',
+        'package/package-gate-failure.json':'PACKAGE_GATE',
+        'package/package-a.log':'PACKAGE_A',
+        'package/browser-mcp-pins.json':'BROWSER_PINS',
+        'package/k03-owner-source-preparation.json':'K03',
+        'package/u01-owner-source-preparation.json':'U01',
+        'package/managed-runtime-dependencies.json':'PACKAGE_DEPENDENCIES',
+        'package/capsule.json':'PYTHON_CAPSULE',
         'setup-build.json':'BUNDLE',
     }
     texts=[data]
@@ -99,6 +125,21 @@ def report_native_failure(out, data):
                 status('OWNER_NATIVE_LOG_PRESENT',label+('_STDERR' if suffix else ''))
             except OSError:
                 status('OWNER_NATIVE_LOG_READ_FAILED',label)
+    # The original packaging gate records its stage in a private receipt.
+    # Publish only its fixed stage identifier and never the raw message.
+    gate=out/'logs/package/package-gate-failure.json'
+    if gate.is_file() and not gate.is_symlink():
+        try:
+            receipt=read_json(gate)
+            stage=receipt.get('stage')
+            if (receipt.get('schema')=='IWXA_WINDOWS_PHASE1_PACKAGE_GATE_FAILURE/1.0.0'
+                and receipt.get('status')=='FAIL' and stage in (
+                'bootstrap','release_manifest','source_identity','python_bootstrap',
+                'runtime_dependencies','k03_public_owner','u01_public_owner',
+                'package_build','package_extract','clean_install')):
+                status('OWNER_PACKAGE_FAILURE_STAGE',stage)
+        except (OSError,ValueError,TypeError,AttributeError):
+            status('OWNER_PACKAGE_FAILURE_STAGE','UNREADABLE')
     joined='\n'.join(texts)
     for marker,label in codes.items():
         if marker in joined:status('OWNER_NATIVE_REASON',label)
@@ -216,6 +257,27 @@ def run(q,token):
     del auth,token
     if not checkout(q,overlay,'knowledge',P['overlay'],P['overlayTree']):return False
     if not checkout(q,atlas,'Atlas',P['atlas'],P['atlasTree']):return False
+    # Use the actual package admission route on the exact Atlas source
+    # before the expensive native build. A public Git pin alone is not
+    # sufficient: it must match the Agent's complete calculator inventory.
+    atlas_preflight = (
+        "import sys;from pathlib import Path;"
+        "from runtime.atlas_planning_tool import original_files, ATLAS_REVISION, BLOBS;"
+        "assert ATLAS_REVISION==sys.argv[2];"
+        "rows=original_files(Path(sys.argv[1]));"
+        "assert len(rows)==len(BLOBS)==28;"
+        "print('ATLAS_ORIGINAL_PAYLOAD_FILES='+str(len(rows)))"
+    )
+    code,atlas_out=q.run('ATLAS_ORIGINAL_PACKAGE_PREFLIGHT',
+        [sys.executable,'-B','-c',atlas_preflight,atlas,P['atlas']],cwd=q.src,timeout=120,report=False)
+    atlas_ok=code==0 and atlas_out.splitlines()==['ATLAS_ORIGINAL_PAYLOAD_FILES=28']
+    status('ATLAS_ORIGINAL_PACKAGE_PREFLIGHT','PASS' if atlas_ok else 'FAIL')
+    if not atlas_ok:
+        for reason in ('atlas_planning_original_file_unavailable','atlas_planning_original_revision_changed',
+                       'atlas_planning_original_root_link','atlas_planning_original_file_limit','AssertionError'):
+            if reason in atlas_out:status('ATLAS_ORIGINAL_PACKAGE_REASON',reason)
+        return False
+    status('ATLAS_ORIGINAL_PAYLOAD_FILES',28)
     # Fail fast on the exact new read-only witness unit tests, before building.
     code,test_out=q.run('PERSONAL_WORKSPACE_UNIT',[sys.executable,'-B','-m','unittest','discover','-s','tests','-p','test_agent067_installed_personal_workspace.py'],cwd=q.src,timeout=120,report=False)
     import re
