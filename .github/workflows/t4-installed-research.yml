@@ -1,0 +1,52 @@
+name: T4 exact isolated Agent installed native research qualification
+on:
+  push:
+    branches: ['ci/once/agent067-unified/*']
+    paths: ['.github/ci-requests/t4-installed-research.json']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: t4-agent-installed-research
+  cancel-in-progress: false
+jobs:
+  installed:
+    if: ${{ github.event.created == false && github.event.deleted == false && github.event.forced == false }}
+    runs-on: windows-2022
+    timeout-minutes: 230
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/Br-test
+          ref: afb49d5912b9f6ab8fc8054d8b554079a6bbda2e
+          path: .public-u01
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          repository: Faust-S/Br-test
+          run-id: 43913122794
+          name: agent06-u01-owner-approved-unsigned-native-bundle
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/t4-u01-candidate
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Build original Setup and qualify installed research UI without private artifacts
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python .ci/t4-installed-research/qualify.py
