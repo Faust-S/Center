@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P="{\"agent\":\"b47e38467668d753c40c343dd25c8998eafa1a10\",\"agentTree\":\"bf61f0d28913fd30d642141e98de6e458b70dac6\",\"scope\":\"AGENT0611_DIRECT_EXCEL_OUTPUT_SOURCE\",\"installed_accepted\":false}"
+P="{\"agent\":\"02c997f84f6957a64424c00456a3d4797e9a6252\",\"agentTree\":\"d3286e7b23c2515e9dafe809eefebc30ee47332f\",\"scope\":\"AGENT0611_INTERACTIVE_CHART_SOURCE\",\"installed_accepted\":false}"
 
 def git(*args):
     return subprocess.check_output(["git",*args],stderr=subprocess.DEVNULL).decode().strip()
@@ -43,7 +43,7 @@ def run(q,token):
         q.pytest("RUNTIME_WHEEL_AUTHORITY",py,["tests/test_runtime_release_manifest_authority.py","tests/test_runtime_dependency_boundaries.py::test_runtime_requirements_are_exactly_pinned_and_windows_wheelhouse_is_authoritative"],timeout=300)
     desktop=q.src/"desktop"
     if q.run("DESKTOP_NPM_CI",["npm","ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=600)[0]==0:
-        tests=["tests/flint-chart-result.test.mjs","tests/graphics-result.test.mjs","tests/public-program-result-readback.test.mjs","tests/program-management-model.test.mjs","tests/public-program-operation-fields.test.mjs","tests/dialog-conversation.test.mjs","tests/task-review-readback.test.mjs","tests/conversation-groups-062.test.mjs"]
+        tests=["tests/flint-interactive.test.mjs","tests/flint-chart-result.test.mjs","tests/graphics-result.test.mjs","tests/public-program-result-readback.test.mjs","tests/program-management-model.test.mjs","tests/public-program-operation-fields.test.mjs","tests/dialog-conversation.test.mjs","tests/task-review-readback.test.mjs","tests/conversation-groups-062.test.mjs"]
         selected=[p for p in tests if (desktop/p).is_file()]
         status("NODE_TEST_FILES",len(selected))
         code,out=q.run("NODE_REGRESSION",["node","--test",*selected],cwd=desktop,timeout=300)
@@ -52,7 +52,8 @@ def run(q,token):
             if match:status("NODE_"+field.upper(),int(match.group(1)))
         if code:q.node_locations(out)
         q.run("DESKTOP_TYPECHECK",["node","node_modules/typescript/bin/tsc","--noEmit"],cwd=desktop,timeout=300)
-    else:q.block("NODE_REGRESSION","DESKTOP_TYPECHECK")
+        q.run("DESKTOP_CORE_BUILD",["node","node_modules/vite/bin/vite.js","build","--mode","core-only"],cwd=desktop,timeout=300)
+    else:q.block("NODE_REGRESSION","DESKTOP_TYPECHECK","DESKTOP_CORE_BUILD")
     return bool(q.results) and all(q.results.values())
 
 def main():
