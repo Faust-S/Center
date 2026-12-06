@@ -1,0 +1,11 @@
+{
+  "candidate": "b8c7f23d3492c657f6f462e747427b0b2fb3a13f",
+  "tree": "ae34e403ac7f22dca2c850dcbbc140949aca2825",
+  "original_t3": "70596406435db66d6fda82ea735906f43fa1025d",
+  "original_t3_tree": "0455a845e88a334a75aaa2e60d87569aff652959",
+  "scope": "MOBILE_0_5_4_FOREGROUND",
+  "reason": "QUALIFY_FOREGROUND_WINDOWS_WITH_UPDATED_SOURCE_CONTRACT",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "6db2a478857a185a238690b0e19e2f54386dff3e"
+}
