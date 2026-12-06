@@ -1,0 +1,7 @@
+{
+  "workflow": "desktop-flint-public",
+  "prepared_sha": "9f23502d59d1851b674fffb5e82976b83be06948",
+  "scope": "PUBLIC_ORIGINAL_FLINT_MCP",
+  "package": "flint-chart-mcp@1.1.1",
+  "source_reference": "cd3c6fb00701e26a3a29ab6499eb2a9f09c599c1"
+}
