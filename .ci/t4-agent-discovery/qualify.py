@@ -3,7 +3,7 @@ import base64,json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"d10879a195d8819c26e7554d5d5790afd1a0468e\",\"agentTree\":\"6348e5337b8d38e116b7bea0ecea0f1ec4cae238\",\"t4\":\"e1b23c8fa998c2d0bf6b23f5f6da131a10e94232\",\"t4Tree\":\"7e1a562f71cc0e6cf3ad4b10ad20413499c2cd5a\",\"scope\":\"T4_TECHNICAL_PROSE_FREQUENCY_WITH_ORIGINAL_AGENT_READS\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"9395e9c72613b628241f2dc25bea9ecd2095fea4\",\"agentTree\":\"c922e2eae1eb25a6ae743ef9af46ae5324dda9e2\",\"t4\":\"6784f5789e8d370dcb33794d48069bd1ce589725\",\"t4Tree\":\"227d49c0629993c1a236e6d57b474d997cd1396b\",\"scope\":\"T4_LIVE_MANUFACTURER_AGENT_PRODUCT_CALCULATION\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -46,30 +46,31 @@ def run(q,token):
     if not good:return False
     py=q.venv("t4live",["requirements-ci.txt"])
     if py is None:return False
-    witness=t4/"search/qualification/technical-frequency-live.py"
+    witness=t4/"search/qualification/agent-technical-frequency-live.py"
     if q.run("T4_WITNESS_SYNTAX",[py,"-m","py_compile",witness,"qualification/t4_publication_live.py"],timeout=60)[0]:return False
-    if q.run("T4_NODE_SYNTAX",["node","--check",t4/"search/qualification/technical-frequency-cli.mjs"],timeout=60)[0]:return False
+    if q.run("T4_NODE_SYNTAX",["node","--check",q.src/"runtime/t4_quantity_entry.mjs"],timeout=60)[0]:return False
     q.env.update({"IWXA_T4_LIVE_PUBLIC":"1","IWXA_T4_U01_PUBLIC_ROOT":str(public),"IWXA_T4_U01_CANDIDATE":str(candidate)})
     code,out=q.run("T4_TECHNICAL_LIVE",[py,witness],timeout=300)
     pair={}
     for line in out.splitlines():
         value=line.strip()
-        if re.fullmatch(r"T4_TECH_(?:SOURCE_[12]_SHA256=[a-f0-9]{64}|PAGE_[12]_(?:HTTP=(?:[1-5]\d{2}|UNKNOWN)|FORMAT=(?:TEXT|OTHER)|(?:REQUEST|ORIGIN)_MATCH=(?:PASS|FAIL)|READABLE=(?:PASS|UNAVAILABLE))|(?:ARTIFACT_PIN|NATIVE_INSTALL|BINDINGS|DEFAULT_LOCAL_MODE|EXPLICIT_PUBLIC_ROUTE|PAGE_[12]|COLD_RECEIPTS|COLD_ATTACHMENTS|EXACT_SPANS|DIFFERENT_METRIC|UNKNOWN_BASIS|COMBINED|DIAGNOSTIC_SAVED|CLEANUP)=PASS|CLOCK_(?:RELATION=(?:EQUAL|LEFT_LESS|LEFT_GREATER|NOT_COMPARABLE)|CANDIDATES=\d{1,6})|COMPUTED_ROWS=1|UNRESOLVED_ROWS=1|MODEL=NOT_RUN|STATUS=(?:COMPLETE|SOURCE_UNAVAILABLE)|(?:NODE_FAILURE|READ_FAILURE)=[A-Z_]{1,100})",value):
+        if re.fullmatch(r"T4_TECH_(?:SOURCE_[12]_SHA256=[a-f0-9]{64}|PAGE_[12]_(?:HTTP=(?:[1-5]\d{2}|UNKNOWN)|FORMAT=(?:TEXT|OTHER)|(?:REQUEST|ORIGIN)_MATCH=(?:PASS|FAIL)|READABLE=(?:PASS|UNAVAILABLE))|(?:ARTIFACT_PIN|NATIVE_INSTALL|BINDINGS|DEFAULT_LOCAL_MODE|EXPLICIT_PUBLIC_ROUTE|PAGE_[12]|COLD_RECEIPTS|COLD_ATTACHMENTS|EXACT_SPANS|UNKNOWN_BASIS|CALCULATION_LOCAL_MODE|PRODUCT_TOOL_RECEIPTS|PRODUCT_DRAFT_ATTACHMENT|PRODUCT_COLD_RESTART|DIAGNOSTIC_SAVED|CLEANUP)=PASS|CLOCK_(?:RELATION=(?:EQUAL|LEFT_LESS|LEFT_GREATER|NOT_COMPARABLE)|CANDIDATES=\d{1,6})|NODE_SCOPE=LINUX_SOURCE_RUNNER|MODEL=NOT_RUN|TASK_SUBMISSION=NOT_RUN|STATUS=(?:COMPLETE|SOURCE_UNAVAILABLE)|(?:NODE_FAILURE|READ_FAILURE)=[A-Z_]{1,100})",value):
             key,val=value.split("=",1)
             if key in pair:return False
             pair[key]=val
             print(value,flush=True)
         if code:
-            m=re.search(r'File "[^"]*technical-frequency-live\.py", line (\d{1,5}),',value)
+            m=re.search(r'File "[^"]*agent-technical-frequency-live\.py", line (\d{1,5}),',value)
             if m:status("T4_WITNESS_LINE",m[1])
             m=re.fullmatch(r"(?:[A-Za-z_][A-Za-z0-9_]*\.)?([A-Za-z_][A-Za-z0-9_]*(?:Error|Exception))(?:: technical_node_failed)?",value)
             if m:status("T4_FINITE_FAILURE",m[1])
-    required={**dict.fromkeys(("ARTIFACT_PIN","NATIVE_INSTALL","BINDINGS","DEFAULT_LOCAL_MODE","EXPLICIT_PUBLIC_ROUTE","PAGE_1","PAGE_2","PAGE_1_READABLE","PAGE_2_READABLE","COLD_RECEIPTS","COLD_ATTACHMENTS","EXACT_SPANS","DIFFERENT_METRIC","UNKNOWN_BASIS","COMBINED","CLEANUP"),"PASS"),
-        "CLOCK_RELATION":"LEFT_GREATER","COMPUTED_ROWS":"1","UNRESOLVED_ROWS":"1","MODEL":"NOT_RUN","STATUS":"COMPLETE"}
+    required={**dict.fromkeys(("ARTIFACT_PIN","NATIVE_INSTALL","BINDINGS","DEFAULT_LOCAL_MODE","EXPLICIT_PUBLIC_ROUTE","PAGE_1","PAGE_2","PAGE_1_READABLE","PAGE_2_READABLE","COLD_RECEIPTS","COLD_ATTACHMENTS","EXACT_SPANS","UNKNOWN_BASIS","CALCULATION_LOCAL_MODE","PRODUCT_TOOL_RECEIPTS","PRODUCT_DRAFT_ATTACHMENT","PRODUCT_COLD_RESTART","CLEANUP"),"PASS"),
+        "CLOCK_RELATION":"LEFT_GREATER","NODE_SCOPE":"LINUX_SOURCE_RUNNER","MODEL":"NOT_RUN","TASK_SUBMISSION":"NOT_RUN","STATUS":"COMPLETE"}
     complete=all(pair.get("T4_TECH_"+key)==val for key,val in required.items()) and all("T4_TECH_SOURCE_"+str(i)+"_SHA256" in pair for i in (1,2))
     blocked=pair.get("T4_TECH_STATUS")=="SOURCE_UNAVAILABLE" and pair.get("T4_TECH_DIAGNOSTIC_SAVED")=="PASS"
     status("T4_TECHNICAL_EXECUTION","COMPLETE" if complete else "SOURCE_UNAVAILABLE" if blocked else "INCOMPLETE")
-    status("PRODUCT_INTEGRATION","NOT_RUN")
+    status("PRODUCT_SOURCE_ROUTE","PASS" if complete else "NOT_QUALIFIED")
+    status("INSTALLED_WINDOWS_GUI","NOT_RUN")
     return code==0 and complete and all(q.results.values())
 
 def main():
@@ -86,6 +87,6 @@ def main():
     finally:
         if root is not None:
             clean=cleanup_private(root);status("PRIVATE_CLEANUP","PASS" if clean else "FAIL");good=good and clean
-    status("T4_AGENT_RETRIEVAL_ONLY","PASS" if good else "FAIL")
+    status("T4_AGENT_PRODUCT_CALCULATION","PASS" if good else "FAIL")
     return 0 if good else 1
 if __name__=="__main__":sys.exit(main())
