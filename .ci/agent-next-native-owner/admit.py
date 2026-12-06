@@ -1,6 +1,6 @@
 import json,os,re,subprocess
 from pathlib import Path
-EXPECTED={"agent":"69d75e011613775cbbc8363155230931c1a98054","agentTree":"ca30804b792c8ecf99babad86616caf947f42f38","core":"cba2c4b6d09f0665ae07091f632602b280ed222a","coreTree":"c5463fea39700196c506158d38c16be06065a151","t2":"2a85af7bb28c84eba3e2a69f4191707d3347c107","t2Tree":"d90cdfea6604e303e87aa97304a95d3173386d24","t3":"98755b1214e6b0cf4ca775370c62805a505b60c7","t3Tree":"d33299f7c7b84d1a208863402286921e38dfdccc","overlay":"29729fe5575a95b26709cbef7c1d33e4bb85c39e","overlayTree":"8a4378c8808bca60750f8eca7055e8b7e071b712","scope":"PREPARATORY_COMBINED_NATIVE_WINDOWS_OWNER","productionActivation":False,"publish":False}
+EXPECTED={"agent":"ef2c1b5bca005ede649f4286017264d6d6586cd8","agentTree":"b4efdc7d022d3e3868ed4bc17e4d901604aa9aff","core":"cba2c4b6d09f0665ae07091f632602b280ed222a","coreTree":"c5463fea39700196c506158d38c16be06065a151","t2":"2a85af7bb28c84eba3e2a69f4191707d3347c107","t2Tree":"d90cdfea6604e303e87aa97304a95d3173386d24","t3":"98755b1214e6b0cf4ca775370c62805a505b60c7","t3Tree":"d33299f7c7b84d1a208863402286921e38dfdccc","overlay":"29729fe5575a95b26709cbef7c1d33e4bb85c39e","overlayTree":"8a4378c8808bca60750f8eca7055e8b7e071b712","scope":"PREPARATORY_COMBINED_WINDOWS_CORE_HTTP_PINNED_NODE","productionActivation":False,"publish":False}
 def git(*args):
     return subprocess.check_output(["git",*args],stderr=subprocess.DEVNULL).decode().strip()
 def admit():
@@ -18,4 +18,4 @@ def admit():
     assert git("rev-list","--parents","-n","1",head).split()==[head,parent]
     assert git("diff-tree","--no-commit-id","--name-status","-r",parent,head)=="A\t"+request
     assert json.loads(Path(request).read_text())=={**EXPECTED,"prepared_sha":parent}
-    print("EXACT_PREPARATORY_NATIVE_OWNER_ADMISSION=PASS")
+    print("EXACT_PREPARATORY_CORE_HTTP_ADMISSION=PASS")

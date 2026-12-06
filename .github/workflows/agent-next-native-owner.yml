@@ -1,4 +1,4 @@
-name: Preparatory combined Workspace Windows native owner
+name: Preparatory combined Workspace Core HTTP and product Node
 on:
   push:
     branches: ['ci/once/agent067-protected-history/**']
@@ -9,7 +9,7 @@ jobs:
   windows-native-owner:
     if: github.event.created == false && github.event.deleted == false && github.event.forced == false
     runs-on: windows-2022
-    timeout-minutes: 25
+    timeout-minutes: 40
     env:
       PYTHONUTF8: '1'
       PYTHONDONTWRITEBYTECODE: '1'
@@ -27,7 +27,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Rebuild exact original read-only composition and test native Windows owner
+      - name: Qualify real Core HTTP and packaged Node against exact read-only composition
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
         run: python -B .ci/agent-next-native-owner/run.py

@@ -58,6 +58,12 @@ def run(q,token):
     status('KERNEL_SETUP_IDENTITY_REGRESSION','PASS' if good else 'FAIL')
     if not good:return False
     status('KERNEL_SETUP_IDENTITY_TESTS',int(counts[0]))
+    py=q.venv('coreqa',['requirements-ci.txt'])
+    if py is None:return False
+    if not q.pytest('INSTALLED_ORIGIN_NODE_REGRESSION',py,[
+        'tests/test_agent06_t3_installed_kernel_origin.py',
+        'tests/test_browser_mcp_bundle.py',
+        'tests/test_atlas_planning_tool.py'],timeout=300):return False
     core=core/'packages'/'t3-core'
     source=t2/'t2'/'current'/'final-successor'
     cs=source/'canonical-source'/'scripts'
@@ -109,12 +115,13 @@ def run(q,token):
         '--qualified-kernel-dist',dist,'--agent-profile',q.src/'config/original-t2-agent-product.json',
         '--t3-build',core/'dist','--output',one,'--receipt',receipt,
         '--desktop-agent-control','--qualification-kernel-candidate',artifact]):return False
-    code,output=q.run('ACTUAL_WINDOWS_NATIVE_WORKER',[sys.executable,'-B',
-        q.src/'tests/probe_combined_windows_native_owner.py',core,native,one,receipt,
-        q.root/'native-owner-fixture'],cwd=q.src,timeout=300,report=False)
-    required={'NATIVE_STAGED_EXACT_PAYLOAD','NATIVE_ORIGINAL_PROFILE_AND_HOST',
-        'NATIVE_ISOLATED_UI_HTTP','NATIVE_FIRST_OPEN','NATIVE_COLD_OPEN','NATIVE_WORKER_QUALIFICATION'}
-    phases={'INPUT','ASSEMBLY','NATIVE_PROFILE_OPEN','NATIVE_HOST_MOUNT','NATIVE_UI_HTTP','NATIVE_CLOSE'}
+    code,output=q.run('ACTUAL_WINDOWS_CORE_HTTP',[py,'-B',
+        q.src/'tests/probe_combined_windows_agent_core.py',core,native,one,receipt,
+        q.root/'core-owner-fixture'],cwd=q.src,timeout=600,report=False)
+    required={'NATIVE_STAGED_EXACT_PAYLOAD','CORE_PINNED_PRODUCT_NODE','CORE_INSTALLED_ORIGIN_ADMISSION',
+        'CORE_EXPLICIT_WORKSPACE_OPEN','NATIVE_ISOLATED_UI_HTTP','CORE_FIRST_OPEN',
+        'CORE_COLD_OPEN','CORE_NATIVE_OWNER_QUALIFICATION'}
+    phases={'INPUT','ASSEMBLY','CORE_BOOT','INSTALLED_ORIGIN','CORE_COMMAND','CORE_STATUS','NATIVE_UI_HTTP','NATIVE_CLOSE'}
     reasons={
         'T3_ORIGINAL_OWNER_NOT_INSTALLED','T3_ORIGINAL_OWNER_NOT_AVAILABLE',
         'T3_ORIGINAL_OWNER_CONTRACT_UNAVAILABLE','T3_ORIGINAL_OWNER_REJECTED',
@@ -133,16 +140,23 @@ def run(q,token):
         'PAYLOAD_INVALID','PAYLOAD_CHANGED','PROFILE_UNCONFIRMED','HOST_STATE_UNCONFIRMED',
         'SIGNED_UI_ORIGIN_UNCONFIRMED','NATIVE_STATUS_CHANGED','NATIVE_UI_HTTP_UNCONFIRMED',
         'NATIVE_CLOSE_UNCONFIRMED','WINDOWS_INPUT_REQUIRED','FRESH_TEMP_ROOT_REQUIRED',
-        'KERNEL_ORIGIN_UNCONFIRMED','PARENT_ORIGIN_COLLISION','NATIVE_COLD_IDENTITY_CHANGED','OTHER'}
+        'KERNEL_ORIGIN_UNCONFIRMED','PARENT_ORIGIN_COLLISION','NATIVE_COLD_IDENTITY_CHANGED','OTHER',
+        'FIXTURE_IDENTITY_INVALID','PINNED_NODE_UNAVAILABLE','T3_ORIGINAL_NODE_UNAVAILABLE',
+        'INSTALLED_ORIGIN_REFUSED','CORE_LOCAL_MODE_UNCONFIRMED',
+        'CORE_PERSONAL_SELECTION_UNCONFIRMED','CORE_HTTP_RESPONSE_INVALID',
+        'CORE_COMMAND_REFUSED','CORE_COMMAND_REVISION_INVALID','CORE_OWNER_ACK_INVALID',
+        'CORE_STATUS_CHANGED','STALE_ETAG_OR_REVISION','T3_PERSONAL_WORKSPACE_SELECTION_REQUIRED',
+        'T3_PERSONAL_WORKSPACE_ROOT_REQUIRED','t3_original_owner_refused',
+        'snapshot_revision_changed','snapshot_revision_required'}
     seen=set()
     for line in output.splitlines():
         key,sep,value=line.partition('=')
         if sep and ((key in required and value=='PASS') or
-            (key=='NATIVE_WORKER_FAILURE_PHASE' and value in phases) or
-            (key=='NATIVE_WORKER_FAILURE_REASON' and value in reasons)):
+            (key=='CORE_NATIVE_FAILURE_PHASE' and value in phases) or
+            (key=='CORE_NATIVE_FAILURE_REASON' and value in reasons)):
             status(key,value);seen.add(key)
     good=code==0 and required.issubset(seen)
-    status('ACTUAL_WINDOWS_NATIVE_WORKER','PASS' if good else 'FAIL')
+    status('ACTUAL_WINDOWS_CORE_HTTP','PASS' if good else 'FAIL')
     status('INSTALLED_WINDOWS_GUI','NOT_RUN')
     status('BROWSER_KERNEL_ATTACHMENT','NOT_RUN')
     return good
@@ -152,7 +166,7 @@ def main():
     root=None;good=False
     try:
         admit()
-        root=Path(tempfile.mkdtemp(prefix='iwxa-agent-next-native-owner-',dir=os.environ['RUNNER_TEMP']))
+        root=Path(tempfile.mkdtemp(prefix='iwxa-agent065-next-core-http-',dir=os.environ['RUNNER_TEMP']))
         good=run(Qualification(root),token)
     except Exception as error:
         if type(error).__name__ in ('AssertionError','ValueError','KeyError','OSError','JSONDecodeError','TypeError'):
