@@ -1,9 +1,9 @@
 {
-  "candidate": "37bd13c39f384c9a59b85513cf63d7559a86e640",
-  "tree": "45f30cef103aa47da7d767c6c820562c918fe2f6",
+  "candidate": "18487dd7f9196024a18a6bb0c5e836a1636794c7",
+  "tree": "fddcb38e1030d2cce8251d79a1c625ed790914ae",
   "original_t3": "70596406435db66d6fda82ea735906f43fa1025d",
   "original_t3_tree": "0455a845e88a334a75aaa2e60d87569aff652959",
   "scope": "MOBILE_0_5_4_CHAT_SOURCE_ONLY",
-  "reason": "REQUALIFY_FIXED_CHAT_CONTEXT_AND_ACTIVATION_CONTRACTS",
+  "reason": "REQUALIFY_IME_SEND_AND_EXPLICIT_CHAT_CONTEXT",
   "physical": "NOT_RUN"
 }
