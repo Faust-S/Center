@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P="{\"agent\":\"26c3e4f974d11e848587573ac2dd0e114b703bdc\",\"agentTree\":\"aca0ed07f40a16ba21e65768c87a8d106f0b2fa0\",\"scope\":\"AGENT0611_ORIGINAL_STL_MESH_PREVIEW_SOURCE\",\"installed_accepted\":false}"
+P="{\"agent\":\"76dbdbf079cd9324123bda0cd29e4ef7076c879c\",\"agentTree\":\"be0c1b0f2015b467718ddb524a71c50b3c9c4f21\",\"scope\":\"AGENT0611_CONSOLIDATED_VISUALIZATION_SOURCE\",\"installed_accepted\":false}"
 
 def git(*args):
     return subprocess.check_output(["git",*args],stderr=subprocess.DEVNULL).decode().strip()
@@ -49,7 +49,7 @@ def run(q,token):
         q.pytest("RUNTIME_WHEEL_AUTHORITY",py,["tests/test_runtime_release_manifest_authority.py","tests/test_runtime_dependency_boundaries.py::test_runtime_requirements_are_exactly_pinned_and_windows_wheelhouse_is_authoritative"],timeout=300)
     desktop=q.src/"desktop"
     if q.run("DESKTOP_NPM_CI",["npm","ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=600)[0]==0:
-        tests=["tests/modeling-stl-mesh.test.mjs","tests/preview-dock-model.test.mjs","tests/modeling-trajectory-volume.test.mjs","tests/modeling-trajectory-result.test.mjs","tests/modeling-dashboard-result.test.mjs","tests/modeling-large-results.test.mjs","scripts/startup-bundle-report.test.mjs","tests/flint-interactive.test.mjs","tests/flint-chart-result.test.mjs","tests/graphics-result.test.mjs","tests/public-program-result-readback.test.mjs","tests/program-management-model.test.mjs","tests/public-program-operation-fields.test.mjs","tests/dialog-conversation.test.mjs","tests/task-review-readback.test.mjs","tests/conversation-groups-062.test.mjs"]
+        tests=["tests/trajectory-publication.test.mjs","tests/modeling-stl-mesh.test.mjs","tests/preview-dock-model.test.mjs","tests/modeling-trajectory-volume.test.mjs","tests/modeling-trajectory-result.test.mjs","tests/modeling-dashboard-result.test.mjs","tests/modeling-large-results.test.mjs","scripts/startup-bundle-report.test.mjs","tests/flint-interactive.test.mjs","tests/flint-chart-result.test.mjs","tests/graphics-result.test.mjs","tests/public-program-result-readback.test.mjs","tests/program-management-model.test.mjs","tests/public-program-operation-fields.test.mjs","tests/dialog-conversation.test.mjs","tests/task-review-readback.test.mjs","tests/conversation-groups-062.test.mjs"]
         selected=[p for p in tests if (desktop/p).is_file()]
         status("NODE_TEST_FILES",len(selected))
         code,out=q.run("NODE_REGRESSION",["node","--test",*selected],cwd=desktop,timeout=300)
