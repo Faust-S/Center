@@ -5,6 +5,7 @@ Reuse the existing Setup and actual native Qwen/GUI witness without a fake Host.
 import base64,hashlib,json,os,shutil,sys,tempfile,zipfile
 from pathlib import Path
 from admit import admit,EXPECTED as P
+from direct_setup_diagnostics import safe_report
 sys.path.insert(1,str(Path(__file__).resolve().parents[1]/'agent065-modeling'))
 from qualify import Qualification,cleanup_private,status
 from release_gate import (SETUP_PIN,checkout_setup_owner,verify_receipt_preflight,
@@ -270,6 +271,42 @@ def preflight_managed_python(q):
         status('MANAGED_PYTHON_POINTER_AND_CACHE','FAIL')
         return False
 
+def direct_setup_probe(q,owner,out,artifact,env,mode):
+    package=out/'build/package/IWXA-Personal-Agent-Windows-Explorer-Prototype.zip'
+    pointer=(q.root/'python-preflight/current-python.txt' if mode=='preflight'
+             else out/'build/test-python/current-python.txt')
+    label='SETUP_DIRECT_PREFLIGHT' if mode=='preflight' else 'SETUP_DIRECT_REPLAY'
+    report=q.root/(label.lower()+'.json')
+    try:
+        python=Path(pointer.read_text(encoding='utf-8-sig').strip()).resolve(strict=True)
+        assert python.is_file() and python.name.lower()=='python.exe' and python.is_relative_to(q.root.resolve())
+        if mode=='replay':assert package.is_file() and not package.is_symlink()
+    except (OSError,ValueError,AssertionError):
+        status(label,'BLOCKED_INPUT')
+        return False
+    # Reuse the actual final builder and exact package; never compile Tauri
+    # a second time, alter the candidate, or treat a replay as acceptance.
+    output=q.root/'direct-setup-observation'/'IWXA-Private-SetupCore-Candidate.exe'
+    code,_=q.run(label,[python,'-B',Path(__file__).parent/'direct_setup_diagnostics.py',mode,
+        '--repo',q.src,'--owner',owner,'--package',package,'--output',output,
+        '--report',report,'--commit',P['agent'],'--tree',P['agentTree'],
+        '--owner-pin',SETUP_PIN,'--candidate',artifact],cwd=q.src,env=env,timeout=1800,report=False)
+    try:obs=safe_report(read_json(report))
+    except (OSError,ValueError,TypeError,KeyError):obs=None
+    if obs is None:
+        status(label,'REPORT_MISSING_OR_INVALID')
+        status(label+'_EXIT',code)
+        return False
+    good=code==0 and obs['status']=='PASS'
+    status(label,'PASS' if good else 'FAIL')
+    status(label+'_STAGE',obs['stage'])
+    for reason in obs['codes']:status(label+'_REASON',reason)
+    for kind in obs['types']:status(label+'_TYPE',kind)
+    for member,line in obs['coordinates']:status(label+'_LOCATION',member+':'+str(line))
+    for name,value in obs['numbers']:status(label+'_SYSTEM_ERROR',name+':'+str(value))
+    return good
+
+
 def run(q,token):
     if not token:return False
     # Disable checkout newline conversion only in this disposable runner.
@@ -395,6 +432,7 @@ def run(q,token):
     # The original Setup owner runs Windows PowerShell 5.1. Do not pass
     # module search paths inherited from PowerShell 7's runner shell.
     env.pop('PSModulePath',None)
+    if not direct_setup_probe(q,owner,out,artifact,env,'preflight'):return False
     cmd=['powershell.exe','-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass',
         '-File',q.src/'tools/build_setup_core_windows_candidate.ps1','-CenterRoot',owner,
         '-CenterCommit',SETUP_PIN,'-ReleaseCacheRoot',q.root/'release-cache','-OutputRoot',out,
@@ -441,6 +479,8 @@ def run(q,token):
             if marker in data:status('PROTECTED_AGENT_SETUP_REASON',marker)
         report_native_failure(out,data)
         q.diagnostics('ORIGINAL_SETUP_AND_CLEAN_INSTALL',data)
+        if not built and 'private_setup_core_package_build_failed' in data:
+            direct_setup_probe(q,owner,out,artifact,env,'replay')
         return False
     result=json.loads(data)
     good=(result['status']=='PRIVATE_NATIVE_WINDOW_CORE_REPAIR_UNINSTALL_PASS'
