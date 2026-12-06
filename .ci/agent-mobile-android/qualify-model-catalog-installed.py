@@ -500,12 +500,15 @@ def main():
                          "LLAMA_PROCESS_RSS","LLAMA_UNLOAD_DRAFT","LLAMA_UNLOAD_OPEN","LLAMA_UNLOAD_CLICK","LLAMA_UNLOAD_ACK","LLAMA_UNLOAD_NATIVE","LLAMA_UNLOAD_CONTINUATION","LLAMA_UNLOAD_MODEL_FILES",
                          "LLAMA_NATIVE_CONTEXT","LLAMA_CONTEXT_RESTORED","LLAMA_RECREATED",
                          "LLAMA_NATIVE_CANCEL_RECOVERY","LLAMA_NATIVE_REFRESH","LLAMA_PICKER_CANCEL",
+                         "NETWORK_BROWSER_PROFILE_WINDOW","NETWORK_BROWSER_SURFACE_READY","NETWORK_BROWSER_SURFACE_ERROR","NETWORK_BROWSER_SURFACE_ATTACHED","NETWORK_BROWSER_AGENT_RETAINED","NETWORK_BROWSER_SURFACE_RESIZE","IME_EDITOR_HIT_TARGET",
                          "LLAMA_PICKER_RETURN","LLAMA_PICKER_IMPORT","WEBVIEW_TIMEOUT","FIELD_MUTATION"}
                 for label,klass,method in (
                         ("INSTALLED_CATALOG","InstalledRouteTest","installedNavigationAndNativeStatus"),
                         ("INSTALLED_MODEL_CONTEXT","InstalledRouteTest","originalLlamaGeneratesFromInstalledApp"),
                         ("INSTALLED_T3_SHARED_CONTEXT","OriginalT3InstalledTest","installedSharedContextPreference"),
-                        ("INSTALLED_LOCAL_APP_TRANSPORT","NetworkRouteInstalledTest","localAppDirectListUsesOnlyLoopbackAndRejectsRedirect")):
+                        ("INSTALLED_LOCAL_APP_TRANSPORT","NetworkRouteInstalledTest","localAppDirectListUsesOnlyLoopbackAndRejectsRedirect"),
+                        ("INSTALLED_PROFILE_BROWSER_WINDOW","NetworkRouteInstalledTest","installedProfileBrowserUsesProxy"),
+                        ("INSTALLED_PROFILE_BROWSER_SURFACE","NetworkRouteInstalledTest","installedEmbeddedProfileBrowserUsesProxy")):
                     cleared=stage("MODEL_ROUTE_RESET",[adb,"shell","pm","clear","ru.iwxa.agent.mobile"],timeout=60)
                     check(cleared.strip()==b"Success","MODEL_ROUTE_RESET")
                     status("STAGE_STARTED",label)
