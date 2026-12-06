@@ -30,6 +30,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
+      - name: Verify direct diagnostic classifier before private checkout
+        run: python -B .ci/agent-next-installed/test_direct_setup_diagnostics.py
       - name: Verify exact setup scripts and qualify installed read-only composition
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
