@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P="{\"agent\":\"dce575723a47fe44471a7c5e469272e18167e53e\",\"agentTree\":\"8b3523377daed314a005473193f4e1dc8bdb55bc\",\"scope\":\"AGENT0611_FLINT_DIRECT_DIALOGUE_SOURCE\",\"installed_accepted\":false}"
+P="{\"agent\":\"0d160127fd7f01a73adbe28cd6b0f9caf27da09d\",\"agentTree\":\"f664b29265f5c0274a52fbe2019541d72a97c593\",\"scope\":\"AGENT0611_FLINT_EDITABLE_EXCEL_SOURCE\",\"installed_accepted\":false}"
 
 def git(*args):
     return subprocess.check_output(["git",*args],stderr=subprocess.DEVNULL).decode().strip()
@@ -40,6 +40,7 @@ def run(q,token):
         q.pytest("U01_REGRESSION",py,existing,timeout=600)
         q.pytest("EXISTING_TASK_REGRESSION",py,["tests/test_daily_driver.py::test_demo_daily_driver_full_core_lifecycle","tests/test_daily_driver.py::test_plain_local_dialogue_is_not_replaced_by_automatic_operational_skill","tests/test_daily_driver.py::test_attachment_becomes_exact_context_source","tests/test_u01_cli_core_roundtrip.py"],timeout=600)
         q.pytest("CONVERSATION_REGRESSION",py,["tests/cells/test_conversation_catalog.py","tests/cells/test_conversation_groups_062.py"],timeout=600)
+        q.pytest("RUNTIME_WHEEL_AUTHORITY",py,["tests/test_runtime_release_manifest_authority.py","tests/test_runtime_dependency_boundaries.py::test_runtime_requirements_are_exactly_pinned_and_windows_wheelhouse_is_authoritative"],timeout=300)
     desktop=q.src/"desktop"
     if q.run("DESKTOP_NPM_CI",["npm","ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=600)[0]==0:
         tests=["tests/flint-chart-result.test.mjs","tests/graphics-result.test.mjs","tests/public-program-result-readback.test.mjs","tests/program-management-model.test.mjs","tests/public-program-operation-fields.test.mjs","tests/dialog-conversation.test.mjs","tests/task-review-readback.test.mjs","tests/conversation-groups-062.test.mjs"]
