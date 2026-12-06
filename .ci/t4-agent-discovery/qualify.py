@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"d10879a195d8819c26e7554d5d5790afd1a0468e\",\"agentTree\":\"6348e5337b8d38e116b7bea0ecea0f1ec4cae238\",\"scope\":\"T4_AGENT_UNAVAILABLE_WEB_EVIDENCE_PROJECTION\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"4042ab85829e40690d99453e162093ec307fbfd5\",\"agentTree\":\"230780abfab1cad2d0336dfa5ce396fc41dd6fcb\",\"scope\":\"T4_AGENT_QUANTITY_CALCULATION_TASK_RESULT_INTEGRATION\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -49,12 +49,14 @@ def qualify_ui(q):
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
     return test_ok and check and build and all(q.results.values())
 def qualify_source(q):
-    q.run("PYTHON_SYNTAX",[sys.executable,"-m","py_compile","runtime/web_research_materials.py","runtime/daily_driver_engine.py","tests/test_crossref_agent_tool_runtime.py"],timeout=120)
+    q.run("PYTHON_SYNTAX",[sys.executable,"-m","py_compile","runtime/web_research_materials.py","runtime/daily_driver_engine.py","tests/test_crossref_agent_tool_runtime.py","runtime/t4_quantities_tool.py","tests/test_t4_quantities_tool.py"],timeout=120)
     py=q.venv("t4qa",["requirements-ci.txt"])
     if py is None:
         q.block("T4_RESEARCH_REGRESSION","DOCUMENT_REGRESSION","READ_RECEIPT_REGRESSION","SHARED_RESULT_REGRESSION","T4_EXISTING_INSTANCE")
     else:
         q.pytest("T4_RESEARCH_REGRESSION",py,["tests/test_crossref_agent_tool_runtime.py","tests/test_freeserp_agent_preview.py","tests/test_crossref_metadata_v1.py"],timeout=300)
+        q.pytest("T4_QUANTITY_PRODUCT_ROUTE",py,["tests/test_t4_quantities_tool.py"],timeout=480)
+        q.pytest("T4_POLICY_REGRESSION",py,["tests/cells/test_tool_policy_planning.py","tests/cells/test_tool_provider_port.py"],timeout=240)
         q.pytest("DOCUMENT_REGRESSION",py,["tests/test_daily_driver.py","tests/test_workspace_composer_integration.py","tests/test_browser_document_actions.py"],timeout=480)
         q.pytest("READ_RECEIPT_REGRESSION",py,["tests/test_agent06_obscura_native_read.py","tests/test_agent06_obscura_web_optin.py","tests/test_meta_harness_tool_read.py"],timeout=480)
         q.pytest("SHARED_RESULT_REGRESSION",py,["tests/test_agent06_company_original_core_result.py","tests/test_agent06_company_saved_document_route.py","tests/test_agent0610_office_shared_result.py"],timeout=300)

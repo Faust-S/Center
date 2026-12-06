@@ -1,4 +1,4 @@
-name: T4 Agent unavailable web source qualification
+name: T4 original quantity owner through Agent Task Result
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
