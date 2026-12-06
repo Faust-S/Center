@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"c0433b8a9321f0afaffe376fd89e1d245e453200\",\"agentTree\":\"94fc1489f2cd196d61e825f4a6b839c22a2a5733\",\"scope\":\"T4_AGENT_UNAVAILABLE_WEB_EVIDENCE_PROJECTION\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"d10879a195d8819c26e7554d5d5790afd1a0468e\",\"agentTree\":\"6348e5337b8d38e116b7bea0ecea0f1ec4cae238\",\"scope\":\"T4_AGENT_UNAVAILABLE_WEB_EVIDENCE_PROJECTION\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -59,6 +59,7 @@ def qualify_source(q):
         q.pytest("READ_RECEIPT_REGRESSION",py,["tests/test_agent06_obscura_native_read.py","tests/test_agent06_obscura_web_optin.py","tests/test_meta_harness_tool_read.py"],timeout=480)
         q.pytest("SHARED_RESULT_REGRESSION",py,["tests/test_agent06_company_original_core_result.py","tests/test_agent06_company_saved_document_route.py","tests/test_agent0610_office_shared_result.py"],timeout=300)
         q.pytest("T4_EXISTING_INSTANCE",py,["tests/test_t4_discovery_registry_adoption.py"],timeout=240)
+        q.pytest("T4_GRAPHICS_CATALOG_REGRESSION",py,["tests/test_graphics_file_tool.py","tests/test_graphics_dimension.py","tests/test_graphics_text.py"],timeout=300)
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
     status("LIVE_PROVIDER_CALLS","NOT_RUN")
     return all(q.results.values())
