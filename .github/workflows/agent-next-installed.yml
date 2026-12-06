@@ -1,4 +1,4 @@
-name: Next Agent combined Workspace Windows qualification
+name: Preparatory combined Workspace Windows catalogue
 on:
   push:
     branches: ['ci/once/agent067-protected-history/**']
