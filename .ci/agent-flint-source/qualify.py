@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P="{\"agent\":\"6f254740a59823f4d55695d33103dcf52c21912d\",\"agentTree\":\"c67fda71b23a4d6ed60b69f4ab433c054cbc16d7\",\"scope\":\"AGENT0611_MULTISERIES_HEATMAP_SOURCE\",\"installed_accepted\":false}"
+P="{\"agent\":\"6f254740a59823f4d55695d33103dcf52c21912d\",\"agentTree\":\"c67fda71b23a4d6ed60b69f4ab433c054cbc16d7\",\"scope\":\"AGENT0611_ORIGINAL_FLINT_DIAGNOSTIC\",\"installed_accepted\":false}"
 
 def git(*args):
     return subprocess.check_output(["git",*args],stderr=subprocess.DEVNULL).decode().strip()
@@ -26,36 +26,19 @@ def admit():
 
 def run(q,token):
     if not q.checkout(token,P["agent"],P["agentTree"]):return False
-    q.run("PYTHON_COMPILE",[sys.executable,"-m","compileall","-q","adapters","runtime","cells","providers","surfaces"],timeout=180)
     py=q.venv("flintqa",["requirements-ci.txt"])
-    if py is None:
-        q.block("FLINT_SOURCE_TESTS","U01_REGRESSION","ORIGINAL_FLINT_EXTENDED")
-    else:
-        files=[p for p in q.files if re.fullmatch(r"tests/test_flint_.*\.py",p)]
-        status("FLINT_TEST_FILES",len(files))
-        q.pytest("FLINT_SOURCE_TESTS",py,files,timeout=600)
-        q.run("ORIGINAL_FLINT_EXTENDED",[str(py),"tools/qualify_flint_original.py"],cwd=q.src,timeout=300)
-        regress=["tests/test_u01_owner_program_connection.py","tests/test_u01_saved_output_projection.py","tests/test_programs_center_task_use.py","tests/test_graphics_program_output.py"]
-        existing=[p for p in regress if p in q.files]
-        status("U01_REGRESSION_FILES",len(existing))
-        q.pytest("U01_REGRESSION",py,existing,timeout=600)
-        q.pytest("EXISTING_TASK_REGRESSION",py,["tests/test_daily_driver.py::test_demo_daily_driver_full_core_lifecycle","tests/test_daily_driver.py::test_plain_local_dialogue_is_not_replaced_by_automatic_operational_skill","tests/test_daily_driver.py::test_attachment_becomes_exact_context_source","tests/test_u01_cli_core_roundtrip.py"],timeout=600)
-        q.pytest("CONVERSATION_REGRESSION",py,["tests/cells/test_conversation_catalog.py","tests/cells/test_conversation_groups_062.py"],timeout=600)
-        q.pytest("RUNTIME_WHEEL_AUTHORITY",py,["tests/test_runtime_release_manifest_authority.py","tests/test_runtime_dependency_boundaries.py::test_runtime_requirements_are_exactly_pinned_and_windows_wheelhouse_is_authoritative"],timeout=300)
-    desktop=q.src/"desktop"
-    if q.run("DESKTOP_NPM_CI",["npm","ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=600)[0]==0:
-        tests=["tests/flint-interactive.test.mjs","tests/flint-chart-result.test.mjs","tests/graphics-result.test.mjs","tests/public-program-result-readback.test.mjs","tests/program-management-model.test.mjs","tests/public-program-operation-fields.test.mjs","tests/dialog-conversation.test.mjs","tests/task-review-readback.test.mjs","tests/conversation-groups-062.test.mjs"]
-        selected=[p for p in tests if (desktop/p).is_file()]
-        status("NODE_TEST_FILES",len(selected))
-        code,out=q.run("NODE_REGRESSION",["node","--test",*selected],cwd=desktop,timeout=300)
-        for field in ("tests","pass","fail","skipped"):
-            match=re.search(r"(?m)^# "+field+r" (\d+)\s*$",out)
-            if match:status("NODE_"+field.upper(),int(match.group(1)))
-        if code:q.node_locations(out)
-        q.run("DESKTOP_TYPECHECK",["node","node_modules/typescript/bin/tsc","--noEmit"],cwd=desktop,timeout=300)
-        q.run("DESKTOP_CORE_BUILD",["node","node_modules/vite/bin/vite.js","build","--mode","core-only"],cwd=desktop,timeout=300)
-    else:q.block("NODE_REGRESSION","DESKTOP_TYPECHECK","DESKTOP_CORE_BUILD")
-    return bool(q.results) and all(q.results.values())
+    if py is None:return False
+    code,out=q.run("ORIGINAL_FLINT_DIAGNOSTIC",[str(py),"-c","\nimport runpy,sys\nfrom runtime import flint_chart_supply as supply\nfrom runtime import flint_chart_request as request\nfrom runtime import flint_chart_output as output\nfrom runtime import flint_chart_proposal as proposal\nimport json\nSAFE={'professional_flint_lock_changed','professional_flint_server_changed','professional_flint_catalog_changed',\n      'flint_chart_validation_failed','flint_chart_validation_result_invalid','flint_chart_render_failed',\n      'flint_chart_validation_not_passed','flint_chart_render_missing','flint_chart_render_content_invalid',\n      'flint_chart_png_size_invalid','flint_chart_png_encoding_invalid','flint_chart_png_dimensions_invalid',\n      'flint_chart_png_decode_failed','flint_chart_output_invalid','flint_chart_output_specification_changed',\n      'flint_chart_output_image_changed','flint_chart_specification_invalid','flint_chart_author_description_invalid'}\nstage='START';case='NONE'\ndef marker(value):\n    print('DIAG_STAGE='+value,flush=True)\ndef wrap(fn,name):\n    def inner(*a,**kw):\n        global stage,case\n        stage=name\n        if name=='PROPOSAL':\n            value=json.loads(a[0]);kind=value.get('chart_type')\n            case={'Grouped Bar Chart':'GROUPED','Line Chart':'LINE','Scatter Plot':'SCATTER','Heatmap':'HEATMAP'}.get(kind,'OTHER')\n            print('DIAG_CASE='+case,flush=True)\n        marker(name)\n        if name=='RENDER':\n            caller,rows,authored=a[:3]\n            def call(tool,args):\n                global stage\n                stage={'validate_chart':'VALIDATE_RPC','render_chart':'RENDER_RPC'}.get(tool,'OTHER_RPC')\n                marker(stage)\n                reply=caller(tool,args)\n                print('DIAG_RPC_ERROR='+('YES' if reply.get('isError') else 'NO'),flush=True)\n                if tool=='validate_chart':\n                    report=reply.get('structuredContent')\n                    print('DIAG_VALID='+('YES' if isinstance(report,dict) and report.get('valid') is True else 'NO'),flush=True)\n                if tool=='render_chart':\n                    contents=reply.get('content')\n                    print('DIAG_CONTENT='+('SINGLE_IMAGE' if isinstance(contents,list) and len(contents)==1 and contents[0].get('type')=='image' else 'OTHER'),flush=True)\n                return reply\n            a=(call,rows,authored,*a[3:])\n        result=fn(*a,**kw)\n        marker(name+'_PASS')\n        return result\n    return inner\nsupply.negotiate=wrap(supply.negotiate,'NEGOTIATE')\nproposal.parse_model_chart=wrap(proposal.parse_model_chart,'PROPOSAL')\nrequest.render_chart=wrap(request.render_chart,'RENDER')\noutput.build_output=wrap(output.build_output,'OUTPUT')\noutput.verify_output=wrap(output.verify_output,'VERIFY')\ntry:\n    runpy.run_path('tools/qualify_flint_original.py',run_name='__main__')\nexcept Exception as exc:\n    print('DIAG_REASON='+ (str(exc) if str(exc) in SAFE else type(exc).__name__ if type(exc).__name__ in ('ValueError','RuntimeError','TypeError','KeyError','CalledProcessError','StdioTransportError','TimeoutError') else 'OTHER'),flush=True)\n    sys.exit(1)\n"],cwd=q.src,timeout=300)
+    allowed={
+        "DIAG_STAGE":["START","NEGOTIATE","NEGOTIATE_PASS","PROPOSAL","PROPOSAL_PASS","RENDER","VALIDATE_RPC","RENDER_RPC","OTHER_RPC","RENDER_PASS","OUTPUT","OUTPUT_PASS","VERIFY","VERIFY_PASS"],
+        "DIAG_CASE":["GROUPED","LINE","SCATTER","HEATMAP","OTHER"],
+        "DIAG_VALID":["YES","NO"],"DIAG_RPC_ERROR":["YES","NO"],"DIAG_CONTENT":["SINGLE_IMAGE","OTHER"],
+        "DIAG_REASON":["professional_flint_lock_changed","professional_flint_server_changed","professional_flint_catalog_changed","flint_chart_validation_failed","flint_chart_validation_result_invalid","flint_chart_render_failed","flint_chart_validation_not_passed","flint_chart_render_missing","flint_chart_render_content_invalid","flint_chart_png_size_invalid","flint_chart_png_encoding_invalid","flint_chart_png_dimensions_invalid","flint_chart_png_decode_failed","flint_chart_output_invalid","flint_chart_output_specification_changed","flint_chart_output_image_changed","flint_chart_specification_invalid","flint_chart_author_description_invalid","ValueError","RuntimeError","TypeError","KeyError","CalledProcessError","StdioTransportError","TimeoutError","OTHER"]
+    }
+    for line in out.splitlines():
+        key,_,value=line.partition("=")
+        if key in allowed and value in allowed[key]:status(key,value)
+    return code==0 and all(q.results.values())
 
 def main():
     if not admit():
