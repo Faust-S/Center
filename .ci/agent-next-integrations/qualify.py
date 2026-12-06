@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P={"agent":"4049c0f8010927e6779ef7e4c071cd321c58780d","agentTree":"34419b01a8c2965a8b089ef09106795c27e9507f","scope":"NEXT_AGENT_WORKSPACE_T4_GRAPHICS_SOURCE_COMPOSITION","installed_accepted":False}
+P={"agent":"458cbfef84f2820d316dea715f3deb88262d10ba","agentTree":"944a7d5ac53bb1cfe7b9a563ef0d0b9c64f9bb62","scope":"NEXT_AGENT_WORKSPACE_T4_GRAPHICS_SOURCE_COMPOSITION","installed_accepted":False}
 REQUEST=".github/ci-requests/agent-next-integrations-refresh.json"
 PREFIX="refs/heads/ci/once/agent-next-integrations/"
 def git(*args):
