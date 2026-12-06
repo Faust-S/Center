@@ -377,7 +377,15 @@ class Qualification:
             self.node_locations(out,report)
         if not build:
             return gate and node_ok and all(self.results.values())
-        full=gate and cmd('FULL_DESKTOP_BUILD','run','build',timeout=1200)
+        # Full native Vite requires the original Activity source receipt.
+        # Prepare exactly the pinned public owner files using Agent's existing
+        # build helper in the disposable private checkout. No fallback module.
+        activity=self.run('ACTIVITY_SOURCE_PREPARE',[node,self.src/'scripts'/'prepare-public-modules.mjs','--only-activity','--fetch'],cwd=self.src,timeout=600)[0]==0
+        if activity:
+            activity=self.run('ACTIVITY_SOURCE_VERIFY',[node,self.src/'scripts'/'prepare-public-modules.mjs','--only-activity','--check'],cwd=self.src,timeout=120)[0]==0
+        else:self.block('ACTIVITY_SOURCE_VERIFY')
+        full=gate and activity and cmd('FULL_DESKTOP_BUILD','run','build',timeout=1200)
+        if not activity:self.block('FULL_DESKTOP_BUILD')
         if not gate:self.block('FULL_DESKTOP_BUILD')
         # Core-only dist is only a diagnostic for Rust compilation, never
         # evidence of a complete native modeling product.

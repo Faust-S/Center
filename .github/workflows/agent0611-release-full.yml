@@ -18,8 +18,8 @@ jobs:
       matrix:
         group: [python, desktop]
     env:
-      PRIVATE_PIN: '76dbdbf079cd9324123bda0cd29e4ef7076c879c'
-      PRIVATE_TREE: 'be0c1b0f2015b467718ddb524a71c50b3c9c4f21'
+      PRIVATE_PIN: 'a7cfe6d959048921ccc15749a76062128e632235'
+      PRIVATE_TREE: '6edb876c1fa34bb7be60405137b7e2bff444b393'
       QUALIFICATION_GROUP: ${{ matrix.group }}
       PYTHONUTF8: '1'
       PYTHONDONTWRITEBYTECODE: '1'
