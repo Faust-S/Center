@@ -56,6 +56,120 @@ def public_checkout(q,repo,pin,tree,name):
         code,out=q.run(name.upper()+"_PIN",["git","rev-parse",rev],cwd=root,report=False)
         require(code==0 and out.strip()==expected)
     return root
+_BUILD_LOGS = (
+    ("WRAPPER", "private-build-result.json"),
+    ("PREFLIGHT", "modeling-receipt-preflight.status"),
+    ("T3_DEPS", "original-t3-dependencies.log"),
+    ("T3_HOST", "original-t3-compiled-host.log"),
+    ("T3_DIST", "original-agent-one-dist-build.json"),
+    ("STUB", "native-setup-build.json"),
+    ("PYTHON", "test-python-bootstrap.log"),
+    ("SOURCE", "native-desktop-source-stage.json"),
+    ("ICON", "native-desktop-icon.json"),
+    ("MODEL_STAGE", "native-modeling-stage.json"),
+    ("U04_PREPARE", "u04-source-preparation.json"),
+    ("U04_STAGE", "u04-stage.json"),
+    ("ACTIVITY_PREPARE", "activity-source-preparation.json"),
+    ("DESKTOP_DEPS", "native-desktop-dependencies.log"),
+    ("DESKTOP_DEPS_ERR", "native-desktop-dependencies.log.stderr"),
+    ("MODEL_DEPS", "native-modeling-dependencies.log"),
+    ("MODEL_DEPS_ERR", "native-modeling-dependencies.log.stderr"),
+    ("MODEL_VERIFY", "native-modeling-stage-verified.json"),
+    ("CORPORATE_TEST", "native-desktop-corporate-work-flow.log"),
+    ("CORPORATE_TEST_ERR", "native-desktop-corporate-work-flow.log.stderr"),
+    ("TAURI", "native-desktop-build.log"),
+    ("TAURI_ERR", "native-desktop-build.log.stderr"),
+    ("RUST_TEST", "native-rust-test-compile.log"),
+    ("RUST_TEST_ERR", "native-rust-test-compile.log.stderr"),
+    ("PACKAGE", "package-build-only.json"),
+    ("PACKAGE_A", "package/package-a.log"),
+    ("SETUP_BUNDLE", "setup-build.json"),
+)
+_BUILD_CODES = (
+    "TypeNotFound",
+    "ParserError",
+    "UnexpectedToken",
+    "PropertyNotFoundStrict",
+    "CommandNotFoundException",
+    "original_t3_g4_pinned_one_core_source_required",
+    "native_candidate_stub_compile_failed",
+    "native_candidate_test_python_failed",
+    "native_candidate_desktop_source_stage_failed",
+    "native_candidate_rc_icon_conversion_failed",
+    "native_candidate_modeling_stage_failed",
+    "native_candidate_u04_sources_failed",
+    "native_candidate_u04_stage_failed",
+    "native_candidate_activity_sources_failed",
+    "native_candidate_frontend_dependencies_failed",
+    "native_candidate_modeling_dependencies_failed",
+    "native_candidate_modeling_inputs_changed",
+    "native_candidate_corporate_work_flow_contract_failed",
+    "native_candidate_tauri_build_failed",
+    "native_candidate_rust_test_compile_failed",
+    "native_candidate_tauri_artifacts_missing",
+    "native_candidate_package_build_failed",
+    "native_candidate_package_outputs_missing",
+    "native_candidate_package_identity_mismatch",
+    "native_candidate_atlas_original_not_bundled",
+    "native_candidate_browser_mcp_not_bundled",
+    "native_candidate_setup_build_failed",
+    "native_browser_mcp_pins_failed",
+    "Stable core package A build failed",
+    "original_stable_041_personal_owner_required",
+    "agent06_original_t3_original_employee_owner_pin_changed",
+    "agent06_original_t3_original_employee_owner_imports_incomplete",
+    "agent06_original_t3_stable_041_kernel_changed",
+    "agent06_original_t3_original_agent_d6_unduly_broad_t2_passport",
+    "agent06_original_t3_original_agent_atlas_material_declaration_invalid",
+    "agent06_original_t3_public_original_core_payload_too_large",
+    "agent06_original_t3_public_original_t3_release_or_workflow_paths_changed",
+    "agent06_original_t3_public_original_core_source_modified",
+    "agent06_original_t3_original_qualified_t2_witness_missing_or_changed",
+    "release_worktree_not_clean",
+    "release_payload_not_tracked",
+    "desktop_native_modeling_build_required",
+    "atlas_planning_original_revision_changed",
+    "atlas_planning_original_file_unavailable",
+    "browser_archive_digest_mismatch",
+    "windows_runtime_wheel_requirements_mismatch",
+    "windows_runtime_wheel_byte_limit_invalid",
+    "windows_runtime_wheel_identity_invalid",
+    "windows_runtime_wheel_url_identity_invalid",
+    "windows_runtime_wheel_fetch_failed",
+    "windows_release_pinned_file_oversize",
+    "windows_python_release_digest_mismatch",
+    "phase1_package_runtime_wheel_cache_oversize",
+    "phase1_package_runtime_wheel_byte_limit_invalid",
+    "Managed release Python bootstrap failed",
+    "Managed runtime dependency provisioning failed",
+    "Managed CPython capsule build failed",
+)
+def nested_build_diagnostics(q, out, outer):
+    def report(label, value):
+        for code in _BUILD_CODES:
+            if code in value:
+                status("AGENT_BUILD_" + label + "_REASON", code)
+        q.diagnostics("AGENT_BUILD_" + label, value)
+    report("OUTER", outer)
+    root = out / "logs"
+    for label, relative in _BUILD_LOGS:
+        path = root / relative
+        try:
+            if not path.is_file() or path.is_symlink():
+                continue
+            # Bounded reads. PS5.1 redirection emits UTF-16 with BOM.
+            with path.open("rb") as stream:
+                raw = stream.read(4 * 1024 * 1024)
+                if stream.read(1):
+                    stream.seek(-4 * 1024 * 1024, 2)
+                    raw += stream.read(4 * 1024 * 1024)
+            encoding = "utf-16" if raw.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig"
+            report(label, raw.decode(encoding, errors="replace"))
+            status("AGENT_BUILD_LOG_" + label, "PRESENT")
+        except (OSError, UnicodeError, ValueError):
+            status("AGENT_BUILD_LOG_" + label, "UNREADABLE")
+
+
 def run(q,token):
     require(os.name=="nt" and os.environ.get("RUNNER_ENVIRONMENT")=="github-hosted")
     require(q.checkout(token,P["agent"],P["agentTree"]))
@@ -112,7 +226,8 @@ def run(q,token):
         built=False
     status("ORIGINAL_SETUP_BUILD","PASS" if built else "FAIL")
     if not built:
-        q.diagnostics("ORIGINAL_SETUP_BUILD",data)
+        nested_build_diagnostics(q,out,data)
+        status("T4_BUILD_EXIT",code)
         for marker in ("private_setup_upgrade_build_scope_denied","original_t3_g4_pinned_one_core_source_required",
                        "original_t3_qualified_product_one_dist_build_failed","private_setup_native_product_package_build_failed",
                        "private_setup_core_package_build_failed","atlas_planning_pinned_node_required",
@@ -164,7 +279,7 @@ def main():
     try:
         if not admit():status("EXACT_ADMISSION","FAIL");return 1
         status("EXACT_ADMISSION","PASS")
-        root=Path(tempfile.mkdtemp(prefix="iwxa-t4-installed-",dir=os.environ["RUNNER_TEMP"]))
+        root=Path(tempfile.mkdtemp(prefix="iwxa-agent065-t4-installed-",dir=os.environ["RUNNER_TEMP"]))
         good=run(Qualification(root),token)
     except Exception:
         status("T4_INSTALLED_INTERNAL","FAIL")

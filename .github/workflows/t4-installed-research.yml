@@ -1,4 +1,4 @@
-name: T4 exact isolated Agent installed native research qualification
+name: T4 exact installed research qualification with original nested build diagnostics
 on:
   push:
     branches: ['ci/once/agent067-unified/*']
