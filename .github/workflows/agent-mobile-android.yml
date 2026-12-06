@@ -1,4 +1,4 @@
-name: Mobile 0.5.3 live workbench qualification
+name: Mobile 0.5.4 foreground window qualification
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
-      PRIVATE_PIN: 'a5ee628e3fa07e12263d59e411b08ad1efe35e54'
-      PRIVATE_TREE: '6c985ab606e0d020faefcbbe34fc49bd837ca580'
+      PRIVATE_PIN: 'd5eb89f199d3efff95fca74d782ee8851bdae39d'
+      PRIVATE_TREE: '2e9849123b0c0b6fab192bbd2f1c306fb88590a2'
       T3_PIN: '70596406435db66d6fda82ea735906f43fa1025d'
       T3_TREE: '0455a845e88a334a75aaa2e60d87569aff652959'
     steps:

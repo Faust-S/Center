@@ -1,9 +1,9 @@
 {
-  "candidate": "a5ee628e3fa07e12263d59e411b08ad1efe35e54",
-  "tree": "6c985ab606e0d020faefcbbe34fc49bd837ca580",
+  "candidate": "d5eb89f199d3efff95fca74d782ee8851bdae39d",
+  "tree": "2e9849123b0c0b6fab192bbd2f1c306fb88590a2",
   "original_t3": "70596406435db66d6fda82ea735906f43fa1025d",
   "original_t3_tree": "0455a845e88a334a75aaa2e60d87569aff652959",
-  "scope": "MOBILE_0_5_3_WORKBENCH",
-  "reason": "QUALIFY_WORKBENCH_DEV21_INTEGRATED_ORIGINAL_T3_AND_HISTORY",
+  "scope": "MOBILE_0_5_4_FOREGROUND",
+  "reason": "QUALIFY_FOREGROUND_WINDOWS_AND_NATIVE_SURFACE_RESTORATION",
   "physical": "NOT_RUN"
 }
