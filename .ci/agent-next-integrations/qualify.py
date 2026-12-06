@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P={"agent":"458cbfef84f2820d316dea715f3deb88262d10ba","agentTree":"944a7d5ac53bb1cfe7b9a563ef0d0b9c64f9bb62","scope":"NEXT_AGENT_WORKSPACE_T4_GRAPHICS_SOURCE_COMPOSITION","installed_accepted":False}
+P={"agent":"db53ab3eb02d774721dffdd4e939bc60ffef5f58","agentTree":"0086edd32399fe3fa276db6e4cda2320ca53b832","scope":"NEXT_AGENT_WORKSPACE_T4_GRAPHICS_SOURCE_COMPOSITION","installed_accepted":False}
 REQUEST=".github/ci-requests/agent-next-integrations-refresh.json"
 PREFIX="refs/heads/ci/once/agent-next-integrations/"
 def git(*args):
@@ -62,7 +62,7 @@ def qualify_source(q):
         q.pytest("SHARED_RESULT_REGRESSION",py,["tests/test_agent06_company_original_core_result.py","tests/test_agent06_company_saved_document_route.py","tests/test_agent0610_office_shared_result.py"],timeout=300)
         q.pytest("T4_EXISTING_INSTANCE",py,["tests/test_t4_discovery_registry_adoption.py"],timeout=240)
         q.pytest("T4_GRAPHICS_CATALOG_REGRESSION",py,["tests/test_graphics_file_tool.py","tests/test_graphics_dimension.py","tests/test_graphics_text.py"],timeout=300)
-        q.pytest("WORKSPACE_ORIGINAL_SETUP_REGRESSION",py,["tests/test_t3_kernel_candidate.py","tests/test_agent06_t3_setup_payload.py","tests/test_setup_core_release.py","tests/test_agent06_t3_installed_kernel_origin.py"],timeout=480)
+        q.pytest("WORKSPACE_ORIGINAL_SETUP_REGRESSION",py,["tests/test_t3_kernel_candidate.py","tests/test_agent06_t3_setup_payload.py","tests/test_setup_core_release.py","tests/test_agent06_t3_installed_kernel_origin.py","tests/test_agent04_product_version.py"],timeout=480)
         q.pytest("MANAGED_RUNTIME_MANIFEST_REGRESSION",py,["tests/test_runtime_release_manifest_authority.py"],timeout=120)
         q.pytest("WORKSPACE_PERSISTED_SEARCH_REGRESSION",py,["tests/test_work_areas_interaction.py","tests/test_agent067_installed_personal_workspace.py"],timeout=300)
         q.pytest("WORKSPACE_METHOD_RECOVERY",py,["tests/test_agent067_method_attempt_process_recovery.py"],timeout=300)
