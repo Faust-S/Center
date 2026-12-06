@@ -1,7 +1,7 @@
 """One-shot exact T4 source regression. No private source in logs or artifacts."""
 import base64, json, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
-PINS={"T4":("d824f4f0e1962fcffe09c0fc56a7dc9994da668f","26c3b63ac188dd18f8aaa6f726577a9f1885b392")}
+PINS={"T4":("9e07564d7103f73470d31baecdfbbb4ec9d1b332","82553726265d9241cf692c2ab11b5a0709bb1bc8")}
 REQUEST=".github/ci-requests/t4-browser-research.json"
 PREFIX="refs/heads/ci/once/t4-browser-research/"
 def output(label,status):

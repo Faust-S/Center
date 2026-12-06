@@ -1,4 +1,4 @@
-name: T4 combined computation and model evidence source regression
+name: T4 combined research continuation regression
 on:
   push:
     branches: ['ci/once/t4-browser-research/**']
