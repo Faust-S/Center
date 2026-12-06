@@ -133,8 +133,8 @@ def qualify(result, case):
                 image=ImageOps.exif_transpose(im).convert('RGB')
             w,h=image.size
             require(min(w,h)>=800 and max(w,h)<=2048 and w*h<=2_500_000,'NATIVE_SOURCE_DIMENSIONS')
-            require((case!='hubble-vulkan' or (w,h)==(1000,1000)) and
-                    (case!='aloe-cpu' or max(w,h)>1024),'NATIVE_CASE_SCOPE')
+            # Exact source identity is pinned by the Git blob; do not assume a decoded dimension.
+            require(case!='aloe-cpu' or max(w,h)>1024,'NATIVE_CASE_SCOPE')
             receipt.update(inputSize=[w,h],outputSize=[4*w,4*h],sourceSha256=source_sha)
             print(json.dumps({'nativeSource':receipt}),flush=True)
             prepared=result/'source.png'
