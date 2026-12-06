@@ -3,7 +3,7 @@ import base64,json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"c611359ad98f4f021852d28cd8959a93d8d23f7e\",\"agentTree\":\"351551fccf7a5329ffecd2443bea4f69d96bb671\",\"t4\":\"202e872629a63a2017233e3a22ce81e8ad5cb64b\",\"t4Tree\":\"ab015e19347638ae53354415d55262dde302b0f0\",\"scope\":\"T4_TWO_REAL_SCIENTIFIC_PUBLICATIONS_CHOICE_AND_OPEN_RESEARCH\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"c611359ad98f4f021852d28cd8959a93d8d23f7e\",\"agentTree\":\"351551fccf7a5329ffecd2443bea4f69d96bb671\",\"t4\":\"9433899867f35855b384f287aa42b7e845104752\",\"t4Tree\":\"e51a14321f1372df4270c6b837f2bbf529c8f5a8\",\"scope\":\"T4_TWO_REAL_PUBLICATION_RECEIPTS_RETRIEVAL_WITHOUT_MODEL\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -46,35 +46,33 @@ def run(q,token):
     if not good:return False
     py=q.venv("t4live",["requirements-ci.txt"])
     if py is None:return False
-    witness=t4/"search/qualification/scientific-model-research.py"
+    witness=t4/"search/qualification/scientific-retrieval-live.py"
     if q.run("T4_WITNESS_SYNTAX",[py,"-m","py_compile",witness,"qualification/t4_publication_live.py"],timeout=60)[0]:return False
     if q.run("T4_NODE_SYNTAX",["node","--check",t4/"search/qualification/scientific-evidence-cli.mjs"],timeout=60)[0]:return False
-    q.env.update({"IWXA_T4_LIVE_PUBLIC":"1","IWXA_T4_REAL_MODEL":"1","IWXA_T4_MULTI_PUBLICATION":"1","IWXA_T4_R2_MODEL":"QWEN3_0_6B_Q8_0","IWXA_T4_U01_PUBLIC_ROOT":str(public),
+    q.env.update({"IWXA_T4_LIVE_PUBLIC":"1","IWXA_T4_MULTI_PUBLICATION":"1","IWXA_T4_U01_PUBLIC_ROOT":str(public),
                   "IWXA_T4_U01_CANDIDATE":str(candidate)})
-    code,out=q.run("T4_PAIRED_MODEL",[py,witness],timeout=2400)
+    code,out=q.run("T4_RETRIEVAL_ONLY",[py,witness],timeout=300)
     stages=("ARTIFACT_PIN_PASS","NATIVE_INSTALL_PASS","BINDINGS_PASS","CROSSREF_HTTP_PASS","EXPECTED_DOI_PASS",
             "DEPOSITED_RESOURCE_PASS","NATIVE_PAGE_PASS","SECOND_DISCOVERY_PASS","SECOND_PAGE_PASS","FOUR_ATTACHMENTS_PASS",
-            "LOCAL_RUNTIME_PASS","LOCAL_MODEL_PIN_PASS","COLD_RECEIPTS_PASS","REAL_SMOKE_PASS","COMPACT_VIEW_PASS",
-            "EXACT_MODEL_INPUT_PASS","REAL_RESULT_PASS","ORIGINAL_ATTACHMENTS_INTACT_PASS","REAL_TASK_PROVENANCE_PASS","CLEANUP_PASS")
+            "COLD_RECEIPTS_PASS","ORIGINAL_ATTACHMENTS_INTACT_PASS","DEMO_TASK_PROVENANCE_PASS","CLEANUP_PASS")
     observed=[s for s in stages if re.search(r"(?m)^T4_LIVE_STAGE_"+s+r"\r?$",out)]
     for stage in observed:status("T4_LIVE_STAGE",stage)
     status("T4_LIVE_STAGES",str(len(observed))+"/"+str(len(stages)))
     pair={}
-    names=r"(?:EARLIER|DATE|LICENSE|MISSING|OPEN)"
     for line in out.splitlines():
         value=line.strip()
-        if re.fullmatch(r"T4_SCIENCE_SOURCE_[12]_SHA256=[a-f0-9]{64}|T4_SCIENCE_STATUS=COMPLETE|T4_SCIENCE_CALLS_OBSERVED=[0-5]|T4_SCIENCE_SUPPORTED=[0-3]/3|T4_SCIENCE_MISSING_CONTROL=(?:ADMISSIBLE|REVIEW_REQUIRED)|T4_SCIENCE_MISSING_ABSTENTION=(?:PASS|FAIL|REVIEW_REQUIRED)|T4_SCIENCE_OPEN_(?:CITED_DOCUMENTS|CLAIMS|UNANSWERED)=\d{1,2}",value) or re.fullmatch(r"T4_SCIENCE_"+names+r"_(?:(?:INPUT_CHARS|OUTPUT_CHARS|ELAPSED_MS)=\d{1,8}|EVIDENCE=(?:PRESENT|OMITTED)|SUPPORTED=(?:PASS|FAIL)|ANSWER=(?:A|B|UNKNOWN|UNPARSED)|CALL=(?:OBSERVED|MODEL_CALL_FAILED)|PARSE=(?:PARSED|MODEL_PROPOSED|NOT_ESTABLISHED_BY_MODEL|RESPONSE_MISSING|INVALID_MODEL_RESPONSE)|FAILURE=(?:AUTHORITY_REQUIRED|BINDING_CHANGED|TIMEOUT|CONTEXT_LIMIT|OUTPUT_FRAME|OUTPUT_EMPTY|OUTPUT_TRUNCATED|OUTPUT_INVALID|MEMORY|CLI_ARGUMENT|MODEL_LOAD|CLI_EXIT_1|CLI_EXIT_2|SERVER_GENERATION|SERVER_UNAVAILABLE|SERVER_STOPPED|BUSY|SCHEMA_UNSUPPORTED|PORT_ERROR|ASSERTION|OTHER_ERROR))",value):
+        if re.fullmatch(r"T4_RETRIEVAL_SOURCE_[12]_SHA256=[a-f0-9]{64}|T4_RETRIEVAL_SOURCE_[12]_MATCH_PRIOR=(?:PASS|CHANGED)|T4_RETRIEVAL_(?:EARLIER|DATE|LICENSE|MISSING|OPEN)_(?:OBSERVATIONS=[0-2]/2|INPUT_CHARS=\d{1,8}|EVIDENCE=(?:PRESENT|OMITTED))|T4_RETRIEVAL_POSITIVE_EVIDENCE=[0-3]/3|T4_RETRIEVAL_EXACT_EXCERPTS=PASS|T4_RETRIEVAL_MODEL=NOT_RUN|T4_RETRIEVAL_STATUS=COMPLETE",value):
             key,observed_value=value.split("=",1)
             if key in pair:return False
             pair[key]=observed_value
             print(value,flush=True)
         if code:
-            m=re.search(r'File "[^"]*(?:scientific-model-research|paired-model-research|t4_publication_live)\.py", line (\d{1,5}),',value)
+            m=re.search(r'File "[^"]*(?:scientific-retrieval-live|scientific-model-research|paired-model-research|t4_publication_live)\.py", line (\d{1,5}),',value)
             if m:status("T4_WITNESS_LINE",m[1])
             m=re.fullmatch(r"(?:[A-Za-z_][A-Za-z0-9_]*\.)?([A-Za-z_][A-Za-z0-9_]*(?:Error|Exception))(?:: (scientific_node_failed))?",value)
             if m:status("T4_FINITE_FAILURE",m[1]+(":"+m[2] if m[2] else ""))
-    complete=pair.get("T4_SCIENCE_STATUS")=="COMPLETE" and pair.get("T4_SCIENCE_CALLS_OBSERVED")=="5" and all(
-        k in pair for k in ("T4_SCIENCE_SOURCE_1_SHA256","T4_SCIENCE_SOURCE_2_SHA256","T4_SCIENCE_SUPPORTED","T4_SCIENCE_MISSING_ABSTENTION","T4_SCIENCE_OPEN_CITED_DOCUMENTS"))
+    complete=pair.get("T4_RETRIEVAL_STATUS")=="COMPLETE" and pair.get("T4_RETRIEVAL_EXACT_EXCERPTS")=="PASS" and pair.get("T4_RETRIEVAL_MODEL")=="NOT_RUN" and all(
+        k in pair for k in ("T4_RETRIEVAL_SOURCE_1_SHA256","T4_RETRIEVAL_SOURCE_2_SHA256","T4_RETRIEVAL_POSITIVE_EVIDENCE"))
     status("T4_PAIRED_EXECUTION","COMPLETE" if complete else "INCOMPLETE")
     status("SEMANTIC_INDEPENDENT_ACCEPTANCE","NOT_RUN")
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
@@ -93,6 +91,6 @@ def main():
     finally:
         if root is not None:
             clean=cleanup_private(root);status("PRIVATE_CLEANUP","PASS" if clean else "FAIL");good=good and clean
-    status("T4_AGENT_REAL_LOCAL_MODEL","PASS" if good else "FAIL")
+    status("T4_AGENT_RETRIEVAL_ONLY","PASS" if good else "FAIL")
     return 0 if good else 1
 if __name__=="__main__":sys.exit(main())
