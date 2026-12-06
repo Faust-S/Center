@@ -1,0 +1,11 @@
+{
+  "candidate": "75733d11467cbe9fff40ddbd3f7a07ce05792aea",
+  "tree": "6bdcde84554c1f19bb8eda6b449e0ce7f0a601bf",
+  "original_t3": "70596406435db66d6fda82ea735906f43fa1025d",
+  "original_t3_tree": "0455a845e88a334a75aaa2e60d87569aff652959",
+  "scope": "MOBILE_0_5_3_WORKBENCH",
+  "reason": "QUALIFY_WORKBENCH_DEV10_NATIVE_BROWSER_SURFACE",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "b9bfccdcf41c006179d1ff965e8e0689f3578364"
+}
