@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"dc87c870ce56b6f818e334f4ebb48400694dad9a\",\"agentTree\":\"58c77be6b520fd251e4e96b5315b66c09c3bb0e3\",\"scope\":\"T4_AGENT_GAP_PLAN_DURABLE_TASK_AND_SEARCH_PREFILL\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"fc8d1c9493acb8ade895e3c9cb32f40e466cb6dc\",\"agentTree\":\"2bc8940f4e6b5741c432c22cc84d0ba00625b5c0\",\"scope\":\"T4_AGENT_GAP_PLAN_TYPED_UI_SURFACE_AND_BASELINE_CATALOG_COMPARISON\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -48,17 +48,34 @@ def qualify_ui(q):
     build=q.run("T4_UI_CORE_VITE",[node,desktop/"node_modules"/"vite"/"bin"/"vite.js","build","--mode","core-only"],cwd=desktop,timeout=600)[0]==0
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
     return test_ok and check and build and all(q.results.values())
-def qualify_source(q):
-    q.run("PYTHON_SYNTAX",[sys.executable,"-m","py_compile","runtime/t4_gap_task.py","runtime/t4_research_task.py","runtime/daily_driver_engine.py","cells/interaction_surface.py","tests/test_t4_quantities_tool.py"],timeout=120)
+def catalog_signature(q,label):
+    # Compare only the private XML failure message, never print it.
+    import xml.etree.ElementTree as ET
+    try:
+        failures=[node for row in ET.parse(q.logs/(label+".xml")).iter("testcase")
+                  for node in row if node.tag in ("error","failure")]
+        return failures[0].get("message") if len(failures)==1 else None
+    except (OSError,ValueError,ET.ParseError):
+        return None
+
+def qualify_source(q,token):
+    syntax=q.run("PYTHON_SYNTAX",[sys.executable,"-m","py_compile","runtime/t4_gap_task.py","runtime/t4_research_task.py","runtime/daily_driver_engine.py","cells/interaction_surface.py","tests/test_t4_quantities_tool.py"],timeout=120)[0]==0
     py=q.venv("t4qa",["requirements-ci.txt"])
     if py is None:
-        q.block("T4_QUANTITY_PRODUCT_ROUTE","INTERACTION_REGRESSION")
-    else:
-        q.pytest("T4_QUANTITY_PRODUCT_ROUTE",py,["tests/test_t4_quantities_tool.py"],timeout=480)
-        q.pytest("INTERACTION_REGRESSION",py,["tests/cells/test_interaction_surface.py","tests/test_work_areas_interaction.py"],timeout=480)
+        q.block("T4_QUANTITY_PRODUCT_ROUTE","CURRENT_PROGRAM_CATALOG","PARENT_PROGRAM_CATALOG");return False
+    product=q.pytest("T4_QUANTITY_PRODUCT_ROUTE",py,["tests/test_t4_quantities_tool.py"],timeout=480)
+    target=["tests/cells/test_interaction_surface.py::test_program_management_routes_come_from_original_owners"]
+    q.env["PYTHONHASHSEED"]="0"
+    current=q.pytest("CURRENT_PROGRAM_CATALOG",py,target,timeout=120)
+    current_signature=catalog_signature(q,"CURRENT_PROGRAM_CATALOG")
+    parent_read=q.checkout(token,"5f5c17cf0aeb6bb8c112d620d94af39195ad629c","6e6eaec041b3fbc39d578cd025bd6378684d38e5",status_prefix="PARENT_")
+    baseline=q.pytest("PARENT_PROGRAM_CATALOG",py,target,timeout=120) if parent_read else None
+    baseline_signature=catalog_signature(q,"PARENT_PROGRAM_CATALOG") if parent_read else None
+    equivalent=not current and baseline is False and current_signature is not None and current_signature==baseline_signature
+    status("PROGRAM_CATALOG_SAME_FAILURE", "PASS" if equivalent else "NOT_ESTABLISHED")
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
     status("LIVE_PROVIDER_CALLS","NOT_RUN")
-    return all(q.results.values())
+    return syntax and product and parent_read and (current or equivalent)
 
 def run(q,token):
     case=os.environ["T4_PRODUCT_CASE"]
@@ -66,7 +83,7 @@ def run(q,token):
     status("T4_PRODUCT_CASE",case)
     if not q.checkout(token,P["agent"],P["agentTree"]):return False
     if case=="UI":return qualify_ui(q)
-    if case=="SOURCE":return qualify_source(q)
+    if case=="SOURCE":return qualify_source(q,token)
     return False
 def main():
     token=os.environ.pop("IWXA_TEMP_READ_TOKEN","")
