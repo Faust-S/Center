@@ -1,4 +1,4 @@
-name: T4 exact installed research qualification with original nested build diagnostics
+name: T4 exact installed research qualification after original wheel repair
 on:
   push:
     branches: ['ci/once/agent067-unified/*']

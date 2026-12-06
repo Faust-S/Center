@@ -3,7 +3,7 @@ import base64,hashlib,json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"63f84662fb26a488347bc311812e2c2114ef2e11\",\"agentTree\":\"0b844fc4cf2b105c76ba29e92124b8ba17d825a6\",\"t4\":\"5caaf7e3fd10f034c416e806f7abbbdfd212de98\",\"t4Tree\":\"2e02e3a9a3f517a01394593c959f5f7517c0bd76\",\"knowledge\":\"ce2ad361fc8db2b106062606bd108b76d9058ffe\",\"knowledgeTree\":\"88ccbb96addad54ced121ad008079756810d297e\",\"atlas\":\"649ceccec0aeb104f0d92d026d1ef2c0e2b96f49\",\"atlasTree\":\"e266b7166ce9eeb580351db8795289222d644fd0\",\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"sourceRun\":47656559325,\"liveRun\":47656774169,\"scope\":\"EXACT_ISOLATED_T4_INSTALLED_RESEARCH_GUI\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"45cbe5a533a6d6a3f030f26999b66164ee27535b\",\"agentTree\":\"32013a16a93976555159394ffac268d6ece7e091\",\"t4\":\"5caaf7e3fd10f034c416e806f7abbbdfd212de98\",\"t4Tree\":\"2e02e3a9a3f517a01394593c959f5f7517c0bd76\",\"knowledge\":\"ce2ad361fc8db2b106062606bd108b76d9058ffe\",\"knowledgeTree\":\"88ccbb96addad54ced121ad008079756810d297e\",\"atlas\":\"649ceccec0aeb104f0d92d026d1ef2c0e2b96f49\",\"atlasTree\":\"e266b7166ce9eeb580351db8795289222d644fd0\",\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"sourceRun\":47656559325,\"liveRun\":47656774169,\"scope\":\"EXACT_ISOLATED_T4_INSTALLED_RESEARCH_GUI_EXISTING_WHEEL_FIX\",\"installed_accepted\":false,\"wheelFix\":\"f06d23274ccfb19804daff8883a7f923b27c8d61\"}")
 REQUEST=".github/ci-requests/t4-installed-research.json"
 PREFIX="refs/heads/ci/once/agent067-unified/"
 def git(*args):
@@ -192,6 +192,7 @@ def run(q,token):
     require(py is not None)
     require(q.run("T4_NATIVE_QA_DEPENDENCIES",[py,"-m","pip","install","--disable-pip-version-check",
         "--no-cache-dir","pywinauto==0.6.9","pillow==12.3.0"],timeout=600)[0]==0)
+    require(q.pytest("T4_ORIGINAL_RUNTIME_WHEEL_PARITY",py,["tests/test_runtime_release_manifest_authority.py"],timeout=120))
     witness=t4/"search/qualification/technical_installed_research.py"
     wrapper=witness.with_suffix(".ps1")
     require(q.run("T4_INSTALLED_WITNESS_SYNTAX",[py,"-m","py_compile",witness],timeout=60)[0]==0)
