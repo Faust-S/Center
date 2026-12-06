@@ -116,7 +116,8 @@ def preflight_managed_python(q):
     cache=q.root/'release-cache'
     manifests=q.src/'config/runtime-bootstrap'
     args=[ps,'-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass',
-          '-File',q.src/'tools/ensure_windows_python_runtime.ps1',
+          '-File',Path(__file__).parent/'managed-python-diagnostics.ps1',
+          '-Bootstrap',q.src/'tools/ensure_windows_python_runtime.ps1',
           '-RuntimeRoot',runtime,'-ManifestPath',manifests/'windows-python.json',
           '-CacheRoot',cache,'-RuntimeWheelManifest',manifests/'windows-runtime-wheels.json']
     code,out=q.run('MANAGED_PYTHON_BOOTSTRAP_PREFLIGHT',args,env=env,cwd=q.src,timeout=900,report=False)
@@ -138,6 +139,21 @@ def preflight_managed_python(q):
            'InvalidOperationException','UnauthorizedAccessException','PathTooLongException',
            'WebException','ZipArchive','Expand-Archive','Invoke-WebRequest')
     if code:
+        # Nested Windows shells may write UTF-16 without a BOM. Retain only
+        # bounded diagnostic labels, never emit their raw output.
+        raw=(q.logs/'MANAGED_PYTHON_BOOTSTRAP_PREFLIGHT.log').read_bytes()
+        if b'\x00' in raw:
+            out += '\n'+raw.decode('utf-16-le',errors='replace')+'\n'+raw.decode('utf-8',errors='replace').replace('\x00','')
+        for label,pattern in (
+            ('MANAGED_PYTHON_NATIVE_LINE',r'(?m)^MANAGED_PYTHON_NATIVE_LINE=([0-9]{1,5})\r?$'),
+            ('MANAGED_PYTHON_NATIVE_CATEGORY',r'(?m)^MANAGED_PYTHON_NATIVE_CATEGORY=([A-Za-z]{1,40})\r?$'),
+            ('MANAGED_PYTHON_NATIVE_TYPE',r'(?m)^MANAGED_PYTHON_NATIVE_TYPE=([A-Za-z]{1,100})\r?$'),
+            ('MANAGED_PYTHON_NATIVE_SCOPE',r'(?m)^MANAGED_PYTHON_NATIVE_SCOPE=(BOOTSTRAP|WRAPPER|OTHER)\r?$'),
+            ('MANAGED_PYTHON_NATIVE_PHASE',r'(?m)^MANAGED_PYTHON_NATIVE_PHASE=(START|RETURNED|CAUGHT)\r?$'),
+            ('MANAGED_PYTHON_NATIVE_PARSE_ERRORS',r'(?m)^MANAGED_PYTHON_NATIVE_PARSE_ERRORS=([0-9]{1,4})\r?$'),
+            ('MANAGED_PYTHON_NATIVE_PARSE_LINE',r'(?m)^MANAGED_PYTHON_NATIVE_PARSE_LINE=([0-9]{1,5})\r?$'),
+            ('MANAGED_PYTHON_NATIVE_PARSE_KIND',r'(?m)^MANAGED_PYTHON_NATIVE_PARSE_KIND=([A-Za-z]{1,70})\r?$')):
+            for value in sorted(set(re.findall(pattern,out))):status(label,value)
         for reason in known:
             if reason in out:status('MANAGED_PYTHON_FAILURE_REASON',reason)
         for name in ('attrs','jsonschema','jsonschema-specifications','pillow','pypdf','pypdfium2','referencing','rpds-py'):
