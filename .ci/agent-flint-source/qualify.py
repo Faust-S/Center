@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P="{\"agent\":\"4f2fd76fe227952068e91fa6b773da13aa37e911\",\"agentTree\":\"7b374d5a33e3ba078284eea94a658dd4fe1bd5b2\",\"scope\":\"AGENT0611_STATISTICAL_VISUALIZATION_SOURCE\",\"installed_accepted\":false}"
+P="{\"agent\":\"0ffa657cd56694d3bc68ef7073d90c679d9e9266\",\"agentTree\":\"0261c0fcc75e143281f376bbbf9ff8d9595fdebb\",\"scope\":\"AGENT0611_MESA_3D_VISUALIZATION_SOURCE\",\"installed_accepted\":false}"
 
 def git(*args):
     return subprocess.check_output(["git",*args],stderr=subprocess.DEVNULL).decode().strip()
@@ -49,7 +49,7 @@ def run(q,token):
         q.pytest("RUNTIME_WHEEL_AUTHORITY",py,["tests/test_runtime_release_manifest_authority.py","tests/test_runtime_dependency_boundaries.py::test_runtime_requirements_are_exactly_pinned_and_windows_wheelhouse_is_authoritative"],timeout=300)
     desktop=q.src/"desktop"
     if q.run("DESKTOP_NPM_CI",["npm","ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=600)[0]==0:
-        tests=["tests/flint-interactive.test.mjs","tests/flint-chart-result.test.mjs","tests/graphics-result.test.mjs","tests/public-program-result-readback.test.mjs","tests/program-management-model.test.mjs","tests/public-program-operation-fields.test.mjs","tests/dialog-conversation.test.mjs","tests/task-review-readback.test.mjs","tests/conversation-groups-062.test.mjs"]
+        tests=["tests/modeling-trajectory-volume.test.mjs","tests/modeling-trajectory-result.test.mjs","tests/modeling-dashboard-result.test.mjs","tests/modeling-large-results.test.mjs","scripts/startup-bundle-report.test.mjs","tests/flint-interactive.test.mjs","tests/flint-chart-result.test.mjs","tests/graphics-result.test.mjs","tests/public-program-result-readback.test.mjs","tests/program-management-model.test.mjs","tests/public-program-operation-fields.test.mjs","tests/dialog-conversation.test.mjs","tests/task-review-readback.test.mjs","tests/conversation-groups-062.test.mjs"]
         selected=[p for p in tests if (desktop/p).is_file()]
         status("NODE_TEST_FILES",len(selected))
         code,out=q.run("NODE_REGRESSION",["node","--test",*selected],cwd=desktop,timeout=300)
@@ -59,7 +59,14 @@ def run(q,token):
         if code:q.node_locations(out)
         q.run("DESKTOP_TYPECHECK",["node","node_modules/typescript/bin/tsc","--noEmit"],cwd=desktop,timeout=300)
         q.run("DESKTOP_CORE_BUILD",["node","node_modules/vite/bin/vite.js","build","--mode","core-only"],cwd=desktop,timeout=300)
-    else:q.block("NODE_REGRESSION","DESKTOP_TYPECHECK","DESKTOP_CORE_BUILD")
+        if q.results.get("DESKTOP_CORE_BUILD"):
+            code,out=q.run("PLOTLY_DEFERRED",["node","-e","const r=require('./dist-core-check/startup-bundle-report.json');if(!(r.plotly_js_chunks>0&&r.plotly_initial_js_chunks===0&&r.plotly_js_bytes>0))process.exit(1);console.log('PLOTLY_BYTES='+r.plotly_js_bytes);console.log('PLOTLY_STARTUP_CHUNKS='+r.plotly_initial_js_chunks)"],cwd=desktop,timeout=60)
+            if code==0:
+                for line in out.splitlines():
+                    if re.fullmatch(r"PLOTLY_(?:BYTES|STARTUP_CHUNKS)=\\d+",line):
+                        key,value=line.split("=");status(key,int(value))
+        else:q.block("PLOTLY_DEFERRED")
+    else:q.block("NODE_REGRESSION","DESKTOP_TYPECHECK","DESKTOP_CORE_BUILD","PLOTLY_DEFERRED")
     return bool(q.results) and all(q.results.values())
 
 def main():
