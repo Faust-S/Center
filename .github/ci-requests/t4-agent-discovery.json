@@ -1,0 +1,9 @@
+{
+  "agent": "fc8d1c9493acb8ade895e3c9cb32f40e466cb6dc",
+  "agentTree": "2bc8940f4e6b5741c432c22cc84d0ba00625b5c0",
+  "t4": "ebf4a80bba91d040e100b77a2b53e46157cf37f4",
+  "t4Tree": "1e07af9797db011e69bab06e164b43025eb45348",
+  "scope": "T4_REAL_DURABLE_GAP_PRODUCT_TASK",
+  "installed_accepted": false,
+  "prepared_sha": "91f00b352f0348fdc93dc27059e93274d68baadf"
+}
