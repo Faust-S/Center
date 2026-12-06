@@ -1,0 +1,7 @@
+{
+  "workflow": "desktop-graphics-public-vulkan",
+  "prepared_sha": "a4e8d973971c86ba6b10e429a5eaeb6679f01b30",
+  "scope": "PUBLIC_ORIGINAL_WINDOWS_VULKAN_DISTRIBUTION",
+  "engine": "e637c7bccd35aa8841d67fb942ba72918176826c",
+  "archive_sha256": "85759479401535711cf8c43e60de9e64ff67a30fbbb76828eb20dcca432155fa"
+}
