@@ -1,4 +1,4 @@
-name: T4 selected gap planning from canonical accepted Agent Result
+name: T4 focused durable continuation and search dock
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
@@ -18,7 +18,7 @@ jobs:
       matrix:
         case: [SOURCE, UI]
     runs-on: ${{ matrix.case == 'SOURCE' && 'ubuntu-24.04' || 'windows-2022' }}
-    timeout-minutes: 50
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
