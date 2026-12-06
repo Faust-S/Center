@@ -1,0 +1,11 @@
+{
+  "candidate": "3d057793238145b041468249e4ca0c6e21b8b587",
+  "tree": "20be5e1d1c84f24ed8caa552bd034814f2ec69d0",
+  "original_t3": "70596406435db66d6fda82ea735906f43fa1025d",
+  "original_t3_tree": "0455a845e88a334a75aaa2e60d87569aff652959",
+  "scope": "MOBILE_0_5_4_CHAT_SOURCE_ONLY",
+  "reason": "DIAGNOSE_SOURCE_FAILURES_WITH_CORRECTED_LOCATION_PATTERN",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "3f8077187b4cf1d2ec3dd829c2199b171c5949f6"
+}
