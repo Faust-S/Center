@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile,xml.etree.ElementTree as ET
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"80394d9bd37af12e82b027511332ecaa1c155c64\",\"agentTree\":\"6d8093fb1817096b0b57ed04278241c545c0a5b1\",\"atlas\":\"6fa3389e1f3cac3fe23eaac851c25a0367aed7e3\",\"atlasTree\":\"749fb5b07d5f5c73c9d0b4e120e3bf7131fb12e1\",\"scope\":\"SOURCE_ATLAS0131_AGENT0611_RECONCILED_STABLE_T3_041_PERSONAL_MATERIAL_GRAPHICS_T4_WITHOUT_PROTECTED_HISTORY\",\"installed_accepted\":false,\"knowledge\":\"7933f74cbe4c268f77c81826a6f21cc50b258f69\",\"knowledgeTree\":\"de29dfa8b857666ae4c19d83ed448f2f0b8d2cd1\"}")
+P=json.loads("{\"agent\":\"09fd9d9d4478612eb3bbd1d9013dcb52d9348f99\",\"agentTree\":\"621744afe29ba011e8030064ae90ce42a0a2b17c\",\"atlas\":\"6fa3389e1f3cac3fe23eaac851c25a0367aed7e3\",\"atlasTree\":\"749fb5b07d5f5c73c9d0b4e120e3bf7131fb12e1\",\"scope\":\"SOURCE_ATLAS0131_AGENT0611_RECONCILED_STABLE_T3_041_PERSONAL_MATERIAL_GRAPHICS_T4_WITHOUT_PROTECTED_HISTORY\",\"installed_accepted\":false,\"knowledge\":\"7933f74cbe4c268f77c81826a6f21cc50b258f69\",\"knowledgeTree\":\"de29dfa8b857666ae4c19d83ed448f2f0b8d2cd1\"}")
 REQUEST=".github/ci-requests/agent-atlas013-source.json"
 PREFIX="refs/heads/ci/once/agent-atlas013-source/"
 def git(*args):
