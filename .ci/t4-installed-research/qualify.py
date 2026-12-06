@@ -3,7 +3,7 @@ import base64,hashlib,json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"45cbe5a533a6d6a3f030f26999b66164ee27535b\",\"agentTree\":\"32013a16a93976555159394ffac268d6ece7e091\",\"t4\":\"5caaf7e3fd10f034c416e806f7abbbdfd212de98\",\"t4Tree\":\"2e02e3a9a3f517a01394593c959f5f7517c0bd76\",\"knowledge\":\"ce2ad361fc8db2b106062606bd108b76d9058ffe\",\"knowledgeTree\":\"88ccbb96addad54ced121ad008079756810d297e\",\"atlas\":\"649ceccec0aeb104f0d92d026d1ef2c0e2b96f49\",\"atlasTree\":\"e266b7166ce9eeb580351db8795289222d644fd0\",\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"sourceRun\":47656559325,\"liveRun\":47656774169,\"scope\":\"EXACT_T4_MANAGED_PYTHON_BOOTSTRAP_DIAGNOSTIC\",\"installed_accepted\":false,\"wheelFix\":\"f06d23274ccfb19804daff8883a7f923b27c8d61\",\"retryOf\":47661876493}")
+P=json.loads("{\"agent\":\"45cbe5a533a6d6a3f030f26999b66164ee27535b\",\"agentTree\":\"32013a16a93976555159394ffac268d6ece7e091\",\"t4\":\"5caaf7e3fd10f034c416e806f7abbbdfd212de98\",\"t4Tree\":\"2e02e3a9a3f517a01394593c959f5f7517c0bd76\",\"knowledge\":\"ce2ad361fc8db2b106062606bd108b76d9058ffe\",\"knowledgeTree\":\"88ccbb96addad54ced121ad008079756810d297e\",\"atlas\":\"649ceccec0aeb104f0d92d026d1ef2c0e2b96f49\",\"atlasTree\":\"e266b7166ce9eeb580351db8795289222d644fd0\",\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"sourceRun\":47656559325,\"liveRun\":47656774169,\"scope\":\"EXACT_T4_MANAGED_PYTHON_PROVISIONING_CHECKPOINT\",\"installed_accepted\":false,\"wheelFix\":\"f06d23274ccfb19804daff8883a7f923b27c8d61\",\"retryOf\":47662123041}")
 REQUEST=".github/ci-requests/t4-installed-research.json"
 PREFIX="refs/heads/ci/once/agent067-unified/"
 def git(*args):
@@ -35,9 +35,50 @@ def run(q,token):
     env=dict(q.env);env.pop("PSModulePath",None);env.pop("CARGO_TARGET_DIR",None)
     runtime=q.root/"runtime";cache=q.root/"release-cache"
     ps=Path(os.environ["SystemRoot"])/"System32/WindowsPowerShell/v1.0/powershell.exe"
-    code,out=q.run("MANAGED_PYTHON_BOOTSTRAP",[ps,"-NoLogo","-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass","-File",script,
-        "-RuntimeRoot",runtime,"-ManifestPath",release,"-CacheRoot",cache,"-RuntimeWheelManifest",manifest],
+    wrapper=q.root/"bootstrap-observe.ps1"
+    wrapper.write_text("""param([string]$Original,[string]$Runtime,[string]$Release,[string]$Cache,[string]$Manifest)
+$ErrorActionPreference='Stop'
+try {
+    & $Original -RuntimeRoot $Runtime -ManifestPath $Release -CacheRoot $Cache -RuntimeWheelManifest $Manifest
+    exit $LASTEXITCODE
+} catch {
+    # A line in a pinned source file, not a private exception or path.
+    $kind=$_.Exception.GetType().Name
+    if($kind -cmatch '^[A-Za-z]{1,64}$'){[Console]::Out.WriteLine('BOOT_ERROR_TYPE='+$kind)}
+    if($_.InvocationInfo.ScriptLineNumber -gt 0){[Console]::Out.WriteLine('BOOT_ERROR_LINE='+$_.InvocationInfo.ScriptLineNumber)}
+    $message=[string]$_.Exception.Message
+    $classes=@{
+        'ARCHIVE_ACCESS'='(?i)access.*denied|access.*path|permission'
+        'ARCHIVE_MISSING'='(?i)could not find|cannot find|does not exist|not found'
+        'PATH_TOO_LONG'='(?i)path.{0,20}too long|260 characters|path length|filename.{0,20}too long'
+        'ARCHIVE_INVALID'='(?i)central directory|invalid archive|archive file|zip file|compression'
+        'PYTHON_VERIFICATION'='windows_python_release_post_provision_verification_failed'
+        'MOVE_CONFLICT'='(?i)already exists|being used by another process'
+        'MODULE_UNAVAILABLE'='(?i)could not be loaded|not recognized as the name|could not load'
+    }
+    foreach($key in $classes.Keys){if($message -match $classes[$key]){[Console]::Out.WriteLine('BOOT_ERROR_CATEGORY='+$key)}}
+    exit 1
+}
+""",encoding="ascii")
+    code,out=q.run("MANAGED_PYTHON_BOOTSTRAP",[ps,"-NoLogo","-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass","-File",wrapper,
+        "-Original",script,"-Runtime",runtime,"-Release",release,"-Cache",cache,"-Manifest",manifest],
         env=env,timeout=1500,report=False)
+    for line in out.splitlines():
+        if re.fullmatch(r"BOOT_ERROR_(?:LINE=[1-9]\d{0,4}|TYPE=(?:RuntimeException|WriteErrorException|InvalidOperationException|ActionPreferenceStopException|NativeCommandError|MethodInvocationException|IOException|CommandNotFoundException|ParameterBindingException|ErrorRecord|Exception)|CATEGORY=(?:ARCHIVE_ACCESS|ARCHIVE_MISSING|PATH_TOO_LONG|ARCHIVE_INVALID|PYTHON_VERIFICATION|MOVE_CONFLICT|MODULE_UNAVAILABLE))",line.strip()):
+            print(line.strip(),flush=True)
+    stage=runtime/("python-"+data["python"]["version"]+"-embed-staging")
+    final=runtime/("python-"+data["python"]["version"]+"-embed")
+    for label,folder in (("STAGING",stage),("FINAL",final)):
+        for key,rel in (("ROOT",""),("EXE","python.exe"),("STDLIB",data["python"]["stdlib_zip"]),
+            ("PTH",data["python"]["pth_filename"]),("SITE","Lib/site-packages"),("PIP","Lib/site-packages/pip/__init__.py")):
+            status("BOOTSTRAP_"+label+"_"+key,"PRESENT" if (folder/rel).exists() else "ABSENT")
+    for label,folder in (("STAGING",stage),("FINAL",final)):
+        exe=folder/"python.exe"
+        if exe.is_file():
+            rc,check=q.run("BOOT_"+label+"_PROBE",[exe,"-I","-c","import json,sys,sysconfig;print(json.dumps({'implementation':sys.implementation.name,'version':'.'.join(map(str,sys.version_info[:3])),'platform':sysconfig.get_platform()}))"],env=env,timeout=60,report=False)
+            status("BOOTSTRAP_"+label+"_PYTHON_PROCESS","PASS" if rc==0 else "FAIL")
+            rc,check=q.run("BOOT_"+label+"_PIP_PROBE",[exe,"-I","-c","import pip;print(pip.__version__)"],env=env,timeout=60,report=False)
+            status("BOOTSTRAP_"+label+"_PIP_IMPORT","PASS" if rc==0 and check.strip()==data["pip"]["version"] else "FAIL")
     # Only source-owned error identifiers, explicitly enumerated Windows error
     # types and public pinned wheel names may leave this disposable runner.
     allowed=set(re.findall(r"'(windows_(?:python|runtime|release)_[a-z_]+)(?::|')",script.read_text(encoding="utf-8-sig")))

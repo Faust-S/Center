@@ -1,4 +1,4 @@
-name: T4 exact managed Python bootstrap diagnostic
+name: T4 managed Python provisioning checkpoint diagnostics
 on:
   push:
     branches: ['ci/once/agent067-unified/*']
