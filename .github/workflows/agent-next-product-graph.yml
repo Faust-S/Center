@@ -1,0 +1,81 @@
+name: Next Agent exact combined Product Graph
+on:
+  push:
+    branches: ['ci/once/agent067-protected-history/**']
+    paths: ['.github/ci-requests/agent-next-product-graph.json']
+permissions:
+  contents: read
+jobs:
+  prebind:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Admit one exact non-promoting request
+        run: python .ci/agent-next-product-graph/admit.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.18.1'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/knowledge
+          ref: cba2c4b6d09f0665ae07091f632602b280ed222a
+          path: exact-core
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/knowledge
+          ref: 29729fe5575a95b26709cbef7c1d33e4bb85c39e
+          path: exact-overlay
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/T2
+          ref: 2a85af7bb28c84eba3e2a69f4191707d3347c107
+          path: exact-t2
+          persist-credentials: false
+          show-progress: false
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/T3
+          ref: 98755b1214e6b0cf4ca775370c62805a505b60c7
+          path: exact-native
+          persist-credentials: false
+          show-progress: false
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: ca535aa4f8f3b7f81fff9586d7b6ac8c9766a8b7
+          path: exact-agent
+          persist-credentials: false
+          show-progress: false
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+      - name: Reconstruct exact combined Kernel and compare two source inventories
+        run: bash .ci/agent-next-product-graph/reconstruct-kernel.sh
+      - name: Reproduce actual read-only One Dist and admit original Agent payload
+        run: bash .ci/agent-next-product-graph/build-one-dist.sh
+      - name: Bind original six-component technical candidate without activation
+        run: |
+          set -euo pipefail
+          WORK="$RUNNER_TEMP/agent067-one-dist-proof"
+          node .ci/agent-next-product-graph/bind-candidate.mjs "$GITHUB_WORKSPACE/exact-t2" "$GITHUB_WORKSPACE/exact-core/packages/t3-core" "$WORK" > "$WORK/graph.private.log" 2>&1 || { echo ORIGINAL_PRODUCT_GRAPH_CANDIDATE=FAIL; exit 1; }
+          grep -E '^(COMBINED_KERNEL_SOURCE_FILES=[0-9]+|COMBINED_KERNEL_SOURCE_SHA256=[a-f0-9]{64}|ORIGINAL_FACTORY2_SEAL_ALGORITHM=PASS|COMPONENT_(commonModules|domainEngineering|domainKeys|kernel|studio|workspace)=0\.(3\.6|4\.1):[a-f0-9]{64}|SEAL_FILES_(commonModules|domainEngineering|domainKeys|studio)=[0-9]+|SIX_COMPONENT_CANDIDATE_BINDING=PASS|PRODUCT_GRAPH_CANDIDATE_SHA256=[a-f0-9]{64}|CURRENT_CANDIDATE_SUBJECT_SHA256=[a-f0-9]{64}|CURRENT_CANDIDATE_SUBJECT=\{[^[:cntrl:]]+\}|CURRENT_CANDIDATE_REVIEW_SHA256=[a-f0-9]{64}|GRAPH_SUBSTITUTION_CONTROLS=8/8|CURRENT_GRAPH_OWNER_ADOPTION=PENDING|PRODUCTION_WRITE_ACTIVATED=false|PRODUCT_ACCEPTED=false)$' "$WORK/graph.private.log"
+      - name: Remove all private source, logs and product bytes
+        if: always()
+        run: |
+          rm -rf exact-t2 exact-native exact-agent exact-core exact-overlay
+          rm -rf "$RUNNER_TEMP/personal-protected-k036" "$RUNNER_TEMP/personal-protected-private.log" "$RUNNER_TEMP/personal-protected-report.json" "$RUNNER_TEMP/agent067-one-dist-proof" "$RUNNER_TEMP/k036-security-source-files.json" "$RUNNER_TEMP/personal-protected-k036-second" "$RUNNER_TEMP/agent-next-source-first.json" "$RUNNER_TEMP/agent-next-source-second.json"
+          test ! -e exact-t2 && test ! -e exact-native && test ! -e exact-agent
+          echo PRIVATE_CLEANUP=PASS
