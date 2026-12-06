@@ -1,0 +1,11 @@
+{
+  "candidate": "84190d0ac82a27381e592259b1366c4a41bfdb46",
+  "tree": "bde03e8c5da28aa8897c5bad8227ea243ceed428",
+  "original_t3": "70596406435db66d6fda82ea735906f43fa1025d",
+  "original_t3_tree": "0455a845e88a334a75aaa2e60d87569aff652959",
+  "scope": "MOBILE_0_5_3_WORKBENCH",
+  "reason": "QUALIFY_WORKBENCH_DEV13_OFFICE_TASK_PROJECTION",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "78ee712295c55ee1adc94ba4c964c3d6b32caa4a"
+}
