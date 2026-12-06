@@ -1,0 +1,8 @@
+{
+  "workflow": "desktop-flint-qwen-public",
+  "prepared_sha": "0297f21bfcd7a91ae91984e63264a213c68dccd8",
+  "scope": "PUBLIC_QWEN_FLINT_VISUALIZATION",
+  "flint": "flint-chart-mcp@1.1.1",
+  "llama": "b11827",
+  "model_sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031"
+}
