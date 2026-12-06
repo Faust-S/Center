@@ -1,4 +1,4 @@
-name: T4 focused research synthesis Task and interface
+name: T4 deterministic research assessment source
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: [SOURCE, UI]
+        case: [SOURCE]
     runs-on: ${{ matrix.case == 'SOURCE' && 'ubuntu-24.04' || 'windows-2022' }}
     timeout-minutes: 20
     steps:

@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"be2a7a1be1e89f8f07d821ffb50e8b69b2973442\",\"agentTree\":\"97f827411fad77b436640f6ea0cd88e73b904fbb\",\"scope\":\"T4_CONTINUOUS_GAP_FROM_VERIFIED_LATEST_RESULT\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"8f110f552c323c9392707c1b361cadb7ab199dd3\",\"agentTree\":\"232e0e9efaee832a1e5c7c34b931b49caa569f83\",\"scope\":\"T4_DETERMINISTIC_SCOPE_ASSESSMENT_RESULT_AND_HUMAN_REVIEW\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -49,8 +49,8 @@ def qualify_ui(q):
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
     return test_ok and check and build and all(q.results.values())
 def qualify_source(q,token):
-    syntax=q.run("PYTHON_SYNTAX",[sys.executable,"-m","py_compile","runtime/t4_research_readiness.py","runtime/t4_synthesis_task.py","runtime/t4_synthesis_bridge.py","runtime/t4_continuation_task.py","runtime/t4_gap_task.py","runtime/t4_research_task.py","runtime/daily_driver_engine.py","cells/interaction_surface.py","tests/test_t4_quantities_tool.py"],timeout=120)[0]==0
-    js=all(q.run("T4_NODE_SYNTAX_"+str(i),["node","--check",path],timeout=60)[0]==0 for i,path in enumerate(("runtime/t4_combined_worker.mjs","runtime/t4_quantity_entry.mjs","runtime/t4_synthesis_worker.mjs","runtime/t4-original/research-synthesis.mjs","runtime/t4-original/research-readiness.mjs","runtime/t4-original/research-next-actions.mjs")))
+    syntax=q.run("PYTHON_SYNTAX",[sys.executable,"-m","py_compile","runtime/t4_research_readiness.py","runtime/t4_research_assessment_task.py","runtime/t4_synthesis_task.py","runtime/t4_synthesis_bridge.py","runtime/t4_continuation_task.py","runtime/t4_gap_task.py","runtime/t4_research_task.py","runtime/daily_driver_engine.py","cells/interaction_surface.py","tests/test_t4_quantities_tool.py"],timeout=120)[0]==0
+    js=all(q.run("T4_NODE_SYNTAX_"+str(i),["node","--check",path],timeout=60)[0]==0 for i,path in enumerate(("runtime/t4_combined_worker.mjs","runtime/t4_quantity_entry.mjs","runtime/t4_synthesis_worker.mjs","runtime/t4-original/research-synthesis.mjs","runtime/t4-original/research-readiness.mjs","runtime/t4-original/research-next-actions.mjs","runtime/t4-original/research-synthesis-references.mjs")))
     py=q.venv("t4qa",["requirements-ci.txt"])
     if py is None:
         q.block("T4_READINESS_BATCHES","T4_DISCOVERY_REGRESSION");return False
