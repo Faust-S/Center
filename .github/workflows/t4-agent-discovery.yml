@@ -1,4 +1,4 @@
-name: T4 bounded factual choices and missing evidence
+name: T4 two scientific publication pages research
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
