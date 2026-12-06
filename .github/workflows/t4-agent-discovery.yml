@@ -1,4 +1,4 @@
-name: Agent 0.6.11 native browser and IWXA search distinction
+name: T4 Agent unavailable web source qualification
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: [UI]
+        case: [SOURCE, UI]
     runs-on: ${{ matrix.case == 'SOURCE' && 'ubuntu-24.04' || 'windows-2022' }}
     timeout-minutes: 50
     steps:

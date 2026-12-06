@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"a7a30adde061508632cbc1d236f37a1fd03b6c9b\",\"agentTree\":\"542d06a5b16630567323dd21bc09af859e051f2a\",\"scope\":\"T4_AGENT0611_DISTINCT_BROWSER_IWXA_SEARCH\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"c0433b8a9321f0afaffe376fd89e1d245e453200\",\"agentTree\":\"94fc1489f2cd196d61e825f4a6b839c22a2a5733\",\"scope\":\"T4_AGENT_UNAVAILABLE_WEB_EVIDENCE_PROJECTION\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -49,18 +49,20 @@ def qualify_ui(q):
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
     return test_ok and check and build and all(q.results.values())
 def qualify_source(q):
-    q.run("PYTHON_SYNTAX",[sys.executable,"-m","py_compile","runtime/web_research_materials.py","runtime/daily_driver_engine.py","runtime/session_runtime.py","tests/test_crossref_agent_tool_runtime.py"],timeout=120)
+    q.run("PYTHON_SYNTAX",[sys.executable,"-m","py_compile","runtime/web_research_materials.py","runtime/daily_driver_engine.py","tests/test_crossref_agent_tool_runtime.py"],timeout=120)
     py=q.venv("t4qa",["requirements-ci.txt"])
-    if py is None:q.block("T4_RESEARCH_REGRESSION","DOCUMENT_REGRESSION","SHARED_RESULT_REGRESSION","T4_EXISTING_INSTANCE")
+    if py is None:
+        q.block("T4_RESEARCH_REGRESSION","DOCUMENT_REGRESSION","READ_RECEIPT_REGRESSION","SHARED_RESULT_REGRESSION","T4_EXISTING_INSTANCE")
     else:
-        q.pytest("T4_RESEARCH_REGRESSION",py,["tests/test_crossref_agent_tool_runtime.py","tests/test_freeserp_agent_preview.py"],timeout=300)
+        q.pytest("T4_RESEARCH_REGRESSION",py,["tests/test_crossref_agent_tool_runtime.py","tests/test_freeserp_agent_preview.py","tests/test_crossref_metadata_v1.py"],timeout=300)
         q.pytest("DOCUMENT_REGRESSION",py,["tests/test_daily_driver.py","tests/test_workspace_composer_integration.py","tests/test_browser_document_actions.py"],timeout=480)
+        q.pytest("READ_RECEIPT_REGRESSION",py,["tests/test_agent06_obscura_native_read.py","tests/test_agent06_obscura_web_optin.py","tests/test_meta_harness_tool_read.py"],timeout=480)
         q.pytest("SHARED_RESULT_REGRESSION",py,["tests/test_agent06_company_original_core_result.py","tests/test_agent06_company_saved_document_route.py","tests/test_agent0610_office_shared_result.py"],timeout=300)
         q.pytest("T4_EXISTING_INSTANCE",py,["tests/test_t4_discovery_registry_adoption.py"],timeout=240)
-    q.pytest("GRAPHICS_SHARED_OWNER_REGRESSION",py,["tests/test_graphics_local_route.py","tests/test_graphics_edit_source.py","tests/test_graphics_native_export.py","tests/test_graphics_edit_selection.py","tests/test_graphics_brush_mask.py","tests/test_work_areas_interaction.py","tests/test_t3_mode.py","tests/test_agent04_product_version.py","tests/test_setup_core_release.py"],timeout=600) if py is not None else q.block("GRAPHICS_SHARED_OWNER_REGRESSION")
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
     status("LIVE_PROVIDER_CALLS","NOT_RUN")
     return all(q.results.values())
+
 def run(q,token):
     case=os.environ["T4_PRODUCT_CASE"]
     if case not in ("UI","SOURCE"):return False
