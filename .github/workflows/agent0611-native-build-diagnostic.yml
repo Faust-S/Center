@@ -1,0 +1,35 @@
+name: Agent 0.6.11 exact native build and Rust diagnostics
+on:
+  push:
+    branches: ['ci/once/agent0611-native-build-diagnostic/**']
+    paths: ['.github/ci-requests/agent0611-native-build-diagnostic.json']
+permissions:
+  contents: read
+concurrency:
+  group: agent0611-native-build-diagnostic
+  cancel-in-progress: false
+jobs:
+  diagnostic:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: windows-2022
+    timeout-minutes: 100
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Exact native build diagnosis without private artifacts
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python .ci/agent0611-native-build-diagnostic/qualify.py
