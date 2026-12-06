@@ -1,4 +1,4 @@
-name: T4 combined research continuation regression
+name: T4 bounded referenced research response schema regression
 on:
   push:
     branches: ['ci/once/t4-browser-research/**']
