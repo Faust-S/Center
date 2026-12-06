@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile,xml.etree.ElementTree as ET
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"8c1e79986b5bd06aa5c531853d0d2c3ebec36917\",\"agentTree\":\"d9aa7ff0f4a3fb6a323b3d822b3adda02b36242a\",\"atlas\":\"6fa3389e1f3cac3fe23eaac851c25a0367aed7e3\",\"atlasTree\":\"749fb5b07d5f5c73c9d0b4e120e3bf7131fb12e1\",\"scope\":\"SOURCE_ATLAS0131_AGENT0610_COMPATIBILITY_STABLE_T3_041_PERSONAL_MATERIAL_WITHOUT_PROTECTED_HISTORY\",\"installed_accepted\":false,\"knowledge\":\"7933f74cbe4c268f77c81826a6f21cc50b258f69\",\"knowledgeTree\":\"de29dfa8b857666ae4c19d83ed448f2f0b8d2cd1\"}")
+P=json.loads("{\"agent\":\"564cf52d3638fde0d7a7c5321c0ad1ef03f5a437\",\"agentTree\":\"5f421b6206145f4d328f0fd885352e0a14cfa06c\",\"atlas\":\"6fa3389e1f3cac3fe23eaac851c25a0367aed7e3\",\"atlasTree\":\"749fb5b07d5f5c73c9d0b4e120e3bf7131fb12e1\",\"scope\":\"SOURCE_ATLAS0131_AGENT0611_RECONCILED_STABLE_T3_041_PERSONAL_MATERIAL_GRAPHICS_T4_WITHOUT_PROTECTED_HISTORY\",\"installed_accepted\":false,\"knowledge\":\"7933f74cbe4c268f77c81826a6f21cc50b258f69\",\"knowledgeTree\":\"de29dfa8b857666ae4c19d83ed448f2f0b8d2cd1\"}")
 REQUEST=".github/ci-requests/agent-atlas013-source.json"
 PREFIX="refs/heads/ci/once/agent-atlas013-source/"
 def git(*args):
@@ -38,6 +38,7 @@ def run(q,token):
     status("ORIGINAL_W05_EXACT_SOURCE","PASS" if knowledge else "FAIL")
     if knowledge is None:return False
     q.env["IWXA_ATLAS_TEST_ROOT"]=str(atlas)
+    q.run("AGENT0611_EXACT_VERSION", [sys.executable,"-c", "import json; assert json.load(open('desktop/package.json',encoding='utf-8'))['version']=='0.6.11'"],timeout=60)
     q.run("ORIGINAL_ATLAS_MATERIAL_SCHEMA",[sys.executable,"-c","import json,subprocess,sys\nfrom tools.t3_one_core_payload import _atlas_material_declaration_valid\njs=\"import {pathToFileURL} from 'node:url';const m=await import(pathToFileURL(process.argv[1]).href);process.stdout.write(JSON.stringify(m.ATLAS_CALCULATION_MATERIAL_DECLARATION));\"\nvalue=json.loads(subprocess.check_output(['node','--input-type=module','-e',js,sys.argv[1]],text=True))\nassert _atlas_material_declaration_valid(value)\n",knowledge/"packages/t3-core/src/t3/atlas-calculation-material-contract.mjs"],timeout=60)
     q.run("PYTHON_COMPILE",[sys.executable,"-m","compileall","-q","runtime","cells","adapters","surfaces"],timeout=180)
     q.run("INSTALLED_PAIR_WITNESS_SYNTAX",[sys.executable,"-m","py_compile","qualification/atlas013/installed_pair.py","qualification/atlas013/real_model_chain.py"],timeout=60)
@@ -153,6 +154,11 @@ def run(q,token):
         q.pytest("UNIFIED_PROFESSIONAL_INSTALL_SOURCE",python,["tests/test_agent067_professional_install.py"],timeout=600)
         q.run("UNIFIED_COMPANY_MATERIAL_SOURCE",["node","--test","tests/test_agent06_company_material_source.mjs"],timeout=180)
         q.pytest("POST_STABLE_T4_REGRESSION",python,["tests/test_crossref_agent_tool_runtime.py","tests/test_freeserp_agent_preview.py"],timeout=600)
+        graphics_tests=sorted(p for p in q.files if re.fullmatch(r"tests/test_graphics_.*\.py",p))
+        status("AGENT0611_GRAPHICS_SOURCE_MODULES",str(len(graphics_tests)))
+        if len(graphics_tests)==37:
+            q.pytest("AGENT0611_GRAPHICS_SOURCE",python,graphics_tests,timeout=900)
+        else:q.block("AGENT0611_GRAPHICS_SOURCE")
         q.run("ATLAS_MATERIAL_DRAFT_NATIVE_PORT",["node","--test","tests/test_atlas_material_draft_native_port.mjs"],timeout=180)
         q.pytest("ORIGINAL_COMPOSER_REGRESSION",python,["tests/test_original_personal_workflow_composer.py"],timeout=180)
         witness=q.src/"qualification/atlas013/workflow_material_chain.mjs"
@@ -190,6 +196,12 @@ def run(q,token):
             for pattern,label in ((r"(?m)^# tests (\\d+)$","ATLAS_FRONTEND_TESTS"),(r"(?m)^# pass (\\d+)$","ATLAS_FRONTEND_PASS")):
                 count=re.search(pattern,out)
                 if count:status(label,int(count.group(1)))
+        graphics_frontend=sorted(p[len("desktop/"):] for p in q.files if re.fullmatch(r"desktop/tests/graphics-.*\.test\.mjs",p))
+        extra_frontend=["tests/browser-pane-model.test.mjs","tests/browser-pane-queue-race.test.mjs","tests/task-composer-workspace.test.mjs","tests/web-research-entry.test.mjs"]
+        status("AGENT0611_GRAPHICS_FRONTEND_MODULES",str(len(graphics_frontend)))
+        if len(graphics_frontend)==15 and all("desktop/"+p in q.files for p in extra_frontend):
+            q.run("AGENT0611_GRAPHICS_RESEARCH_FRONTEND",["node","--test","--test-reporter=tap",*graphics_frontend,*extra_frontend],cwd=desktop,timeout=300)
+        else:q.block("AGENT0611_GRAPHICS_RESEARCH_FRONTEND")
         code,out=q.run("DESKTOP_CORE_BUILD",["npm","run","build:core"],cwd=desktop,timeout=600)
         if code:
             for path,line,col in re.findall(r"(src/[^\s(]+)\(([0-9]+),([0-9]+)\): error TS[0-9]+",out):

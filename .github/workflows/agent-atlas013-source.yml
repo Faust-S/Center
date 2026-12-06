@@ -1,4 +1,4 @@
-name: Agent and Atlas 0.13 exact source qualification
+name: Agent 0.6.11 reconciled and Atlas 0.13.1 exact source qualification
 on:
   push:
     branches: ['ci/once/agent-atlas013-source/**']
@@ -11,7 +11,7 @@ concurrency:
 jobs:
   source:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
         with:
