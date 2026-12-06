@@ -1,0 +1,10 @@
+{
+  "agent": "3c85f7763314c8ff48f60c59656e44f7347f3cbf",
+  "core": "cba2c4b6d09f0665ae07091f632602b280ed222a",
+  "kernelSource": "2a85af7bb28c84eba3e2a69f4191707d3347c107",
+  "native": "98755b1214e6b0cf4ca775370c62805a505b60c7",
+  "scope": "COMBINED_PREBIND_READ_ONLY",
+  "productionActivation": false,
+  "publish": false,
+  "prepared_sha": "f0dd43b79f9ea0ff77849f346a6dc47c60badb8d"
+}
