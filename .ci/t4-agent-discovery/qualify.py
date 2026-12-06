@@ -3,7 +3,7 @@ import base64,json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"c611359ad98f4f021852d28cd8959a93d8d23f7e\",\"agentTree\":\"351551fccf7a5329ffecd2443bea4f69d96bb671\",\"t4\":\"b209911232d3f072245bf41872e37d5fba9f51d7\",\"t4Tree\":\"49e3989850acf240d9aa1034c57f789a0d1e66f3\",\"scope\":\"T4_TECHNICAL_SOURCE_QUANTITIES_WITH_ORIGINAL_AGENT_READS\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"c611359ad98f4f021852d28cd8959a93d8d23f7e\",\"agentTree\":\"351551fccf7a5329ffecd2443bea4f69d96bb671\",\"t4\":\"321448e332ec7a550d84ed82c7d124908b7e3e32\",\"t4Tree\":\"15c579b60e51f83e859e06cb779391cc41dc066f\",\"scope\":\"T4_TECHNICAL_SOURCE_QUANTITIES_WITH_ORIGINAL_AGENT_READS\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -54,7 +54,7 @@ def run(q,token):
     pair={}
     for line in out.splitlines():
         value=line.strip()
-        if re.fullmatch(r"T4_TECH_(?:SOURCE_[12]_SHA256=[a-f0-9]{64}|(?:ARTIFACT_PIN|NATIVE_INSTALL|BINDINGS|DEFAULT_T3_REFUSAL|EXPLICIT_PUBLIC_ROUTE|PAGE_[12]|COLD_RECEIPTS|EXACT_SPANS|DIFFERENT_METRIC|DIFFERENT_PROFILE|UNKNOWN_BASIS|COMBINED|CLEANUP)=PASS|(?:VOLTAGE|CURRENT|POWER|IDLE)_(?:RELATION=(?:EQUAL|LEFT_LESS|LEFT_GREATER|NOT_COMPARABLE)|CANDIDATES=\d{1,6})|COMPUTED_ROWS=3|UNRESOLVED_ROWS=2|MODEL=NOT_RUN|STATUS=COMPLETE|(?:NODE_FAILURE|READ_FAILURE)=[A-Z_]{1,100})",value):
+        if re.fullmatch(r"T4_TECH_(?:SOURCE_[12]_SHA256=[a-f0-9]{64}|(?:ARTIFACT_PIN|NATIVE_INSTALL|BINDINGS|DEFAULT_LOCAL_MODE|EXPLICIT_PUBLIC_ROUTE|PAGE_[12]|COLD_RECEIPTS|EXACT_SPANS|DIFFERENT_METRIC|DIFFERENT_PROFILE|UNKNOWN_BASIS|COMBINED|CLEANUP)=PASS|(?:VOLTAGE|CURRENT|POWER|IDLE)_(?:RELATION=(?:EQUAL|LEFT_LESS|LEFT_GREATER|NOT_COMPARABLE)|CANDIDATES=\d{1,6})|COMPUTED_ROWS=3|UNRESOLVED_ROWS=2|MODEL=NOT_RUN|STATUS=COMPLETE|(?:NODE_FAILURE|READ_FAILURE)=[A-Z_]{1,100})",value):
             key,val=value.split("=",1)
             if key in pair:return False
             pair[key]=val
@@ -64,7 +64,7 @@ def run(q,token):
             if m:status("T4_WITNESS_LINE",m[1])
             m=re.fullmatch(r"(?:[A-Za-z_][A-Za-z0-9_]*\.)?([A-Za-z_][A-Za-z0-9_]*(?:Error|Exception))(?:: technical_node_failed)?",value)
             if m:status("T4_FINITE_FAILURE",m[1])
-    required={**dict.fromkeys(("ARTIFACT_PIN","NATIVE_INSTALL","BINDINGS","DEFAULT_T3_REFUSAL","EXPLICIT_PUBLIC_ROUTE","PAGE_1","PAGE_2","COLD_RECEIPTS","EXACT_SPANS","DIFFERENT_METRIC","DIFFERENT_PROFILE","UNKNOWN_BASIS","COMBINED","CLEANUP"),"PASS"),
+    required={**dict.fromkeys(("ARTIFACT_PIN","NATIVE_INSTALL","BINDINGS","DEFAULT_LOCAL_MODE","EXPLICIT_PUBLIC_ROUTE","PAGE_1","PAGE_2","COLD_RECEIPTS","EXACT_SPANS","DIFFERENT_METRIC","DIFFERENT_PROFILE","UNKNOWN_BASIS","COMBINED","CLEANUP"),"PASS"),
         "VOLTAGE_RELATION":"EQUAL","CURRENT_RELATION":"LEFT_LESS","POWER_RELATION":"LEFT_LESS","IDLE_RELATION":"NOT_COMPARABLE",
         "COMPUTED_ROWS":"3","UNRESOLVED_ROWS":"2","MODEL":"NOT_RUN","STATUS":"COMPLETE"}
     complete=all(pair.get("T4_TECH_"+key)==val for key,val in required.items()) and all("T4_TECH_SOURCE_"+str(i)+"_SHA256" in pair for i in (1,2))
