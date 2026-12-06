@@ -50,6 +50,21 @@ def main():
                 if values:status("FULL_MOBILE_SOURCE_REGRESSION_"+key.upper(),values[-1])
             for index in sorted({int(v) for v in re.findall(r"(?m)^not ok ([0-9]{1,5})(?: |$)",text)})[:80]:
                 status("FULL_MOBILE_SOURCE_REGRESSION_FAILED_INDEX",index)
+            # Fixed numeric diagnostics only: no private filenames, test names,
+            # assertions, source snippets, paths, or exception text leave the runner.
+            inventory=sorted((source/"mobile"/"qualification").glob("*.test.mjs"))
+            ordinal={x.name:i+1 for i,x in enumerate(inventory)}
+            for match in list(re.finditer(r"(?ms)^not ok ([0-9]{1,5})(?: |$).*?(?=^(?:ok|not ok) [0-9]|^# tests |\\Z)",text))[:80]:
+                block=match.group(0)
+                locations=re.findall(r"/qualification/([A-Za-z0-9_.-]+\\.test\\.mjs):(\\d{1,5}):(\\d{1,5})",block)
+                if locations:
+                    name,line,col=locations[0]
+                    if name in ordinal:
+                        status("SOURCE_FAILURE_LOCATION",match.group(1)+":"+str(ordinal[name])+":"+line+":"+col)
+                    same=[(ln,cl) for file,ln,cl in locations[1:] if file==name]
+                    if same:status("SOURCE_FAILURE_ASSERTION",match.group(1)+":"+str(ordinal[name])+":"+same[0][0]+":"+same[0][1])
+                for code in ("ERR_ASSERTION","ERR_TEST_FAILURE","TypeError","ReferenceError","SyntaxError"):
+                    if code in block:status("SOURCE_FAILURE_CLASS",match.group(1)+":"+code)
         def diagnose(label,output):
             # Do not reveal private compiler text, test names, payloads or paths.
             text=output.decode("utf-8","replace")
