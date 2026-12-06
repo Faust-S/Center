@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P="{\"agent\":\"02c997f84f6957a64424c00456a3d4797e9a6252\",\"agentTree\":\"d3286e7b23c2515e9dafe809eefebc30ee47332f\",\"scope\":\"AGENT0611_INTERACTIVE_CHART_SOURCE\",\"installed_accepted\":false}"
+P="{\"agent\":\"6f254740a59823f4d55695d33103dcf52c21912d\",\"agentTree\":\"c67fda71b23a4d6ed60b69f4ab433c054cbc16d7\",\"scope\":\"AGENT0611_MULTISERIES_HEATMAP_SOURCE\",\"installed_accepted\":false}"
 
 def git(*args):
     return subprocess.check_output(["git",*args],stderr=subprocess.DEVNULL).decode().strip()
@@ -29,11 +29,12 @@ def run(q,token):
     q.run("PYTHON_COMPILE",[sys.executable,"-m","compileall","-q","adapters","runtime","cells","providers","surfaces"],timeout=180)
     py=q.venv("flintqa",["requirements-ci.txt"])
     if py is None:
-        q.block("FLINT_SOURCE_TESTS","U01_REGRESSION")
+        q.block("FLINT_SOURCE_TESTS","U01_REGRESSION","ORIGINAL_FLINT_EXTENDED")
     else:
         files=[p for p in q.files if re.fullmatch(r"tests/test_flint_.*\.py",p)]
         status("FLINT_TEST_FILES",len(files))
         q.pytest("FLINT_SOURCE_TESTS",py,files,timeout=600)
+        q.run("ORIGINAL_FLINT_EXTENDED",[str(py),"tools/qualify_flint_original.py"],cwd=q.src,timeout=300)
         regress=["tests/test_u01_owner_program_connection.py","tests/test_u01_saved_output_projection.py","tests/test_programs_center_task_use.py","tests/test_graphics_program_output.py"]
         existing=[p for p in regress if p in q.files]
         status("U01_REGRESSION_FILES",len(existing))
