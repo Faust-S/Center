@@ -1,9 +1,9 @@
 {
-  "candidate": "ad30a8d145a0791b8bcf3d9d931b4a8b7c6ebb7d",
-  "tree": "57c417f6193fa7aa44001fbe48ce59b6d2243600",
+  "candidate": "84190d0ac82a27381e592259b1366c4a41bfdb46",
+  "tree": "bde03e8c5da28aa8897c5bad8227ea243ceed428",
   "original_t3": "70596406435db66d6fda82ea735906f43fa1025d",
   "original_t3_tree": "0455a845e88a334a75aaa2e60d87569aff652959",
   "scope": "MOBILE_0_5_3_WORKBENCH",
-  "reason": "QUALIFY_WORKBENCH_DEV12_OFFICE_DOCUMENTS",
+  "reason": "QUALIFY_WORKBENCH_DEV13_OFFICE_TASK_PROJECTION",
   "physical": "NOT_RUN"
 }

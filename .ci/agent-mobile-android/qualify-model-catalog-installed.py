@@ -294,9 +294,9 @@ def main():
             for index in sorted(set(indices)):
                 status("M30_HOST_FAILED_CASE_INDEX",index)
             status("M30_HOST_FAILURE_INDEX_COUNT",len(set(indices)))
-            check(len(catalog)==187,"M3410_HOST_CATALOG_SIZE")
+            check(len(catalog)==192,"M3410_HOST_CATALOG_SIZE")
             check(host.returncode==0 and observations.get("INTEGRATION")=="PASS" and
-                  observations.get("TESTS")==187 and observations.get("FAILURES")==0 and
+                  observations.get("TESTS")==192 and observations.get("FAILURES")==0 and
                   observations.get("SKIPS")==0,"M30_HOST_INTEGRATION")
             status("M30_HOST_INTEGRATION","PASS")
             # Exact new model tests, prior lifecycle wiring and native rollback.
