@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P="{\"agent\":\"ad75bba71b49482573bf0236ed41cf99ac80df1e\",\"agentTree\":\"7ff401a022ce0fe9d692eea9da1c95f578b55478\",\"scope\":\"AGENT0611_ORIGINAL_FLINT_RESULT_ENVELOPE\",\"installed_accepted\":false}"
+P="{\"agent\":\"4f2fd76fe227952068e91fa6b773da13aa37e911\",\"agentTree\":\"7b374d5a33e3ba078284eea94a658dd4fe1bd5b2\",\"scope\":\"AGENT0611_STATISTICAL_VISUALIZATION_SOURCE\",\"installed_accepted\":false}"
 
 def git(*args):
     return subprocess.check_output(["git",*args],stderr=subprocess.DEVNULL).decode().strip()
@@ -35,8 +35,8 @@ def run(q,token):
         status("FLINT_TEST_FILES",len(files))
         q.pytest("FLINT_SOURCE_TESTS",py,files,timeout=600)
         code,out=q.run("ORIGINAL_FLINT_EXTENDED",[str(py),"tools/qualify_flint_original.py"],cwd=q.src,timeout=300)
-        if code==0 and "FLINT_ORIGINAL_EXTENDED_CASES=7" in out.splitlines():
-            status("ORIGINAL_FLINT_CASES",7)
+        if code==0 and "FLINT_ORIGINAL_EXTENDED_CASES=11" in out.splitlines():
+            status("ORIGINAL_FLINT_CASES",11)
         elif code==0:
             q.results["ORIGINAL_FLINT_EXTENDED"]=False
             status("ORIGINAL_FLINT_CASES","UNCONFIRMED")
