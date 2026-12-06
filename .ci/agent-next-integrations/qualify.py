@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P={"agent":"3c85f7763314c8ff48f60c59656e44f7347f3cbf","agentTree":"17315108deaf1c434b2c5ddc256205f6bb5ec2b6","scope":"NEXT_AGENT_WORKSPACE_T4_GRAPHICS_SOURCE_COMPOSITION","installed_accepted":False}
+P={"agent":"163e17a41f4537eb2e906db62a781e71d692a80f","agentTree":"2e98b516ef6bd9731983fd745980535c3dada969","scope":"NEXT_AGENT_WORKSPACE_T4_GRAPHICS_SOURCE_COMPOSITION","installed_accepted":False}
 REQUEST=".github/ci-requests/agent-next-integrations.json"
 PREFIX="refs/heads/ci/once/agent-next-integrations/"
 def git(*args):
@@ -63,6 +63,7 @@ def qualify_source(q):
         q.pytest("T4_EXISTING_INSTANCE",py,["tests/test_t4_discovery_registry_adoption.py"],timeout=240)
         q.pytest("T4_GRAPHICS_CATALOG_REGRESSION",py,["tests/test_graphics_file_tool.py","tests/test_graphics_dimension.py","tests/test_graphics_text.py"],timeout=300)
         q.pytest("WORKSPACE_ORIGINAL_SETUP_REGRESSION",py,["tests/test_t3_kernel_candidate.py","tests/test_agent06_t3_setup_payload.py","tests/test_setup_core_release.py","tests/test_agent06_t3_installed_kernel_origin.py"],timeout=480)
+        q.pytest("MANAGED_RUNTIME_MANIFEST_REGRESSION",py,["tests/test_runtime_release_manifest_authority.py"],timeout=120)
         q.pytest("WORKSPACE_PERSISTED_SEARCH_REGRESSION",py,["tests/test_work_areas_interaction.py","tests/test_agent067_installed_personal_workspace.py"],timeout=300)
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
     status("LIVE_PROVIDER_CALLS","NOT_RUN")
