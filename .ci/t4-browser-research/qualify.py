@@ -1,7 +1,7 @@
-"""One-shot native T4 browser source and original T3 assistant build. No private source in logs or artifacts."""
+"""One-shot exact T4 source regression. No private source in logs or artifacts."""
 import base64, json, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
-PINS={"T4":("e1b23c8fa998c2d0bf6b23f5f6da131a10e94232","7e1a562f71cc0e6cf3ad4b10ad20413499c2cd5a")}
+PINS={"T4":("d824f4f0e1962fcffe09c0fc56a7dc9994da668f","26c3b63ac188dd18f8aaa6f726577a9f1885b392")}
 REQUEST=".github/ci-requests/t4-browser-research.json"
 PREFIX="refs/heads/ci/once/t4-browser-research/"
 def output(label,status):
@@ -62,17 +62,7 @@ def main():
         ext=sorted(str(p.relative_to(t4)) for p in (t4/"search/browser-extension").glob("*.test.mjs"))
         output("RUNTIME_FILES",len(runtime));output("EXTENSION_FILES",len(ext))
         a=run("T4_RUNTIME",runtime,t4);b=run("T4_EXTENSION",ext,t4);good=a and b
-        live=capture(["node","search/qualification/crossref-dates-live.mjs"],t4,timeout=60)
-        found={}
-        for line in live.stdout.splitlines():
-            m=re.fullmatch(r"T4_DATES_(SOURCE_[12]_(?:STATUS|DOI|DATE|DATE_MATCH)|RELATION|PROVENANCE|MODEL|FAILURE|LIVE)=([A-Z0-9_-]{1,64})",line.strip())
-            if m:
-                if m[1] in found:raise RuntimeError("duplicate live marker")
-                found[m[1]]=m[2]
-                output("T4_DATES_"+m[1],m[2])
-        live_ok=live.returncode==0 and found.get("LIVE")=="PASS" and found.get("PROVENANCE")=="PASS" and found.get("MODEL")=="NOT_REQUIRED" and found.get("RELATION")=="LEFT_EARLIER" and all(found.get("SOURCE_"+str(i)+"_"+key)==value for i in (1,2) for key,value in (("STATUS","RESULTS"),("DOI","FOUND"),("DATE_MATCH","PASS")))
-        output("T4_LIVE_PUBLIC_METADATA","PASS" if live_ok else "FAIL")
-        good=good and live_ok
+        output("T4_LIVE_PUBLIC_METADATA","NOT_RUN_TRANSPORT_UNCHANGED")
         output("LIVE_WEB_PREVIEW","NODE_ONLY_NO_BROWSER")
         output("REAL_LOCAL_MODEL","NOT_RUN")
         output("PRODUCT_INTEGRATION","NOT_RUN")
