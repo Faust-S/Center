@@ -1,4 +1,4 @@
-name: T4 exact source ID versus model-copied quotation
+name: T4 bounded factual choices and missing evidence
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
