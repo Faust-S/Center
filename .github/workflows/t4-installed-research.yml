@@ -1,4 +1,4 @@
-name: T4 managed Python provisioning checkpoint diagnostics
+name: T4 verified archive extraction differential diagnostic
 on:
   push:
     branches: ['ci/once/agent067-unified/*']

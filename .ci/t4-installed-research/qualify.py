@@ -3,7 +3,7 @@ import base64,hashlib,json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"45cbe5a533a6d6a3f030f26999b66164ee27535b\",\"agentTree\":\"32013a16a93976555159394ffac268d6ece7e091\",\"t4\":\"5caaf7e3fd10f034c416e806f7abbbdfd212de98\",\"t4Tree\":\"2e02e3a9a3f517a01394593c959f5f7517c0bd76\",\"knowledge\":\"ce2ad361fc8db2b106062606bd108b76d9058ffe\",\"knowledgeTree\":\"88ccbb96addad54ced121ad008079756810d297e\",\"atlas\":\"649ceccec0aeb104f0d92d026d1ef2c0e2b96f49\",\"atlasTree\":\"e266b7166ce9eeb580351db8795289222d644fd0\",\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"sourceRun\":47656559325,\"liveRun\":47656774169,\"scope\":\"EXACT_T4_MANAGED_PYTHON_PROVISIONING_CHECKPOINT\",\"installed_accepted\":false,\"wheelFix\":\"f06d23274ccfb19804daff8883a7f923b27c8d61\",\"retryOf\":47662123041}")
+P=json.loads("{\"agent\":\"45cbe5a533a6d6a3f030f26999b66164ee27535b\",\"agentTree\":\"32013a16a93976555159394ffac268d6ece7e091\",\"t4\":\"5caaf7e3fd10f034c416e806f7abbbdfd212de98\",\"t4Tree\":\"2e02e3a9a3f517a01394593c959f5f7517c0bd76\",\"knowledge\":\"ce2ad361fc8db2b106062606bd108b76d9058ffe\",\"knowledgeTree\":\"88ccbb96addad54ced121ad008079756810d297e\",\"atlas\":\"649ceccec0aeb104f0d92d026d1ef2c0e2b96f49\",\"atlasTree\":\"e266b7166ce9eeb580351db8795289222d644fd0\",\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"sourceRun\":47656559325,\"liveRun\":47656774169,\"scope\":\"EXACT_T4_ARCHIVE_EXTRACTION_COMPARISON\",\"installed_accepted\":false,\"wheelFix\":\"f06d23274ccfb19804daff8883a7f923b27c8d61\",\"retryOf\":47662263117}")
 REQUEST=".github/ci-requests/t4-installed-research.json"
 PREFIX="refs/heads/ci/once/agent067-unified/"
 def git(*args):
@@ -115,6 +115,63 @@ try {
         result,out=q.run("MANAGED_PYTHON_IDENTITY",[py,"-I","-c","import json,pip,sys,sysconfig; print(json.dumps({'python':'.'.join(map(str,sys.version_info[:3])),'pip':pip.__version__,'platform':sysconfig.get_platform()}))"],env=env,timeout=60,report=False)
         ok=result==0 and json.loads(out)=={"python":data["python"]["version"],"pip":data["pip"]["version"],"platform":"win-amd64"}
     status("MANAGED_PYTHON_BOOTSTRAP","PASS" if ok else "FAIL")
+    if not ok and good:
+        # Compare the native extraction operation with the existing .NET
+        # ZIP API on the SAME verified public archives. No product fix here.
+        import zipfile
+        archive=cache/(data["python"]["archive_sha256"]+"-python-"+data["python"]["version"]+"-embed-amd64.zip")
+        with zipfile.ZipFile(archive) as z:
+            members=z.namelist()
+            status("BOOTSTRAP_PYTHON_ZIP_ENTRIES",len(members))
+            status("BOOTSTRAP_PYTHON_ZIP_INTEGRITY","PASS" if z.testzip() is None and "python.exe" in members else "FAIL")
+        status("BOOTSTRAP_ARCHIVE_PATH_LENGTH",len(str(archive)))
+        status("BOOTSTRAP_STAGE_PATH_LENGTH",len(str(stage)))
+        extract=q.root/"extract-observe.ps1"
+        extract.write_text("""param([string]$Archive,[string]$Destination,[string]$Method)
+$ErrorActionPreference='Stop'
+try {
+    [Console]::Out.WriteLine('EXTRACT_ARCHIVE_READABLE='+[string](Test-Path -LiteralPath $Archive -PathType Leaf))
+    New-Item -ItemType Directory -Force -Path $Destination | Out-Null
+    if($Method -ceq 'PS'){
+        Expand-Archive -LiteralPath $Archive -DestinationPath $Destination -Force
+    }elseif($Method -ceq 'DOTNET'){
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [IO.Compression.ZipFile]::ExtractToDirectory($Archive,$Destination)
+    }else{exit 2}
+    if(Test-Path -LiteralPath (Join-Path $Destination 'python.exe') -PathType Leaf){exit 0}else{exit 3}
+}catch{
+    $e=$_.Exception
+    $allowed=@('DirectoryNotFoundException','FileNotFoundException','PathTooLongException','IOException',
+        'UnauthorizedAccessException','ArgumentException','InvalidDataException','MethodInvocationException',
+        'RuntimeException','CommandNotFoundException','ItemNotFoundException','InvalidOperationException')
+    while($null -ne $e){
+        if($e.GetType().Name -cin $allowed){[Console]::Out.WriteLine('EXTRACT_CLASS='+$e.GetType().Name)}
+        $e=$e.InnerException
+    }
+    $m=[string]$_.Exception.Message
+    $signals=@{
+        'MISSING_PART'='(?i)could not find a part of the path'
+        'INVALID_PATH'='(?i)not a valid file system path|cannot find path'
+        'INVALID_ARCHIVE'='(?i)not a supported archive|invalid zip|central directory'
+        'MODULE'='(?i)not recognized as the name|could not be loaded|could not load'
+        'LONG_PATH'='(?i)too long|260 characters|path length'
+        'ACCESS'='(?i)access.*denied|permission'
+    }
+    foreach($k in $signals.Keys){if($m -match $signals[$k]){[Console]::Out.WriteLine('EXTRACT_CATEGORY='+$k)}}
+    exit 1
+}
+""",encoding="ascii")
+        short=q.root/"a.zip"
+        import shutil
+        shutil.copyfile(archive,short)
+        for label,source,method in (("ORIGINAL_PS",archive,"PS"),("SHORT_PS",short,"PS"),("ORIGINAL_DOTNET",archive,"DOTNET")):
+            dest=q.root/("extract-"+label.lower())
+            rc,log=q.run("EXTRACT_"+label,[ps,"-NoLogo","-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass","-File",extract,
+                "-Archive",source,"-Destination",dest,"-Method",method],env=env,timeout=240,report=False)
+            status("BOOTSTRAP_EXTRACT_"+label,"PASS" if rc==0 else "FAIL")
+            for line in log.splitlines():
+                if re.fullmatch(r"EXTRACT_(?:ARCHIVE_READABLE=(?:True|False)|CLASS=(?:DirectoryNotFoundException|FileNotFoundException|PathTooLongException|IOException|UnauthorizedAccessException|ArgumentException|InvalidDataException|MethodInvocationException|RuntimeException|CommandNotFoundException|ItemNotFoundException|InvalidOperationException)|CATEGORY=(?:MISSING_PART|INVALID_PATH|INVALID_ARCHIVE|MODULE|LONG_PATH|ACCESS))",line.strip()):
+                    status("BOOTSTRAP_"+label+"_"+line.strip().split("=")[0],line.strip().split("=")[1])
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
     return ok
 def main():
