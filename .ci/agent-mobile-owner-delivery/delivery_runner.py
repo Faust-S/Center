@@ -14,7 +14,7 @@ import zipfile
 from delivery_admit import EXPECTED, KEY_PATH
 from delivery_crypto import PIN, TREE, encrypt_file
 
-NAME = "IWXA-Mobile-Agent-ARM64-0.5.3-dev.21-a5ee628e-a9062f64.apk.iwxae"
+NAME = "IWXA-Mobile-Agent-ARM64-0.5.3-dev.21-a5ee628e-95b18180.apk.iwxae"
 CIPHER_DIR = "iwxa-mobile-owner-cipher"
 
 

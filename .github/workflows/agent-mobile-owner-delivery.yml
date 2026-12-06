@@ -134,8 +134,8 @@ jobs:
       - name: Upload only encrypted APK
         uses: actions/upload-artifact@v4
         with:
-          name: IWXA-Mobile-Agent-ARM64-0.5.3-dev.21-a5ee628e-a9062f64-encrypted
-          path: ${{ runner.temp }}/iwxa-mobile-owner-cipher/IWXA-Mobile-Agent-ARM64-0.5.3-dev.21-a5ee628e-a9062f64.apk.iwxae
+          name: IWXA-Mobile-Agent-ARM64-0.5.3-dev.21-a5ee628e-95b18180-encrypted
+          path: ${{ runner.temp }}/iwxa-mobile-owner-cipher/IWXA-Mobile-Agent-ARM64-0.5.3-dev.21-a5ee628e-95b18180.apk.iwxae
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
