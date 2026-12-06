@@ -1,0 +1,8 @@
+{
+  "workflow": "desktop-flint-shared-node",
+  "prepared_sha": "fa0fa8f93142d606e2750bf2a2adf11dcb4d3fe4",
+  "scope": "PUBLIC_FLINT_SHARED_NODE",
+  "lock_sha256": "bed6470bb030b7a6267d89ab33a06ce07ca4c6e8d3b1fcc17dc05771c71f46fa",
+  "node_sha256": "247e9693d316da9857e44990e5e11709f596f18112251b8026ec6eed80bdf38a",
+  "lock_run": 47641085236
+}
