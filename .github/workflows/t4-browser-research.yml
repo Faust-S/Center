@@ -1,4 +1,4 @@
-name: T4 model evidence original review bridge
+name: T4 exact research regression and live bibliographic comparison
 on:
   push:
     branches: ['ci/once/t4-browser-research/**']
