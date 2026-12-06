@@ -1,9 +1,9 @@
 {
-  "candidate": "b8c7f23d3492c657f6f462e747427b0b2fb3a13f",
-  "tree": "ae34e403ac7f22dca2c850dcbbc140949aca2825",
+  "candidate": "3d057793238145b041468249e4ca0c6e21b8b587",
+  "tree": "20be5e1d1c84f24ed8caa552bd034814f2ec69d0",
   "original_t3": "70596406435db66d6fda82ea735906f43fa1025d",
   "original_t3_tree": "0455a845e88a334a75aaa2e60d87569aff652959",
-  "scope": "MOBILE_0_5_4_FOREGROUND",
-  "reason": "QUALIFY_FOREGROUND_WINDOWS_WITH_UPDATED_SOURCE_CONTRACT",
+  "scope": "MOBILE_0_5_4_CHAT_SOURCE_ONLY",
+  "reason": "QUALIFY_CHAT_WORKSPACE_TRANSCRIPT_SOURCE_BEFORE_ANDROID_BUILD",
   "physical": "NOT_RUN"
 }

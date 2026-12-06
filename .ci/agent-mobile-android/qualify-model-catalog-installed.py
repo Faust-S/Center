@@ -266,6 +266,13 @@ def main():
                   run(["git","rev-parse","HEAD^{tree}"]).stdout.decode().strip()==tree,"PRIVATE_PIN")
             status("PRIVATE_READ","PASS");status("SOURCE_PIN",pin)
             mobile=source/"mobile"
+            if env.get("IWXA_SOURCE_ONLY")=="1":
+                stage("NPM_CI",["npm","ci","--no-audit","--no-fund"],mobile,300)
+                source_summary(stage("FULL_MOBILE_SOURCE_REGRESSION",["npm","run","check:source"],mobile,900))
+                status("ANDROID_BUILD","NOT_RUN")
+                status("INSTALLED_PRODUCT_ROUTES","NOT_RUN")
+                status("PHYSICAL_ARM64","NOT_RUN")
+                return 0
             # Retain the previously successful pre-build gates on the exact
             # new source; do not run unrelated installed product routes.
             # All child output remains captured.
