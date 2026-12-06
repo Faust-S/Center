@@ -1,4 +1,4 @@
-name: IWXA Mobile Agent 0.5.2-dev.1 ARM64 one-time chat decryption transfer
+name: IWXA Mobile Agent 0.5.3-dev.21 ARM64 one-time chat decryption transfer
 on:
   push:
     branches:
@@ -17,8 +17,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     env:
-      PRIVATE_PIN: 'd5b62674a21327a0b18d7b358a6830169a5e5f2f'
-      PRIVATE_TREE: '4144b89489cba25c8bfb16a565d7af0fbc344018'
+      PRIVATE_PIN: 'a5ee628e3fa07e12263d59e411b08ad1efe35e54'
+      PRIVATE_TREE: '6c985ab606e0d020faefcbbe34fc49bd837ca580'
       T3_PIN: '70596406435db66d6fda82ea735906f43fa1025d'
       T3_TREE: '0455a845e88a334a75aaa2e60d87569aff652959'
       PYTHONDONTWRITEBYTECODE: '1'
@@ -50,12 +50,12 @@ jobs:
           evidence="$RUNNER_TEMP/iwxa-owner-qualification"
           umask 077
           mkdir "$evidence"
-          gh api repos/Faust-S/Center/actions/runs/47537248282 > "$evidence/run.json"
+          gh api repos/Faust-S/Center/actions/runs/47665921996 > "$evidence/run.json"
           echo OWNER_EVIDENCE_RUN_FETCH=PASS
-          gh api 'repos/Faust-S/Center/contents/.ci/agent-mobile-android/request.json?ref=c5562f903c0d283982a155ff0bc9e3c089e74fb4' | python3 -c 'import base64,json,sys; sys.stdout.buffer.write(base64.b64decode(json.load(sys.stdin)["content"]))' > "$evidence/request.json"
+          gh api 'repos/Faust-S/Center/contents/.ci/agent-mobile-android/request.json?ref=7b46fc66d407141eafa309cf2b7709aba28f4038' | python3 -c 'import base64,json,sys; sys.stdout.buffer.write(base64.b64decode(json.load(sys.stdin)["content"]))' > "$evidence/request.json"
           echo OWNER_EVIDENCE_REQUEST_FETCH=PASS
-          gh api 'repos/Faust-S/Center/actions/runs/47537248282/jobs?filter=latest&per_page=100' > "$evidence/jobs.json"
-          job="$(python3 -c 'import json,sys; j=json.load(open(sys.argv[1])); assert j["total_count"]==1 and len(j["jobs"])==1; x=j["jobs"][0]; assert x["run_id"]==47537248282 and x["name"]=="qualify" and x["status"]=="completed" and x["conclusion"]=="success" and x["id"]==145727314708; print(x["id"])' "$evidence/jobs.json")"
+          gh api 'repos/Faust-S/Center/actions/runs/47665921996/jobs?filter=latest&per_page=100' > "$evidence/jobs.json"
+          job="$(python3 -c 'import json,sys; j=json.load(open(sys.argv[1])); assert j["total_count"]==1 and len(j["jobs"])==1; x=j["jobs"][0]; assert x["run_id"]==47665921996 and x["name"]=="qualify" and x["status"]=="completed" and x["conclusion"]=="success" and x["id"]==146136952119; print(x["id"])' "$evidence/jobs.json")"
           echo OWNER_EVIDENCE_JOB_ID=PASS
           # The log is untrusted terminal data. Preserve raw bytes in a private
           # file only; never render, source or evaluate the downloaded text.
@@ -134,8 +134,8 @@ jobs:
       - name: Upload only encrypted APK
         uses: actions/upload-artifact@v4
         with:
-          name: IWXA-Mobile-Agent-ARM64-0.5.2-dev.1-d5b62674-dfdd3a01-encrypted
-          path: ${{ runner.temp }}/iwxa-mobile-owner-cipher/IWXA-Mobile-Agent-ARM64-0.5.2-dev.1-d5b62674-dfdd3a01.apk.iwxae
+          name: IWXA-Mobile-Agent-ARM64-0.5.3-dev.21-a5ee628e-a9062f64-encrypted
+          path: ${{ runner.temp }}/iwxa-mobile-owner-cipher/IWXA-Mobile-Agent-ARM64-0.5.3-dev.21-a5ee628e-a9062f64.apk.iwxae
           if-no-files-found: error
           retention-days: 7
           compression-level: 0

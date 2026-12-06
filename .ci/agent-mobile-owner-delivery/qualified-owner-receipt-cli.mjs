@@ -1,13 +1,13 @@
 import {readFileSync,writeFileSync,lstatSync} from "node:fs";
 import {qualifyOwnerEvidence} from "./qualified-owner-receipt.mjs";
 const expected=Object.freeze({
-  "candidate": "d5b62674a21327a0b18d7b358a6830169a5e5f2f",
-  "tree": "4144b89489cba25c8bfb16a565d7af0fbc344018",
+  "candidate": "a5ee628e3fa07e12263d59e411b08ad1efe35e54",
+  "tree": "6c985ab606e0d020faefcbbe34fc49bd837ca580",
   "original_t3": "70596406435db66d6fda82ea735906f43fa1025d",
   "original_t3_tree": "0455a845e88a334a75aaa2e60d87569aff652959",
-  "runId": 47537248282,
-  "head": "c5562f903c0d283982a155ff0bc9e3c089e74fb4",
-  "minimumNodeTests": 1352
+  "runId": 47665921996,
+  "head": "7b46fc66d407141eafa309cf2b7709aba28f4038",
+  "minimumNodeTests": 1426
 });
 const [runPath,requestPath,logPath,outputPath]=process.argv.slice(2);
 if(process.argv.length!==6)throw Error("OWNER_QUALIFICATION_ARGUMENTS");

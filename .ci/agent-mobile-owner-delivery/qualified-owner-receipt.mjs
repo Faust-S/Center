@@ -17,7 +17,7 @@ const PASS=Object.freeze([
   "FULL_MOBILE_SOURCE_REGRESSION","GRAPHICS_EDIT_SOURCE","GRAPHICS_LOCATION_TEST",
   "GRAPHICS_MOVE_TEST","GRAPHICS_RECEIPT_POLICY","ORIGINAL_T3_BUILD",
   "GRAPHICS_APK_IDENTITY","MODEL_ROUTE_INSTALLED","SHARED_STORAGE_REINSTALL_QUALIFICATION",
-  "NATIVE_REAL_IMG2IMG_AFTER_REINSTALL","MODEL_ROUTE_APK",...IMAGE_MARKERS
+  "NATIVE_REAL_IMG2IMG_AFTER_REINSTALL","MODEL_ROUTE_APK","INSTALLED_CATALOG","INSTALLED_MODEL_CONTEXT","INSTALLED_T3_SHARED_CONTEXT","INSTALLED_LOCAL_APP_TRANSPORT","INSTALLED_PROFILE_BROWSER_WINDOW","INSTALLED_PROFILE_BROWSER_SURFACE","INSTALLED_WORKBENCH_BROWSER","INSTALLED_WORKBENCH_OFFICE","INSTALLED_WORKBENCH_T3","INSTALLED_WORKBENCH_HISTORY","SAFE_WINDOW_NATIVE_GEOMETRY","SAFE_WINDOW_IME_GEOMETRY","SHARED_STORAGE_REINSTALL",...IMAGE_MARKERS
 ]);
 const PIN_FIELDS=["candidate","tree","original_t3","original_t3_tree"];
 function require(ok,code){if(!ok)throw Error(code);}
@@ -40,15 +40,22 @@ export function qualifyOwnerEvidence({run,request,log,expected}){
     run.path===".github/workflows/agent-mobile-android.yml"&&run.repository?.full_name==="Faust-S/Center"&&
     run.status==="completed"&&run.conclusion==="success","OWNER_INSTALLED_QUALIFICATION");
   require(request&&PIN_FIELDS.every(k=>request[k]===expected[k])&&
-    request.scope==="MOBILE_0_5_2_PERSISTENT_MODELS"&&
-    request.reason==="REPEAT_EXACT_IMG2IMG_MEDIASTORE_CANDIDATE_AFTER_MAVEN_429"&&
+    request.scope==="MOBILE_0_5_3_WORKBENCH"&&
+    request.reason==="QUALIFY_WORKBENCH_DEV21_INTEGRATED_ORIGINAL_T3_AND_HISTORY"&&
     request.physical==="NOT_RUN","OWNER_QUALIFICATION_REQUEST");
   const seen=markers(log);
   const one=key=>{const values=seen.get(key)??[];require(values.length===1,"OWNER_RECEIPT_"+key);return values[0];};
   for(const key of PASS)require(one(key)==="PASS","OWNER_RECEIPT_"+key);
   const count=(key,min,max)=>{const v=one(key);require(/^(0|[1-9][0-9]*)$/.test(v)&&
     Number.isSafeInteger(Number(v))&&Number(v)>=min&&Number(v)<=max,"OWNER_RECEIPT_"+key);return Number(v);};
-  const nodeTests=count("FULL_MOBILE_SOURCE_REGRESSION_TESTS",expected.minimumNodeTests,100000);
+  const nodeTests=count("FULL_MOBILE_SOURCE_REGRESSION_TESTS",expected.minimumNodeTests,expected.minimumNodeTests);
+  require(count("M30_HOST_TESTS",192,192)===192,"OWNER_M30_HOST_TESTS");
+  require(count("M30_HOST_FAILURES",0,0)===0,"OWNER_M30_HOST_FAILURES");
+  require(count("M30_HOST_SKIPS",0,0)===0,"OWNER_M30_HOST_SKIPS");
+  require(count("M3413_T3_NODE_TESTS",61,61)===61,"OWNER_M3413_T3_NODE_TESTS");
+  require(count("M3413_T3_NODE_PASS",61,61)===61,"OWNER_M3413_T3_NODE_PASS");
+  require(count("M3413_T3_NODE_FAIL",0,0)===0,"OWNER_M3413_T3_NODE_FAIL");
+  require(count("M3413_T3_NODE_SKIPPED",0,0)===0,"OWNER_M3413_T3_NODE_SKIPPED");
   require(count("FULL_MOBILE_SOURCE_REGRESSION_PASS",0,100000)===nodeTests&&
     count("FULL_MOBILE_SOURCE_REGRESSION_FAIL",0,0)===0&&
     count("FULL_MOBILE_SOURCE_REGRESSION_SKIPPED",0,0)===0,"OWNER_SOURCE_REGRESSION");
