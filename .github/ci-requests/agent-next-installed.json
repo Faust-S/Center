@@ -1,0 +1,18 @@
+{
+  "agent": "458cbfef84f2820d316dea715f3deb88262d10ba",
+  "agentTree": "944a7d5ac53bb1cfe7b9a563ef0d0b9c64f9bb62",
+  "core": "cba2c4b6d09f0665ae07091f632602b280ed222a",
+  "coreTree": "c5463fea39700196c506158d38c16be06065a151",
+  "t2": "2a85af7bb28c84eba3e2a69f4191707d3347c107",
+  "t2Tree": "d90cdfea6604e303e87aa97304a95d3173386d24",
+  "t3": "98755b1214e6b0cf4ca775370c62805a505b60c7",
+  "t3Tree": "d33299f7c7b84d1a208863402286921e38dfdccc",
+  "overlay": "29729fe5575a95b26709cbef7c1d33e4bb85c39e",
+  "overlayTree": "8a4378c8808bca60750f8eca7055e8b7e071b712",
+  "atlas": "6fa3389e1f3cac3fe23eaac851c25a0367aed7e3",
+  "atlasTree": "749fb5b07d5f5c73c9d0b4e120e3bf7131fb12e1",
+  "scope": "NEXT_AGENT_COMBINED_INSTALLED_READ_ONLY",
+  "productionActivation": false,
+  "publish": false,
+  "prepared_sha": "c3458ba70cf8b11f6b6d5b0bf7bd892c07c568ca"
+}
