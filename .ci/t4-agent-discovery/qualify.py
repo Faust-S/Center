@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"f13e71535160eef02a20312b45cdcf659c95f843\",\"agentTree\":\"25d4db43a8ea2b3477897d265663c54d28b765e3\",\"scope\":\"T4_AGENT_TWO_LINKED_EVIDENCE_ROUNDS_AND_SEARCH_DOCK\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"8251781dba4e8b34709797670fa95f4358a12745\",\"agentTree\":\"d6114a4562919b1428fd40c105c93fc56bbfe94a\",\"scope\":\"T4_ACCEPTED_RESEARCH_SYNTHESIS_HISTORICAL_SOURCE_QUALIFICATION\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -49,12 +49,12 @@ def qualify_ui(q):
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
     return test_ok and check and build and all(q.results.values())
 def qualify_source(q,token):
-    syntax=q.run("PYTHON_SYNTAX",[sys.executable,"-m","py_compile","runtime/t4_continuation_task.py","runtime/t4_gap_task.py","runtime/t4_research_task.py","runtime/daily_driver_engine.py","cells/interaction_surface.py","tests/test_t4_quantities_tool.py"],timeout=120)[0]==0
-    js=all(q.run("T4_NODE_SYNTAX_"+str(i),["node","--check",path],timeout=60)[0]==0 for i,path in enumerate(("runtime/t4_combined_worker.mjs","runtime/t4_quantity_entry.mjs")))
+    syntax=q.run("PYTHON_SYNTAX",[sys.executable,"-m","py_compile","runtime/t4_synthesis_bridge.py","runtime/t4_continuation_task.py","runtime/t4_gap_task.py","runtime/t4_research_task.py","runtime/daily_driver_engine.py","cells/interaction_surface.py","tests/test_t4_quantities_tool.py"],timeout=120)[0]==0
+    js=all(q.run("T4_NODE_SYNTAX_"+str(i),["node","--check",path],timeout=60)[0]==0 for i,path in enumerate(("runtime/t4_combined_worker.mjs","runtime/t4_quantity_entry.mjs","runtime/t4_synthesis_worker.mjs","runtime/t4-original/research-synthesis.mjs")))
     py=q.venv("t4qa",["requirements-ci.txt"])
     if py is None:
-        q.block("T4_LINKED_ROUNDS","T4_DISCOVERY_REGRESSION");return False
-    product=q.pytest("T4_LINKED_ROUNDS",py,["tests/test_t4_quantities_tool.py"],timeout=480)
+        q.block("T4_SYNTHESIS_HISTORY","T4_DISCOVERY_REGRESSION");return False
+    product=q.pytest("T4_SYNTHESIS_HISTORY",py,["tests/test_t4_quantities_tool.py"],timeout=600)
     discovery=q.pytest("T4_DISCOVERY_REGRESSION",py,["tests/test_freeserp_agent_preview.py","tests/test_crossref_agent_tool_runtime.py"],timeout=180)
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
     status("LIVE_PROVIDER_CALLS","NOT_RUN")
