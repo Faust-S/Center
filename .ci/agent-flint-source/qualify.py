@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P="{\"agent\":\"0d160127fd7f01a73adbe28cd6b0f9caf27da09d\",\"agentTree\":\"f664b29265f5c0274a52fbe2019541d72a97c593\",\"scope\":\"AGENT0611_FLINT_EDITABLE_EXCEL_SOURCE\",\"installed_accepted\":false}"
+P="{\"agent\":\"b47e38467668d753c40c343dd25c8998eafa1a10\",\"agentTree\":\"bf61f0d28913fd30d642141e98de6e458b70dac6\",\"scope\":\"AGENT0611_DIRECT_EXCEL_OUTPUT_SOURCE\",\"installed_accepted\":false}"
 
 def git(*args):
     return subprocess.check_output(["git",*args],stderr=subprocess.DEVNULL).decode().strip()
