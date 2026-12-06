@@ -3,7 +3,7 @@ import json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"63f84662fb26a488347bc311812e2c2114ef2e11\",\"agentTree\":\"0b844fc4cf2b105c76ba29e92124b8ba17d825a6\",\"scope\":\"T4_AGENT_COMBINED_TASK_AND_EXISTING_RESEARCH_PANEL\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"236f6d42867c76d34e4c1f2e32bb42adad0ba0fc\",\"agentTree\":\"bae81adcd1a86e3aeea63b95ca554fbbf157d8f9\",\"scope\":\"T4_AGENT_SELECTED_GAP_FROM_RESTORED_RESULT_OWNER\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -55,6 +55,7 @@ def qualify_source(q):
         q.block("T4_RESEARCH_REGRESSION","DOCUMENT_REGRESSION","READ_RECEIPT_REGRESSION","SHARED_RESULT_REGRESSION","T4_EXISTING_INSTANCE")
     else:
         q.pytest("T4_RESEARCH_REGRESSION",py,["tests/test_crossref_agent_tool_runtime.py","tests/test_freeserp_agent_preview.py","tests/test_crossref_metadata_v1.py"],timeout=300)
+        q.pytest("T4_WHEEL_IDENTITY",py,["tests/test_runtime_release_manifest_authority.py"],timeout=120)
         q.pytest("T4_QUANTITY_PRODUCT_ROUTE",py,["tests/test_t4_quantities_tool.py"],timeout=480)
         q.pytest("T4_POLICY_REGRESSION",py,["tests/cells/test_tool_policy_planning.py","tests/cells/test_tool_provider_port.py"],timeout=240)
         q.pytest("DOCUMENT_REGRESSION",py,["tests/test_daily_driver.py","tests/test_workspace_composer_integration.py","tests/test_browser_document_actions.py"],timeout=480)

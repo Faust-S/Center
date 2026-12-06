@@ -1,4 +1,4 @@
-name: T4 Agent combined Task and existing research panel
+name: T4 selected gap planning from canonical accepted Agent Result
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
