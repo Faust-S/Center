@@ -1,0 +1,11 @@
+{
+  "candidate": "37bd13c39f384c9a59b85513cf63d7559a86e640",
+  "tree": "45f30cef103aa47da7d767c6c820562c918fe2f6",
+  "original_t3": "70596406435db66d6fda82ea735906f43fa1025d",
+  "original_t3_tree": "0455a845e88a334a75aaa2e60d87569aff652959",
+  "scope": "MOBILE_0_5_4_CHAT_SOURCE_ONLY",
+  "reason": "REQUALIFY_FIXED_CHAT_CONTEXT_AND_ACTIVATION_CONTRACTS",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "55f52b9ab6e8da8eef851bdd8f7adba8b72b7063"
+}
