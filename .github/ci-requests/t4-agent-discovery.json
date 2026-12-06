@@ -1,0 +1,9 @@
+{
+  "agent": "cb32501047c767e9b5e738013d8fd80e80f99dd7",
+  "agentTree": "0de024ee601ca04f29e410b6b585637f46b60612",
+  "t4": "2a17cbde06640dc815453c213d26ea03eade7fed",
+  "t4Tree": "dc544644ee6dcac13bcabf1b55df6846f54d72c8",
+  "scope": "T4_RANKED_COVERAGE_PLANNER_AND_BOUNDED_REAL_SEQUENTIAL_SYNTHESIS",
+  "installed_accepted": false,
+  "prepared_sha": "c19c4c44020944a587fe93125ece3d6d8a674e52"
+}
