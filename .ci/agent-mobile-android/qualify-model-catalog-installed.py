@@ -501,13 +501,13 @@ def main():
                          "LLAMA_NATIVE_CONTEXT","LLAMA_CONTEXT_RESTORED","LLAMA_RECREATED",
                          "LLAMA_NATIVE_CANCEL_RECOVERY","LLAMA_NATIVE_REFRESH","LLAMA_PICKER_CANCEL",
                          "NETWORK_BROWSER_PROFILE_WINDOW","NETWORK_BROWSER_SURFACE_READY","NETWORK_BROWSER_SURFACE_ERROR","NETWORK_BROWSER_SURFACE_ATTACHED","NETWORK_BROWSER_AGENT_RETAINED","NETWORK_BROWSER_SURFACE_RESIZE","NETWORK_BROWSER_SURFACE_CLOSED","NETWORK_BROWSER_SURFACE_CLOSE_ERROR","IME_EDITOR_HIT_TARGET",
-                         "WB_BROWSER_WEBVIEW","WB_BROWSER_HOME","WB_BROWSER_CHAT_OPEN","WB_BROWSER_CHAT","WB_BROWSER_DRAFT","WB_BROWSER_TAB",
-                         "WB_BROWSER_ADDRESS","WB_BROWSER_OPEN","WB_BROWSER_READY","WB_BROWSER_NATIVE_VIEW","WB_BROWSER_VISIBLE",
+                         "WB_BROWSER_WEBVIEW","WB_BROWSER_HOME","WB_BROWSER_CHAT_ENTRY","WB_BROWSER_CHAT_OPEN","WB_BROWSER_CHAT","WB_BROWSER_DRAFT","WB_BROWSER_TAB",
+                         "WB_BROWSER_ADDRESS","WB_BROWSER_OPEN","WB_BROWSER_READY","WB_BROWSER_NATIVE_VIEW","WB_BROWSER_VISIBLE","WB_BROWSER_PROXY",
                          "WB_BROWSER_NATIVE_TAB_CONTROL","WB_BROWSER_NATIVE_TAB_ADDED","WB_BROWSER_FILES","WB_BROWSER_FILES_HIDDEN",
                          "WB_BROWSER_RETURN","WB_BROWSER_SAME_SURFACE","WB_BROWSER_TAB_RETAINED","WB_BROWSER_HISTORY","WB_BROWSER_HISTORY_HIDDEN",
                          "WB_BROWSER_HISTORY_CLOSE","WB_BROWSER_HISTORY_RETURN","WB_BROWSER_CHAT_PRESERVED","WB_BROWSER_CLOSE","WB_BROWSER_CLOSED","WB_BROWSER_NATIVE_REMOVED",
                          "TASK_OFFICE_EXCEL","TASK_OFFICE_SLIDES","TASK_OFFICE_UI_CONTROL","TASK_OFFICE_UI_FILE","TASK_OFFICE_DRAFT","TASK_OFFICE_NO_MODEL",
-                         "TASK_PRODUCT_OFFICE_READY","TASK_PRODUCT_OFFICE_CHAT","TASK_PRODUCT_OFFICE_EXCEL_UI","TASK_PRODUCT_OFFICE_EXCEL_ATTACH","TASK_PRODUCT_OFFICE_SLIDES_UI","TASK_PRODUCT_OFFICE_SLIDES_ATTACH",
+                         "TASK_PRODUCT_OFFICE_READY","TASK_PRODUCT_OFFICE_CHAT","TASK_PRODUCT_OFFICE_EXCEL_UI","TASK_PRODUCT_OFFICE_EXCEL_ATTACH","TASK_PRODUCT_OFFICE_SLIDES_UI","TASK_PRODUCT_OFFICE_SLIDES_ATTACH","TASK_PRODUCT_OFFICE_WORK_DRAFT","TASK_PRODUCT_OFFICE_CHAT_RETURN",
                          "LLAMA_PICKER_RETURN","LLAMA_PICKER_IMPORT","WEBVIEW_TIMEOUT","FIELD_MUTATION"}
                 for label,klass,method in (
                         ("INSTALLED_CATALOG","InstalledRouteTest","installedNavigationAndNativeStatus"),
@@ -533,7 +533,7 @@ def main():
                         failures+=1
                         route_stages=[x.decode() for x in re.findall(rb"(?m)^INSTRUMENTATION_STATUS: iwxa_route_stage=([A-Z_0-9]+)\r?$",result.stdout) if x.decode() in allowed]
                         if route_stages:status(label+"_LAST_STAGE",route_stages[-1])
-                        for code in sorted(set(re.findall(rb"(?:AssertionError|AssertionFailedError): ([A-Z_0-9]+)(?=[\s:]|$)",result.stdout))):
+                        for code in sorted(set(re.findall(rb"(?:AssertionError|AssertionFailedError|ComparisonFailure): ([A-Z_0-9]+)(?=[\s:]|$)",result.stdout))):
                             if code.decode() in allowed:status(label+"_ASSERTION_STAGE",code.decode())
                         for code in sorted(set(re.findall(rb"INSTALLED_ROUTE_TIMEOUT:([A-Z_0-9]+)",result.stdout))):
                             if code.decode() in allowed:status(label+"_FAILED_STAGE",code.decode())
@@ -555,7 +555,7 @@ def main():
                         for code in ("CATALOG_COMPARE","CATALOG_ARM64_MEMORY","LLAMA_COMPARISON_TEXT","LLAMA_PROCESS_RSS","LLAMA_UNLOAD_DRAFT","LLAMA_UNLOAD_OPEN","LLAMA_UNLOAD_CLICK","LLAMA_UNLOAD_ACK","LLAMA_UNLOAD_NATIVE","LLAMA_UNLOAD_CONTINUATION","LLAMA_UNLOAD_MODEL_FILES"):
                             if re.search(rb"\b"+code.encode()+rb"\b",result.stdout):status(label+"_FAILED_STAGE",code)
                         for kind,pattern in (
-                            ("ASSERTION",rb"(?:AssertionError|AssertionFailedError)"),
+                            ("ASSERTION",rb"(?:AssertionError|AssertionFailedError|ComparisonFailure)"),
                             ("NULL_REFERENCE",rb"NullPointerException"),
                             ("ILLEGAL_STATE",rb"IllegalStateException"),
                             ("JSON",rb"JSONException"),
@@ -564,7 +564,7 @@ def main():
                             ("PROCESS_CRASH",rb"Process crashed|INSTRUMENTATION_FAILED"),
                         ):
                             if re.search(pattern,result.stdout):status(label+"_FAILURE_CLASS",kind)
-                        for name,line in sorted(set(re.findall(rb"\bat ru\.iwxa\.agent\.mobile\.(InstalledRouteTest|OriginalT3InstalledTest)(?:\$[A-Za-z0-9_$]+)?\.[A-Za-z0-9_$<>]+\(\1\.java:([1-9][0-9]{0,3})\)",result.stdout)))[:4]:
+                        for name,line in sorted(set(re.findall(rb"\bat ru\.iwxa\.agent\.mobile\.(InstalledRouteTest|OriginalT3InstalledTest|NetworkRouteInstalledTest|OriginalTaskProductInstalledTest)(?:\$[A-Za-z0-9_$]+)?\.[A-Za-z0-9_$<>]+\(\1\.java:([1-9][0-9]{0,3})\)",result.stdout)))[:4]:
                             status(label+"_WITNESS_LOCATION",name.decode()+":"+line.decode())
                         diagnose(label,result.stdout)
                     if label in {"INSTALLED_CATALOG","INSTALLED_MODEL_CONTEXT"}:
