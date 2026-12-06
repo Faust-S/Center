@@ -1,0 +1,8 @@
+{
+  "workflow": "desktop-graphics-public-realesrgan",
+  "prepared_sha": "ff9d8a50658057a7e96c3011f2cb48334c757f80",
+  "scope": "PUBLIC_ORIGINAL_REALESRGAN_X4PLUS_CPU",
+  "engine": "e637c7bccd35aa8841d67fb942ba72918176826c",
+  "model_sha256": "4fa0d38905f75ac06eb49a7951b426670021be3018265fd191d2125df9d682f1",
+  "source_revision": "a4abfb2979a7bbff3f69f58f58ae324608821e27"
+}
