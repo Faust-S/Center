@@ -1,9 +1,9 @@
 """One focused T4 source qualification using the established ephemeral Agent checkout."""
-import base64,json,os,re,subprocess,sys,tempfile
+import base64,json,os,re,shutil,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"55a4bb3c26c1d55d31e288283447df376f52dbab\",\"agentTree\":\"25eb4c0ec4da13c51372bbcbe56af422982c21a0\",\"t4\":\"99e778a00ac7799fd0f90bc0a480e62a1870730e\",\"t4Tree\":\"084fc2513172fe62a30afce8c45e18895ed44e07\",\"scope\":\"T4_COMPACT_ITEM_REFERENCES_SOURCE_AND_REAL_LINKED_SYNTHESIS\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"cb32501047c767e9b5e738013d8fd80e80f99dd7\",\"agentTree\":\"0de024ee601ca04f29e410b6b585637f46b60612\",\"t4\":\"2a17cbde06640dc815453c213d26ea03eade7fed\",\"t4Tree\":\"dc544644ee6dcac13bcabf1b55df6846f54d72c8\",\"scope\":\"T4_RANKED_COVERAGE_PLANNER_AND_BOUNDED_REAL_SEQUENTIAL_SYNTHESIS\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -34,8 +34,41 @@ def checkout_t4(q,token):
     exact=head[0]==tree[0]==0 and head[1].strip()==P["t4"] and tree[1].strip()==P["t4Tree"]
     status("T4_EXACT_SOURCE","PASS" if exact else "FAIL")
     return target if exact else None
+def qualify_ui(q):
+    node=shutil.which("node")
+    npm=shutil.which("npm.cmd")
+    if not node or not npm:
+        status("T4_UI_TOOLCHAIN","BLOCKED");return False
+    npmcli=Path(npm).parent/"node_modules"/"npm"/"bin"/"npm-cli.js"
+    if not npmcli.is_file():
+        status("T4_UI_TOOLCHAIN","BLOCKED");return False
+    desktop=q.src/"desktop"
+    if q.run("T4_UI_NPM_CI",[node,npmcli,"ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=900)[0]:return False
+    tests=["tests/research-followup-control.test.mjs","tests/combined-research-control.test.mjs","tests/web-research-entry.test.mjs","tests/tools-read-execution-route.test.mjs","tests/task-composer-workspace.test.mjs","tests/browser-pane-model.test.mjs"]
+    code,out=q.run("T4_UI_NODE",[node,"--test","--test-reporter=tap",*tests],cwd=desktop,timeout=240)
+    counts={}
+    for key in ("tests","pass","fail","skipped","cancelled","todo"):
+        found=re.findall(r"(?m)^# "+key+r" (\d+)\s*$",out)
+        if len(found)==1:
+            counts[key]=int(found[0]);status("T4_UI_"+key.upper(),counts[key])
+    if code:q.node_locations(out)
+    test_ok=code==0 and len(counts)==6 and counts["tests"]>0 and counts["pass"]==counts["tests"] and not any(counts[k] for k in ("fail","skipped","cancelled","todo"))
+    status("T4_UI_COMPLETE","PASS" if test_ok else "FAIL")
+    tc,ts_output=q.run("T4_UI_TYPECHECK",[node,desktop/"node_modules"/"typescript"/"bin"/"tsc","--noEmit","--pretty","false"],cwd=desktop,timeout=300)
+    check=tc==0
+    if not check:
+        for match in re.finditer(r"(?m)^([^\r\n]+)\((\d{1,7}),(\d{1,5})\): error (TS[0-9]{4,5}):",ts_output):
+            location=q.coordinate(match[1],match[2],match[3],cwd="desktop")
+            if location:status("T4_UI_TYPECHECK_LOCATION",match[4]+":"+location)
+    build=q.run("T4_UI_CORE_VITE",[node,desktop/"node_modules"/"vite"/"bin"/"vite.js","build","--mode","core-only"],cwd=desktop,timeout=600)[0]==0
+    status("INSTALLED_WINDOWS_GUI","NOT_RUN")
+    return test_ok and check and build and all(q.results.values())
 def run(q,token):
+    case=os.environ["T4_PRODUCT_CASE"]
+    if case not in ("SOURCE","UI"):return False
+    status("T4_PRODUCT_CASE",case)
     if not q.checkout(token,P["agent"],P["agentTree"]):return False
+    if case=="UI":return qualify_ui(q)
     t4=checkout_t4(q,token);token=""
     if t4 is None:status("T4_EXACT_SOURCE","BLOCKED");return False
     public=Path(os.environ["GITHUB_WORKSPACE"])/".public-u01"
@@ -52,12 +85,17 @@ def run(q,token):
     exact=code1==code2==0 and blob1.strip()==blob2.strip()=="59eceb7cb1fe80d53ec7b53e8d2fcdf8f6b922e2"
     status("T4_REFERENCE_BLOB_MATCH","PASS" if exact else "FAIL")
     if not exact:return False
-    for path,count in (("research-synthesis.test.mjs",58),("research-readiness.test.mjs",72)):
+    c1,b1=q.run("T4_ORIGINAL_PLANNER_BLOB",["git","rev-parse","HEAD:search/runtime/research-next-actions.mjs"],cwd=t4,report=False)
+    c2,b2=q.run("AGENT_ORIGINAL_PLANNER_BLOB",["git","rev-parse","HEAD:runtime/t4-original/research-next-actions.mjs"],report=False)
+    exact=c1==c2==0 and b1.strip()==b2.strip()=="3eda0fb7b3fed2aacbcf91502f4ccf65702ed731"
+    status("T4_PLANNER_BLOB_MATCH","PASS" if exact else "FAIL")
+    if not exact:return False
+    for path,count in (("research-synthesis.test.mjs",58),("research-readiness.test.mjs",88)):
         code,output=q.run("T4_ORIGINAL_NODE_"+str(count),["node",str(t4/"search/runtime"/path)],timeout=90,report=False)
         ok=code==0 and bool(re.search(r"assertions: "+str(count)+r" PASS",output))
         status("T4_ORIGINAL_NODE_"+str(count),"PASS" if ok else "FAIL")
         if not ok:return False
-    if not q.pytest("T4_MIXED_SYNTHESIS_RESULTS",py,["tests/test_t4_quantities_tool.py"],timeout=720):return False
+    if not q.pytest("T4_MIXED_SYNTHESIS_RESULTS",py,["tests/test_t4_quantities_tool.py"],timeout=900):return False
     if not q.pytest("T4_DISCOVERY_REGRESSION",py,["tests/test_freeserp_agent_preview.py","tests/test_crossref_agent_tool_runtime.py"],timeout=180):return False
     witness=t4/"search/qualification/agent-technical-frequency-live.py"
     helper=t4/"search/qualification/technical_model_witness.py"
@@ -65,7 +103,7 @@ def run(q,token):
     if q.run("T4_WITNESS_SYNTAX",[py,"-m","py_compile",witness,helper,t4/"search/qualification/technical_product_research_witness.py",t4/"search/qualification/technical_selected_gap_witness.py",t4/"search/qualification/technical_durable_gap_witness.py",t4/"search/qualification/technical_live_followup_witness.py",t4/"search/qualification/technical_real_synthesis_witness.py","qualification/t4_publication_live.py"],timeout=60)[0]:return False
     if q.run("T4_NODE_SYNTAX",["node","--check",cli],timeout=60)[0]:return False
     if q.run("T4_GAP_NODE_SYNTAX",["node","--check",t4/"search/qualification/technical-selected-gap-cli.mjs"],timeout=60)[0]:return False
-    q.env.update({"IWXA_T4_LINKED_SYNTHESIS":"1","IWXA_T4_LIVE_FOLLOWUP":"1","IWXA_T4_DURABLE_GAP_MODEL":"1","IWXA_T4_LIVE_PUBLIC":"1","IWXA_T4_REAL_MODEL":"1","IWXA_T4_PRODUCT_COMBINED":"1","IWXA_T4_U01_PUBLIC_ROOT":str(public),
+    q.env.update({"IWXA_T4_SEQUENTIAL_SYNTHESIS":"1","IWXA_T4_LINKED_SYNTHESIS":"1","IWXA_T4_LIVE_FOLLOWUP":"1","IWXA_T4_DURABLE_GAP_MODEL":"1","IWXA_T4_LIVE_PUBLIC":"1","IWXA_T4_REAL_MODEL":"1","IWXA_T4_PRODUCT_COMBINED":"1","IWXA_T4_U01_PUBLIC_ROOT":str(public),
                   "IWXA_T4_U01_CANDIDATE":str(candidate)})
     code,out=q.run("T4_REAL_TECHNICAL_MODEL",[py,witness],timeout=2400,report=False)
     status("T4_REAL_TECHNICAL_MODEL","PASS" if code==0 else "TIMEOUT" if code==-2 else "FAIL")
@@ -75,9 +113,10 @@ def run(q,token):
     gap=r"T4_MODEL_GAP_(?:SELECTION=(?:PASS|NOT_OBSERVED)|(?:PREPARATION|REPEAT_FENCE|CONFIRMATION_REQUIRED|RESULT_UNCHANGED|PRODUCT_ADMISSION|PRODUCT_SCHEDULER|PRODUCT_RUN_RECORD|PRODUCT_RESULT|PRODUCT_REVIEW|PRODUCT_COLD_RESTART)=PASS|PRODUCT_JOB=FAIL|SCHEMA_CALL=OBSERVED|PARSE=(?:PROPOSED|NEEDS_USER_QUERY|REJECTED)|(?:PARSE_ERROR|NODE_FAILURE)=[A-Z_]{3,80}|QUERY_COUNT=[0-2]|SEARCH_EXECUTION=NOT_REQUESTED)"
     followup=r"T4_MODEL_FOLLOWUP_(?:DISCOVERY=(?:PASS|UNAVAILABLE|NOT_REQUESTED)|SOURCE=(?:PASS|NO_ALLOWED_NEW_LEAD|UNREADABLE)|(?:LEADS|ELIGIBLE_LEADS|PAGE_COUNT|PROPOSALS|NEW_ORIGINS)=\d{1,8}|(?:ADMISSION|SCHEDULER|RUN_RECORD|RESULT|REVIEW|PREVIOUS_UNCHANGED|COLD_RESTART|PERMISSION|COLD_PERMISSION)=PASS|SCHEMA_CALL=OBSERVED|PARSE=(?:MODEL_PROPOSAL|PARTIAL_MODEL_PROPOSAL|NO_CITED_CLAIMS|INVALID_MODEL_RESPONSE))"
     synthesis=r"T4_MODEL_SYNTHESIS_(?:PARSE_ERROR=[A-Z_]{3,80}|(?:ITEM_REFERENCE_FORMAT|ORIGINAL_CALCULATION|ADMISSION|SCHEDULER|RUN_RECORD|CALCULATION_PRESERVED|GAPS_PRESERVED|RESULT|REVIEW|SOURCE_UNCHANGED|COLD_RESTART|LINKED_READINESS|LINKED_NEXT_ACTIONS)=PASS|INPUT=(?:PASS|NO_MODEL_STATEMENT|INPUT_LIMIT)|REFERENCES=(?:PASS|NOT_OBSERVED)|SCHEMA_CALL=OBSERVED|JOB=FAIL|PARSE=(?:MODEL_PROPOSAL|INVALID_MODEL_RESPONSE|NO_SYNTHESIZED_FINDINGS)|LINKED_COMPARISON=(?:PASS|NOT_OBSERVED)|(?:SELECTED_ITEMS|SELECTED_GAPS|FINDINGS|RELATIONS|LINKED_ORIGINAL_RESULTS|LINKED_FINDING_STAGES|LINKED_CITATION_STAGES|LINKED_CROSS_FINDINGS|LINKED_CROSS_RELATIONS|LINKED_COVERAGE_ITEMS|LINKED_TOTAL_ITEMS|LINKED_COVERAGE_GAPS|LINKED_TOTAL_GAPS)=\d{1,8})"
+    sequence=r"T4_MODEL_SEQUENCE_(?:(?:INITIAL|FINAL)_(?:ITEMS|GAPS|BATCHES)=\d{1,8}|TOTAL_(?:ITEMS|GAPS)=\d{1,8}|(?:CALLS|VALID_CALLS)=[0-2]|ROUND_[12]_(?:PARSE=(?:MODEL_PROPOSAL|INVALID_MODEL_RESPONSE|NO_SYNTHESIZED_FINDINGS)|(?:ITEMS|GAPS)=\d{1,8}|COLD=PASS)|STOP=(?:NO_NEW_BATCH|JOB_FAILED)|COLD_RESTART=PASS|PROGRESS=(?:PASS|ALREADY_COMPLETE|NO_GAIN))"
     for line in out.splitlines():
         value=line.strip()
-        if re.fullmatch(tech,value) or re.fullmatch(model,value) or re.fullmatch(gap,value) or re.fullmatch(followup,value) or re.fullmatch(synthesis,value):
+        if re.fullmatch(tech,value) or re.fullmatch(model,value) or re.fullmatch(gap,value) or re.fullmatch(followup,value) or re.fullmatch(synthesis,value) or re.fullmatch(sequence,value):
             k,v=value.split("=",1)
             if k in observed:return False
             observed[k]=v;print(value,flush=True)
@@ -110,7 +149,21 @@ def run(q,token):
         "LINKED_READINESS","LINKED_NEXT_ACTIONS","LINKED_COMPARISON"))
     synth=synth and observed.get("T4_MODEL_SYNTHESIS_SCHEMA_CALL")=="OBSERVED" and observed.get("T4_MODEL_SYNTHESIS_PARSE")=="MODEL_PROPOSAL" and observed.get("T4_MODEL_SYNTHESIS_LINKED_ORIGINAL_RESULTS")=="2" and observed.get("T4_MODEL_SYNTHESIS_LINKED_CITATION_STAGES")=="2"
     status("LINKED_REAL_SYNTHESIS","PASS" if synth else "NOT_QUALIFIED")
-    return code==0 and product and parsed and planning and proposed and continued and synth and all(q.results.values())
+    def count(k):
+        v=observed.get("T4_MODEL_SEQUENCE_"+k,"")
+        return int(v) if v.isdecimal() else -1
+    calls=count("CALLS");valid=count("VALID_CALLS")
+    initial_items=count("INITIAL_ITEMS");initial_gaps=count("INITIAL_GAPS")
+    final_items=count("FINAL_ITEMS");final_gaps=count("FINAL_GAPS")
+    seq=(calls in (1,2) and 1<=valid<=calls and count("INITIAL_BATCHES")==1 and count("FINAL_BATCHES")==1+calls
+         and 0<=initial_items<=final_items<=count("TOTAL_ITEMS")
+         and 0<=initial_gaps<=final_gaps<=count("TOTAL_GAPS")
+         and (final_items>initial_items or final_gaps>initial_gaps)
+         and all(observed.get("T4_MODEL_SEQUENCE_ROUND_"+str(i)+"_COLD")=="PASS" for i in range(1,calls+1))
+         and observed.get("T4_MODEL_SEQUENCE_COLD_RESTART")=="PASS"
+         and observed.get("T4_MODEL_SEQUENCE_PROGRESS")=="PASS")
+    status("SEQUENTIAL_REAL_SYNTHESIS","PASS" if seq else "NOT_QUALIFIED")
+    return code==0 and product and parsed and planning and proposed and continued and synth and seq and all(q.results.values())
 
 def main():
     token=os.environ.pop("IWXA_TEMP_READ_TOKEN","")
