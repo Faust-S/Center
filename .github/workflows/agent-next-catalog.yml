@@ -1,4 +1,4 @@
-name: Preparatory combined original Workspace catalogue
+name: Preparatory original Workspace native HTTP route
 on:
   push:
     branches: ['ci/once/agent067-protected-history/**']
@@ -57,7 +57,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Faust-S/iwxa-personal-agent
-          ref: 7a8e10701e61eb3602711effd9328dc0834c50ca
+          ref: d98a0219b3838a863a018c75814ff7547a879701
           path: exact-agent
           persist-credentials: false
           show-progress: false
