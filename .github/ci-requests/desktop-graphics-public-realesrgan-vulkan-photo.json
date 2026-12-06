@@ -1,0 +1,8 @@
+{
+  "workflow": "desktop-graphics-public-realesrgan-vulkan-photo",
+  "prepared_sha": "7e52b4913c2a41f9c5a6647f649a978a5f92711e",
+  "scope": "PUBLIC_ORIGINAL_REALESRGAN_NATIVE_FULL_PHOTO",
+  "engine": "e637c7bccd35aa8841d67fb942ba72918176826c",
+  "model_sha256": "4fa0d38905f75ac06eb49a7951b426670021be3018265fd191d2125df9d682f1",
+  "source_revision": "e8a42ba85aaf5fd9322ef9ca51bc21063b22fcae+49486f61fb25722cbcf586b7f4320921d46fb38e"
+}
