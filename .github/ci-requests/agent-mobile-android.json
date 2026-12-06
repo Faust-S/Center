@@ -1,0 +1,11 @@
+{
+  "candidate": "a6d2c7862cb742f1bae55aec8dfa47d60d06991c",
+  "tree": "11e8b6563fe5307217b34daaf6dd428cb0cbb295",
+  "original_t3": "70596406435db66d6fda82ea735906f43fa1025d",
+  "original_t3_tree": "0455a845e88a334a75aaa2e60d87569aff652959",
+  "scope": "MOBILE_0_5_3_WORKBENCH",
+  "reason": "QUALIFY_WORKBENCH_DEV6_IME_GEOMETRY",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "23190e9d93ba17c87ba6a49a13a09cf67b16f67a"
+}
