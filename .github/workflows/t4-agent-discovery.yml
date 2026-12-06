@@ -1,4 +1,4 @@
-name: T4 live technical quantity comparison through Agent
+name: T4 live controller specifications from original Agent sources
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']

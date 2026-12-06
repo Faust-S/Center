@@ -3,7 +3,7 @@ import base64,json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"c611359ad98f4f021852d28cd8959a93d8d23f7e\",\"agentTree\":\"351551fccf7a5329ffecd2443bea4f69d96bb671\",\"t4\":\"d627ac7adb5520fbf5a10b13ae560534e61c0280\",\"t4Tree\":\"a317f029720d740f69cd4968d76b33a98b4a37d2\",\"scope\":\"T4_TECHNICAL_SOURCE_QUANTITIES_WITH_ORIGINAL_AGENT_READS\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"c0433b8a9321f0afaffe376fd89e1d245e453200\",\"agentTree\":\"94fc1489f2cd196d61e825f4a6b839c22a2a5733\",\"t4\":\"e1b23c8fa998c2d0bf6b23f5f6da131a10e94232\",\"t4Tree\":\"7e1a562f71cc0e6cf3ad4b10ad20413499c2cd5a\",\"scope\":\"T4_TECHNICAL_PROSE_FREQUENCY_WITH_ORIGINAL_AGENT_READS\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -46,29 +46,29 @@ def run(q,token):
     if not good:return False
     py=q.venv("t4live",["requirements-ci.txt"])
     if py is None:return False
-    witness=t4/"search/qualification/technical-quantity-live.py"
+    witness=t4/"search/qualification/technical-frequency-live.py"
     if q.run("T4_WITNESS_SYNTAX",[py,"-m","py_compile",witness,"qualification/t4_publication_live.py"],timeout=60)[0]:return False
-    if q.run("T4_NODE_SYNTAX",["node","--check",t4/"search/qualification/technical-quantity-cli.mjs"],timeout=60)[0]:return False
+    if q.run("T4_NODE_SYNTAX",["node","--check",t4/"search/qualification/technical-frequency-cli.mjs"],timeout=60)[0]:return False
     q.env.update({"IWXA_T4_LIVE_PUBLIC":"1","IWXA_T4_U01_PUBLIC_ROOT":str(public),"IWXA_T4_U01_CANDIDATE":str(candidate)})
     code,out=q.run("T4_TECHNICAL_LIVE",[py,witness],timeout=300)
     pair={}
     for line in out.splitlines():
         value=line.strip()
-        if re.fullmatch(r"T4_TECH_(?:SOURCE_[12]_SHA256=[a-f0-9]{64}|PAGE_[12]_(?:HTTP=(?:[1-5]\d{2}|UNKNOWN)|FORMAT=(?:TEXT|OTHER)|(?:REQUEST|ORIGIN)_MATCH=(?:PASS|FAIL))|(?:ARTIFACT_PIN|NATIVE_INSTALL|BINDINGS|DEFAULT_LOCAL_MODE|EXPLICIT_PUBLIC_ROUTE|PAGE_[12]|COLD_RECEIPTS|EXACT_SPANS|DIFFERENT_METRIC|DIFFERENT_PROFILE|UNKNOWN_BASIS|COMBINED|CLEANUP)=PASS|(?:VOLTAGE|CURRENT|POWER|IDLE)_(?:RELATION=(?:EQUAL|LEFT_LESS|LEFT_GREATER|NOT_COMPARABLE)|CANDIDATES=\d{1,6})|COMPUTED_ROWS=3|UNRESOLVED_ROWS=2|MODEL=NOT_RUN|STATUS=COMPLETE|(?:NODE_FAILURE|READ_FAILURE)=[A-Z_]{1,100})",value):
+        if re.fullmatch(r"T4_TECH_(?:SOURCE_[12]_SHA256=[a-f0-9]{64}|PAGE_[12]_(?:HTTP=(?:[1-5]\d{2}|UNKNOWN)|FORMAT=(?:TEXT|OTHER)|(?:REQUEST|ORIGIN)_MATCH=(?:PASS|FAIL)|READABLE=(?:PASS|UNAVAILABLE))|(?:ARTIFACT_PIN|NATIVE_INSTALL|BINDINGS|DEFAULT_LOCAL_MODE|EXPLICIT_PUBLIC_ROUTE|PAGE_[12]|COLD_RECEIPTS|COLD_ATTACHMENTS|EXACT_SPANS|DIFFERENT_METRIC|UNKNOWN_BASIS|COMBINED|DIAGNOSTIC_SAVED|CLEANUP)=PASS|CLOCK_(?:RELATION=(?:EQUAL|LEFT_LESS|LEFT_GREATER|NOT_COMPARABLE)|CANDIDATES=\d{1,6})|COMPUTED_ROWS=1|UNRESOLVED_ROWS=1|MODEL=NOT_RUN|STATUS=(?:COMPLETE|SOURCE_UNAVAILABLE)|(?:NODE_FAILURE|READ_FAILURE)=[A-Z_]{1,100})",value):
             key,val=value.split("=",1)
             if key in pair:return False
             pair[key]=val
             print(value,flush=True)
         if code:
-            m=re.search(r'File "[^"]*technical-quantity-live\.py", line (\d{1,5}),',value)
+            m=re.search(r'File "[^"]*technical-frequency-live\.py", line (\d{1,5}),',value)
             if m:status("T4_WITNESS_LINE",m[1])
             m=re.fullmatch(r"(?:[A-Za-z_][A-Za-z0-9_]*\.)?([A-Za-z_][A-Za-z0-9_]*(?:Error|Exception))(?:: technical_node_failed)?",value)
             if m:status("T4_FINITE_FAILURE",m[1])
-    required={**dict.fromkeys(("ARTIFACT_PIN","NATIVE_INSTALL","BINDINGS","DEFAULT_LOCAL_MODE","EXPLICIT_PUBLIC_ROUTE","PAGE_1","PAGE_2","COLD_RECEIPTS","EXACT_SPANS","DIFFERENT_METRIC","DIFFERENT_PROFILE","UNKNOWN_BASIS","COMBINED","CLEANUP"),"PASS"),
-        "VOLTAGE_RELATION":"EQUAL","CURRENT_RELATION":"LEFT_LESS","POWER_RELATION":"LEFT_LESS","IDLE_RELATION":"NOT_COMPARABLE",
-        "COMPUTED_ROWS":"3","UNRESOLVED_ROWS":"2","MODEL":"NOT_RUN","STATUS":"COMPLETE"}
+    required={**dict.fromkeys(("ARTIFACT_PIN","NATIVE_INSTALL","BINDINGS","DEFAULT_LOCAL_MODE","EXPLICIT_PUBLIC_ROUTE","PAGE_1","PAGE_2","PAGE_1_READABLE","PAGE_2_READABLE","COLD_RECEIPTS","COLD_ATTACHMENTS","EXACT_SPANS","DIFFERENT_METRIC","UNKNOWN_BASIS","COMBINED","CLEANUP"),"PASS"),
+        "CLOCK_RELATION":"LEFT_GREATER","COMPUTED_ROWS":"1","UNRESOLVED_ROWS":"1","MODEL":"NOT_RUN","STATUS":"COMPLETE"}
     complete=all(pair.get("T4_TECH_"+key)==val for key,val in required.items()) and all("T4_TECH_SOURCE_"+str(i)+"_SHA256" in pair for i in (1,2))
-    status("T4_TECHNICAL_EXECUTION","COMPLETE" if complete else "INCOMPLETE")
+    blocked=pair.get("T4_TECH_STATUS")=="SOURCE_UNAVAILABLE" and pair.get("T4_TECH_DIAGNOSTIC_SAVED")=="PASS"
+    status("T4_TECHNICAL_EXECUTION","COMPLETE" if complete else "SOURCE_UNAVAILABLE" if blocked else "INCOMPLETE")
     status("PRODUCT_INTEGRATION","NOT_RUN")
     return code==0 and complete and all(q.results.values())
 
