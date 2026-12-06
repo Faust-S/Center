@@ -1,0 +1,58 @@
+name: Public Flint optional supply with shared original Node
+on:
+  push:
+    branches:
+      - 'ci/once/desktop-flint-shared-node/*'
+    paths:
+      - '.github/ci-requests/desktop-flint-shared-node.json'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: desktop-flint-shared-node
+  cancel-in-progress: false
+jobs:
+  original-shared-node:
+    if: ${{ github.event.created == false && github.event.deleted == false && github.event.forced == false }}
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Admit exact public supply experiment
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $parent = (git rev-parse HEAD^).Trim()
+          if ($LASTEXITCODE -ne 0 -or $env:GITHUB_REF_NAME -cne "ci/once/desktop-flint-shared-node/$parent") { throw 'REQUEST_BRANCH' }
+          $parents = (git rev-list --parents -n 1 HEAD).Trim().Split(' ')
+          if ($LASTEXITCODE -ne 0 -or $parents.Count -ne 2) { throw 'REQUEST_PARENT' }
+          $diff = @(git diff --name-status HEAD^ HEAD)
+          if ($LASTEXITCODE -ne 0 -or $diff.Count -ne 1 -or $diff[0] -cne "A`t.github/ci-requests/desktop-flint-shared-node.json") { throw 'REQUEST_DIFF' }
+          $r = Get-Content '.github/ci-requests/desktop-flint-shared-node.json' -Raw | ConvertFrom-Json
+          if ($r.workflow -cne 'desktop-flint-shared-node' -or $r.prepared_sha -cne $parent -or $r.scope -cne 'PUBLIC_FLINT_SHARED_NODE' -or $r.lock_sha256 -cne 'bed6470bb030b7a6267d89ab33a06ce07ca4c6e8d3b1fcc17dc05771c71f46fa' -or $r.node_sha256 -cne '247e9693d316da9857e44990e5e11709f596f18112251b8026ec6eed80bdf38a' -or $r.lock_run -ne 47641085236) { throw 'REQUEST_PINS' }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@v4
+        with:
+          name: flint-public-evidence
+          run-id: 47641085236
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/flint-original-lock
+      - name: Install exact public dependency tree and render through shared Node
+        timeout-minutes: 12
+        shell: pwsh
+        run: |
+          python .ci/flint-public/qualify_shared_node.py "$env:RUNNER_TEMP/flint-shared" "$env:RUNNER_TEMP/flint-original-lock" "$env:RUNNER_TEMP/flint-shared-result"
+          if ($LASTEXITCODE -ne 0) { throw 'FLINT_SHARED_NODE' }
+      - name: Preserve public supply measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flint-shared-node-evidence
+          path: ${{ runner.temp }}/flint-shared-result
+          retention-days: 7
+          if-no-files-found: warn
