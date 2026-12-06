@@ -1,9 +1,9 @@
 {
-  "candidate": "18487dd7f9196024a18a6bb0c5e836a1636794c7",
-  "tree": "fddcb38e1030d2cce8251d79a1c625ed790914ae",
+  "candidate": "9fcbd8dfe6c613f54b89aaeb80eec7587250a2a1",
+  "tree": "eb9cdc5f8e5362cbfe53e6ac1297fb865237ef54",
   "original_t3": "70596406435db66d6fda82ea735906f43fa1025d",
   "original_t3_tree": "0455a845e88a334a75aaa2e60d87569aff652959",
-  "scope": "MOBILE_0_5_4_CHAT_ANDROID",
-  "reason": "QUALIFY_EXACT_EXPANDED_T3_INVENTORY_AND_ANDROID_ROUTES",
+  "scope": "MOBILE_0_5_4_LIVE_TRANSCRIPT_ANDROID",
+  "reason": "QUALIFY_SELECTED_REAL_CHAT_TRANSCRIPT_IN_ORIGINAL_T3",
   "physical": "NOT_RUN"
 }
