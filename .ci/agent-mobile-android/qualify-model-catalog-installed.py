@@ -506,6 +506,8 @@ def main():
                          "WB_BROWSER_NATIVE_TAB_CONTROL","WB_BROWSER_NATIVE_TAB_ADDED","WB_BROWSER_FILES","WB_BROWSER_FILES_HIDDEN",
                          "WB_BROWSER_RETURN","WB_BROWSER_SAME_SURFACE","WB_BROWSER_TAB_RETAINED","WB_BROWSER_HISTORY","WB_BROWSER_HISTORY_HIDDEN",
                          "WB_BROWSER_HISTORY_CLOSE","WB_BROWSER_HISTORY_RETURN","WB_BROWSER_CHAT_PRESERVED","WB_BROWSER_CLOSE","WB_BROWSER_CLOSED","WB_BROWSER_NATIVE_REMOVED",
+                         "TASK_OFFICE_EXCEL","TASK_OFFICE_SLIDES","TASK_OFFICE_UI_CONTROL","TASK_OFFICE_UI_FILE","TASK_OFFICE_DRAFT","TASK_OFFICE_NO_MODEL",
+                         "TASK_PRODUCT_OFFICE_READY","TASK_PRODUCT_OFFICE_CHAT","TASK_PRODUCT_OFFICE_EXCEL_UI","TASK_PRODUCT_OFFICE_EXCEL_ATTACH","TASK_PRODUCT_OFFICE_SLIDES_UI","TASK_PRODUCT_OFFICE_SLIDES_ATTACH",
                          "LLAMA_PICKER_RETURN","LLAMA_PICKER_IMPORT","WEBVIEW_TIMEOUT","FIELD_MUTATION"}
                 for label,klass,method in (
                         ("INSTALLED_CATALOG","InstalledRouteTest","installedNavigationAndNativeStatus"),
@@ -514,7 +516,8 @@ def main():
                         ("INSTALLED_LOCAL_APP_TRANSPORT","NetworkRouteInstalledTest","localAppDirectListUsesOnlyLoopbackAndRejectsRedirect"),
                         ("INSTALLED_PROFILE_BROWSER_WINDOW","NetworkRouteInstalledTest","installedProfileBrowserUsesProxy"),
                         ("INSTALLED_PROFILE_BROWSER_SURFACE","NetworkRouteInstalledTest","installedEmbeddedProfileBrowserUsesProxy"),
-                        ("INSTALLED_WORKBENCH_BROWSER","NetworkRouteInstalledTest","installedWorkbenchBrowserKeepsChat")):
+                        ("INSTALLED_WORKBENCH_BROWSER","NetworkRouteInstalledTest","installedWorkbenchBrowserKeepsChat"),
+                        ("INSTALLED_WORKBENCH_OFFICE","OriginalTaskProductInstalledTest","installedOfficeDocuments")):
                     cleared=stage("MODEL_ROUTE_RESET",[adb,"shell","pm","clear","ru.iwxa.agent.mobile"],timeout=60)
                     check(cleared.strip()==b"Success","MODEL_ROUTE_RESET")
                     status("STAGE_STARTED",label)
