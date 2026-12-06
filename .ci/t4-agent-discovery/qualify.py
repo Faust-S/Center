@@ -3,7 +3,7 @@ import base64,json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"c611359ad98f4f021852d28cd8959a93d8d23f7e\",\"agentTree\":\"351551fccf7a5329ffecd2443bea4f69d96bb671\",\"t4\":\"5d674955590591500ca197baebd8258b686c9a56\",\"t4Tree\":\"0a5b9b071454cc4ce3417029a8aa78541036aa1b\",\"scope\":\"T4_TWO_REAL_PUBLICATION_RECEIPTS_RETRIEVAL_WITHOUT_MODEL\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"c611359ad98f4f021852d28cd8959a93d8d23f7e\",\"agentTree\":\"351551fccf7a5329ffecd2443bea4f69d96bb671\",\"t4\":\"b71219b42c244cd96028a5709cfa0d75940f74bd\",\"t4Tree\":\"55683a6bbde96dfbe77c9a95f56ec118c4d37e7e\",\"scope\":\"T4_TWO_REAL_PUBLICATION_RECEIPTS_RETRIEVAL_WITHOUT_MODEL\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -61,7 +61,7 @@ def run(q,token):
     pair={}
     for line in out.splitlines():
         value=line.strip()
-        if re.fullmatch(r"T4_RETRIEVAL_SOURCE_[12]_SHA256=[a-f0-9]{64}|T4_RETRIEVAL_SOURCE_[12]_MATCH_PRIOR=(?:PASS|CHANGED)|T4_RETRIEVAL_(?:EARLIER|DATE|LICENSE|MISSING|OPEN)_(?:OBSERVATIONS=[0-2]/2|INPUT_CHARS=\d{1,8}|EVIDENCE=(?:PRESENT|OMITTED))|T4_RETRIEVAL_POSITIVE_EVIDENCE=[0-3]/3|T4_RETRIEVAL_EXACT_EXCERPTS=PASS|T4_RETRIEVAL_MODEL=NOT_RUN|T4_RETRIEVAL_STATUS=COMPLETE",value):
+        if re.fullmatch(r"T4_RETRIEVAL_SOURCE_[12]_SHA256=[a-f0-9]{64}|T4_RETRIEVAL_SOURCE_[12]_MATCH_PRIOR=(?:PASS|CHANGED)|T4_RETRIEVAL_(?:EARLIER|DATE|LICENSE|MISSING|OPEN)_(?:OBSERVATIONS=[0-2]/2|INPUT_CHARS=\d{1,8}|EVIDENCE=(?:PRESENT|OMITTED))|T4_RETRIEVAL_POSITIVE_EVIDENCE=[0-3]/3|T4_RETRIEVAL_EXACT_EXCERPTS=PASS|T4_RETRIEVAL_MODEL=NOT_RUN|T4_RETRIEVAL_STATUS=COMPLETE|T4_RETRIEVAL_DIAG_(?:BASE|FIELD|SINGLE_TERM|WIDE|FIELD_WIDE|PER_DOCUMENT)_(?:DOC_[12]=(?:PRESENT|OMITTED)|EVIDENCE=[0-2]/2|INPUT_CHARS=\d{1,8})|T4_RETRIEVAL_DIAG_STATUS=COMPLETE",value):
             key,observed_value=value.split("=",1)
             if key in pair:return False
             pair[key]=observed_value
@@ -73,6 +73,12 @@ def run(q,token):
             if m:status("T4_FINITE_FAILURE",m[1]+(":"+m[2] if m[2] else ""))
     complete=pair.get("T4_RETRIEVAL_STATUS")=="COMPLETE" and pair.get("T4_RETRIEVAL_EXACT_EXCERPTS")=="PASS" and pair.get("T4_RETRIEVAL_MODEL")=="NOT_RUN" and all(
         k in pair for k in ("T4_RETRIEVAL_SOURCE_1_SHA256","T4_RETRIEVAL_SOURCE_2_SHA256","T4_RETRIEVAL_POSITIVE_EVIDENCE"))
+    diag_complete=pair.get("T4_RETRIEVAL_DIAG_STATUS")=="COMPLETE"
+    for label in ("BASE","FIELD","SINGLE_TERM","WIDE","FIELD_WIDE","PER_DOCUMENT"):
+        prefix="T4_RETRIEVAL_DIAG_"+label+"_"
+        docs=[pair.get(prefix+"DOC_"+str(i)) for i in (1,2)]
+        diag_complete=diag_complete and all(v in ("PRESENT","OMITTED") for v in docs) and pair.get(prefix+"EVIDENCE")==str(docs.count("PRESENT"))+"/2" and prefix+"INPUT_CHARS" in pair
+    complete=complete and diag_complete
     status("T4_PAIRED_EXECUTION","COMPLETE" if complete else "INCOMPLETE")
     status("SEMANTIC_INDEPENDENT_ACCEPTANCE","NOT_RUN")
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
