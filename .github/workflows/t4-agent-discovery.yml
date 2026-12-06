@@ -1,4 +1,4 @@
-name: T4 original technical Task Result and real dependent local model
+name: T4 paired real model response schema qualification
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
