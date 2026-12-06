@@ -1,0 +1,52 @@
+name: Public original Windows Real-ESRGAN full photographs
+on:
+  push:
+    branches:
+      - 'ci/once/desktop-graphics-public-realesrgan-full-photo/*'
+    paths:
+      - '.github/ci-requests/desktop-graphics-public-realesrgan-full-photo.json'
+permissions:
+  contents: read
+jobs:
+  original-photo-upscale:
+    if: ${{ github.event.created == false && github.event.deleted == false && github.event.forced == false }}
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [hubble-vulkan, aloe-cpu]
+    runs-on: windows-2022
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Admit exact public-only Real-ESRGAN experiment
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $parent = (git rev-parse HEAD^).Trim()
+          if ($LASTEXITCODE -ne 0 -or $env:GITHUB_REF_NAME -cne "ci/once/desktop-graphics-public-realesrgan-full-photo/$parent") { throw 'REQUEST_BRANCH' }
+          $parents = (git rev-list --parents -n 1 HEAD).Trim().Split(' ')
+          if ($LASTEXITCODE -ne 0 -or $parents.Count -ne 2) { throw 'REQUEST_PARENT' }
+          $diff = @(git diff --name-status HEAD^ HEAD)
+          if ($LASTEXITCODE -ne 0 -or $diff.Count -ne 1 -or $diff[0] -cne "A`t.github/ci-requests/desktop-graphics-public-realesrgan-full-photo.json") { throw 'REQUEST_DIFF' }
+          $r = Get-Content '.github/ci-requests/desktop-graphics-public-realesrgan-full-photo.json' -Raw | ConvertFrom-Json
+          if ($r.workflow -cne 'desktop-graphics-public-realesrgan-full-photo' -or $r.prepared_sha -cne $parent -or $r.scope -cne 'PUBLIC_ORIGINAL_REALESRGAN_NATIVE_FULL_PHOTO' -or $r.engine -cne 'e637c7bccd35aa8841d67fb942ba72918176826c' -or $r.model_sha256 -cne '4fa0d38905f75ac06eb49a7951b426670021be3018265fd191d2125df9d682f1' -or $r.source_revision -cne 'e8a42ba85aaf5fd9322ef9ca51bc21063b22fcae+49486f61fb25722cbcf586b7f4320921d46fb38e') { throw 'REQUEST_PINS' }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install Pillow==12.3.0 psutil==7.2.2
+      - name: Execute original larger public photo upscale
+        shell: pwsh
+        run: python .ci/agent-mobile-public-image/qualify_realesrgan_full_photo.py --case ${{ matrix.case }} --result "$env:RUNNER_TEMP/iwxa-public-realesrgan"
+      - name: Preserve public images and measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iwxa-public-realesrgan-${{ matrix.case }}
+          path: |
+            ${{ runner.temp }}/iwxa-public-realesrgan/receipt.json
+            ${{ runner.temp }}/iwxa-public-realesrgan/*.png
+          if-no-files-found: warn
+          retention-days: 7
