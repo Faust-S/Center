@@ -1,9 +1,9 @@
 """One focused T4 source qualification using the established ephemeral Agent checkout."""
-import json,os,re,subprocess,sys,tempfile,shutil
+import base64,json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"be2a7a1be1e89f8f07d821ffb50e8b69b2973442\",\"agentTree\":\"97f827411fad77b436640f6ea0cd88e73b904fbb\",\"scope\":\"T4_CONTINUOUS_GAP_FROM_VERIFIED_LATEST_RESULT\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"0588437996aedb80d931ad0cfa690607415fafbb\",\"agentTree\":\"3f77807e320e21c33bd23ce084a1037b0f260783\",\"t4\":\"868522a3fc5d376f194b0c4f0aed41254288b691\",\"t4Tree\":\"f68bb89be8f1cf93eb47c9384fe254017fb3e8d5\",\"scope\":\"T4_STRICT_ANCESTOR_SYNTHESIS_LINEAGE_AND_HISTORICAL_GAP_REASSESSMENT\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -48,13 +48,44 @@ def qualify_ui(q):
     build=q.run("T4_UI_CORE_VITE",[node,desktop/"node_modules"/"vite"/"bin"/"vite.js","build","--mode","core-only"],cwd=desktop,timeout=600)[0]==0
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
     return test_ok and check and build and all(q.results.values())
+def checkout_t4(q,token):
+    target=q.root/"t4";target.mkdir()
+    if not token:return None
+    if q.run("T4_INIT",["git","init","-q"],cwd=target,report=False)[0]:return None
+    auth=dict(q.env)
+    auth.update({"GIT_CONFIG_COUNT":"1","GIT_CONFIG_KEY_0":"http.https://github.com/.extraheader",
+                 "GIT_CONFIG_VALUE_0":"Authorization: Basic "+base64.b64encode(("x-access-token:"+token).encode()).decode()})
+    if q.run("T4_FETCH",["git","fetch","--no-tags","--depth","1","https://github.com/Faust-S/T4.git",P["t4"]],cwd=target,env=auth,report=False,timeout=180)[0]:return None
+    del auth
+    if q.run("T4_CHECKOUT",["git","checkout","--detach","-q",P["t4"]],cwd=target,report=False)[0]:return None
+    head=q.run("T4_HEAD",["git","rev-parse","HEAD"],cwd=target,report=False)
+    tree=q.run("T4_TREE",["git","rev-parse","HEAD^{tree}"],cwd=target,report=False)
+    exact=head[0]==tree[0]==0 and head[1].strip()==P["t4"] and tree[1].strip()==P["t4Tree"]
+    status("T4_EXACT_SOURCE","PASS" if exact else "FAIL")
+    return target if exact else None
+
 def qualify_source(q,token):
-    syntax=q.run("PYTHON_SYNTAX",[sys.executable,"-m","py_compile","runtime/t4_research_readiness.py","runtime/t4_synthesis_task.py","runtime/t4_synthesis_bridge.py","runtime/t4_continuation_task.py","runtime/t4_gap_task.py","runtime/t4_research_task.py","runtime/daily_driver_engine.py","cells/interaction_surface.py","tests/test_t4_quantities_tool.py"],timeout=120)[0]==0
-    js=all(q.run("T4_NODE_SYNTAX_"+str(i),["node","--check",path],timeout=60)[0]==0 for i,path in enumerate(("runtime/t4_combined_worker.mjs","runtime/t4_quantity_entry.mjs","runtime/t4_synthesis_worker.mjs","runtime/t4-original/research-synthesis.mjs","runtime/t4-original/research-readiness.mjs","runtime/t4-original/research-next-actions.mjs")))
+    t4=checkout_t4(q,token);token=""
+    if t4 is None:
+        status("T4_EXACT_SOURCE","BLOCKED");return False
+    for name,expected in (("research-next-actions.mjs","73e76c198bf28ea3bf7e13085c9e7fd6d7d9d340"),
+                          ("research-lineage-readiness.mjs","f9b912cddd636e877e844bd4086c9beb84cfe17c")):
+        c1,b1=q.run("T4_ORIGINAL_BLOB",["git","rev-parse","HEAD:search/runtime/"+name],cwd=t4,report=False)
+        c2,b2=q.run("AGENT_ORIGINAL_BLOB",["git","rev-parse","HEAD:runtime/t4-original/"+name],report=False)
+        exact=c1==c2==0 and b1.strip()==b2.strip()==expected
+        status("T4_"+("LINEAGE" if "lineage" in name else "PLANNER")+"_BLOB_MATCH","PASS" if exact else "FAIL")
+        if not exact:return False
+    for name,count in (("research-synthesis.test.mjs",58),("research-readiness.test.mjs",123)):
+        code,out=q.run("T4_ORIGINAL_NODE_"+str(count),["node",str(t4/"search/runtime"/name)],timeout=120,report=False)
+        ok=code==0 and bool(re.search(r"assertions: "+str(count)+r" PASS",out))
+        status("T4_ORIGINAL_NODE_"+str(count),"PASS" if ok else "FAIL")
+        if not ok:return False
+    syntax=q.run("PYTHON_SYNTAX",[sys.executable,"-m","py_compile","runtime/t4_research_readiness.py","runtime/t4_research_assessment_task.py","runtime/t4_synthesis_task.py","runtime/t4_synthesis_bridge.py","runtime/t4_continuation_task.py","runtime/t4_gap_task.py","runtime/t4_research_task.py","runtime/daily_driver_engine.py","cells/interaction_surface.py","tests/test_t4_quantities_tool.py"],timeout=120)[0]==0
+    js=all(q.run("T4_NODE_SYNTAX_"+str(i),["node","--check",path],timeout=60)[0]==0 for i,path in enumerate(("runtime/t4_combined_worker.mjs","runtime/t4_quantity_entry.mjs","runtime/t4_synthesis_worker.mjs","runtime/t4-original/research-synthesis.mjs","runtime/t4-original/research-readiness.mjs","runtime/t4-original/research-next-actions.mjs","runtime/t4-original/research-synthesis-references.mjs","runtime/t4-original/research-lineage-readiness.mjs")))
     py=q.venv("t4qa",["requirements-ci.txt"])
     if py is None:
         q.block("T4_READINESS_BATCHES","T4_DISCOVERY_REGRESSION");return False
-    product=q.pytest("T4_READINESS_BATCHES",py,["tests/test_t4_quantities_tool.py"],timeout=720)
+    product=q.pytest("T4_READINESS_BATCHES",py,["tests/test_t4_quantities_tool.py"],timeout=1200)
     discovery=q.pytest("T4_DISCOVERY_REGRESSION",py,["tests/test_freeserp_agent_preview.py","tests/test_crossref_agent_tool_runtime.py"],timeout=180)
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
     status("LIVE_PROVIDER_CALLS","NOT_RUN")

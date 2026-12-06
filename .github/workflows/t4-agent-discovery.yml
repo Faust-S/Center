@@ -1,4 +1,4 @@
-name: T4 focused research synthesis Task and interface
+name: T4 verified ancestor synthesis lineage
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
@@ -18,7 +18,7 @@ jobs:
       matrix:
         case: [SOURCE, UI]
     runs-on: ${{ matrix.case == 'SOURCE' && 'ubuntu-24.04' || 'windows-2022' }}
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
