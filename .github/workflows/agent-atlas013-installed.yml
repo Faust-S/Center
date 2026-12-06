@@ -1,4 +1,4 @@
-name: Reconciled Agent 0.6.11 and Atlas 0.13.1 installed exact-pair qualification
+name: Integrated main Agent 0.6.11 and Atlas 0.13.1 installed exact-pair qualification
 on:
   push:
     branches: ['ci/once/agent067-unified/*']

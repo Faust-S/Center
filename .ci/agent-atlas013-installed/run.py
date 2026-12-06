@@ -8,7 +8,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
 from release_gate import verify_receipt_preflight,read_json
 
-P=json.loads("{\"agent\":\"09fd9d9d4478612eb3bbd1d9013dcb52d9348f99\",\"agentTree\":\"621744afe29ba011e8030064ae90ce42a0a2b17c\",\"atlas\":\"6fa3389e1f3cac3fe23eaac851c25a0367aed7e3\",\"atlasTree\":\"749fb5b07d5f5c73c9d0b4e120e3bf7131fb12e1\",\"atlasArtifact\":15980292325,\"atlasRun\":47630843293,\"atlasArchiveSha256\":\"58f0561006f970f45c593c7ba5fdea7a99aa778ee8af4027252048b431d41b40\",\"atlasSetupSha256\":\"01b2ae99de207c7a05404518c9a58a417673a284fc4197edb89e4a0b976a431c\",\"knowledge\":\"7933f74cbe4c268f77c81826a6f21cc50b258f69\",\"knowledgeTree\":\"de29dfa8b857666ae4c19d83ed448f2f0b8d2cd1\",\"scope\":\"INSTALLED_ATLAS0131_AGENT0611_RECONCILED_STABLE_T3_041_PERSONAL_MATERIAL_WITHOUT_PROTECTED_HISTORY\",\"productionAccepted\":false,\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"agentVersion\":\"0.6.11\",\"sourceRun\":47641093241,\"sourceRequest\":\"ed8b202686d985770b92bbedf7205f6172f39830\",\"kernelCandidateActivated\":false,\"nativeOwner\":\"98755b1214e6b0cf4ca775370c62805a505b60c7\",\"nativeOwnerTree\":\"d33299f7c7b84d1a208863402286921e38dfdccc\",\"kernelArtifact\":\"iwxa-kernel-k036-security-20261204-qualified.1\",\"kernelSha256\":\"3c7dbbb0fe4d2ee4ac24d4f90b9eccf3fd069ee2b8e708791bb92c94181f07cd\",\"kernelRuntimeSha256\":\"6faf7e4f8d2b0d986d3113e11a039ffa934d086735524bc59400e2ae387aac75\"}")
+P=json.loads("{\"agent\":\"8056520fc8aacd7abd137d0ea68d7394153c0f41\",\"agentTree\":\"1f5acace1f5ba90f124122bdb6c6ddf23c423c79\",\"atlas\":\"6fa3389e1f3cac3fe23eaac851c25a0367aed7e3\",\"atlasTree\":\"749fb5b07d5f5c73c9d0b4e120e3bf7131fb12e1\",\"atlasArtifact\":15980292325,\"atlasRun\":47630843293,\"atlasArchiveSha256\":\"58f0561006f970f45c593c7ba5fdea7a99aa778ee8af4027252048b431d41b40\",\"atlasSetupSha256\":\"01b2ae99de207c7a05404518c9a58a417673a284fc4197edb89e4a0b976a431c\",\"knowledge\":\"7933f74cbe4c268f77c81826a6f21cc50b258f69\",\"knowledgeTree\":\"de29dfa8b857666ae4c19d83ed448f2f0b8d2cd1\",\"scope\":\"INSTALLED_ATLAS0131_AGENT0611_MAIN_INTEGRATED_STABLE_T3_041_WINDOWS_WHEEL_SUPPLY\",\"productionAccepted\":false,\"setup\":\"029c43c203cb2198e5ede8d482a3ffcdd9256c33\",\"setupTree\":\"b41aa615f660acf319efe764197b9fa9197a266d\",\"agentVersion\":\"0.6.11\",\"sourceRun\":47644402627,\"sourceRequest\":\"ecd81f94c42d1fe46982198f5a3e75ad7c809218\",\"kernelCandidateActivated\":false,\"nativeOwner\":\"98755b1214e6b0cf4ca775370c62805a505b60c7\",\"nativeOwnerTree\":\"d33299f7c7b84d1a208863402286921e38dfdccc\",\"kernelArtifact\":\"iwxa-kernel-k036-security-20261204-qualified.1\",\"kernelSha256\":\"3c7dbbb0fe4d2ee4ac24d4f90b9eccf3fd069ee2b8e708791bb92c94181f07cd\",\"kernelRuntimeSha256\":\"6faf7e4f8d2b0d986d3113e11a039ffa934d086735524bc59400e2ae387aac75\"}")
 REQUEST=".github/ci-requests/agent-atlas013-installed.json"
 PREFIX="refs/heads/ci/once/agent067-unified/"
 STAGES=("INSTALL_OWNER","ATLAS_IMPORT","AGENT_COLD_LAUNCH","NATIVE_READ","NATIVE_COMPARE",
@@ -177,6 +177,15 @@ _BUILD_CODES = (
     "atlas_planning_original_revision_changed",
     "atlas_planning_original_file_unavailable",
     "browser_archive_digest_mismatch",
+    "windows_runtime_wheel_requirements_mismatch",
+    "windows_runtime_wheel_byte_limit_invalid",
+    "windows_runtime_wheel_identity_invalid",
+    "windows_runtime_wheel_url_identity_invalid",
+    "windows_runtime_wheel_fetch_failed",
+    "windows_release_pinned_file_oversize",
+    "windows_python_release_digest_mismatch",
+    "phase1_package_runtime_wheel_cache_oversize",
+    "phase1_package_runtime_wheel_byte_limit_invalid",
     "Managed release Python bootstrap failed",
     "Managed runtime dependency provisioning failed",
     "Managed CPython capsule build failed",
@@ -281,7 +290,7 @@ def run(q,token,artifact_token):
     require(py is not None,"QA_DEPENDENCIES")
     require(q.pytest("CHANGED_OWNER_PACKAGING_REGRESSION",py,["tests/test_agent06_t3_setup_payload.py"],timeout=300),"OWNER_PACKAGE_PREFLIGHT")
     require(q.run("NATIVE_QA_DEPENDENCIES",[py,"-m","pip","install","--disable-pip-version-check","--no-cache-dir",
-        "pywinauto==0.6.9","pillow==11.3.0","ortools==9.14.6206"],timeout=600)[0]==0,"QA_DEPENDENCIES")
+        "pywinauto==0.6.9","pillow==12.3.0","ortools==9.14.6206"],timeout=600)[0]==0,"QA_DEPENDENCIES")
     require(q.run("PAIR_WITNESS_SYNTAX",[py,"-m","py_compile","qualification/atlas013/installed_pair.py","qualification/atlas013/real_model_chain.py"],timeout=60)[0]==0,"WITNESS_SYNTAX")
     ps=Path(os.environ["SystemRoot"])/"System32/WindowsPowerShell/v1.0/powershell.exe"
     parser="$tokens=$null;$errors=$null;[void][System.Management.Automation.Language.Parser]::ParseFile('"+str(q.src/"tools/qualify_setup_core_native_gui.ps1").replace("'","''")+"',[ref]$tokens,[ref]$errors);if($errors.Count){exit 1}"
