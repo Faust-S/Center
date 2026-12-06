@@ -1,0 +1,66 @@
+name: Public original Flint visualization MCP
+on:
+  push:
+    branches:
+      - 'ci/once/desktop-flint-public/*'
+    paths:
+      - '.github/ci-requests/desktop-flint-public.json'
+permissions:
+  contents: read
+concurrency:
+  group: desktop-flint-public
+  cancel-in-progress: false
+jobs:
+  original-flint:
+    if: ${{ github.event.created == false && github.event.deleted == false && github.event.forced == false }}
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Admit exact public experiment
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $parent = (git rev-parse HEAD^).Trim()
+          if ($LASTEXITCODE -ne 0 -or $env:GITHUB_REF_NAME -cne "ci/once/desktop-flint-public/$parent") { throw 'REQUEST_BRANCH' }
+          $parents = (git rev-list --parents -n 1 HEAD).Trim().Split(' ')
+          if ($LASTEXITCODE -ne 0 -or $parents.Count -ne 2) { throw 'REQUEST_PARENT' }
+          $diff = @(git diff --name-status HEAD^ HEAD)
+          if ($LASTEXITCODE -ne 0 -or $diff.Count -ne 1 -or $diff[0] -cne "A`t.github/ci-requests/desktop-flint-public.json") { throw 'REQUEST_DIFF' }
+          $r = Get-Content '.github/ci-requests/desktop-flint-public.json' -Raw | ConvertFrom-Json
+          if ($r.workflow -cne 'desktop-flint-public' -or $r.prepared_sha -cne $parent -or $r.scope -cne 'PUBLIC_ORIGINAL_FLINT_MCP' -or $r.package -cne 'flint-chart-mcp@1.1.1' -or $r.source_reference -cne 'cd3c6fb00701e26a3a29ab6499eb2a9f09c599c1') { throw 'REQUEST_PINS' }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Acquire original public npm release
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP 'flint'
+          New-Item -ItemType Directory -Path $root | Out-Null
+          Set-Location $root
+          '{"name":"flint-public-qualification","version":"1.0.0","private":true,"dependencies":{"flint-chart-mcp":"1.1.1"}}' | Set-Content -Encoding utf8 package.json
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org/
+          if ($LASTEXITCODE -ne 0) { throw 'NPM_LOCK' }
+          npm ci --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org/
+          if ($LASTEXITCODE -ne 0) { throw 'NPM_INSTALL' }
+      - name: Execute original local MCP and render public chart fixtures
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          python .ci/flint-public/qualify_flint.py "$env:RUNNER_TEMP/flint" "$env:RUNNER_TEMP/flint-result"
+          if ($LASTEXITCODE -ne 0) { throw 'FLINT_QUALIFICATION' }
+      - name: Preserve original schema and rendered public artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flint-public-evidence
+          path: ${{ runner.temp }}/flint-result
+          retention-days: 7
+          if-no-files-found: warn
