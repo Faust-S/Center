@@ -517,7 +517,9 @@ def main():
                         ("INSTALLED_PROFILE_BROWSER_WINDOW","NetworkRouteInstalledTest","installedProfileBrowserUsesProxy"),
                         ("INSTALLED_PROFILE_BROWSER_SURFACE","NetworkRouteInstalledTest","installedEmbeddedProfileBrowserUsesProxy"),
                         ("INSTALLED_WORKBENCH_BROWSER","NetworkRouteInstalledTest","installedWorkbenchBrowserKeepsChat"),
-                        ("INSTALLED_WORKBENCH_OFFICE","OriginalTaskProductInstalledTest","installedOfficeDocuments")):
+                        ("INSTALLED_WORKBENCH_OFFICE","OriginalTaskProductInstalledTest","installedOfficeDocuments"),
+                        ("INSTALLED_WORKBENCH_T3","OriginalT3InstalledTest","installedWorkbenchWorkspaceKeepsChat"),
+                        ("INSTALLED_WORKBENCH_HISTORY","OriginalT3InstalledTest","installedWorkbenchHistoryRestoresConversation")):
                     cleared=stage("MODEL_ROUTE_RESET",[adb,"shell","pm","clear","ru.iwxa.agent.mobile"],timeout=60)
                     check(cleared.strip()==b"Success","MODEL_ROUTE_RESET")
                     status("STAGE_STARTED",label)
@@ -537,7 +539,7 @@ def main():
                             if code.decode() in allowed:status(label+"_ASSERTION_STAGE",code.decode())
                         for code in sorted(set(re.findall(rb"INSTALLED_ROUTE_TIMEOUT:([A-Z_0-9]+)",result.stdout))):
                             if code.decode() in allowed:status(label+"_FAILED_STAGE",code.decode())
-                        if label=="INSTALLED_T3_SHARED_CONTEXT":
+                        if label in ("INSTALLED_T3_SHARED_CONTEXT","INSTALLED_WORKBENCH_T3","INSTALLED_WORKBENCH_HISTORY"):
                             t3_allowed={"HOME","MORE","MOBILE_WORKSPACE_LIGHT","MOBILE_WORKSPACE_HEADER","MOBILE_WORKSPACE_MENU","MOBILE_WORKSPACE_RETURN","MOBILE_CREATE_INLINE","MOBILE_CREATE_BACK","MOBILE_MATERIALS_DEFAULT","MOBILE_TOOLS","MOBILE_TOOLS_BACK","T3_DRAFT_RETURN","T3_MEMORY_ACTION_RETURN","T3_HEADER_RETURN_VISIBLE","T3_HEADER_RETURN_TAP","T3_HEADER_RETURN_HOME","T3_CATALOG_BACK_READY","T3_CATALOG_BACK","T3_ENTRY_BACK","ANDROID_BACK","T3_RESIDENT_KEEP","T3_RESIDENT_HISTORY","T3_EXPLICIT_RELEASE","T3_CONTEXT_SETTINGS","MODEL_FIELD","T3_SECTION","T3_OPEN",
                                 "CATALOG","T3_ENTRY_RESIDENCY","EMPTY_ORIGINAL_STORE","NEW_WORKSPACE","CONFIRM_CREATE",
                                 "CREATED_ROUTE","CREATED_ID","CREATE_READBACK","NATIVE_LAUNCHER","NATIVE_PANEL",
@@ -546,6 +548,8 @@ def main():
                                 "NATIVE_CONTEXT_RECEIPT","NATIVE_GENERATE","NATIVE_GENERATED","NATIVE_EXPLICIT_SAVE",
                                 "NATIVE_SAVE","NATIVE_SAVED","NATIVE_DRAFT_READBACK","NATIVE_DRAFT_CONTENT",
                                 "NATIVE_DRAFT_ID","T3_CONTEXT_UNLOAD","OFFLINE","MODEL_FIXTURE","WEBVIEW"}
+                            if label!="INSTALLED_T3_SHARED_CONTEXT":
+                                t3_allowed.update({"HISTORY_COPY","WB_HISTORY_ARCHIVE","WB_HISTORY_ARCHIVE_FILTER","WB_HISTORY_ARCHIVE_HIDDEN","WB_HISTORY_ARCHIVE_READBACK","WB_HISTORY_AREA","WB_HISTORY_AREA_CREATED","WB_HISTORY_AUTO_LIST","WB_HISTORY_CATALOG","WB_HISTORY_CREATE_CONFIRM","WB_HISTORY_CREATE_READY","WB_HISTORY_CURRENT_PROMPT","WB_HISTORY_CURRENT_READY","WB_HISTORY_CURRENT_SEED","WB_HISTORY_DRAFT_PRESERVED","WB_HISTORY_DRAWER","WB_HISTORY_GROUP","WB_HISTORY_GROUP_READBACK","WB_HISTORY_HOME","WB_HISTORY_OLD_DRAFT_CLEARED","WB_HISTORY_OPEN","WB_HISTORY_ORIGINAL_READBACK","WB_HISTORY_PIN","WB_HISTORY_PIN_FILTER","WB_HISTORY_PIN_FILTER_READBACK","WB_HISTORY_PIN_READBACK","WB_HISTORY_RESTORED","WB_HISTORY_SAVED_SEED","WB_HISTORY_WORKSPACE","WB_T3_AREA","WB_T3_CATALOG","WB_T3_CHAT","WB_T3_CHAT_ENTRY","WB_T3_CHAT_OPEN","WB_T3_CLOSE","WB_T3_CLOSED","WB_T3_CREATED","WB_T3_CREATE_CONFIRM","WB_T3_CREATE_READY","WB_T3_FINAL_CLOSE","WB_T3_FINAL_CLOSED","WB_T3_HIDDEN","WB_T3_HIDE","WB_T3_HOME","WB_T3_OBJECT_ATTACH","WB_T3_OBJECT_CHAT","WB_T3_OBJECT_COPY","WB_T3_OBJECT_PREVIEW","WB_T3_OBJECT_RETURN","WB_T3_OBJECT_SEED","WB_T3_OBJECT_SELECT","WB_T3_OBJECT_UNCHANGED","WB_T3_OPEN","WB_T3_ORIGINAL_READ","WB_T3_PERSISTED","WB_T3_PERSISTED_READ","WB_T3_REOPEN","WB_T3_RETURN","WB_T3_SAME_HOST"})
                             for code in sorted(set(re.findall(rb"INSTALLED_T3_STAGE:([A-Z_0-9]+)",result.stdout))):
                                 if code.decode() in t3_allowed:status(label+"_FAILED_STAGE",code.decode())
                             stages=[x.decode() for x in re.findall(rb"(?m)^INSTRUMENTATION_STATUS: iwxa_stage=([A-Z_0-9]+)\r?$",result.stdout) if x.decode() in t3_allowed]
