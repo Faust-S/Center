@@ -1,0 +1,11 @@
+{
+  "candidate": "b6999a6eda976b1c1ae1802a3ba8625fbfc0cca1",
+  "tree": "7909327d55356fc2718c92603e07b0223e9bf527",
+  "original_t3": "70596406435db66d6fda82ea735906f43fa1025d",
+  "original_t3_tree": "0455a845e88a334a75aaa2e60d87569aff652959",
+  "scope": "MOBILE_0_5_3_WORKBENCH",
+  "reason": "QUALIFY_WORKBENCH_DEV15_BROWSER_STARTUP_AND_DOCUMENT_TASK",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "3a2406f5f06ea8c8bf78a36d071f5a6e97003aeb"
+}
