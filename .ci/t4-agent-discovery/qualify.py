@@ -3,7 +3,7 @@ import base64,json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"0588437996aedb80d931ad0cfa690607415fafbb\",\"agentTree\":\"3f77807e320e21c33bd23ce084a1037b0f260783\",\"t4\":\"868522a3fc5d376f194b0c4f0aed41254288b691\",\"t4Tree\":\"f68bb89be8f1cf93eb47c9384fe254017fb3e8d5\",\"scope\":\"T4_STRICT_ANCESTOR_SYNTHESIS_LINEAGE_AND_HISTORICAL_GAP_REASSESSMENT\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"8271dd6bff619bdffc7cbb55252dcbdfcf66ccc7\",\"agentTree\":\"9abfe4aaad8562a6459d98e2a3e52ff2a6fdd2c5\",\"t4\":\"868522a3fc5d376f194b0c4f0aed41254288b691\",\"t4Tree\":\"f68bb89be8f1cf93eb47c9384fe254017fb3e8d5\",\"scope\":\"T4_SOURCE_RESULT_ANCHORED_COVERAGE_AND_INHERITED_SYNTHESIS_INTERFACE\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
