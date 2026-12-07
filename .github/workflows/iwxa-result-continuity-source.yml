@@ -1,0 +1,92 @@
+# Bounded public CI with the previously authorized read-only private source grant.
+# Do not publish private bytes, raw logs, caches, binaries or artifacts.
+name: IWXA original Result continuity source qualification
+on:
+  push:
+    branches: ['ci/once/iwxa-result-continuity/926028efbf913ac2f27b8b3fe247d3293014b570']
+    paths: ['.github/ci-requests/iwxa-result-continuity-source.json']
+permissions:
+  contents: read
+jobs:
+  qualify:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - name: Require owner-authorized read-only source grant
+        env:
+          SOURCE_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: |
+          test -n "$SOURCE_READ_TOKEN" || { echo PRIVATE_READ_GRANT_UNAVAILABLE; exit 1; }
+          echo PRIVATE_READ_GRANT_PRESENT
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify disposable request before private checkout
+        run: |
+          test "$GITHUB_REPOSITORY" = "Faust-S/Center"
+          test "$GITHUB_REF" = "refs/heads/ci/once/iwxa-result-continuity/926028efbf913ac2f27b8b3fe247d3293014b570"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/ci-requests/iwxa-result-continuity-source.json"
+          python3 - <<'PY'
+          import json
+          q=json.load(open('.github/ci-requests/iwxa-result-continuity-source.json'))
+          assert q=={"scope":"ORIGINAL_RESULT_CONTINUITY_SOURCE_ONLY","standard":"926028efbf913ac2f27b8b3fe247d3293014b570","t1":"30f0e0621eac793426ee9b7d0c8cc715a7c4af82","t3":"5499e5e5c37208074f0e3f0bb218a69076d2f42c","agent":"db53ab3eb02d774721dffdd4e939bc60ffef5f58","native":"NOT_RUN","publish":False}
+          print("DISPOSABLE_REQUEST=PASS")
+          PY
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa
+          ref: 926028efbf913ac2f27b8b3fe247d3293014b570
+          path: private-standard
+          persist-credentials: false
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/T1
+          ref: 30f0e0621eac793426ee9b7d0c8cc715a7c4af82
+          path: private-t1
+          persist-credentials: false
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/T3
+          ref: 5499e5e5c37208074f0e3f0bb218a69076d2f42c
+          path: private-t3
+          persist-credentials: false
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: db53ab3eb02d774721dffdd4e939bc60ffef5f58
+          path: private-agent
+          persist-credentials: false
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify exact source trees
+        run: |
+          test "$(git -C private-standard rev-parse HEAD)" = "926028efbf913ac2f27b8b3fe247d3293014b570"
+          test "$(git -C private-standard rev-parse 'HEAD^{tree}')" = "8a61e4d75737853f3918cd0fbee7fd4c2421963e"
+          test "$(git -C private-t1 rev-parse HEAD)" = "30f0e0621eac793426ee9b7d0c8cc715a7c4af82"
+          test "$(git -C private-t1 rev-parse 'HEAD^{tree}')" = "3385775ded137cab91fa2d28d44f7f6c8e7a0d4e"
+          test "$(git -C private-t3 rev-parse HEAD)" = "5499e5e5c37208074f0e3f0bb218a69076d2f42c"
+          test "$(git -C private-t3 rev-parse 'HEAD^{tree}')" = "4255e1dcae52d96be6dbf80eb1b700540db1ab77"
+          test "$(git -C private-agent rev-parse HEAD)" = "db53ab3eb02d774721dffdd4e939bc60ffef5f58"
+          test "$(git -C private-agent rev-parse 'HEAD^{tree}')" = "0086edd32399fe3fa276db6e4cda2320ca53b832"
+          echo EXACT_ORIGINAL_TREES=PASS
+      - name: Addressed original Result, signed transfer and correction tests
+        env:
+          PYTHONUTF8: '1'
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          python private-standard/standard/qualify_result_continuity_route.py private-t1 private-t3 private-agent
+      - name: Discard all private checkouts and transient files
+        if: always()
+        run: |
+          rm -rf private-standard private-t1 private-t3 private-agent
+          echo PRIVATE_CHECKOUT_CLEANUP_FINISHED
