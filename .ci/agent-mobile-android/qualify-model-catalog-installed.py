@@ -282,6 +282,7 @@ def main():
             status("PRIVATE_READ","PASS");status("SOURCE_PIN",pin)
             mobile=source/"mobile"
             if env.get("IWXA_SOURCE_ONLY")=="1":
+                stage("HOST_DEPENDENCIES",[sys.executable,"-m","pip","install","--disable-pip-version-check","-r","requirements.txt","pytest==9.0.2"],timeout=300)
                 stage("NPM_CI",["npm","ci","--no-audit","--no-fund"],mobile,300)
                 source_summary(stage("FULL_MOBILE_SOURCE_REGRESSION",["npm","run","check:source"],mobile,900))
                 status("ANDROID_BUILD","NOT_RUN")
