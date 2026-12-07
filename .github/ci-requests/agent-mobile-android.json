@@ -1,0 +1,11 @@
+{
+  "candidate": "a0c50a7d09d13655e783e68fc8ab630ed54e5e8b",
+  "tree": "0fe6efafff2073a86bc7095f40cf5f32089c05f4",
+  "original_t3": "70596406435db66d6fda82ea735906f43fa1025d",
+  "original_t3_tree": "0455a845e88a334a75aaa2e60d87569aff652959",
+  "scope": "MOBILE_0_5_4_COMPACT_CHAT_WORKSPACE_ANDROID",
+  "reason": "QUALIFY_RETAINED_WORKSPACE_SPLIT_NATIVE_RESIDENCY_AND_COMPACT_CONTROLS",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "f3d44c85a46cdb17b51d98430f4efa8a0f8ad5c4"
+}
