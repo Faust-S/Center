@@ -1,0 +1,49 @@
+name: Agent 0.6.11 exact addressed Core regression and native prerequisites
+on:
+  push:
+    branches: ['ci/once/agent0611-core-addressed/**']
+    paths: ['.github/ci-requests/agent0611-core-addressed.json']
+permissions:
+  contents: read
+concurrency:
+  group: agent0611-core-addressed
+  cancel-in-progress: false
+jobs:
+  addressed:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { group: corrected-retry, os: windows-2022 }
+          - { group: corrected-install, os: windows-2022 }
+          - { group: corrected-runtime, os: windows-2022 }
+          - { group: remaining-contracts, os: windows-2022 }
+          - { group: remaining-native-and-harness, os: windows-2022 }
+          - { group: routing, os: windows-2022 }
+          - { group: ocr, os: ubuntu-24.04 }
+    env:
+      QUALIFICATION_GROUP: ${{ matrix.group }}
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      IWXA_EXCEL_MCP_NATIVE_INSTALL: '0'
+      IWXA_WORD_MCP_NATIVE_INSTALL: '0'
+      IWXA_POWERPOINT_ATTACH_REAL_COM: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Original Core tests and required native dependency checks
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python .ci/agent0611-core-addressed/qualify.py
