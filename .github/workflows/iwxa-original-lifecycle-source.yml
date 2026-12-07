@@ -1,0 +1,125 @@
+# Disposable original source qualification, no private standard checkout, private log or artifact publication.
+name: IWXA original lifecycle source qualification
+on:
+  push:
+    branches: ['ci/once/iwxa-lifecycle/16940ca817eb7091144e4d713b36af9ffa329a54']
+    paths: ['.github/ci-requests/iwxa-original-lifecycle-source.json']
+permissions:
+  contents: read
+jobs:
+  qualify:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Require existing read-only source grant
+        env:
+          SOURCE_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: |
+          test -n "$SOURCE_READ_TOKEN" || { echo PRIVATE_READ_GRANT_UNAVAILABLE; exit 1; }
+          echo PRIVATE_READ_GRANT_PRESENT
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify disposable request
+        run: |
+          test "$GITHUB_REPOSITORY" = "Faust-S/Center"
+          test "$GITHUB_REF" = "refs/heads/ci/once/iwxa-lifecycle/16940ca817eb7091144e4d713b36af9ffa329a54"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/ci-requests/iwxa-original-lifecycle-source.json"
+          python3 - <<'PY'
+          import json
+          q=json.load(open('.github/ci-requests/iwxa-original-lifecycle-source.json'))
+          assert q==json.loads('{"scope":"ORIGINAL_AGENT_T3_LIFECYCLE_SUITES_ONLY","standard":"16940ca817eb7091144e4d713b36af9ffa329a54","t3":"5499e5e5c37208074f0e3f0bb218a69076d2f42c","agent":"db53ab3eb02d774721dffdd4e939bc60ffef5f58","platform":"ubuntu","installedWindows":"NOT_RUN","publish":false}')
+          print("DISPOSABLE_REQUEST=PASS")
+          PY
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/T3
+          ref: 5499e5e5c37208074f0e3f0bb218a69076d2f42c
+          path: private-t3
+          persist-credentials: false
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: db53ab3eb02d774721dffdd4e939bc60ffef5f58
+          path: private-agent
+          persist-credentials: false
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify exact original trees
+        run: |
+          test "$(git -C private-t3 rev-parse HEAD)" = "5499e5e5c37208074f0e3f0bb218a69076d2f42c"
+          test "$(git -C private-t3 rev-parse 'HEAD^{tree}')" = "4255e1dcae52d96be6dbf80eb1b700540db1ab77"
+          test "$(git -C private-agent rev-parse HEAD)" = "db53ab3eb02d774721dffdd4e939bc60ffef5f58"
+          test "$(git -C private-agent rev-parse 'HEAD^{tree}')" = "0086edd32399fe3fa276db6e4cda2320ca53b832"
+          echo EXACT_ORIGINAL_TREES=PASS
+      - name: Install original Python CI dependencies without publishing logs
+        run: |
+          set +e
+          python -m pip install -r private-agent/requirements-ci.txt > "$RUNNER_TEMP/iwxa-lifecycle-pip.log" 2>&1
+          status=$?
+          rm -f "$RUNNER_TEMP/iwxa-lifecycle-pip.log"
+          test "$status" -eq 0 || { echo PYTHON_DEPENDENCY_INSTALL_HOLD; exit 1; }
+          echo PYTHON_DEPENDENCIES_READY
+      - name: Run only addressed original lifecycle suites
+        run: |
+          python - <<'PY'
+          import json, os, re, subprocess, sys
+          from pathlib import Path
+          root=Path.cwd()
+          env=dict(os.environ,PYTHONUTF8="1",PYTHONDONTWRITEBYTECODE="1")
+          env.pop("IWXA_DEPENDENCY_EVIDENCE_DIR",None)
+          def node(name, files):
+              p=subprocess.run(["node","--test",*files],cwd=root/"private-t3",env=env,
+                               stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,
+                               encoding="utf-8",errors="replace",timeout=480)
+              c={}
+              for k in ("tests","pass","fail","cancelled","skipped"):
+                  m=re.findall(r"(?m)^# "+k+r" (\d+)\s*$",p.stdout)
+                  c[k]=int(m[-1]) if m else -1
+              print(name+" "+json.dumps(c,sort_keys=True),flush=True)
+              if p.returncode or c["pass"]<=0 or c["fail"]!=0 or c["cancelled"]!=0 or c["skipped"]!=0:
+                  print(name+"_FAILED_ORDINALS="+",".join(re.findall(r"(?m)^not ok (\d+)",p.stdout)[:20]),flush=True)
+                  return None
+              return c["pass"]
+          def pytest_group(name,files):
+              p=subprocess.run([sys.executable,"-m","pytest","-q","--disable-warnings","--tb=no",*files],
+                               cwd=root/"private-agent",env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
+                               text=True,encoding="utf-8",errors="replace",timeout=480)
+              lines=p.stdout.splitlines()
+              summary=next((l for l in reversed(lines) if re.search(r"\d+ (passed|failed|errors?|skipped)",l)), "")
+              counts={k:int(m.group(1)) if (m:=re.search(r"(\d+) "+k+r"\b",summary)) else 0
+                      for k in ("passed","failed","error","errors","skipped","xfailed","xpassed","deselected")}
+              print(name+" "+json.dumps(counts,sort_keys=True),flush=True)
+              if p.returncode or counts["passed"]<=0 or any(counts[k] for k in counts if k!="passed"):
+                  print(name+"_EXECUTION_HOLD",flush=True)
+                  return None
+              return counts["passed"]
+          groups=[
+           ("AGENT_CANCELLATION",pytest_group,["tests/test_meta_harness_graph_cancel.py","tests/test_meta_harness_graph_cancel_ack.py","tests/test_meta_harness_quiescent_cancel.py","tests/test_meta_harness_process_cancel.py"]),
+           ("AGENT_CRASH_AND_INTENT",pytest_group,["tests/test_agent067_method_attempt_process_recovery.py","tests/test_tool_execution_intent_claim_recovery.py"]),
+           ("T3_DURABLE_OPERATION_JOURNAL",node,["tests/access-scoped-operation-journal.test.mjs"]),
+           ("T3_SIGNED_CAUSAL_ROUNDTRIP",node,["tests/reconciliation-roundtrip-r5-native.test.mjs"]),
+          ]
+          result={}
+          for name,run,files in groups:
+              try: result[name]=run(name,files)
+              except Exception:
+                  print(name+"_EXECUTION_HOLD",flush=True)
+                  result[name]=None
+          print("ORIGINAL_LIFECYCLE_COUNTS="+json.dumps(result,sort_keys=True),flush=True)
+          if any(x is None for x in result.values()):sys.exit(1)
+          
+          PY
+      - name: Discard transient private source checkouts
+        if: always()
+        run: |
+          rm -rf private-t3 private-agent
+          echo PRIVATE_CHECKOUT_CLEANUP_FINISHED
