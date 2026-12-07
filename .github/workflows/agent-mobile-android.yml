@@ -1,4 +1,4 @@
-name: Mobile 0.5.4-dev.3 catalog and compact chat source qualification
+name: Mobile 0.5.4-dev.3 compact chat and Workspace source regression
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
-      PRIVATE_PIN: '69b0b15f1a53bac12dbb19cab601da425f1ce18e'
-      PRIVATE_TREE: '86e09b760d6f8f34a7d7b8b7884eb9c37e1e26ae'
+      PRIVATE_PIN: 'a0c50a7d09d13655e783e68fc8ab630ed54e5e8b'
+      PRIVATE_TREE: '0fe6efafff2073a86bc7095f40cf5f32089c05f4'
       T3_PIN: '70596406435db66d6fda82ea735906f43fa1025d'
       T3_TREE: '0455a845e88a334a75aaa2e60d87569aff652959'
       IWXA_SOURCE_ONLY: '1'

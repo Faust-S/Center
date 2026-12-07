@@ -1,9 +1,9 @@
 {
-  "candidate": "69b0b15f1a53bac12dbb19cab601da425f1ce18e",
-  "tree": "86e09b760d6f8f34a7d7b8b7884eb9c37e1e26ae",
+  "candidate": "a0c50a7d09d13655e783e68fc8ab630ed54e5e8b",
+  "tree": "0fe6efafff2073a86bc7095f40cf5f32089c05f4",
   "original_t3": "70596406435db66d6fda82ea735906f43fa1025d",
   "original_t3_tree": "0455a845e88a334a75aaa2e60d87569aff652959",
-  "scope": "MOBILE_0_5_4_CATALOG_COMPACT_CHAT_SOURCE",
-  "reason": "QUALIFY_CATALOG_MOBILE_EVIDENCE_COMPACT_CHAT_REAL_REASONING",
+  "scope": "MOBILE_0_5_4_COMPACT_CHAT_WORKSPACE_SOURCE",
+  "reason": "QUALIFY_RESTORED_FIXTURES_AND_WORKSPACE_PRESERVATION",
   "physical": "NOT_RUN"
 }
