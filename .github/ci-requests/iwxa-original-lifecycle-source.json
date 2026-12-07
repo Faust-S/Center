@@ -1,9 +1,9 @@
 {
-  "scope": "ORIGINAL_AGENT_CHECKPOINT_AND_JOIN_SUITES_ONLY",
-  "standard": "16940ca817eb7091144e4d713b36af9ffa329a54",
+  "scope": "ORIGINAL_DISCOVERY_TRUST_AND_CAPABILITY_SUITES",
+  "standard": "99f37216f307cf01f43c267e3af4bad53b9c88d3",
   "agent": "db53ab3eb02d774721dffdd4e939bc60ffef5f58",
+  "t3": "5499e5e5c37208074f0e3f0bb218a69076d2f42c",
   "platform": "ubuntu",
-  "installedWindows": "NOT_RUN",
-  "syntheticCheckpointProbe": true,
+  "syntheticProbe": true,
   "publish": false
 }
