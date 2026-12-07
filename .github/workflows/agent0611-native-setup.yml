@@ -40,7 +40,7 @@ jobs:
           if($env:GITHUB_REPOSITORY -cne 'Faust-S/Center' -or $env:GITHUB_EVENT_NAME -cne 'push' -or $env:GITHUB_REF -cne $ref -or $event.ref -cne $ref -or $event.before -cne $parent -or $event.after -cne $head -or $head -cne $env:GITHUB_SHA -or $event.created -ne $false -or $event.deleted -ne $false -or $event.forced -ne $false){throw 'NATIVE_SETUP_REQUEST_SCOPE'}
           if(((& git diff-tree --no-commit-id --name-status -r $parent $head)-join "`n") -cne "A`t.github/ci-requests/agent0611-native-setup.json"){throw 'NATIVE_SETUP_REQUEST_CHANGE'}
           $q=Get-Content -LiteralPath '.github/ci-requests/agent0611-native-setup.json' -Raw|ConvertFrom-Json
-          if($q.prepared_sha -cne $parent -or $q.agent -cne '26cb578e456b8f9ac07588325d1d65f61c696bb8' -or $q.agentTree -cne 'a12448fc284c5cfb3560a8eeaaf7c83142f25293' -or $q.setup -cne '029c43c203cb2198e5ede8d482a3ffcdd9256c33' -or $q.knowledge -cne '7933f74cbe4c268f77c81826a6f21cc50b258f69' -or $q.knowledgeTree -cne 'de29dfa8b857666ae4c19d83ed448f2f0b8d2cd1' -or $q.atlas -cne '6fa3389e1f3cac3fe23eaac851c25a0367aed7e3' -or $q.atlasTree -cne '749fb5b07d5f5c73c9d0b4e120e3bf7131fb12e1' -or $q.scope -cne 'AGENT0611_TEMPORARY_NATIVE_SETUP_ENGINEERING' -or $q.publish -ne $false -or $q.productAccepted -ne $false -or $q.independentAccepted -ne $false){throw 'NATIVE_SETUP_REQUEST_PIN'}
+          if($q.prepared_sha -cne $parent -or $q.agent -cne '26cb578e456b8f9ac07588325d1d65f61c696bb8' -or $q.agentTree -cne 'a12448fc284c5cfb3560a8eeaaf7c83142f25293' -or $q.setup -cne '029c43c203cb2198e5ede8d482a3ffcdd9256c33' -or $q.knowledge -cne '7933f74cbe4c268f77c81826a6f21cc50b258f69' -or $q.knowledgeTree -cne 'de29dfa8b857666ae4c19d83ed448f2f0b8d2cd1' -or $q.atlas -cne '6fa3389e1f3cac3fe23eaac851c25a0367aed7e3' -or $q.atlasTree -cne '749fb5b07d5f5c73c9d0b4e120e3bf7131fb12e1' -or $q.native -cne '98755b1214e6b0cf4ca775370c62805a505b60c7' -or $q.nativeTree -cne 'd33299f7c7b84d1a208863402286921e38dfdccc' -or $q.scope -cne 'AGENT0611_TEMPORARY_NATIVE_SETUP_ENGINEERING' -or $q.publish -ne $false -or $q.productAccepted -ne $false -or $q.independentAccepted -ne $false){throw 'NATIVE_SETUP_REQUEST_PIN'}
           Write-Host NATIVE_SETUP_REQUEST=PASS
       - uses: actions/checkout@v4
         with:
@@ -72,6 +72,13 @@ jobs:
           repository: Faust-S/Atlas
           ref: 6fa3389e1f3cac3fe23eaac851c25a0367aed7e3
           path: atlas-owner
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/T3
+          ref: 98755b1214e6b0cf4ca775370c62805a505b60c7
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: native-owner
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -204,6 +211,7 @@ jobs:
           $knowledge=Join-Path $root 'knowledge-owner'
           $core=Join-Path $knowledge 'packages/t3-core'
           $atlas=Join-Path $root 'atlas-owner'
+          $nativeOwner=Join-Path $root 'native-owner'
           $out=Join-Path $env:RUNNER_TEMP 'iwxa0611-setup-native'
           $qa=Join-Path $env:RUNNER_TEMP 'iwxa0611-setup-qa'
           $bundle=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-edit.zip'
@@ -213,7 +221,8 @@ jobs:
             @{root=$agent;commit='26cb578e456b8f9ac07588325d1d65f61c696bb8';tree='a12448fc284c5cfb3560a8eeaaf7c83142f25293'},
             @{root=$owner;commit='029c43c203cb2198e5ede8d482a3ffcdd9256c33';tree='b41aa615f660acf319efe764197b9fa9197a266d'},
             @{root=$knowledge;commit='7933f74cbe4c268f77c81826a6f21cc50b258f69';tree='de29dfa8b857666ae4c19d83ed448f2f0b8d2cd1'},
-            @{root=$atlas;commit='6fa3389e1f3cac3fe23eaac851c25a0367aed7e3';tree='749fb5b07d5f5c73c9d0b4e120e3bf7131fb12e1'}
+            @{root=$atlas;commit='6fa3389e1f3cac3fe23eaac851c25a0367aed7e3';tree='749fb5b07d5f5c73c9d0b4e120e3bf7131fb12e1'},
+            @{root=$nativeOwner;commit='98755b1214e6b0cf4ca775370c62805a505b60c7';tree='d33299f7c7b84d1a208863402286921e38dfdccc'}
           )){
             if((git -C $item.root rev-parse HEAD) -cne $item.commit -or
                (git -C $item.root rev-parse 'HEAD^{tree}') -cne $item.tree -or
@@ -223,6 +232,14 @@ jobs:
           $t3=@($lock.modules | Where-Object {$_.id -ceq 't3'})
           if($t3.Count -ne 1 -or $t3[0].revision -cne '7933f74cbe4c268f77c81826a6f21cc50b258f69' -or
              $t3[0].platformRelease.version -cne '0.4.1'){throw 'ORIGINAL_T3_PIN'}
+          foreach($item in @(
+            @{path='access-control';tree='07e583320b5c9245dd17a38a373cd6ef74122692'},
+            @{path='interop';tree='600f63d76a838e37608a0b1e30424a4988cc578c'},
+            @{path='reconciliation';tree='a321c416e8c6e81c3fad7e65f675c9a1d6d67479'}
+          )){
+            if((git -C $nativeOwner rev-parse ('HEAD:'+$item.path)) -cne $item.tree){throw 'ORIGINAL_PERSONAL_OWNER_TREE'}
+          }
+          Write-Host ORIGINAL_PERSONAL_OWNER_INPUT=PASS
           Write-Host EXACT_ORIGINAL_NATIVE_INPUTS=PASS
           Push-Location $agent
           try {
@@ -247,7 +264,7 @@ jobs:
             $ps=Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
             $nativeLog=Join-Path $env:RUNNER_TEMP 'iwxa0611-setup-setup-result.json'
             $nativeErr=Join-Path $env:RUNNER_TEMP 'iwxa0611-setup-setup-error.log'
-            & $ps -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $agent 'tools/build_setup_core_windows_candidate.ps1') -CenterRoot $owner -CenterCommit '029c43c203cb2198e5ede8d482a3ffcdd9256c33' -ReleaseCacheRoot (Join-Path $env:RUNNER_TEMP 'iwxa0611-setup-cache') -OutputRoot $out -PublicT3CoreRoot $core -PublicAtlasRoot $atlas -PowerPointBorrowedBundle $bundle -PowerPointBorrowedSha256 $sha -RequireOriginalT3 > $nativeLog 2> $nativeErr
+            & $ps -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $agent 'tools/build_setup_core_windows_candidate.ps1') -CenterRoot $owner -CenterCommit '029c43c203cb2198e5ede8d482a3ffcdd9256c33' -ReleaseCacheRoot (Join-Path $env:RUNNER_TEMP 'iwxa0611-setup-cache') -OutputRoot $out -PublicT3CoreRoot $core -OriginalT3OwnerRoot $nativeOwner -PublicAtlasRoot $atlas -PowerPointBorrowedBundle $bundle -PowerPointBorrowedSha256 $sha -RequireOriginalT3 > $nativeLog 2> $nativeErr
             $rc=$LASTEXITCODE
             $setup=Join-Path $out 'IWXA-Private-SetupCore-Candidate.exe'
             $receiptPath=Join-Path $out 'logs/private-setup-core-build.json'
@@ -269,11 +286,29 @@ jobs:
               $manifest=Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
               $rows=@($manifest.files | Where-Object {$_.path -ceq 'runtime/public_sources/office/powerpoint-borrowed.zip'})
               if($manifest.powerpoint_borrowed_bundle_included -ne $true -or
-                 $manifest.t3_original_one_dist_included -ne $true -or $manifest.atlas_planning_original_included -ne $true -or
+                 $manifest.t3_original_one_dist_included -ne $true -or
+                 $manifest.t3_original_signer_included -ne $true -or $manifest.atlas_planning_original_included -ne $true -or
                  $rows.Count -ne 1 -or $rows[0].sha256 -cne $sha -or $rows[0].bytes -ne (Get-Item $bundle).Length){throw 'NATIVE_PACKAGE_OFFICE_T3_ATLAS_IDENTITY'}
               Write-Host ORIGINAL_OFFICE_T3_ATLAS_PAYLOAD=PASS
             }
             if($rc -ne 0){
+              # Emit a fixed set of package stages and known refusal codes.
+              # Raw nested logs and private source remain disposable.
+              $gatePath=Join-Path $out 'logs/package/package-gate-failure.json'
+              if(Test-Path -LiteralPath $gatePath -PathType Leaf){
+                try{
+                  $gate=Get-Content -LiteralPath $gatePath -Raw | ConvertFrom-Json
+                  if($gate.schema -ceq 'IWXA_WINDOWS_PHASE1_PACKAGE_GATE_FAILURE/1.0.0' -and $gate.status -ceq 'FAIL'){
+                    $allowedStages=@('bootstrap','release_manifest','source_identity','python_bootstrap','runtime_dependencies','package_build','package_extract','clean_install')
+                    if([string]$gate.stage -cin $allowedStages){Write-Host ('PACKAGE_GATE_STAGE='+$gate.stage)}
+                    $fixed=@('Stable core package A build failed','native_browser_mcp_pins_failed','original_stable_041_personal_owner_required','original_employee_owner_root_missing','original_employee_owner_imports_incomplete','original_employee_owner_payload_too_large','original_employee_owner_revision_changed','original_employee_owner_tree_changed','phase1_package_runtime_wheel_manifest_missing','phase1_package_runtime_wheel_manifest_invalid','agent06_t3_original_owner_source_unavailable','agent06_original_employee_owner_requires_signed_one_dist')
+                    $combined=[string]$gate.error_code+' '+[string]$gate.error_detail
+                    $packageLog=Join-Path $out 'logs/package/package-a.log'
+                    if(Test-Path -LiteralPath $packageLog -PathType Leaf){$combined+=' '+(Get-Content -LiteralPath $packageLog -Raw)}
+                    foreach($code in $fixed){if($combined.Contains($code)){Write-Host ('PACKAGE_GATE_REASON='+$code)}}
+                  }
+                }catch{Write-Host PACKAGE_GATE_DIAGNOSTIC=UNAVAILABLE}
+              }
               # Only bounded failure identifiers, never raw private build or GUI logs.
               $phase=Join-Path $out 'logs/clean-setup-phase.status'
               if(Test-Path -LiteralPath $phase){
@@ -315,7 +350,7 @@ jobs:
         if: always()
         shell: pwsh
         run: |
-          foreach ($path in @('private-agent','original-powerpoint','setup-owner','knowledge-owner','atlas-owner','delivery-owner')) {
+          foreach ($path in @('private-agent','original-powerpoint','setup-owner','knowledge-owner','atlas-owner','native-owner','delivery-owner')) {
             if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction Stop }
           }
           Get-ChildItem $env:RUNNER_TEMP -Filter 'ppt-borrowed-*.log' | Remove-Item -Force
@@ -323,7 +358,7 @@ jobs:
 
           Remove-Item (Join-Path $env:RUNNER_TEMP 'ppt-borrowed-edit.zip') -Force -ErrorAction SilentlyContinue
           Remove-Item (Join-Path $env:RUNNER_TEMP 'ppt-borrowed-standalone') -Recurse -Force -ErrorAction SilentlyContinue
-          foreach ($path in @('private-agent','original-powerpoint','setup-owner','knowledge-owner','atlas-owner','delivery-owner')) {
+          foreach ($path in @('private-agent','original-powerpoint','setup-owner','knowledge-owner','atlas-owner','native-owner','delivery-owner')) {
             if (Test-Path -LiteralPath $path) { throw 'PRIVATE_SOURCE_CLEANUP_FAILED' }
           }
           foreach ($path in @('iwxa0611-setup-native','iwxa0611-setup-qa','iwxa0611-setup-cache','ppt-borrowed-edit.zip','ppt-borrowed-standalone')) {
