@@ -21,6 +21,8 @@ jobs:
           - { group: windows-browser, os: windows-2022 }
           - { group: meta-harness, os: windows-2022 }
           - { group: interaction-surface, os: windows-2022 }
+          - { group: agent-graph, os: windows-2022 }
+          - { group: flint, os: windows-2022 }
     env:
       QUALIFICATION_GROUP: ${{ matrix.group }}
       PYTHONUTF8: '1'

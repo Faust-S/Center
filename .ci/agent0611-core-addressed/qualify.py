@@ -3,7 +3,7 @@ import json, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification, cleanup_private, status, MODELING
-PIN=json.loads("{\"agent\":\"5d72b7586032040a77b7f18865e3920a165525f8\",\"agentTree\":\"6f70ead5289c229fb3862c892ee55e93b6695988\",\"scope\":\"AGENT0611_CORE_ADDRESSED_AND_NATIVE_DEPENDENCIES\",\"installedAccepted\":false,\"publish\":false}")
+PIN=json.loads("{\"agent\":\"ae1ddb4f3179dba1bda66aca71bcb3bee413020d\",\"agentTree\":\"ec332dfa7c0b6c83982db89334ab485e77666e8b\",\"scope\":\"AGENT0611_CORE_ADDRESSED_AND_NATIVE_DEPENDENCIES\",\"installedAccepted\":false,\"publish\":false}")
 REQUEST=".github/ci-requests/agent0611-core-addressed.json"
 PREFIX="refs/heads/ci/once/agent0611-core-addressed/"
 
@@ -22,21 +22,54 @@ def admit():
         and git("diff-tree","--no-commit-id","--name-status","-r",parent,head)=="A\t"+REQUEST
         and json.loads(Path(REQUEST).read_text(encoding="utf-8"))=={**PIN,"prepared_sha":parent})
 
-# The previous full regression reported failures in 27 of 657 exact Core
-# modules. Ordinals refer to the unchanged sorted source catalogue.
-# No failing module is omitted; OCR and routing use their original native
-# requirements instead of requiring optional software in ordinary Core.
+# Original failing modules and the related existing regression modules.
+# Only exact catalogue ordinals and finite diagnostics leave the runner.
 GROUPS={
-    "remaining-architecture": [217,533,589,591],
-    "windows-browser": [185,598,603],
-    "meta-harness": [456],
-    "interaction-surface": [8],
+    "remaining-architecture": [
+        217,
+        533,
+        589,
+        591
+    ],
+    "windows-browser": [
+        185,
+        188,
+        598,
+        603
+    ],
+    "meta-harness": [
+        433,
+        434,
+        435,
+        436,
+        437,
+        438,
+        439,
+        442,
+        452,
+        456,
+        468,
+        469
+    ],
+    "interaction-surface": [
+        8,
+        69,
+        488
+    ],
+    "agent-graph": [
+        276,
+        311
+    ],
+    "flint": [
+        338,
+        347
+    ]
 }
 def run(q, token):
     if not q.checkout(token,PIN["agent"],PIN["agentTree"]):return False
     catalog=[p for p in q.files if re.fullmatch(r'tests/(?:[A-Za-z0-9_]+/)*test_[A-Za-z0-9_]+\.py',p) and not MODELING.fullmatch(p)]
     selected=[i for rows in GROUPS.values() for i in rows]
-    if len(catalog)!=657 or len(selected)!=9 or len(set(selected))!=9:
+    if len(catalog)!=657 or len(selected)!=27 or len(set(selected))!=27:
         status("CORE_CATALOGUE_ADMISSION","FAIL");return False
     group=os.environ.get("QUALIFICATION_GROUP","")
     if group not in GROUPS:return False
