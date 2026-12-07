@@ -93,6 +93,43 @@ jobs:
         with:
           dotnet-version: '10.0.x'
           global-json-file: original-powerpoint/global.json
+      - name: Admit actual original One Dist before native packaging
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $root=$env:GITHUB_WORKSPACE
+          $agent=Join-Path $root 'private-agent'
+          $core=Join-Path $root 'knowledge-owner/packages/t3-core'
+          $nativeOwner=Join-Path $root 'native-owner'
+          $atlas=Join-Path $root 'atlas-owner'
+          $stage=Join-Path $env:RUNNER_TEMP 'iwxa0611-setup-one-dist'
+          if(Test-Path -LiteralPath $stage){throw 'ORIGINAL_DIST_TEMP_NOT_EMPTY'}
+          New-Item -ItemType Directory -Path $stage | Out-Null
+          $log=Join-Path $stage 'private.log'
+          $kernel=Join-Path $stage 'kernel'
+          $dist=Join-Path $stage 'dist'
+          $receipt=Join-Path $stage 'receipt.json'
+          $pin=(Get-Content -LiteralPath (Join-Path $agent 'config/public-module-sources.json') -Raw -Encoding UTF8 | ConvertFrom-Json).modules | Where-Object {$_.id -ceq 't3'}
+          if($pin.revision -cne '7933f74cbe4c268f77c81826a6f21cc50b258f69' -or $pin.platformRelease.version -cne '0.4.1'){throw 'ORIGINAL_DIST_PIN'}
+          if((git -C $agent rev-parse HEAD) -cne '26cb578e456b8f9ac07588325d1d65f61c696bb8' -or (git -C $agent rev-parse 'HEAD^{tree}') -cne 'a12448fc284c5cfb3560a8eeaaf7c83142f25293' -or (git -C $core rev-parse HEAD) -cne '7933f74cbe4c268f77c81826a6f21cc50b258f69' -or (git -C $core rev-parse 'HEAD^{tree}') -cne 'de29dfa8b857666ae4c19d83ed448f2f0b8d2cd1' -or (git -C $nativeOwner rev-parse HEAD) -cne '98755b1214e6b0cf4ca775370c62805a505b60c7' -or (git -C $nativeOwner rev-parse 'HEAD^{tree}') -cne 'd33299f7c7b84d1a208863402286921e38dfdccc' -or (git -C $atlas rev-parse HEAD) -cne '6fa3389e1f3cac3fe23eaac851c25a0367aed7e3' -or (git -C $atlas rev-parse 'HEAD^{tree}') -cne '749fb5b07d5f5c73c9d0b4e120e3bf7131fb12e1'){throw 'ORIGINAL_DIST_SOURCE_IDENTITY'}
+          $archive=Join-Path $core ('qualified-runtime/'+$pin.platformRelease.kernelArtifact+'.zip')
+          if((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -cne $pin.platformRelease.kernelArchiveSha256){throw 'ORIGINAL_DIST_KERNEL_SHA'}
+          New-Item -ItemType Directory -Path $kernel | Out-Null
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [IO.Compression.ZipFile]::ExtractToDirectory($archive,$kernel)
+          Push-Location $core
+          try {
+            & npm.cmd ci --ignore-scripts --no-audit --no-fund *> $log
+            if($LASTEXITCODE -ne 0){throw 'ORIGINAL_DIST_DEPENDENCIES_FAILED'}
+            & npm.cmd run build *> $log
+            if($LASTEXITCODE -ne 0){throw 'ORIGINAL_DIST_HOST_BUILD_FAILED'}
+            & node.exe (Join-Path $core 'scripts/build-original-agent-one-dist.mjs') --qualified-kernel-dist $kernel --agent-profile (Join-Path $agent 'config/original-t2-agent-product.json') --t3-build (Join-Path $core 'dist') --output $dist --receipt $receipt --desktop-agent-control *> $log
+            if($LASTEXITCODE -ne 0){throw 'ORIGINAL_DIST_ASSEMBLY_FAILED'}
+          } finally {Pop-Location}
+          Write-Host ORIGINAL_DIST_ASSEMBLY=PASS
+          $probe=Join-Path $root 'delivery-owner/.ci/agent0611-native-setup/package_probe.py'
+          & python -B $probe admit $agent $core $dist $receipt $nativeOwner $atlas
+          if($LASTEXITCODE -ne 0){throw 'ORIGINAL_DIST_PACKAGE_ADMISSION_FAILED'}
       - name: Exact Windows PowerShell Office witness preflight
         working-directory: private-agent
         shell: pwsh
@@ -299,7 +336,7 @@ jobs:
             $ps=Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
             $nativeLog=Join-Path $env:RUNNER_TEMP 'iwxa0611-setup-setup-result.json'
             $nativeErr=Join-Path $env:RUNNER_TEMP 'iwxa0611-setup-setup-error.log'
-            & $ps -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $agent 'tools/build_setup_core_windows_candidate.ps1') -CenterRoot $owner -CenterCommit '029c43c203cb2198e5ede8d482a3ffcdd9256c33' -ReleaseCacheRoot (Join-Path $env:RUNNER_TEMP 'iwxa0611-setup-cache') -OutputRoot $out -PublicT3CoreRoot $core -OriginalT3OwnerRoot $nativeOwner -PublicAtlasRoot $atlas -PowerPointBorrowedBundle $bundle -PowerPointBorrowedSha256 $sha -RequireOriginalT3 > $nativeLog 2> $nativeErr
+            & $ps -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $agent 'tools/build_setup_core_windows_candidate.ps1') -CenterRoot $owner -CenterCommit '029c43c203cb2198e5ede8d482a3ffcdd9256c33' -ReleaseCacheRoot (Join-Path $env:RUNNER_TEMP 'iwxa0611-setup-cache') -OutputRoot $out -PublicT3CoreRoot $core -PublicT3OneDistRoot (Join-Path $env:RUNNER_TEMP 'iwxa0611-setup-one-dist/dist') -PublicT3OneDistReceipt (Join-Path $env:RUNNER_TEMP 'iwxa0611-setup-one-dist/receipt.json') -OriginalT3OwnerRoot $nativeOwner -PublicAtlasRoot $atlas -PowerPointBorrowedBundle $bundle -PowerPointBorrowedSha256 $sha -RequireOriginalT3 > $nativeLog 2> $nativeErr
             $rc=$LASTEXITCODE
             $setup=Join-Path $out 'IWXA-Private-SetupCore-Candidate.exe'
             $receiptPath=Join-Path $out 'logs/private-setup-core-build.json'
@@ -359,6 +396,9 @@ jobs:
                   }
                 }else{Write-Host ('NESTED_LOG_ABSENT='+$entry.id)}
               }
+              $probe=Join-Path $root 'delivery-owner/.ci/agent0611-native-setup/package_probe.py'
+              & $py -B $probe logs $agent (Join-Path $out 'logs/package-build-only.json') (Join-Path $out 'logs/private-build-result.json') (Join-Path $out 'logs/package/package-a.log') (Join-Path $out 'logs/package/package-gate-failure.json') $nativeErr $nativeLog
+              if($LASTEXITCODE -ne 0){Write-Host PACKAGE_COORDINATE_DIAGNOSTIC=UNAVAILABLE}
               # Emit a fixed set of package stages and known refusal codes.
               # Raw nested logs and private source remain disposable.
               $gatePath=Join-Path $out 'logs/package/package-gate-failure.json'
@@ -428,7 +468,7 @@ jobs:
           foreach ($path in @('private-agent','original-powerpoint','setup-owner','knowledge-owner','atlas-owner','native-owner','delivery-owner')) {
             if (Test-Path -LiteralPath $path) { throw 'PRIVATE_SOURCE_CLEANUP_FAILED' }
           }
-          foreach ($path in @('iwxa0611-setup-native','iwxa0611-setup-qa','iwxa0611-setup-cache','ppt-borrowed-edit.zip','ppt-borrowed-standalone')) {
+          foreach ($path in @('iwxa0611-setup-native','iwxa0611-setup-qa','iwxa0611-setup-cache','iwxa0611-setup-one-dist','ppt-borrowed-edit.zip','ppt-borrowed-standalone')) {
             if (Test-Path -LiteralPath (Join-Path $env:RUNNER_TEMP $path)) { throw 'PRIVATE_BUILD_CLEANUP_FAILED' }
           }
           Write-Host PRIVATE_CLEANUP=PASS
