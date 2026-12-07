@@ -1,0 +1,11 @@
+{
+  "candidate": "5d525fc018a55da5468fbb756ddc6197c89540b5",
+  "tree": "ca30336a742e56c0c189b01f925956a6e491f4cb",
+  "original_t3": "70596406435db66d6fda82ea735906f43fa1025d",
+  "original_t3_tree": "0455a845e88a334a75aaa2e60d87569aff652959",
+  "scope": "MOBILE_0_5_4_COMPACT_CHAT_WORKSPACE_ANDROID",
+  "reason": "QUALIFY_REAL_COMPACT_PANEL_TAPS_AND_COMPLETE_MODEL_SELECTION_HANDLERS",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "5fe3b619a955262ae4e25ef5dead9ada76fdf210"
+}
