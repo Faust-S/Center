@@ -3,7 +3,7 @@ import json, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification, cleanup_private, status, MODELING
-PIN=json.loads("{\"agent\":\"64806f00737cc151bd12f456efa0474a091ad521\",\"agentTree\":\"24838be293463c13ef18a8c2e084af5c235bcbde\",\"scope\":\"AGENT0611_CORE_ADDRESSED_AND_NATIVE_DEPENDENCIES\",\"installedAccepted\":false,\"publish\":false}")
+PIN=json.loads("{\"agent\":\"7e9150356dca421072ad1a43d45af0b7d25024e7\",\"agentTree\":\"58f9f76f86e146aa85a245d1bfbaf4567a005971\",\"scope\":\"AGENT0611_CORE_ADDRESSED_AND_NATIVE_DEPENDENCIES\",\"installedAccepted\":false,\"publish\":false}")
 REQUEST=".github/ci-requests/agent0611-core-addressed.json"
 PREFIX="refs/heads/ci/once/agent0611-core-addressed/"
 
@@ -36,23 +36,38 @@ GROUPS={
         69,
         488
     ],
-    "routing": [
-        105,
-        106,
-        111
+    "word": [
+        84,
+        85,
+        86,
+        87,
+        88
     ],
-    "model-readback": [
-        102,
-        108,
-        109,
-        112
+    "excel": [
+        70,
+        71,
+        72,
+        73
+    ],
+    "powerpoint": [
+        78,
+        79,
+        80,
+        81
+    ],
+    "flint": [
+        338,
+        340,
+        344,
+        345,
+        347
     ]
 }
 def run(q, token):
     if not q.checkout(token,PIN["agent"],PIN["agentTree"]):return False
     catalog=[p for p in q.files if re.fullmatch(r'tests/(?:[A-Za-z0-9_]+/)*test_[A-Za-z0-9_]+\.py',p) and not MODELING.fullmatch(p)]
     selected=[i for rows in GROUPS.values() for i in rows]
-    if len(catalog)!=657 or len(selected)!=14 or len(set(selected))!=14:
+    if len(catalog)!=657 or len(selected)!=25 or len(set(selected))!=25:
         status("CORE_CATALOGUE_ADMISSION","FAIL");return False
     group=os.environ.get("QUALIFICATION_GROUP","")
     if group not in GROUPS:return False
