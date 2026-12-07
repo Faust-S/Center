@@ -40,12 +40,12 @@ jobs:
           if($env:GITHUB_REPOSITORY -cne 'Faust-S/Center' -or $env:GITHUB_EVENT_NAME -cne 'push' -or $env:GITHUB_REF -cne $ref -or $event.ref -cne $ref -or $event.before -cne $parent -or $event.after -cne $head -or $head -cne $env:GITHUB_SHA -or $event.created -ne $false -or $event.deleted -ne $false -or $event.forced -ne $false){throw 'NATIVE_SETUP_REQUEST_SCOPE'}
           if(((& git diff-tree --no-commit-id --name-status -r $parent $head)-join "`n") -cne "A`t.github/ci-requests/agent0611-native-setup.json"){throw 'NATIVE_SETUP_REQUEST_CHANGE'}
           $q=Get-Content -LiteralPath '.github/ci-requests/agent0611-native-setup.json' -Raw|ConvertFrom-Json
-          if($q.prepared_sha -cne $parent -or $q.agent -cne '26cb578e456b8f9ac07588325d1d65f61c696bb8' -or $q.agentTree -cne 'a12448fc284c5cfb3560a8eeaaf7c83142f25293' -or $q.setup -cne '029c43c203cb2198e5ede8d482a3ffcdd9256c33' -or $q.knowledge -cne '7933f74cbe4c268f77c81826a6f21cc50b258f69' -or $q.knowledgeTree -cne 'de29dfa8b857666ae4c19d83ed448f2f0b8d2cd1' -or $q.atlas -cne '6fa3389e1f3cac3fe23eaac851c25a0367aed7e3' -or $q.atlasTree -cne '749fb5b07d5f5c73c9d0b4e120e3bf7131fb12e1' -or $q.native -cne '98755b1214e6b0cf4ca775370c62805a505b60c7' -or $q.nativeTree -cne 'd33299f7c7b84d1a208863402286921e38dfdccc' -or $q.scope -cne 'AGENT0611_TEMPORARY_NATIVE_SETUP_ENGINEERING' -or $q.publish -ne $false -or $q.productAccepted -ne $false -or $q.independentAccepted -ne $false){throw 'NATIVE_SETUP_REQUEST_PIN'}
+          if($q.prepared_sha -cne $parent -or $q.agent -cne '6a804c73717723cf8369c6bd5c9db26c72840dfd' -or $q.agentTree -cne 'f84f8567cb4210ed919abc82d9448f40d1aded22' -or $q.setup -cne '029c43c203cb2198e5ede8d482a3ffcdd9256c33' -or $q.knowledge -cne '7933f74cbe4c268f77c81826a6f21cc50b258f69' -or $q.knowledgeTree -cne 'de29dfa8b857666ae4c19d83ed448f2f0b8d2cd1' -or $q.atlas -cne '6fa3389e1f3cac3fe23eaac851c25a0367aed7e3' -or $q.atlasTree -cne '749fb5b07d5f5c73c9d0b4e120e3bf7131fb12e1' -or $q.native -cne '98755b1214e6b0cf4ca775370c62805a505b60c7' -or $q.nativeTree -cne 'd33299f7c7b84d1a208863402286921e38dfdccc' -or $q.scope -cne 'AGENT0611_TEMPORARY_NATIVE_SETUP_ENGINEERING' -or $q.publish -ne $false -or $q.productAccepted -ne $false -or $q.independentAccepted -ne $false){throw 'NATIVE_SETUP_REQUEST_PIN'}
           Write-Host NATIVE_SETUP_REQUEST=PASS
       - uses: actions/checkout@v4
         with:
           repository: Faust-S/iwxa-personal-agent
-          ref: 26cb578e456b8f9ac07588325d1d65f61c696bb8
+          ref: 6a804c73717723cf8369c6bd5c9db26c72840dfd
           token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
           path: private-agent
           persist-credentials: false
@@ -111,7 +111,7 @@ jobs:
           $receipt=Join-Path $stage 'receipt.json'
           $pin=(Get-Content -LiteralPath (Join-Path $agent 'config/public-module-sources.json') -Raw -Encoding UTF8 | ConvertFrom-Json).modules | Where-Object {$_.id -ceq 't3'}
           if($pin.revision -cne '7933f74cbe4c268f77c81826a6f21cc50b258f69' -or $pin.platformRelease.version -cne '0.4.1'){throw 'ORIGINAL_DIST_PIN'}
-          if((git -C $agent rev-parse HEAD) -cne '26cb578e456b8f9ac07588325d1d65f61c696bb8' -or (git -C $agent rev-parse 'HEAD^{tree}') -cne 'a12448fc284c5cfb3560a8eeaaf7c83142f25293' -or (git -C $core rev-parse HEAD) -cne '7933f74cbe4c268f77c81826a6f21cc50b258f69' -or (git -C $core rev-parse 'HEAD^{tree}') -cne 'de29dfa8b857666ae4c19d83ed448f2f0b8d2cd1' -or (git -C $nativeOwner rev-parse HEAD) -cne '98755b1214e6b0cf4ca775370c62805a505b60c7' -or (git -C $nativeOwner rev-parse 'HEAD^{tree}') -cne 'd33299f7c7b84d1a208863402286921e38dfdccc' -or (git -C $atlas rev-parse HEAD) -cne '6fa3389e1f3cac3fe23eaac851c25a0367aed7e3' -or (git -C $atlas rev-parse 'HEAD^{tree}') -cne '749fb5b07d5f5c73c9d0b4e120e3bf7131fb12e1'){throw 'ORIGINAL_DIST_SOURCE_IDENTITY'}
+          if((git -C $agent rev-parse HEAD) -cne '6a804c73717723cf8369c6bd5c9db26c72840dfd' -or (git -C $agent rev-parse 'HEAD^{tree}') -cne 'f84f8567cb4210ed919abc82d9448f40d1aded22' -or (git -C $core rev-parse HEAD) -cne '7933f74cbe4c268f77c81826a6f21cc50b258f69' -or (git -C $core rev-parse 'HEAD^{tree}') -cne 'de29dfa8b857666ae4c19d83ed448f2f0b8d2cd1' -or (git -C $nativeOwner rev-parse HEAD) -cne '98755b1214e6b0cf4ca775370c62805a505b60c7' -or (git -C $nativeOwner rev-parse 'HEAD^{tree}') -cne 'd33299f7c7b84d1a208863402286921e38dfdccc' -or (git -C $atlas rev-parse HEAD) -cne '6fa3389e1f3cac3fe23eaac851c25a0367aed7e3' -or (git -C $atlas rev-parse 'HEAD^{tree}') -cne '749fb5b07d5f5c73c9d0b4e120e3bf7131fb12e1'){throw 'ORIGINAL_DIST_SOURCE_IDENTITY'}
           $archive=Join-Path $core ('qualified-runtime/'+$pin.platformRelease.kernelArtifact+'.zip')
           if((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -cne $pin.platformRelease.kernelArchiveSha256){throw 'ORIGINAL_DIST_KERNEL_SHA'}
           New-Item -ItemType Directory -Path $kernel | Out-Null
@@ -135,7 +135,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          if((git rev-parse HEAD) -cne '26cb578e456b8f9ac07588325d1d65f61c696bb8' -or (git rev-parse 'HEAD^{tree}') -cne 'a12448fc284c5cfb3560a8eeaaf7c83142f25293'){throw 'AGENT_PIN_MISMATCH'}
+          if((git rev-parse HEAD) -cne '6a804c73717723cf8369c6bd5c9db26c72840dfd' -or (git rev-parse 'HEAD^{tree}') -cne 'f84f8567cb4210ed919abc82d9448f40d1aded22'){throw 'AGENT_PIN_MISMATCH'}
           $log=Join-Path $env:RUNNER_TEMP 'iwxa0611-setup-witness-preflight.log'
           python -m pip install -r requirements-ci.txt *> $log
           if($LASTEXITCODE -ne 0){throw 'REQUIREMENTS_FAILED'}
@@ -150,6 +150,29 @@ jobs:
           if(-not $raw.Contains('WINDOWS_POWERSHELL_OFFICE_BUNDLE_PROBE=PASS')){throw 'OFFICE_WITNESS_PREFLIGHT_MARKER_MISSING'}
           if(-not $raw.Contains('U01_REAL_DIRECTORY_LOCK_REMOVE=PASS') -or -not $raw.Contains('U01_REAL_DIRECTORY_LOCK_RESTORE=PASS')){throw 'U01_REAL_DIRECTORY_LOCK_MARKER_MISSING'}
           Write-Host U01_NATIVE_DIRECTORY_SHARING_PREFLIGHT=PASS
+      - name: Exact native package regression and architecture check
+        shell: pwsh
+        working-directory: private-agent
+        run: |
+          $ErrorActionPreference='Stop'
+          $log=Join-Path $env:RUNNER_TEMP 'iwxa0611-setup-packager-regression.log'
+          python -B -m pytest -q tests/test_build_explorer_package.py tests/test_runtime_dependency_boundaries.py --tb=short *> $log
+          $rc=$LASTEXITCODE
+          $raw=Get-Content -LiteralPath $log -Raw
+          [regex]::Matches($raw,'(?m)(?:[0-9]+ (?:passed|failed|skipped|errors?)(?:, )?)+ in [0-9.]+s') | ForEach-Object {Write-Host $_.Value}
+          if($rc -ne 0){
+            $probe=Join-Path $env:GITHUB_WORKSPACE 'delivery-owner/.ci/agent0611-native-setup/package_probe.py'
+            python -B $probe logs (Get-Location).Path $log
+            throw 'NATIVE_PACKAGER_REGRESSION_FAILED'
+          }
+          Write-Host NATIVE_PACKAGER_REGRESSION=PASS
+          python -B tools/dependency_graph_check.py *> $log
+          $rc=$LASTEXITCODE
+          if($rc -ne 0){throw 'ARCHITECTURE_REGRESSION_FAILED'}
+          $arch=Get-Content -LiteralPath $log -Raw | ConvertFrom-Json
+          if($arch.status -cne 'PASS' -or @($arch.issues).Count -ne 0){throw 'ARCHITECTURE_REGRESSION_FAILED'}
+          Write-Host ARCHITECTURE_ISSUES=0
+          Write-Host ARCHITECTURE_DIAGNOSTIC=PASS
       - name: Integrated corporate material selection regression
         working-directory: private-agent
         shell: pwsh
@@ -165,8 +188,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          if ((git -C private-agent rev-parse HEAD) -ne '26cb578e456b8f9ac07588325d1d65f61c696bb8') { throw 'AGENT_PIN_MISMATCH' }
-          if ((git -C private-agent rev-parse 'HEAD^{tree}') -ne 'a12448fc284c5cfb3560a8eeaaf7c83142f25293') { throw 'AGENT_TREE_MISMATCH' }
+          if ((git -C private-agent rev-parse HEAD) -ne '6a804c73717723cf8369c6bd5c9db26c72840dfd') { throw 'AGENT_PIN_MISMATCH' }
+          if ((git -C private-agent rev-parse 'HEAD^{tree}') -ne 'f84f8567cb4210ed919abc82d9448f40d1aded22') { throw 'AGENT_TREE_MISMATCH' }
           if ((git -C original-powerpoint rev-parse HEAD) -ne '336d827060dd217f27d6e750606329d141f39415') { throw 'OFFICE_PIN_MISMATCH' }
           python private-agent/tools/prepare_agent0610_powerpoint_attach.py original-powerpoint --reviewed-edit
           if ($LASTEXITCODE -ne 0 -or @(git -C original-powerpoint diff --name-only).Count -ne 6) { throw 'PATCH_SCOPE_MISMATCH' }
@@ -255,7 +278,7 @@ jobs:
           $sha=(Get-FileHash -LiteralPath $bundle -Algorithm SHA256).Hash.ToLowerInvariant()
           $env:IWXA_AGENT0610_EXPECT_POWERPOINT_EDIT_BUNDLE_SHA256=$sha
           foreach($item in @(
-            @{root=$agent;commit='26cb578e456b8f9ac07588325d1d65f61c696bb8';tree='a12448fc284c5cfb3560a8eeaaf7c83142f25293'},
+            @{root=$agent;commit='6a804c73717723cf8369c6bd5c9db26c72840dfd';tree='f84f8567cb4210ed919abc82d9448f40d1aded22'},
             @{root=$owner;commit='029c43c203cb2198e5ede8d482a3ffcdd9256c33';tree='b41aa615f660acf319efe764197b9fa9197a266d'},
             @{root=$knowledge;commit='7933f74cbe4c268f77c81826a6f21cc50b258f69';tree='de29dfa8b857666ae4c19d83ed448f2f0b8d2cd1'},
             @{root=$atlas;commit='6fa3389e1f3cac3fe23eaac851c25a0367aed7e3';tree='749fb5b07d5f5c73c9d0b4e120e3bf7131fb12e1'},
@@ -345,8 +368,8 @@ jobs:
             if((Test-Path -LiteralPath $setup -PathType Leaf) -and (Test-Path -LiteralPath $receiptPath -PathType Leaf)){
               $receipt=Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json
               $setupSha=(Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant()
-              if($receipt.status -cne 'BUILT_UNQUALIFIED' -or $receipt.private_source_commit -cne '26cb578e456b8f9ac07588325d1d65f61c696bb8' -or
-                 $receipt.private_source_tree -cne 'a12448fc284c5cfb3560a8eeaaf7c83142f25293' -or $receipt.version -cne '0.6.11' -or
+              if($receipt.status -cne 'BUILT_UNQUALIFIED' -or $receipt.private_source_commit -cne '6a804c73717723cf8369c6bd5c9db26c72840dfd' -or
+                 $receipt.private_source_tree -cne 'f84f8567cb4210ed919abc82d9448f40d1aded22' -or $receipt.version -cne '0.6.11' -or
                  $receipt.public_setup_core_commit -cne '029c43c203cb2198e5ede8d482a3ffcdd9256c33' -or $receipt.setup_sha256 -cne $setupSha){
                 throw 'NATIVE_SETUP_BUILD_IDENTITY'
               }
@@ -361,6 +384,12 @@ jobs:
                  $manifest.t3_original_one_dist_included -ne $true -or
                  $manifest.t3_original_signer_included -ne $true -or $manifest.atlas_planning_original_included -ne $true -or
                  $rows.Count -ne 1 -or $rows[0].sha256 -cne $sha -or $rows[0].bytes -ne (Get-Item $bundle).Length){throw 'NATIVE_PACKAGE_OFFICE_T3_ATLAS_IDENTITY'}
+              $license=Join-Path $agent 'desktop/public/third-party/three-LICENSE.txt'
+              $notice=@($manifest.files | Where-Object {$_.path -ceq 'desktop/dist/third-party/three-LICENSE.txt'})
+              if($notice.Count -ne 1 -or
+                 $notice[0].sha256 -cne (Get-FileHash -LiteralPath $license -Algorithm SHA256).Hash.ToLowerInvariant() -or
+                 $notice[0].bytes -ne (Get-Item -LiteralPath $license).Length){throw 'NATIVE_THREE_LICENSE_IDENTITY'}
+              Write-Host ORIGINAL_THREE_LICENSE_INCLUDED=PASS
               Write-Host ORIGINAL_OFFICE_T3_ATLAS_PAYLOAD=PASS
             }
             if($rc -ne 0){
@@ -434,8 +463,8 @@ jobs:
               throw 'ORIGINAL_NATIVE_SETUP_OR_INSTALL_FAILED'
             }
             $result=Get-Content -LiteralPath $nativeLog -Raw | ConvertFrom-Json
-            if($result.status -cne 'PRIVATE_NATIVE_WINDOW_CORE_REPAIR_UNINSTALL_PASS' -or $result.source_commit -cne '26cb578e456b8f9ac07588325d1d65f61c696bb8' -or
-               $result.source_tree -cne 'a12448fc284c5cfb3560a8eeaaf7c83142f25293' -or $result.version -cne '0.6.11' -or $result.setup_sha256 -cne $setupSha -or
+            if($result.status -cne 'PRIVATE_NATIVE_WINDOW_CORE_REPAIR_UNINSTALL_PASS' -or $result.source_commit -cne '6a804c73717723cf8369c6bd5c9db26c72840dfd' -or
+               $result.source_tree -cne 'f84f8567cb4210ed919abc82d9448f40d1aded22' -or $result.version -cne '0.6.11' -or $result.setup_sha256 -cne $setupSha -or
                $result.private_artifacts_uploaded_to_public -ne $false -or $result.installed_runtime_launch_accepted -ne $true -or
                $result.native_gui_window_accepted -ne $true -or $result.native_clean_install_and_repair_accepted -ne $true -or
                $result.native_same_version_repair_rollback_accepted -ne $true -or $result.installed_native_modeling_verified -ne $true -or
