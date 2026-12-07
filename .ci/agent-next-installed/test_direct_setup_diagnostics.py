@@ -3,6 +3,13 @@ from pathlib import Path
 from direct_setup_diagnostics import report_error,safe_report
 
 class DirectSetupDiagnosticsTests(unittest.TestCase):
+    def test_public_runner_sources_compile_before_private_checkout(self):
+        directory=Path(__file__).resolve().parent
+        for path in (directory/'admit.py',directory/'windows-installed.py',
+                     directory/'release_gate.py',directory/'direct_setup_diagnostics.py',
+                     directory.parent/'agent065-modeling/report_evidence.py'):
+            with self.subTest(source=path.name):
+                compile(path.read_bytes(),str(path),'exec')
     def test_keeps_original_stage_and_safe_source_coordinate(self):
         with tempfile.TemporaryDirectory() as directory:
             repo=Path(directory).resolve()

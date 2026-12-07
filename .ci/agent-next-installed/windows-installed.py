@@ -8,6 +8,7 @@ from admit import admit,EXPECTED as P
 from direct_setup_diagnostics import safe_report
 sys.path.insert(1,str(Path(__file__).resolve().parents[1]/'agent065-modeling'))
 from qualify import Qualification,cleanup_private,status
+from report_evidence import node_counts,node_accepted
 from release_gate import (SETUP_PIN,SETUP_TREE,checkout_setup_owner,verify_receipt_preflight,
                           verify_setup_build,read_json,witness_diagnostics)
 
@@ -402,6 +403,25 @@ def run(q,token):
     if npm is None:return False
     npm_cli=Path(npm).parent/'node_modules'/'npm'/'bin'/'npm-cli.js'
     if not npm_cli.is_file():return False
+    # Qualify the exact React route before the costly Setup build.
+    desktop=q.src/'desktop'
+    if not do('WORKSPACE_UI_DEPENDENCIES',['node',npm_cli,'ci','--ignore-scripts','--no-audit','--no-fund'],cwd=desktop):return False
+    code,ui_out=q.run('WORKSPACE_UI_OPEN_ROUTE',['node','--test','--test-reporter=tap',
+        'tests/work-area-flow.test.mjs','tests/workspace-navigation-integration.test.mjs',
+        'tests/task-draft-startup.test.mjs','tests/workbench-navigation-isolation.test.mjs'],
+        cwd=desktop,timeout=300,report=False)
+    counts=node_counts(ui_out)
+    if counts is not None:
+        for key,value in counts.items():
+            status('WORKSPACE_UI_'+key.upper(),value)
+    status('WORKSPACE_UI_SUMMARY_EVIDENCE','PASS' if counts is not None else 'FAIL')
+    ui_ok=node_accepted(code,True,counts)
+    status('WORKSPACE_UI_OPEN_ROUTE','PASS' if ui_ok else 'FAIL')
+    if not ui_ok:
+        q.diagnostics('WORKSPACE_UI_OPEN_ROUTE',ui_out)
+        q.node_locations(ui_out)
+        return False
+    if not do('WORKSPACE_UI_TYPECHECK',['node',desktop/'node_modules/typescript/bin/tsc','--noEmit','--pretty','false'],cwd=desktop):return False
     helper=overlay/'tools/ci/t3-041-original-k036-build.mjs'
     q.env['RUNNER_TEMP']=str(q.root/'temp')
     if not do('ORIGINAL_DEPENDENCY_OVERLAY',['node',helper,'prepare',target/'protected',core/'qualified-runtime-source/k036-security-20261204']):return False
