@@ -17,7 +17,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { group: routing, os: windows-2022 }
+          - { group: qwen-product, os: windows-2022 }
     env:
       QUALIFICATION_GROUP: ${{ matrix.group }}
       PYTHONUTF8: '1'

@@ -24,7 +24,7 @@ def admit():
 
 # Original failing modules and the related existing regression modules.
 # Only exact catalogue ordinals and finite diagnostics leave the runner.
-GROUPS={"routing":[113]}
+GROUPS={"qwen-product":[461]}
 def run(q, token):
     if not q.checkout(token,PIN["agent"],PIN["agentTree"]):return False
     catalog=[p for p in q.files if re.fullmatch(r'tests/(?:[A-Za-z0-9_]+/)*test_[A-Za-z0-9_]+\.py',p) and not MODELING.fullmatch(p)]
@@ -69,6 +69,34 @@ def run(q, token):
         if q.run("ORIGINAL_ORTOOLS_DEPENDENCY",[py,"-m","pip","install","ortools==9.14.6206","simpy==4.1.2"],timeout=600)[0]:return False
         if q.run("ORIGINAL_ORTOOLS_VERSION",[py,"-c","from importlib.metadata import version; from ortools.constraint_solver import pywrapcp; assert version('ortools')=='9.14.6206'; assert callable(pywrapcp.RoutingModel); import simpy; assert version('simpy')=='4.1.2'; assert callable(simpy.Environment)"],timeout=60)[0]:return False
     q.pytest("ADDRESSED_CORE_REGRESSION",py,files,native=group=="routing",timeout=1800)
+    if group=="qwen-product":
+        # Original tests already emit bounded diagnostic enums. Admit only
+        # values from their pinned closed sets, never prompts or trace text.
+        import ast
+        helper=q.src/"tests/meta_harness_qwen_diagnostic.py"
+        allowed=set()
+        for node in ast.parse(helper.read_text(encoding="utf-8")).body:
+            if isinstance(node,ast.Assign) and len(node.targets)==1 and isinstance(node.targets[0],ast.Name) and node.targets[0].id in {"_ALLOWED","_GRAPH_ALLOWED","_PROCESS_ALLOWED","_SYSTEM_ALLOWED"}:
+                if isinstance(node.value,ast.Call) and isinstance(node.value.func,ast.Name) and node.value.func.id=="frozenset" and len(node.value.args)==1:
+                    vals=ast.literal_eval(node.value.args[0])
+                    allowed.update(v for v in vals if isinstance(v,str) and re.fullmatch(r"[A-Za-z0-9_]{1,100}",v))
+        if len(allowed)<40:
+            status("QWEN_DIAGNOSTIC_ADMISSION","FAIL")
+            return False
+        status("QWEN_DIAGNOSTIC_ADMISSION","PASS")
+        data=(q.logs/"ADDRESSED_CORE_REGRESSION.log").read_text(encoding="utf-8",errors="replace")
+        for field in ("QWEN_PRODUCT_BLOCKED","QWEN_PRODUCT_DIAGNOSTIC"):
+            values=re.findall(r"(?m)^\s*"+field+r"=([A-Za-z0-9_]+)\s*$",data)
+            for value in sorted(set(values)&allowed):
+                status(field,value)
+        for payload in sorted(set(re.findall(r"TRANSPORT_DIAGNOSTIC:FIRST:([A-Za-z0-9_:]{1,1400})",data))):
+            parts=payload.split(":")
+            safe=[v if v in allowed else "OTHER" for v in parts[:16]]
+            status("QWEN_FIRST_REFUSAL",":".join(safe))
+        fixture={"WIN_PATH_LENGTH","WIN_CWD_INVALID","WIN_PATH_MISSING","WIN_ACCESS_DENIED","WIN_SHARING_VIOLATION","WIN_INVALID_PARAMETER","ACP_ERROR","STOP_UNCONFIRMED","CANCELLED","FILE_NOT_FOUND","NOT_DIRECTORY","PERMISSION_ERROR","BROKEN_PIPE","TIMEOUT","UNICODE_ERROR","TYPE_ERROR","VALUE_ERROR","ASSERTION_ERROR","OS_ERROR","RUNTIME_ERROR","OTHER"}
+        for phase,kind in sorted(set(re.findall(r"QWEN_FIXTURE_PROCESS=(OPENED|START):([A-Z_]+)",data))):
+            if kind in fixture:
+                status("QWEN_FIXTURE_PROCESS",phase+":"+kind)
     status("INSTALLED_GUI","NOT_RUN")
     return all(q.results.values())
 
