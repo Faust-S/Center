@@ -3,7 +3,7 @@ import json, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification, cleanup_private, status, MODELING
-PIN=json.loads("{\"agent\":\"ae1ddb4f3179dba1bda66aca71bcb3bee413020d\",\"agentTree\":\"ec332dfa7c0b6c83982db89334ab485e77666e8b\",\"scope\":\"AGENT0611_CORE_ADDRESSED_AND_NATIVE_DEPENDENCIES\",\"installedAccepted\":false,\"publish\":false}")
+PIN=json.loads("{\"agent\":\"64806f00737cc151bd12f456efa0474a091ad521\",\"agentTree\":\"24838be293463c13ef18a8c2e084af5c235bcbde\",\"scope\":\"AGENT0611_CORE_ADDRESSED_AND_NATIVE_DEPENDENCIES\",\"installedAccepted\":false,\"publish\":false}")
 REQUEST=".github/ci-requests/agent0611-core-addressed.json"
 PREFIX="refs/heads/ci/once/agent0611-core-addressed/"
 
@@ -31,45 +31,28 @@ GROUPS={
         589,
         591
     ],
-    "windows-browser": [
-        185,
-        188,
-        598,
-        603
-    ],
-    "meta-harness": [
-        433,
-        434,
-        435,
-        436,
-        437,
-        438,
-        439,
-        442,
-        452,
-        456,
-        468,
-        469
-    ],
     "interaction-surface": [
         8,
         69,
         488
     ],
-    "agent-graph": [
-        276,
-        311
+    "routing": [
+        105,
+        106,
+        111
     ],
-    "flint": [
-        338,
-        347
+    "model-readback": [
+        102,
+        108,
+        109,
+        112
     ]
 }
 def run(q, token):
     if not q.checkout(token,PIN["agent"],PIN["agentTree"]):return False
     catalog=[p for p in q.files if re.fullmatch(r'tests/(?:[A-Za-z0-9_]+/)*test_[A-Za-z0-9_]+\.py',p) and not MODELING.fullmatch(p)]
     selected=[i for rows in GROUPS.values() for i in rows]
-    if len(catalog)!=657 or len(selected)!=27 or len(set(selected))!=27:
+    if len(catalog)!=657 or len(selected)!=14 or len(set(selected))!=14:
         status("CORE_CATALOGUE_ADMISSION","FAIL");return False
     group=os.environ.get("QUALIFICATION_GROUP","")
     if group not in GROUPS:return False
@@ -106,8 +89,8 @@ def run(q, token):
                 coordinate=q.coordinates.get(p.relative_to(q.src).as_posix())
                 if coordinate:status("ENTRYPOINT_ROOT_FILE",coordinate)
     if group=="routing":
-        if q.run("ORIGINAL_ORTOOLS_DEPENDENCY",[py,"-m","pip","install","ortools==9.14.6206"],timeout=600)[0]:return False
-        if q.run("ORIGINAL_ORTOOLS_VERSION",[py,"-c","from importlib.metadata import version; from ortools.constraint_solver import pywrapcp; assert version('ortools')=='9.14.6206'; assert callable(pywrapcp.RoutingModel)"],timeout=60)[0]:return False
+        if q.run("ORIGINAL_ORTOOLS_DEPENDENCY",[py,"-m","pip","install","ortools==9.14.6206","simpy==4.1.2"],timeout=600)[0]:return False
+        if q.run("ORIGINAL_ORTOOLS_VERSION",[py,"-c","from importlib.metadata import version; from ortools.constraint_solver import pywrapcp; assert version('ortools')=='9.14.6206'; assert callable(pywrapcp.RoutingModel); import simpy; assert version('simpy')=='4.1.2'; assert callable(simpy.Environment)"],timeout=60)[0]:return False
     q.pytest("ADDRESSED_CORE_REGRESSION",py,files,native=group=="routing",timeout=1800)
     status("INSTALLED_GUI","NOT_RUN")
     return all(q.results.values())
