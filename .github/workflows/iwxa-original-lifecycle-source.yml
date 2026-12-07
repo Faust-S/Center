@@ -1,5 +1,5 @@
 # Disposable original source qualification, no private standard checkout, private log or artifact publication.
-name: IWXA original lifecycle source qualification
+name: IWXA original checkpoint and join qualification
 on:
   push:
     branches: ['ci/once/iwxa-lifecycle/16940ca817eb7091144e4d713b36af9ffa329a54']
@@ -30,7 +30,7 @@ jobs:
           python3 - <<'PY'
           import json
           q=json.load(open('.github/ci-requests/iwxa-original-lifecycle-source.json'))
-          assert q==json.loads('{"scope":"ORIGINAL_AGENT_T3_LIFECYCLE_SUITES_ONLY","standard":"16940ca817eb7091144e4d713b36af9ffa329a54","t3":"5499e5e5c37208074f0e3f0bb218a69076d2f42c","agent":"db53ab3eb02d774721dffdd4e939bc60ffef5f58","platform":"ubuntu","installedWindows":"NOT_RUN","publish":false}')
+          assert q==json.loads('{"scope":"ORIGINAL_AGENT_CHECKPOINT_AND_JOIN_SUITES_ONLY","standard":"16940ca817eb7091144e4d713b36af9ffa329a54","agent":"db53ab3eb02d774721dffdd4e939bc60ffef5f58","platform":"ubuntu","installedWindows":"NOT_RUN","syntheticCheckpointProbe":true,"publish":false}')
           print("DISPOSABLE_REQUEST=PASS")
           PY
       - uses: actions/checkout@v4
@@ -68,54 +68,71 @@ jobs:
           rm -f "$RUNNER_TEMP/iwxa-lifecycle-pip.log"
           test "$status" -eq 0 || { echo PYTHON_DEPENDENCY_INSTALL_HOLD; exit 1; }
           echo PYTHON_DEPENDENCIES_READY
-      - name: Run only addressed original lifecycle suites
+      - name: Run original checkpoint and join tests with synthetic stale-checkpoint probe
         run: |
           python - <<'PY'
           import json, os, re, subprocess, sys
           from pathlib import Path
           root=Path.cwd()
           env=dict(os.environ,PYTHONUTF8="1",PYTHONDONTWRITEBYTECODE="1")
-          env.pop("IWXA_DEPENDENCY_EVIDENCE_DIR",None)
-          def node(name, files):
-              p=subprocess.run(["node","--test",*files],cwd=root/"private-t3",env=env,
-                               stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,
-                               encoding="utf-8",errors="replace",timeout=480)
-              c={}
-              for k in ("tests","pass","fail","cancelled","skipped"):
-                  m=re.findall(r"(?m)^# "+k+r" (\d+)\s*$",p.stdout)
-                  c[k]=int(m[-1]) if m else -1
-              print(name+" "+json.dumps(c,sort_keys=True),flush=True)
-              if p.returncode or c["pass"]<=0 or c["fail"]!=0 or c["cancelled"]!=0 or c["skipped"]!=0:
-                  print(name+"_FAILED_ORDINALS="+",".join(re.findall(r"(?m)^not ok (\d+)",p.stdout)[:20]),flush=True)
-                  return None
-              return c["pass"]
-          def pytest_group(name,files):
-              p=subprocess.run([sys.executable,"-m","pytest","-q","--disable-warnings","--tb=no",*files],
-                               cwd=root/"private-agent",env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
-                               text=True,encoding="utf-8",errors="replace",timeout=480)
-              lines=p.stdout.splitlines()
-              summary=next((l for l in reversed(lines) if re.search(r"\d+ (passed|failed|errors?|skipped)",l)), "")
-              counts={k:int(m.group(1)) if (m:=re.search(r"(\d+) "+k+r"\b",summary)) else 0
-                      for k in ("passed","failed","error","errors","skipped","xfailed","xpassed","deselected")}
-              print(name+" "+json.dumps(counts,sort_keys=True),flush=True)
-              if p.returncode or counts["passed"]<=0 or any(counts[k] for k in counts if k!="passed"):
-                  print(name+"_EXECUTION_HOLD",flush=True)
-                  return None
-              return counts["passed"]
-          groups=[
-           ("AGENT_CANCELLATION",pytest_group,["tests/test_meta_harness_graph_cancel.py","tests/test_meta_harness_graph_cancel_ack.py","tests/test_meta_harness_quiescent_cancel.py","tests/test_meta_harness_process_cancel.py"]),
-           ("AGENT_CRASH_AND_INTENT",pytest_group,["tests/test_agent067_method_attempt_process_recovery.py","tests/test_tool_execution_intent_claim_recovery.py"]),
-           ("T3_DURABLE_OPERATION_JOURNAL",node,["tests/access-scoped-operation-journal.test.mjs"]),
-           ("T3_SIGNED_CAUSAL_ROUNDTRIP",node,["tests/reconciliation-roundtrip-r5-native.test.mjs"]),
-          ]
-          result={}
-          for name,run,files in groups:
-              try: result[name]=run(name,files)
-              except Exception:
-                  print(name+"_EXECUTION_HOLD",flush=True)
-                  result[name]=None
-          print("ORIGINAL_LIFECYCLE_COUNTS="+json.dumps(result,sort_keys=True),flush=True)
-          if any(x is None for x in result.values()):sys.exit(1)
+          files=["tests/test_fc6_graph_execution_m2.py","tests/test_fc6_graph_execution_hardening_m5.py","tests/test_graph_orchestrator_state_transaction.py"]
+          p=subprocess.run([sys.executable,"-m","pytest","-q","--disable-warnings","--tb=no",*files],cwd=root/"private-agent",env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding="utf-8",errors="replace",timeout=480)
+          summary=next((l for l in reversed(p.stdout.splitlines()) if re.search(r"\d+ (passed|failed|errors?|skipped)",l)),"")
+          counts={k:int(m.group(1)) if (m:=re.search(r"(\d+) "+k+r"\b",summary)) else 0
+                  for k in ("passed","failed","error","errors","skipped","xfailed","xpassed","deselected")}
+          print("AGENT_CHECKPOINT_JOIN "+json.dumps(counts,sort_keys=True),flush=True)
+          if p.returncode or counts["passed"]<=0 or any(counts[k] for k in counts if k!="passed"):
+              print("AGENT_CHECKPOINT_JOIN_HOLD",flush=True);sys.exit(1)
+          # Synthetic new probe: exercise only the original orchestrator with inert
+          # deterministic nodes. No external provider, business content or private logs.
+          probe=r'''
+          from tempfile import TemporaryDirectory
+          from pathlib import Path
+          from runtime.graph_runtime import build_graph_definition, build_node_run, completion_receipt, GraphRuntimeError
+          from runtime.graph_orchestrator import GraphOrchestrator
+          with TemporaryDirectory() as td:
+              owner=GraphOrchestrator(Path(td))
+              graph=build_graph_definition(graph_id="checkpoint-probe",revision=1,
+                 nodes=[{"node_id":"first","node_type":"DETERMINISTIC_TRANSFORM"},{"node_id":"done","node_type":"EVALUATOR_REVIEWER"}],
+                 edges=[{"edge_id":"first-done","from":"first","to":"done"}],
+                 entry_node_id="first",stop_node_ids=["done"],loop_budget={"max_iterations":4})
+              initial=owner.start(graph=graph,execution_id="fixture",input_digest="synthetic-input")
+              checkpoint=owner.checkpoint(execution_id="fixture",checkpoint_id="before")
+              def finish(current,node):
+                  nr=build_node_run(instance=current,graph=graph,node_id=node,attempt=1,lease_id="lease-"+node,input_digest="synthetic-input")
+                  event=completion_receipt(node_run=nr,output_digest="synthetic-output-"+node,evidence_refs=["fixture:"+node])
+                  return owner.apply_completion(execution_id="fixture",expected_execution_digest=current["execution_digest"],completion_event=event)
+              done=finish(finish(initial,"first"),"done")
+              assert done["state"]=="COMPLETED"
+              try:
+                  owner.restore(execution_id="fixture",checkpoint=checkpoint,expected_execution_digest=initial["execution_digest"])
+                  raise AssertionError("stale expected head allowed")
+              except GraphRuntimeError as e:
+                  assert e.code=="EXECUTION_CAS_MISMATCH"
+              print("STALE_EXPECTED_HEAD=REJECTED")
+              try:
+                  restored=owner.restore(execution_id="fixture",checkpoint=checkpoint,expected_execution_digest=done["execution_digest"])
+              except GraphRuntimeError:
+                  _,readback=owner.load("fixture")
+                  assert readback["execution_digest"]==done["execution_digest"]
+                  print("OLDER_CHECKPOINT=REJECTED_HEAD_PRESERVED")
+              else:
+                  _,cold=GraphOrchestrator(Path(td)).load("fixture")
+                  assert cold["execution_digest"]==restored["execution_digest"]
+                  assert restored["external_effects_replayed_on_restore"] is False
+                  assert restored["current_node_ids"]==initial["current_node_ids"]
+                  assert restored["completed_node_ids"]==initial["completed_node_ids"]
+                  assert restored["transition_sequence"]==initial["transition_sequence"]
+                  assert restored["state"]!=done["state"]
+                  print("OLDER_CHECKPOINT=RESTORED_OLDER_FRONTIER")
+              print("PROBE_EXTERNAL_PROVIDERS=NONE")
+          '''
+          p=subprocess.run([sys.executable,"-c",probe],cwd=root/"private-agent",env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding="utf-8",errors="replace",timeout=60)
+          allowed={"STALE_EXPECTED_HEAD=REJECTED","OLDER_CHECKPOINT=REJECTED_HEAD_PRESERVED","OLDER_CHECKPOINT=RESTORED_OLDER_FRONTIER","PROBE_EXTERNAL_PROVIDERS=NONE"}
+          observed=[l for l in p.stdout.splitlines() if l in allowed]
+          for l in observed:print(l,flush=True)
+          if p.returncode or len(observed)!=3:
+              print("CHECKPOINT_PROBE_HOLD",flush=True);sys.exit(1)
           
           PY
       - name: Discard transient private source checkouts
