@@ -372,9 +372,19 @@ def run(q,token):
     status('KERNEL_SETUP_IDENTITY_TESTS',int(counts[0]))
     # Parse actual scripts with Windows PowerShell 5.1 before compiling.
     ps_env=dict(q.env);ps_env.pop('PSModulePath',None)
-    code,_=q.run('SAVED_METHOD_WITNESS_SOURCE_CONTROLS',['powershell.exe','-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',q.src/'tests/qualify_agent067_saved_method_witness.ps1','-AgentRoot',q.src],env=ps_env,cwd=q.src,timeout=120,report=False)
-    status('WINDOWS_POWERSHELL_SOURCE_CONTROLS','PASS' if code==0 else 'FAIL')
-    if code:return False
+    code,ps_out=q.run('SAVED_METHOD_WITNESS_SOURCE_CONTROLS',['powershell.exe','-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',q.src/'tests/qualify_agent067_saved_method_witness.ps1','-AgentRoot',q.src],env=ps_env,cwd=q.src,timeout=120,report=False)
+    counts=[match.groups() for line in ps_out.splitlines()
+        if (match:=re.fullmatch(r'SAVED_METHOD_SOURCE_CONTROLS=([1-9][0-9]{0,3})/([1-9][0-9]{0,3})',line.strip()))]
+    ps_ok=code==0 and 'SAVED_METHOD_POWERSHELL_PARSE=4/4' in ps_out.splitlines() and len(counts)==1 and counts[0][0]==counts[0][1]
+    status('WINDOWS_POWERSHELL_SOURCE_CONTROLS','PASS' if ps_ok else 'FAIL')
+    if ps_ok:
+        status('WINDOWS_POWERSHELL_SOURCE_CONTROL_ASSERTIONS',int(counts[0][0]))
+    else:
+        for label in ('SAVED_METHOD_POWERSHELL_PARSE_FAILED','SAVED_METHOD_TEST_FUNCTION_NOT_UNIQUE','CommandNotFoundException','ParserError','PropertyNotFoundException','RuntimeException'):
+            if label in ps_out:status('WINDOWS_POWERSHELL_SOURCE_REASON',label)
+        cases=set(re.findall(r'SAVED_METHOD_WITNESS_TEST_FAILED_([1-9][0-9]{0,3})',ps_out))
+        for case in sorted(cases,key=int):status('WINDOWS_POWERSHELL_FAILED_ASSERTION',int(case))
+        return False
     core=core/'packages'/'t3-core'
     if SETUP_PIN!=P['setup'] or SETUP_TREE!=P['setupTree']:
         status('SETUP_OWNER_REQUEST_IDENTITY','FAIL')
