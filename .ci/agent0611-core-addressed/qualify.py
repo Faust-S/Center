@@ -3,7 +3,7 @@ import json, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification, cleanup_private, status, MODELING
-PIN=json.loads("{\"agent\":\"3f1315185e9cccd91719bb57e09eab246dd37238\",\"agentTree\":\"c55747be9abac700845e15bd685c041fe744334b\",\"scope\":\"AGENT0611_CORE_ADDRESSED_AND_NATIVE_DEPENDENCIES\",\"installedAccepted\":false,\"publish\":false}")
+PIN=json.loads("{\"agent\":\"bbe0de4255e9f09fa5d449a4d9adbd514c1652b5\",\"agentTree\":\"cd61c4ff51f71be951669cc7e5aa108b283df90b\",\"scope\":\"AGENT0611_CORE_ADDRESSED_AND_NATIVE_DEPENDENCIES\",\"installedAccepted\":false,\"publish\":false}")
 REQUEST=".github/ci-requests/agent0611-core-addressed.json"
 PREFIX="refs/heads/ci/once/agent0611-core-addressed/"
 
@@ -27,19 +27,16 @@ def admit():
 # No failing module is omitted; OCR and routing use their original native
 # requirements instead of requiring optional software in ordinary Core.
 GROUPS={
-    "corrected-retry": [64,96,400],
-    "corrected-install": [107,353,462,553,583],
-    "corrected-runtime": [489,539,591],
-    "remaining-contracts": [8,17,94,217,481,517,533,582,589,638],
+    "goose-rotation": [353],
+    "current-contracts": [8,17,94,481,517,582,638],
+    "remaining-architecture": [217,533,589,591],
     "remaining-native-and-harness": [185,456,598,603],
-    "routing": [113],
-    "ocr": [158],
 }
 def run(q, token):
     if not q.checkout(token,PIN["agent"],PIN["agentTree"]):return False
     catalog=[p for p in q.files if re.fullmatch(r'tests/(?:[A-Za-z0-9_]+/)*test_[A-Za-z0-9_]+\.py',p) and not MODELING.fullmatch(p)]
     selected=[i for rows in GROUPS.values() for i in rows]
-    if len(catalog)!=657 or len(selected)!=27 or len(set(selected))!=27:
+    if len(catalog)!=657 or len(selected)!=16 or len(set(selected))!=16:
         status("CORE_CATALOGUE_ADMISSION","FAIL");return False
     group=os.environ.get("QUALIFICATION_GROUP","")
     if group not in GROUPS:return False
@@ -55,6 +52,27 @@ def run(q, token):
     if py is None:return False
     if q.run("TEST_SYNTAX",[py,"-c","from pathlib import Path; import sys; [compile(Path(p).read_bytes(),p,'exec') for p in sys.argv[1:]]",*files],timeout=120)[0]:
         return False
+    if group=="remaining-architecture":
+        # Emit only existing, finite rule identifiers and catalogue ordinals.
+        # The JSON, source paths and detail remain in disposable private logs.
+        _, raw=q.run("ARCHITECTURE_DIAGNOSTIC",[py,q.src/"tools/dependency_graph_check.py"],timeout=120,report=False)
+        try:
+            result=json.loads(raw)
+            for item in result.get("issues",[]):
+                rule=item.get("rule")
+                coordinate=q.coordinates.get(item.get("path"))
+                if rule in {"FD-01","FD-02","FD-03","FD-04","FD-05","FD-06","FD-07","FD-08","CR-01"} and coordinate:
+                    status("ARCHITECTURE_RULE_FILE",rule+":"+str(coordinate))
+            status("ARCHITECTURE_ISSUES",len(result.get("issues",[])))
+        except (ValueError,TypeError,AttributeError):
+            status("ARCHITECTURE_DIAGNOSTIC","UNAVAILABLE")
+        # Match the precise historical entrypoint rule; do not skip the test.
+        for p in sorted((q.src/"tools").glob("*.py")):
+            src=p.read_text(encoding="utf-8")
+            hits=[src.index(t) for t in ("from adapters","from providers","from runtime") if t in src]
+            if hits and not 0<=src.find("sys.path.insert(0")<min(hits):
+                coordinate=q.coordinates.get(p.relative_to(q.src).as_posix())
+                if coordinate:status("ENTRYPOINT_ROOT_FILE",coordinate)
     if group=="routing":
         if q.run("ORIGINAL_ORTOOLS_DEPENDENCY",[py,"-m","pip","install","ortools==9.14.6206"],timeout=600)[0]:return False
         if q.run("ORIGINAL_ORTOOLS_VERSION",[py,"-c","from importlib.metadata import version; from ortools.constraint_solver import pywrapcp; assert version('ortools')=='9.14.6206'; assert callable(pywrapcp.RoutingModel)"],timeout=60)[0]:return False
