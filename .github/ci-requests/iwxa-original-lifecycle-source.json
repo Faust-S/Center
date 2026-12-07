@@ -1,0 +1,9 @@
+{
+  "scope": "ORIGINAL_AGENT_T3_LIFECYCLE_SUITES_ONLY",
+  "standard": "16940ca817eb7091144e4d713b36af9ffa329a54",
+  "t3": "5499e5e5c37208074f0e3f0bb218a69076d2f42c",
+  "agent": "db53ab3eb02d774721dffdd4e939bc60ffef5f58",
+  "platform": "ubuntu",
+  "installedWindows": "NOT_RUN",
+  "publish": false
+}
