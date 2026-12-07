@@ -3,7 +3,7 @@ import base64,json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"c65619e6b876a01152d99f74305407c592ec2e34\",\"agentTree\":\"fd699cca3082744c889caba6aebd902141b3dd82\",\"t4\":\"9adc64a73eea8ce939daa22ec7e400d3b152fb5b\",\"t4Tree\":\"b6f05bd3b3da091ef0e17cf5b4646469f186fb76\",\"scope\":\"T4_EXACT_SYNTHESIS_MEASUREMENT_OPTIMIZATION_WITH_STABLE_ADMISSION\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"4a3ef7f95c5f1221fbd6e6f5254ff81215ee823d\",\"agentTree\":\"8a96cb991633a4958a46557da68747b017201382\",\"t4\":\"e1af2d98109fee97d454e8f6bdc6e41b718b0337\",\"t4Tree\":\"a6e04fcabf4f4ce2586551b267ee13c7a4d1f58f\",\"scope\":\"T4_EXTENDED_HISTORY_EXACT_INTEGRATED_SOURCE_QUALIFICATION\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -68,29 +68,49 @@ def qualify_source(q,token):
     t4=checkout_t4(q,token);token=""
     if t4 is None:
         status("T4_EXACT_SOURCE","BLOCKED");return False
-    for name,expected in (("research-synthesis.mjs","d91d0654ac97f52785de7947ffbb7daa98fafdb2"),
-                          ("research-next-actions.mjs","52f7a3f5dc3b107fe6491da961e1ef32e6501878"),
-                          ("research-lineage-readiness.mjs","f9b912cddd636e877e844bd4086c9beb84cfe17c")):
+    for name,expected in (("research-synthesis.mjs","24038d736d5387282ca696302c444a2ba0118d96"),
+                          ("research-readiness.mjs","5f2ef008167cacf6d7265a571d30bcea6acf9f06"),
+                          ("research-next-actions.mjs","2fefbac041ac2ff50fb600d57455f623c133da6d"),
+                          ("research-lineage-readiness.mjs","a1cb1be0b29dd462cb249ebb39b69f1d77ae138a")):
         c1,b1=q.run("T4_ORIGINAL_BLOB",["git","rev-parse","HEAD:search/runtime/"+name],cwd=t4,report=False)
         c2,b2=q.run("AGENT_ORIGINAL_BLOB",["git","rev-parse","HEAD:runtime/t4-original/"+name],report=False)
         exact=c1==c2==0 and b1.strip()==b2.strip()==expected
-        status("T4_"+("LINEAGE" if "lineage" in name else "PLANNER" if "next-actions" in name else "SYNTHESIS")+"_BLOB_MATCH","PASS" if exact else "FAIL")
+        status("T4_"+("LINEAGE" if "lineage" in name else "PLANNER" if "next-actions" in name else "READINESS" if name=="research-readiness.mjs" else "SYNTHESIS")+"_BLOB_MATCH","PASS" if exact else "FAIL")
         if not exact:return False
-    for name,count in (("research-synthesis.test.mjs",69),("research-readiness.test.mjs",128)):
+    for name,count in (("research-synthesis.test.mjs",75),("research-readiness.test.mjs",149)):
         code,out=q.run("T4_ORIGINAL_NODE_"+str(count),["node",str(t4/"search/runtime"/name)],timeout=120,report=False)
         ok=code==0 and bool(re.search(r"assertions: "+str(count)+r" PASS",out))
         status("T4_ORIGINAL_NODE_"+str(count),"PASS" if ok else "FAIL")
         if not ok:return False
-    syntax=q.run("PYTHON_SYNTAX",[sys.executable,"-m","py_compile","runtime/t4_research_readiness.py","runtime/t4_research_assessment_task.py","runtime/t4_synthesis_task.py","runtime/t4_synthesis_bridge.py","runtime/t4_continuation_task.py","runtime/t4_gap_task.py","runtime/t4_research_task.py","runtime/daily_driver_engine.py","cells/interaction_surface.py","tests/test_t4_quantities_tool.py"],timeout=120)[0]==0
+    syntax=q.run("PYTHON_SYNTAX",[sys.executable,"-m","py_compile","runtime/t4_research_readiness.py","runtime/t4_research_assessment_task.py","runtime/t4_synthesis_task.py","runtime/t4_synthesis_bridge.py","runtime/t4_continuation_task.py","runtime/t4_gap_task.py","runtime/t4_research_task.py","runtime/daily_driver_engine.py","cells/interaction_surface.py","runtime/t4_quantities_tool.py","tests/test_t4_quantities_tool.py","tests/test_t4_research_catalog.py","tests/test_t4_readback_packets.py","tests/test_t4_verified_prefix.py"],timeout=120)[0]==0
     js=all(q.run("T4_NODE_SYNTAX_"+str(i),["node","--check",path],timeout=60)[0]==0 for i,path in enumerate(("runtime/t4_combined_worker.mjs","runtime/t4_quantity_entry.mjs","runtime/t4_synthesis_worker.mjs","runtime/t4-original/research-synthesis.mjs","runtime/t4-original/research-readiness.mjs","runtime/t4-original/research-next-actions.mjs","runtime/t4-original/research-synthesis-references.mjs","runtime/t4-original/research-lineage-readiness.mjs")))
     py=q.venv("t4qa",["requirements-ci.txt"])
     if py is None:
         q.block("T4_READINESS_BATCHES","T4_DISCOVERY_REGRESSION");return False
-    product=q.pytest("T4_READINESS_BATCHES",py,["tests/test_t4_quantities_tool.py"],timeout=1200)
-    discovery=q.pytest("T4_DISCOVERY_REGRESSION",py,["tests/test_freeserp_agent_preview.py","tests/test_crossref_agent_tool_runtime.py"],timeout=180)
+    import time
+    import xml.etree.ElementTree as ET
+    def timed_tests(label,files,count,timeout):
+        started=time.monotonic()
+        ok=q.pytest(label,py,files,timeout=timeout)
+        status(label+"_ELAPSED_SECONDS",round(time.monotonic()-started,3))
+        if count is not None:
+            try:
+                cases=list(ET.parse(q.logs/(label+".xml")).iter("testcase"))
+                complete=len(cases)==count and not any(
+                    c.find("skipped") is not None or c.find("failure") is not None or
+                    c.find("error") is not None for c in cases)
+            except (OSError,ET.ParseError):
+                complete=False
+            status(label+"_EXPECTED_COUNT",count)
+            status(label+"_COMPLETE","PASS" if complete else "FAIL")
+            ok=ok and complete
+        return ok
+    addressed=timed_tests("T4_HISTORY_ADDRESSED",["tests/test_t4_research_catalog.py","tests/test_t4_readback_packets.py","tests/test_t4_verified_prefix.py"],34,180)
+    product=timed_tests("T4_READINESS_BATCHES",["tests/test_t4_quantities_tool.py"],8,1200)
+    discovery=timed_tests("T4_DISCOVERY_REGRESSION",["tests/test_freeserp_agent_preview.py","tests/test_crossref_agent_tool_runtime.py"],47,180)
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
     status("LIVE_PROVIDER_CALLS","NOT_RUN")
-    return syntax and js and product and discovery
+    return syntax and js and addressed and product and discovery
 
 def run(q,token):
     case=os.environ["T4_PRODUCT_CASE"]
