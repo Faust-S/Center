@@ -1,0 +1,11 @@
+{
+  "candidate": "60fbd472a2ef610a36e723cbef8a8cb0194f1a67",
+  "tree": "50628d4bf6d2dc51df0c4c230014f5896d211709",
+  "original_t3": "70596406435db66d6fda82ea735906f43fa1025d",
+  "original_t3_tree": "0455a845e88a334a75aaa2e60d87569aff652959",
+  "scope": "MOBILE_0_5_4_SEND_RELEASE_TRANSCRIPT_ANDROID",
+  "reason": "QUALIFY_REAL_TOUCH_SEND_ACKNOWLEDGED_RELEASE_AND_T3_TRANSCRIPT",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "45aeb77670a4923bfdea7a79cc4dd19ce76c11fe"
+}
