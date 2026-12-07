@@ -50,32 +50,37 @@ def run(q, token):
     status("FULL_CATALOGUE_ADMISSION","PASS")
     status("PYTHON_CATALOGUE",len(catalogue))
     group = os.environ.get("QUALIFICATION_GROUP","")
-    if group == "desktop":
-        return q.desktop()
-    if group == "ocr":
-        return ocr_gate(q)
-    if group == "native-modeling":
-        py=q.venv("modelqa",["requirements-ci.txt","qualification/modeling-preparation/requirements.txt"])
-        if py is None:
-            return False
-        if q.run("NATIVE_VERSION_CHECK",[py,"-c",
-            "from importlib.metadata import version; from tempfile import TemporaryDirectory; from adapters.modeling.mesa_live_dependencies import prepare_native_environment,require_native_dependencies; scratch=TemporaryDirectory(); prepare_native_environment(scratch.name); require_native_dependencies(scratch.name); import mesa,simpy,r4pm,solara; pins={'mesa':'3.5.2','simpy':'4.1.2','r4pm':'0.6.2','solara':'1.66.3','solara-ui':'1.66.3','solara-server':'1.66.3','solara-assets2':'1.1.0'}; assert all(version(k)==v for k,v in pins.items()); scratch.cleanup()"],timeout=120)[0]:
-            return False
-        q.pytest("MODELING_NATIVE_REGRESSION",py,modeling,native=True,timeout=1800)
-    elif group == "routing":
-        py=q.venv("routingqa",["requirements-ci.txt"])
-        if py is None:
-            return False
-        if q.run("ORIGINAL_ORTOOLS_DEPENDENCY",[py,"-m","pip","install","ortools==9.14.6206","simpy==4.1.2"],timeout=600)[0]:
-            return False
-        if q.run("ORIGINAL_ORTOOLS_VERSION",[py,"-c","from importlib.metadata import version; from ortools.constraint_solver import pywrapcp; assert version('ortools')=='9.14.6206'; assert callable(pywrapcp.RoutingModel); import simpy; assert version('simpy')=='4.1.2'; assert callable(simpy.Environment)"],timeout=60)[0]:
-            return False
-        q.pytest("ROUTING_NATIVE_REGRESSION",py,routing,native=True,timeout=1800)
-    elif group == "core":
+    # Retry only the unfinished Core partition of the same exact source.
+    # Stable round-robin distribution: every ordinary module belongs to one
+    # and only one shard. Prior native and Desktop results are not replaced.
+    count = 10
+    groups = [ordinary[i::count] for i in range(count)]
+    flattened = [p for files in groups for p in files]
+    if (len(flattened) != 651 or len(set(flattened)) != 651
+            or set(flattened) != set(ordinary)
+            or sorted(len(files) for files in groups) != [65]*9 + [66]):
+        q.block("CORE_SHARD_ADMISSION")
+        return False
+    match = re.fullmatch(r"core-([0-9]{2})",group)
+    if match is None:
+        return False
+    index = int(match.group(1))-1
+    if not 0 <= index < count:
+        return False
+    files = groups[index]
+    status("CORE_SHARD_ADMISSION","PASS")
+    status("CORE_SHARD_INDEX",index+1)
+    status("CORE_SHARD_COUNT",count)
+    status("CORE_SHARD_MODULES",len(files))
+    import hashlib
+    status("CORE_SHARD_MANIFEST_SHA256",hashlib.sha256("\n".join(files).encode("utf-8")).hexdigest())
+    status("CORE_COMPLETE_MANIFEST_SHA256",hashlib.sha256("\n".join(ordinary).encode("utf-8")).hexdigest())
+    if index == 0:
         q.run("PYTHON_COMPILE",[sys.executable,"-m","compileall","-q","adapters","runtime","cells","providers","surfaces"],timeout=180)
-        py=q.venv("coreqa",["requirements-ci.txt"])
-        if py is None:
-            return False
+    py=q.venv("coreqa",["requirements-ci.txt"])
+    if py is None:
+        return False
+    if index == 0:
         code,raw=q.run("ARCHITECTURE_DIAGNOSTIC",[py,q.src/"tools/dependency_graph_check.py"],timeout=120,report=False)
         try:
             result=json.loads(raw)
@@ -93,9 +98,8 @@ def run(q, token):
             good=False
         q.results["ARCHITECTURE_DIAGNOSTIC"]=good
         status("ARCHITECTURE_DIAGNOSTIC","PASS" if good else "FAIL")
-        q.pytest("CORE_REGRESSION",py,ordinary,timeout=3300)
-    else:
-        return False
+    q.pytest("CORE_REGRESSION",py,files,timeout=3300)
+
     status("INSTALLED_GUI","NOT_RUN")
     return all(q.results.values())
 

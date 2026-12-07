@@ -1,4 +1,4 @@
-name: Agent 0.6.11 exact consolidated release candidate full qualification
+name: Agent 0.6.11 exact remaining complete Core qualification
 on:
   push:
     branches: ['ci/once/agent0611-release-full/**']
@@ -12,16 +12,21 @@ jobs:
   full:
     if: github.event.created == false && github.event.deleted == false && github.event.forced == false
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 150
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { group: core, os: windows-2022 }
-          - { group: routing, os: windows-2022 }
-          - { group: native-modeling, os: windows-2022 }
-          - { group: desktop, os: windows-2022 }
-          - { group: ocr, os: ubuntu-24.04 }
+          - { group: core-01, os: windows-2022 }
+          - { group: core-02, os: windows-2022 }
+          - { group: core-03, os: windows-2022 }
+          - { group: core-04, os: windows-2022 }
+          - { group: core-05, os: windows-2022 }
+          - { group: core-06, os: windows-2022 }
+          - { group: core-07, os: windows-2022 }
+          - { group: core-08, os: windows-2022 }
+          - { group: core-09, os: windows-2022 }
+          - { group: core-10, os: windows-2022 }
     env:
       PRIVATE_PIN: '26cb578e456b8f9ac07588325d1d65f61c696bb8'
       PRIVATE_TREE: 'a12448fc284c5cfb3560a8eeaaf7c83142f25293'
@@ -57,12 +62,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - uses: dtolnay/rust-toolchain@stable
-        if: matrix.group == 'desktop'
-      - uses: actions/setup-dotnet@v4
-        if: matrix.group == 'desktop'
-        with:
-          dotnet-version: '8.0.x'
       - name: Original full private source qualification without source or artifact publication
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
