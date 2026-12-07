@@ -241,6 +241,32 @@ jobs:
           }
           Write-Host ORIGINAL_PERSONAL_OWNER_INPUT=PASS
           Write-Host EXACT_ORIGINAL_NATIVE_INPUTS=PASS
+          # Parse the exact pinned packaging scripts with the same interpreter.
+          # Do not execute them or emit their contents during preflight.
+          $parseProbe=Join-Path $env:RUNNER_TEMP 'iwxa0611-setup-parse.ps1'
+          @'
+          param([string]$Root)
+          $ErrorActionPreference='Stop'
+          $rows=@(
+            @{id='SETUP';file='tools/build_setup_core_windows_candidate.ps1'},
+            @{id='NATIVE';file='qualification/phase1/build_native_windows_setup_candidate.ps1'},
+            @{id='PACKAGE';file='tools/qualify_explorer_windows_phase1_package.ps1'},
+            @{id='PYTHON';file='tools/ensure_windows_python_runtime.ps1'}
+          )
+          foreach($row in $rows){
+            $tokens=$null
+            $errors=$null
+            $null=[System.Management.Automation.Language.Parser]::ParseFile((Join-Path $Root $row.file),[ref]$tokens,[ref]$errors)
+            if($errors.Count -ne 0){
+              foreach($e in $errors){[Console]::WriteLine('PS_PARSE_FAIL='+$row.id+':'+$e.Extent.StartLineNumber)}
+              exit 1
+            }
+            [Console]::WriteLine('PS_PARSE_PASS='+$row.id)
+          }
+          '@ | Set-Content -LiteralPath $parseProbe -Encoding UTF8
+          $legacyPS=Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
+          & $legacyPS -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $parseProbe -Root $agent
+          if($LASTEXITCODE -ne 0){throw 'NATIVE_PS_PARSE_PREFLIGHT_FAILED'}
           Push-Location $agent
           try {
             $log=Join-Path $env:RUNNER_TEMP 'iwxa0611-setup-native-preflight.log'
@@ -257,6 +283,15 @@ jobs:
             if($rc -ne 0){
               throw 'NATIVE_SOURCE_PREFLIGHT_FAILED'
             }
+            & $py -B -c 'import sys; from pathlib import Path; from tools.t3_one_core_payload import prepared_original_native_employee_owner_payload; from runtime.atlas_planning_tool import original_files; a=prepared_original_native_employee_owner_payload(Path(sys.argv[1]),stable_personal_workspace=True); b=original_files(Path(sys.argv[2])); assert a and len(b)==28; print("PERSONAL_OWNER_PAYLOAD_FILES="+str(len(a))); print("ATLAS_PAYLOAD_FILES="+str(len(b)))' $nativeOwner $atlas *> $log
+            $preflightRc=$LASTEXITCODE
+            $preflightRaw=Get-Content -LiteralPath $log -Raw
+            [regex]::Matches($preflightRaw,'(?m)^(?:PERSONAL_OWNER_PAYLOAD_FILES|ATLAS_PAYLOAD_FILES)=[0-9]{1,4}$') | ForEach-Object {Write-Host $_.Value}
+            if($preflightRc -ne 0){
+              foreach($code in @('original_employee_owner_pin_changed','original_employee_owner_subtree_missing','original_employee_owner_subtree_changed','original_employee_owner_package_changed','original_employee_owner_imports_incomplete','original_employee_owner_payload_too_large','original_employee_owner_root_missing','original_revision_changed')){if($preflightRaw.Contains($code)){Write-Host ('OWNER_PAYLOAD_REASON='+$code)}}
+              throw 'ORIGINAL_OWNER_PAYLOAD_PREFLIGHT_FAILED'
+            }
+            Write-Host ORIGINAL_OWNER_PAYLOAD_PREFLIGHT=PASS
             Write-Host NATIVE_RELEASE_OWNER_PREFLIGHT=PASS
             $env:PATH=(Join-Path $qa 'Scripts')+';'+$env:PATH
             $env:IWXA_AGENT065_MODELING_PYTHON=$py
@@ -292,6 +327,38 @@ jobs:
               Write-Host ORIGINAL_OFFICE_T3_ATLAS_PAYLOAD=PASS
             }
             if($rc -ne 0){
+              # Examine fixed nested filenames even when the failure receipt was
+              # never created (e.g. an error before a script's trap is installed).
+              $knownLogs=@(
+                @{id='PACKAGE_CALL';file=(Join-Path $out 'logs/package-build-only.json')},
+                @{id='NATIVE_CALL';file=(Join-Path $out 'logs/private-build-result.json')},
+                @{id='PACKAGE_RECEIPT';file=(Join-Path $out 'logs/package/package-gate-failure.json')},
+                @{id='PACKAGE_BUILD';file=(Join-Path $out 'logs/package/package-a.log')},
+                @{id='PACKAGE_WHEELS';file=(Join-Path $out 'logs/package/runtime-wheelhouse.json')},
+                @{id='PACKAGE_PYTHON';file=(Join-Path $out 'logs/package/managed-runtime-dependencies.json')},
+                @{id='PACKAGE_CAPSULE';file=(Join-Path $out 'logs/package/capsule.json')},
+                @{id='PACKAGE_K03';file=(Join-Path $out 'logs/package/k03-owner-source-preparation.json')},
+                @{id='PACKAGE_U01';file=(Join-Path $out 'logs/package/u01-owner-source-preparation.json')},
+                @{id='PACKAGE_BROWSER';file=(Join-Path $out 'logs/package/browser-mcp-pins.json')},
+                @{id='STDERR';file=$nativeErr},
+                @{id='STDOUT';file=$nativeLog}
+              )
+              $fixedCodes=@('original_employee_owner_pin_changed','original_employee_owner_subtree_missing','original_employee_owner_subtree_changed','original_employee_owner_package_changed','original_employee_owner_imports_incomplete','original_stable_041_personal_owner_required','original_agent_atlas_material_declaration_invalid','original_agent_d6_passport_scope_invalid','original_qualified_t2_service_changed','public_original_core_pin_mismatch','public_original_workflow_module_missing_or_changed','original_qualified_t2_witness_missing_or_changed','phase1_package_runtime_wheel_byte_limit_invalid','phase1_package_runtime_wheel_cache_oversize','phase1_package_runtime_wheel_cache_digest_mismatch','phase1_package_runtime_wheel_manifest_invalid','runtime_dependency_postcheck_failed','runtime_dependency_install_failed','runtime_core_import_source_missing','managed_python_dependency_identity_failed','managed_python_dependency_ambiguous','native_browser_mcp_pins_failed','release_worktree_not_clean','release_payload_not_tracked','desktop_native_modeling_build_required','atlas_planning_original_revision_changed','Stable core package A build failed','Managed runtime dependency provisioning failed','Managed CPython capsule build failed','K03 pinned owner source preparation failed','U01 pinned owner source preparation failed','ParameterBindingException','ParserError','NativeCommandError','ModuleNotFoundError','ImportError','FileNotFoundError','PermissionError','WinError 206','WinError 267','PathTooLongException','UnauthorizedAccessException')
+              foreach($entry in $knownLogs){
+                if(Test-Path -LiteralPath $entry.file -PathType Leaf){
+                  $bytes=(Get-Item -LiteralPath $entry.file).Length
+                  Write-Host ('NESTED_LOG_PRESENT='+$entry.id+':'+$bytes)
+                  if($bytes -le 16777216){
+                    $raw=Get-Content -LiteralPath $entry.file -Raw
+                    if($null -ne $raw){
+                      foreach($code in $fixedCodes){if($raw.Contains($code)){Write-Host ('NESTED_LOG_REASON='+$entry.id+':'+$code)}}
+                      foreach($stage in @('bootstrap','release_manifest','source_identity','python_bootstrap','runtime_dependencies','k03_public_owner','u01_public_owner','package_build','package_extract','clean_install')){
+                        if($raw.Contains('IWXA_PHASE1_PACKAGE_GATE_FAIL ['+$stage+']')){Write-Host ('PACKAGE_NESTED_STAGE='+$stage)}
+                      }
+                    }
+                  }
+                }else{Write-Host ('NESTED_LOG_ABSENT='+$entry.id)}
+              }
               # Emit a fixed set of package stages and known refusal codes.
               # Raw nested logs and private source remain disposable.
               $gatePath=Join-Path $out 'logs/package/package-gate-failure.json'
