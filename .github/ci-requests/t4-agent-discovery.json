@@ -1,0 +1,9 @@
+{
+  "agent": "c65619e6b876a01152d99f74305407c592ec2e34",
+  "agentTree": "fd699cca3082744c889caba6aebd902141b3dd82",
+  "t4": "9adc64a73eea8ce939daa22ec7e400d3b152fb5b",
+  "t4Tree": "b6f05bd3b3da091ef0e17cf5b4646469f186fb76",
+  "scope": "T4_EXACT_SYNTHESIS_MEASUREMENT_OPTIMIZATION_WITH_STABLE_ADMISSION",
+  "installed_accepted": false,
+  "prepared_sha": "0ae9c46ff9ce7169948401f4f32177de4700afa7"
+}
