@@ -1,8 +1,8 @@
 # Disposable original source qualification, no private standard checkout, private log or artifact publication.
-name: IWXA original checkpoint and join qualification
+name: IWXA original discovery and trust qualification
 on:
   push:
-    branches: ['ci/once/iwxa-lifecycle/16940ca817eb7091144e4d713b36af9ffa329a54']
+    branches: ['ci/once/iwxa-discovery/99f37216f307cf01f43c267e3af4bad53b9c88d3']
     paths: ['.github/ci-requests/iwxa-original-lifecycle-source.json']
 permissions:
   contents: read
@@ -25,12 +25,12 @@ jobs:
       - name: Verify disposable request
         run: |
           test "$GITHUB_REPOSITORY" = "Faust-S/Center"
-          test "$GITHUB_REF" = "refs/heads/ci/once/iwxa-lifecycle/16940ca817eb7091144e4d713b36af9ffa329a54"
+          test "$GITHUB_REF" = "refs/heads/ci/once/iwxa-discovery/99f37216f307cf01f43c267e3af4bad53b9c88d3"
           test "$(git diff --name-only HEAD^ HEAD)" = ".github/ci-requests/iwxa-original-lifecycle-source.json"
           python3 - <<'PY'
           import json
           q=json.load(open('.github/ci-requests/iwxa-original-lifecycle-source.json'))
-          assert q==json.loads('{"scope":"ORIGINAL_AGENT_CHECKPOINT_AND_JOIN_SUITES_ONLY","standard":"16940ca817eb7091144e4d713b36af9ffa329a54","agent":"db53ab3eb02d774721dffdd4e939bc60ffef5f58","platform":"ubuntu","installedWindows":"NOT_RUN","syntheticCheckpointProbe":true,"publish":false}')
+          assert q==json.loads('{"scope":"ORIGINAL_DISCOVERY_TRUST_AND_CAPABILITY_SUITES","standard":"99f37216f307cf01f43c267e3af4bad53b9c88d3","agent":"db53ab3eb02d774721dffdd4e939bc60ffef5f58","t3":"5499e5e5c37208074f0e3f0bb218a69076d2f42c","platform":"ubuntu","syntheticProbe":true,"publish":false}')
           print("DISPOSABLE_REQUEST=PASS")
           PY
       - uses: actions/checkout@v4
@@ -68,71 +68,91 @@ jobs:
           rm -f "$RUNNER_TEMP/iwxa-lifecycle-pip.log"
           test "$status" -eq 0 || { echo PYTHON_DEPENDENCY_INSTALL_HOLD; exit 1; }
           echo PYTHON_DEPENDENCIES_READY
-      - name: Run original checkpoint and join tests with synthetic stale-checkpoint probe
+      - name: Run original discovery, provider adoption and trust tests
         run: |
           python - <<'PY'
           import json, os, re, subprocess, sys
           from pathlib import Path
           root=Path.cwd()
           env=dict(os.environ,PYTHONUTF8="1",PYTHONDONTWRITEBYTECODE="1")
-          files=["tests/test_fc6_graph_execution_m2.py","tests/test_fc6_graph_execution_hardening_m5.py","tests/test_graph_orchestrator_state_transaction.py"]
-          p=subprocess.run([sys.executable,"-m","pytest","-q","--disable-warnings","--tb=no",*files],cwd=root/"private-agent",env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding="utf-8",errors="replace",timeout=480)
-          summary=next((l for l in reversed(p.stdout.splitlines()) if re.search(r"\d+ (passed|failed|errors?|skipped)",l)),"")
-          counts={k:int(m.group(1)) if (m:=re.search(r"(\d+) "+k+r"\b",summary)) else 0
-                  for k in ("passed","failed","error","errors","skipped","xfailed","xpassed","deselected")}
-          print("AGENT_CHECKPOINT_JOIN "+json.dumps(counts,sort_keys=True),flush=True)
-          if p.returncode or counts["passed"]<=0 or any(counts[k] for k in counts if k!="passed"):
-              print("AGENT_CHECKPOINT_JOIN_HOLD",flush=True);sys.exit(1)
-          # Synthetic new probe: exercise only the original orchestrator with inert
-          # deterministic nodes. No external provider, business content or private logs.
-          probe=r'''
-          from tempfile import TemporaryDirectory
-          from pathlib import Path
-          from runtime.graph_runtime import build_graph_definition, build_node_run, completion_receipt, GraphRuntimeError
-          from runtime.graph_orchestrator import GraphOrchestrator
-          with TemporaryDirectory() as td:
-              owner=GraphOrchestrator(Path(td))
-              graph=build_graph_definition(graph_id="checkpoint-probe",revision=1,
-                 nodes=[{"node_id":"first","node_type":"DETERMINISTIC_TRANSFORM"},{"node_id":"done","node_type":"EVALUATOR_REVIEWER"}],
-                 edges=[{"edge_id":"first-done","from":"first","to":"done"}],
-                 entry_node_id="first",stop_node_ids=["done"],loop_budget={"max_iterations":4})
-              initial=owner.start(graph=graph,execution_id="fixture",input_digest="synthetic-input")
-              checkpoint=owner.checkpoint(execution_id="fixture",checkpoint_id="before")
-              def finish(current,node):
-                  nr=build_node_run(instance=current,graph=graph,node_id=node,attempt=1,lease_id="lease-"+node,input_digest="synthetic-input")
-                  event=completion_receipt(node_run=nr,output_digest="synthetic-output-"+node,evidence_refs=["fixture:"+node])
-                  return owner.apply_completion(execution_id="fixture",expected_execution_digest=current["execution_digest"],completion_event=event)
-              done=finish(finish(initial,"first"),"done")
-              assert done["state"]=="COMPLETED"
-              try:
-                  owner.restore(execution_id="fixture",checkpoint=checkpoint,expected_execution_digest=initial["execution_digest"])
-                  raise AssertionError("stale expected head allowed")
-              except GraphRuntimeError as e:
-                  assert e.code=="EXECUTION_CAS_MISMATCH"
-              print("STALE_EXPECTED_HEAD=REJECTED")
-              try:
-                  restored=owner.restore(execution_id="fixture",checkpoint=checkpoint,expected_execution_digest=done["execution_digest"])
-              except GraphRuntimeError:
-                  _,readback=owner.load("fixture")
-                  assert readback["execution_digest"]==done["execution_digest"]
-                  print("OLDER_CHECKPOINT=REJECTED_HEAD_PRESERVED")
+          def run(name,cmd,cwd,kind):
+              p=subprocess.run(cmd,cwd=root/cwd,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding="utf-8",errors="replace",timeout=480)
+              if kind=="pytest":
+                  summary=next((l for l in reversed(p.stdout.splitlines()) if re.search(r"\d+ (passed|failed|errors?|skipped)",l)),"")
+                  counts={k:int(m.group(1)) if (m:=re.search(r"(\d+) "+k+r"\b",summary)) else 0
+                          for k in ("passed","failed","error","errors","skipped","xfailed","xpassed","deselected")}
+                  ok=p.returncode==0 and counts["passed"]>0 and not any(counts[k] for k in counts if k!="passed")
               else:
-                  _,cold=GraphOrchestrator(Path(td)).load("fixture")
-                  assert cold["execution_digest"]==restored["execution_digest"]
-                  assert restored["external_effects_replayed_on_restore"] is False
-                  assert restored["current_node_ids"]==initial["current_node_ids"]
-                  assert restored["completed_node_ids"]==initial["completed_node_ids"]
-                  assert restored["transition_sequence"]==initial["transition_sequence"]
-                  assert restored["state"]!=done["state"]
-                  print("OLDER_CHECKPOINT=RESTORED_OLDER_FRONTIER")
-              print("PROBE_EXTERNAL_PROVIDERS=NONE")
+                  counts={}
+                  for k in ("tests","pass","fail","cancelled","skipped"):
+                      m=re.findall(r"(?m)^# "+k+r" (\d+)\s*$",p.stdout)
+                      counts[k]=int(m[-1]) if m else -1
+                  ok=p.returncode==0 and counts["pass"]>0 and counts["fail"]==counts["cancelled"]==counts["skipped"]==0
+              print(name+" "+json.dumps(counts,sort_keys=True),flush=True)
+              if not ok:
+                  print(name+"_HOLD",flush=True)
+              return ok
+          groups=[
+           ("AGENT_ORIGINAL_CONNECTION_CARD",[sys.executable,"-m","pytest","-q","--disable-warnings","--tb=no","tests/test_u01_u03_host_integration.py","tests/test_u03_program_card_projection.py","tests/test_agent05_u03_source_pin.py"],"private-agent","pytest"),
+           ("AGENT_ORIGINAL_PROVIDER_ADOPTION",[sys.executable,"-m","pytest","-q","--disable-warnings","--tb=no","tests/test_t4_discovery_registry_adoption.py","tests/test_fc3_provider_registry.py"],"private-agent","pytest"),
+           ("T3_ORIGINAL_TRUST",["node","--test","tests/access-trust.test.mjs"],"private-t3","node"),
+          ]
+          ok=True
+          for row in groups:
+              try: ok=run(*row) and ok
+              except Exception: print(row[0]+"_EXECUTION_HOLD",flush=True);ok=False
+          # New, synthetic boundary probe. Imports the existing U01/U03 implementation,
+          # uses inert records, no network, executable invocation, or protected data.
+          probe=r'''
+          from types import SimpleNamespace
+          from copy import deepcopy
+          from runtime.public_u03.u01_bridge import observe_u01_capabilities
+          from runtime.public_u03.iwxa_capability_sdk import assess, ModuleAdapterPort
+          from runtime.u01_capability_host import program_use_projection
+          desc={"schema":"IWXA_MODULE_DESCRIPTOR/1.0.0","id":"fixture.module","version":"1.0.0","provides":[],"requires":[{"id":"fixture.calculate","range":">=1.0.0 <2.0.0"}],"hostCompatibility":[{"hostId":"fixture.host","range":"=1.0.0"}]}
+          host={"hostId":"fixture.host","version":"1.0.0"}
+          base={"schema":"IWXA_PROGRAM_CONNECTION/1.0.0","program_id":"FIXTURE_CALC","transport":"cli","status":"DECLARED","connected":True,"connection_epoch":"a"*32,"operations":[{"name":"calculate","declared":True,"verified":True}]}
+          config={"programId":"FIXTURE_CALC","bindings":[{"operation":"calculate","id":"fixture.calculate","version":"1.0.0"}]}
+          def project(source,cfg=config):
+              return observe_u01_capabilities(SimpleNamespace(capabilities=lambda:source),cfg)[0]
+          def result(status): return assess(desc,host,[status])
+          n=0
+          def check(ok):
+              global n
+              assert ok
+              n+=1
+          missing=project(None)
+          check(missing["available"] is False and missing["reason"]=="source-unavailable")
+          unsupported=deepcopy(base);unsupported["operations"]=[]
+          unsupported=project(unsupported)
+          check(unsupported["available"] is False and unsupported["reason"]=="operation-unsupported")
+          check(result(missing)==result(unsupported)=={"compatible":False,"reasons":["U03_CAPABILITY_UNAVAILABLE:fixture.calculate"]})
+          check(project(base)["reason"]=="execution-receipt-missing")
+          first=program_use_projection(SimpleNamespace(capabilities=lambda:base),config)
+          check(first["operations"][0]["can_offer_invocation"] is True and first["operations"][0]["execution_verified"] is False and first["execution_authority_granted"] is False)
+          receipt={"observation":{"schema":base["schema"],"program_id":base["program_id"],"transport":"cli","operation":"calculate","status":"EXECUTED","executed":True,"connection_epoch":base["connection_epoch"]},"observationRef":"fixture:receipt"}
+          cfg={**config,"receipts":{"calculate":receipt}}
+          current=project(base,cfg)
+          check(current["available"] is True and result(current)["compatible"] is True)
+          new=deepcopy(base);new["connection_epoch"]="b"*32
+          check(project(new,cfg)["reason"]=="execution-receipt-missing")
+          changed=deepcopy(cfg);changed["bindings"][0]["version"]="1.9.0"
+          check(project(base,changed)["version"]=="1.9.0" and result(project(base,changed))["compatible"] is True)
+          check(result({"schema":current["schema"],"id":current["id"],"available":True,"version":"1.0.0"})["reasons"]==["U03_CAPABILITY_UNVERIFIED:fixture.calculate"])
+          check(assess(desc,host,[current,current])["reasons"]==["U03_OBSERVATION_AMBIGUOUS"])
+          calls=[]
+          port=ModuleAdapterPort(desc,lambda *args:(calls.append("host-called") or {"attached":False,"reason":"fixture-host-refusal"}),lambda binding:None)
+          check(port.attach(host,[missing])["attached"] is False and calls==[])
+          r=port.attach(host,[current])
+          check(r["assessment"]["compatible"] is True and r["attached"] is False and calls==["host-called"])
+          print("DISCOVERY_BOUNDARY_PROBE="+str(n))
           '''
           p=subprocess.run([sys.executable,"-c",probe],cwd=root/"private-agent",env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding="utf-8",errors="replace",timeout=60)
-          allowed={"STALE_EXPECTED_HEAD=REJECTED","OLDER_CHECKPOINT=REJECTED_HEAD_PRESERVED","OLDER_CHECKPOINT=RESTORED_OLDER_FRONTIER","PROBE_EXTERNAL_PROVIDERS=NONE"}
-          observed=[l for l in p.stdout.splitlines() if l in allowed]
-          for l in observed:print(l,flush=True)
-          if p.returncode or len(observed)!=3:
-              print("CHECKPOINT_PROBE_HOLD",flush=True);sys.exit(1)
+          m=re.search(r"(?m)^DISCOVERY_BOUNDARY_PROBE=(\d+)$",p.stdout)
+          if p.returncode or not m:
+              print("DISCOVERY_BOUNDARY_PROBE_HOLD",flush=True);ok=False
+          else: print("DISCOVERY_BOUNDARY_PROBE="+m.group(1),flush=True)
+          if not ok:sys.exit(1)
           
           PY
       - name: Discard transient private source checkouts
