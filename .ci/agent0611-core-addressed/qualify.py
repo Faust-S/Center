@@ -68,6 +68,19 @@ def run(q, token):
     if group=="routing":
         if q.run("ORIGINAL_ORTOOLS_DEPENDENCY",[py,"-m","pip","install","ortools==9.14.6206","simpy==4.1.2"],timeout=600)[0]:return False
         if q.run("ORIGINAL_ORTOOLS_VERSION",[py,"-c","from importlib.metadata import version; from ortools.constraint_solver import pywrapcp; assert version('ortools')=='9.14.6206'; assert callable(pywrapcp.RoutingModel); import simpy; assert version('simpy')=='4.1.2'; assert callable(simpy.Environment)"],timeout=60)[0]:return False
+    # Keep the original test module and all assertions. Pytest's default
+    # descriptive directory adds 60+ characters before the native profile.
+    # Use an explicit disposable basetemp instead of changing product data.
+    base=q.root/"p"
+    if base.exists():
+        status("SHORT_TEST_ROOT_ADMISSION","FAIL")
+        return False
+    if os.name!="nt" or len(str(base))>100:
+        status("SHORT_TEST_ROOT_ADMISSION","FAIL")
+        return False
+    q.env["PYTEST_ADDOPTS"]="--basetemp="+str(base)
+    status("SHORT_TEST_ROOT_ADMISSION","PASS")
+    status("SHORT_TEST_ROOT_LENGTH",len(str(base)))
     q.pytest("ADDRESSED_CORE_REGRESSION",py,files,native=group=="routing",timeout=1800)
     if group=="qwen-product":
         # Original tests already emit bounded diagnostic enums. Admit only
