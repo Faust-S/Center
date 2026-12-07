@@ -3,7 +3,7 @@ import json, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification, cleanup_private, status
-PIN=json.loads("{\"agent\":\"a7cfe6d959048921ccc15749a76062128e632235\",\"agentTree\":\"6edb876c1fa34bb7be60405137b7e2bff444b393\",\"scope\":\"AGENT0611_NATIVE_BUILD_RUST_DIAGNOSTIC\",\"installedAccepted\":false,\"publish\":false}")
+PIN=json.loads("{\"agent\":\"196e1afa1b417c8a3f91a0a1a6c74fdf9f1bdd88\",\"agentTree\":\"10939033ecc1f57aeba0c59d580c416e69337289\",\"scope\":\"AGENT0611_NATIVE_BUILD_RUST_DIAGNOSTIC\",\"installedAccepted\":false,\"publish\":false}")
 REQUEST=".github/ci-requests/agent0611-native-build-diagnostic.json"
 PREFIX="refs/heads/ci/once/agent0611-native-build-diagnostic/"
 
@@ -62,6 +62,14 @@ def diag(q,label,output,code):
 
 def run(q,token):
     if not q.checkout(token,PIN["agent"],PIN["agentTree"]):return False
+    if os.environ.get("QUALIFICATION_GROUP")=="python-addressed":
+        py=q.venv("addressqa",["requirements-ci.txt"])
+        if py is None:return False
+        # Recheck the whole corrected modules, not just the formerly failing cases.
+        files=["tests/test_interactive_task_retry_claim.py","tests/test_agent05_release_identity.py","tests/test_agent066_installed_python_bytecode.py"]
+        if not all(p in q.files for p in files):return False
+        q.pytest("ADDRESSED_CORE_REGRESSION",py,files,timeout=600)
+        return all(q.results.values())
     desktop=q.src/"desktop"
     node=shutil.which("node"); npm=shutil.which("npm.cmd"); cargo=shutil.which("cargo")
     if not node or not npm or not cargo:
