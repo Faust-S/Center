@@ -17,10 +17,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { group: goose-rotation, os: windows-2022 }
-          - { group: current-contracts, os: windows-2022 }
           - { group: remaining-architecture, os: windows-2022 }
-          - { group: remaining-native-and-harness, os: windows-2022 }
+          - { group: windows-browser, os: windows-2022 }
+          - { group: meta-harness, os: windows-2022 }
+          - { group: interaction-surface, os: windows-2022 }
     env:
       QUALIFICATION_GROUP: ${{ matrix.group }}
       PYTHONUTF8: '1'

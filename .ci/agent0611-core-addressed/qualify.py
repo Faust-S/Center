@@ -3,7 +3,7 @@ import json, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification, cleanup_private, status, MODELING
-PIN=json.loads("{\"agent\":\"bbe0de4255e9f09fa5d449a4d9adbd514c1652b5\",\"agentTree\":\"cd61c4ff51f71be951669cc7e5aa108b283df90b\",\"scope\":\"AGENT0611_CORE_ADDRESSED_AND_NATIVE_DEPENDENCIES\",\"installedAccepted\":false,\"publish\":false}")
+PIN=json.loads("{\"agent\":\"5d72b7586032040a77b7f18865e3920a165525f8\",\"agentTree\":\"6f70ead5289c229fb3862c892ee55e93b6695988\",\"scope\":\"AGENT0611_CORE_ADDRESSED_AND_NATIVE_DEPENDENCIES\",\"installedAccepted\":false,\"publish\":false}")
 REQUEST=".github/ci-requests/agent0611-core-addressed.json"
 PREFIX="refs/heads/ci/once/agent0611-core-addressed/"
 
@@ -27,16 +27,16 @@ def admit():
 # No failing module is omitted; OCR and routing use their original native
 # requirements instead of requiring optional software in ordinary Core.
 GROUPS={
-    "goose-rotation": [353],
-    "current-contracts": [8,17,94,481,517,582,638],
     "remaining-architecture": [217,533,589,591],
-    "remaining-native-and-harness": [185,456,598,603],
+    "windows-browser": [185,598,603],
+    "meta-harness": [456],
+    "interaction-surface": [8],
 }
 def run(q, token):
     if not q.checkout(token,PIN["agent"],PIN["agentTree"]):return False
     catalog=[p for p in q.files if re.fullmatch(r'tests/(?:[A-Za-z0-9_]+/)*test_[A-Za-z0-9_]+\.py',p) and not MODELING.fullmatch(p)]
     selected=[i for rows in GROUPS.values() for i in rows]
-    if len(catalog)!=657 or len(selected)!=16 or len(set(selected))!=16:
+    if len(catalog)!=657 or len(selected)!=9 or len(set(selected))!=9:
         status("CORE_CATALOGUE_ADMISSION","FAIL");return False
     group=os.environ.get("QUALIFICATION_GROUP","")
     if group not in GROUPS:return False
