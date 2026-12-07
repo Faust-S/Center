@@ -1,0 +1,11 @@
+{
+  "candidate": "67f6c73832fca8a696f2959e33952654927fc394",
+  "tree": "49a195340f8a57a6eb893c6d67aa773b9758ab7a",
+  "original_t3": "70596406435db66d6fda82ea735906f43fa1025d",
+  "original_t3_tree": "0455a845e88a334a75aaa2e60d87569aff652959",
+  "scope": "MOBILE_0_5_4_CATALOG_REAL_CPU",
+  "reason": "QUALIFY_FIRST_SIX_PINNED_TEXT_MODELS_IN_COMPACT_AND_DEFAULT_MODES",
+  "physical": "NOT_RUN",
+  "workflow": "agent-mobile-android",
+  "prepared_sha": "a071c089f29acf5cd01aec598871e7a6822bc4cc"
+}
