@@ -11,15 +11,20 @@ concurrency:
 jobs:
   full:
     if: github.event.created == false && github.event.deleted == false && github.event.forced == false
-    runs-on: windows-2022
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
-        group: [python, desktop]
+        include:
+          - { group: core, os: windows-2022 }
+          - { group: routing, os: windows-2022 }
+          - { group: native-modeling, os: windows-2022 }
+          - { group: desktop, os: windows-2022 }
+          - { group: ocr, os: ubuntu-24.04 }
     env:
-      PRIVATE_PIN: 'a7cfe6d959048921ccc15749a76062128e632235'
-      PRIVATE_TREE: '6edb876c1fa34bb7be60405137b7e2bff444b393'
+      PRIVATE_PIN: '26cb578e456b8f9ac07588325d1d65f61c696bb8'
+      PRIVATE_TREE: 'a12448fc284c5cfb3560a8eeaaf7c83142f25293'
       QUALIFICATION_GROUP: ${{ matrix.group }}
       PYTHONUTF8: '1'
       PYTHONDONTWRITEBYTECODE: '1'
@@ -53,10 +58,12 @@ jobs:
         with:
           python-version: '3.12'
       - uses: dtolnay/rust-toolchain@stable
+        if: matrix.group == 'desktop'
       - uses: actions/setup-dotnet@v4
+        if: matrix.group == 'desktop'
         with:
           dotnet-version: '8.0.x'
       - name: Original full private source qualification without source or artifact publication
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
-        run: python .ci/agent065-modeling/qualify.py
+        run: python .ci/agent0611-release-full/qualify.py
