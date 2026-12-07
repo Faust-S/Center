@@ -1,4 +1,4 @@
-name: Next Agent exact combined Workspace pre-binding
+name: Next Agent exact 0.4.1 Workspace subject and pre-binding
 on:
   push:
     branches: ['ci/once/agent067-protected-history/**']
@@ -18,14 +18,20 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 2
           persist-credentials: false
-      - name: Admit one exact non-promoting request
-        run: python .ci/agent-next-prebind/admit.py
       - uses: actions/setup-node@v4
         with:
           node-version: '24.18.1'
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Admit one exact non-promoting request and parse its scripts
+        run: python .ci/agent-next-prebind/admit.py
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/knowledge
+          ref: d055952b2fb56371dcf36559187d2afb9b70db89
+          path: exact-platform
+          persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: Faust-S/knowledge
@@ -57,7 +63,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Faust-S/iwxa-personal-agent
-          ref: 3c85f7763314c8ff48f60c59656e44f7347f3cbf
+          ref: 873622a02fcf06b4380d90023242d905ee2656d5
           path: exact-agent
           persist-credentials: false
           show-progress: false
@@ -66,10 +72,12 @@ jobs:
         run: bash .ci/agent-next-prebind/run-personal-writer.sh
       - name: Reproduce actual read-only One Dist and admit original Agent payload
         run: bash .ci/agent-next-prebind/build-one-dist.sh
+      - name: Reconstruct the exact platform and derive the original six-component candidate
+        run: bash .ci/agent-next-prebind/review-current-subject.sh
       - name: Remove all private source, logs and product bytes
         if: always()
         run: |
-          rm -rf exact-t2 exact-native exact-agent exact-core exact-overlay
-          rm -rf "$RUNNER_TEMP/personal-protected-k036" "$RUNNER_TEMP/personal-protected-private.log" "$RUNNER_TEMP/personal-protected-report.json" "$RUNNER_TEMP/agent067-one-dist-proof" "$RUNNER_TEMP/k036-security-source-files.json"
-          test ! -e exact-t2 && test ! -e exact-native && test ! -e exact-agent
+          rm -rf exact-t2 exact-native exact-agent exact-core exact-overlay exact-platform
+          rm -rf "$RUNNER_TEMP/personal-protected-k036" "$RUNNER_TEMP/personal-protected-private.log" "$RUNNER_TEMP/personal-protected-report.json" "$RUNNER_TEMP/agent067-one-dist-proof" "$RUNNER_TEMP/k036-security-source-files.json" "$RUNNER_TEMP/agent-next-current-subject"
+          test ! -e exact-t2 && test ! -e exact-native && test ! -e exact-agent && test ! -e exact-platform && test ! -e "$RUNNER_TEMP/agent-next-current-subject"
           echo PRIVATE_CLEANUP=PASS
