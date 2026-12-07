@@ -13,11 +13,11 @@ REQUEST='.github/ci-requests/'+WORKFLOW+'.json'
 PREPARED='.ci/agent-mobile-owner-delivery/delivery-request.json'
 KEY_PATH='.ci/agent-mobile-owner-delivery/delivery-recipient.pem'
 EXPECTED={
-  "candidate": "a5ee628e3fa07e12263d59e411b08ad1efe35e54",
-  "tree": "6c985ab606e0d020faefcbbe34fc49bd837ca580",
+  "candidate": "60fbd472a2ef610a36e723cbef8a8cb0194f1a67",
+  "tree": "50628d4bf6d2dc51df0c4c230014f5896d211709",
   "original_t3": "70596406435db66d6fda82ea735906f43fa1025d",
   "original_t3_tree": "0455a845e88a334a75aaa2e60d87569aff652959",
-  "recipient_sha256": "95b181800b2b8b4f7fd9bd5ebc8f90f5eed21350d0bc7cd8063556b672f57e60",
+  "recipient_sha256": "abb98b5305cf04243e0070a35104dec062c2fd0230e045a04fd0a9d2f5338bea",
   "scope": "ENCRYPTED_ARM64_ONE_TIME_PRIVATE_CHAT_TRANSFER",
   "format": "IWXAENC1",
   "release_status": "CANDIDATE_NOT_ACCEPTED"

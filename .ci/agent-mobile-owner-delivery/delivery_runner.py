@@ -14,7 +14,7 @@ import zipfile
 from delivery_admit import EXPECTED, KEY_PATH
 from delivery_crypto import PIN, TREE, encrypt_file
 
-NAME = "IWXA-Mobile-Agent-ARM64-0.5.3-dev.21-a5ee628e-95b18180.apk.iwxae"
+NAME = "IWXA-Mobile-Agent-ARM64-0.5.4-dev.2-60fbd472-abb98b53.apk.iwxae"
 CIPHER_DIR = "iwxa-mobile-owner-cipher"
 
 
@@ -94,7 +94,7 @@ def assembly_receipt(report):
         values = re.findall(r"(?m)^# " + label + r" (\d+)\s*$", report)
         require(len(values)==1,"OWNER_NODE_RECEIPT")
         counts[label]=int(values[0])
-    require(counts["tests"]==1426 and counts["pass"]==counts["tests"] and
+    require(counts["tests"]==1437 and counts["pass"]==counts["tests"] and
             counts["fail"]==counts["skipped"]==counts["todo"]==0,"OWNER_NODE_RECEIPT")
     require(re.search(r"(?m)^Ran 19 tests? in [0-9.]+s\s*$", report) is not None, "OWNER_IMAGE_POLICY_RECEIPT")
     require(not any("INSTALLED_AGENT_DEBUG_TRUST_PREPARED" in line or
@@ -112,7 +112,7 @@ def package_receipt(badging):
     require(re.search(r"(?m)^application-debuggable\s*$", badging) is not None,
             "OWNER_PACKAGE_DEBUG_IDENTITY")
     require(re.findall(r"(?m)^package: name='[^']+' versionCode='[0-9]+' versionName='([^']+)'", badging)
-            == ["0.5.3-dev.21"], "OWNER_PACKAGE_VERSION")
+            == ["0.5.4-dev.2"], "OWNER_PACKAGE_VERSION")
 
 
 def verify_product_apk(apk, mobile, t3build):
@@ -161,7 +161,7 @@ def main():
     qualification=runner/"iwxa-qualified-owner-receipt.json"
     require(qualification.is_file() and not qualification.is_symlink() and qualification.stat().st_size<=8192,
             "OWNER_QUALIFICATION_RECEIPT")
-    require(json.loads(qualification.read_text())=={"schema":"IWXA_MOBILE_OWNER_QUALIFICATION/1","runId":47665921996,"head":"7b46fc66d407141eafa309cf2b7709aba28f4038","candidate":"a5ee628e3fa07e12263d59e411b08ad1efe35e54","tree":"6c985ab606e0d020faefcbbe34fc49bd837ca580","original_t3":"70596406435db66d6fda82ea735906f43fa1025d","original_t3_tree":"0455a845e88a334a75aaa2e60d87569aff652959","nodeTests":1426,"t3Files":69,"imagePolicyTests":19,"imageStages":20,"imageMarkers":16,"generationMs":221074,"physical":"NOT_RUN"},
+    require(json.loads(qualification.read_text())=={"schema":"IWXA_MOBILE_OWNER_QUALIFICATION/1","runId":47774276784,"head":"153ca4c578b97b8b2373308c68eabbd76e518a7b","candidate":"60fbd472a2ef610a36e723cbef8a8cb0194f1a67","tree":"50628d4bf6d2dc51df0c4c230014f5896d211709","original_t3":"70596406435db66d6fda82ea735906f43fa1025d","original_t3_tree":"0455a845e88a334a75aaa2e60d87569aff652959","nodeTests":1437,"t3Files":69,"imagePolicyTests":19,"imageStages":20,"imageMarkers":16,"generationMs":221393,"physical":"NOT_RUN"},
             "OWNER_QUALIFICATION_RECEIPT")
     cipher = runner / CIPHER_DIR
     require(not cipher.exists() and not cipher.is_symlink(), "OWNER_OUTPUT_EXISTS")
@@ -246,8 +246,8 @@ def main():
             source_diagnostics(preflight_report,mobile)
             status("OWNER_FULL_SOURCE_PREFLIGHT","PASS" if preflight.returncode==0 else "FAIL")
             require(preflight.returncode==0 and "SOURCE_PASS; NATIVE_NOT_RUN" in preflight_report.splitlines() and
-                    re.findall(r"(?m)^# tests (\d+)\s*$",preflight_report)==["1426"] and
-                    re.findall(r"(?m)^# pass (\d+)\s*$",preflight_report)==["1426"],
+                    re.findall(r"(?m)^# tests (\d+)\s*$",preflight_report)==["1437"] and
+                    re.findall(r"(?m)^# pass (\d+)\s*$",preflight_report)==["1437"],
                     "OWNER_FULL_SOURCE_PREFLIGHT_FAILED")
             t3pin, t3tree = EXPECTED["original_t3"], EXPECTED["original_t3_tree"]
             t3spec = json.loads((mobile / "product/t3-source.json").read_text())
@@ -285,7 +285,7 @@ def main():
             result = run_owner_release(
                 lambda timeout: checked(["npm","run","qualify:release","--","--owner-arm64","--fetch-public-inputs"],
                                         mobile,env,timeout),
-                reset_for_retry,status,1426)
+                reset_for_retry,status,1437)
             report = result.stdout.decode("utf-8", errors="replace")
             status("OWNER_ASSEMBLY", "PASS" if result.returncode == 0 else "FAIL")
             if result.returncode:
