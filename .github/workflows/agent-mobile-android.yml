@@ -1,4 +1,4 @@
-name: Mobile 0.5.4-dev.3 trusted compact controls and retained Workspace
+name: Mobile 0.5.4-dev.3 real catalog CPU qualification
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -15,10 +15,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
-      PRIVATE_PIN: '5d525fc018a55da5468fbb756ddc6197c89540b5'
-      PRIVATE_TREE: 'ca30336a742e56c0c189b01f925956a6e491f4cb'
+      PRIVATE_PIN: '67f6c73832fca8a696f2959e33952654927fc394'
+      PRIVATE_TREE: '49a195340f8a57a6eb893c6d67aa773b9758ab7a'
       T3_PIN: '70596406435db66d6fda82ea735906f43fa1025d'
       T3_TREE: '0455a845e88a334a75aaa2e60d87569aff652959'
+      IWXA_CATALOG_TEXT_ONLY: 'light,qwenmini,qwensmall,balanced,qwenmedium,qwentwo'
     steps:
       - uses: actions/checkout@v4
         with:
