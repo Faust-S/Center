@@ -3,7 +3,7 @@ import base64,json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"8271dd6bff619bdffc7cbb55252dcbdfcf66ccc7\",\"agentTree\":\"9abfe4aaad8562a6459d98e2a3e52ff2a6fdd2c5\",\"t4\":\"868522a3fc5d376f194b0c4f0aed41254288b691\",\"t4Tree\":\"f68bb89be8f1cf93eb47c9384fe254017fb3e8d5\",\"scope\":\"T4_SOURCE_RESULT_ANCHORED_COVERAGE_AND_INHERITED_SYNTHESIS_INTERFACE\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"c65619e6b876a01152d99f74305407c592ec2e34\",\"agentTree\":\"fd699cca3082744c889caba6aebd902141b3dd82\",\"t4\":\"9adc64a73eea8ce939daa22ec7e400d3b152fb5b\",\"t4Tree\":\"b6f05bd3b3da091ef0e17cf5b4646469f186fb76\",\"scope\":\"T4_EXACT_SYNTHESIS_MEASUREMENT_OPTIMIZATION_WITH_STABLE_ADMISSION\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -68,14 +68,15 @@ def qualify_source(q,token):
     t4=checkout_t4(q,token);token=""
     if t4 is None:
         status("T4_EXACT_SOURCE","BLOCKED");return False
-    for name,expected in (("research-next-actions.mjs","73e76c198bf28ea3bf7e13085c9e7fd6d7d9d340"),
+    for name,expected in (("research-synthesis.mjs","d91d0654ac97f52785de7947ffbb7daa98fafdb2"),
+                          ("research-next-actions.mjs","52f7a3f5dc3b107fe6491da961e1ef32e6501878"),
                           ("research-lineage-readiness.mjs","f9b912cddd636e877e844bd4086c9beb84cfe17c")):
         c1,b1=q.run("T4_ORIGINAL_BLOB",["git","rev-parse","HEAD:search/runtime/"+name],cwd=t4,report=False)
         c2,b2=q.run("AGENT_ORIGINAL_BLOB",["git","rev-parse","HEAD:runtime/t4-original/"+name],report=False)
         exact=c1==c2==0 and b1.strip()==b2.strip()==expected
-        status("T4_"+("LINEAGE" if "lineage" in name else "PLANNER")+"_BLOB_MATCH","PASS" if exact else "FAIL")
+        status("T4_"+("LINEAGE" if "lineage" in name else "PLANNER" if "next-actions" in name else "SYNTHESIS")+"_BLOB_MATCH","PASS" if exact else "FAIL")
         if not exact:return False
-    for name,count in (("research-synthesis.test.mjs",58),("research-readiness.test.mjs",123)):
+    for name,count in (("research-synthesis.test.mjs",69),("research-readiness.test.mjs",128)):
         code,out=q.run("T4_ORIGINAL_NODE_"+str(count),["node",str(t4/"search/runtime"/name)],timeout=120,report=False)
         ok=code==0 and bool(re.search(r"assertions: "+str(count)+r" PASS",out))
         status("T4_ORIGINAL_NODE_"+str(count),"PASS" if ok else "FAIL")
