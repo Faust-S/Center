@@ -1,4 +1,4 @@
-name: Mobile 0.5.4 live transcript Android qualification
+name: Mobile 0.5.4 Send and release Android qualification
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
-      PRIVATE_PIN: '9fcbd8dfe6c613f54b89aaeb80eec7587250a2a1'
-      PRIVATE_TREE: 'eb9cdc5f8e5362cbfe53e6ac1297fb865237ef54'
+      PRIVATE_PIN: '60fbd472a2ef610a36e723cbef8a8cb0194f1a67'
+      PRIVATE_TREE: '50628d4bf6d2dc51df0c4c230014f5896d211709'
       T3_PIN: '70596406435db66d6fda82ea735906f43fa1025d'
       T3_TREE: '0455a845e88a334a75aaa2e60d87569aff652959'
     steps:
