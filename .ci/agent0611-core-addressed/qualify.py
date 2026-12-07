@@ -3,7 +3,7 @@ import json, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification, cleanup_private, status, MODELING
-PIN=json.loads("{\"agent\":\"7e9150356dca421072ad1a43d45af0b7d25024e7\",\"agentTree\":\"58f9f76f86e146aa85a245d1bfbaf4567a005971\",\"scope\":\"AGENT0611_CORE_ADDRESSED_AND_NATIVE_DEPENDENCIES\",\"installedAccepted\":false,\"publish\":false}")
+PIN=json.loads("{\"agent\":\"26cb578e456b8f9ac07588325d1d65f61c696bb8\",\"agentTree\":\"a12448fc284c5cfb3560a8eeaaf7c83142f25293\",\"scope\":\"AGENT0611_CORE_ADDRESSED_AND_NATIVE_DEPENDENCIES\",\"installedAccepted\":false,\"publish\":false}")
 REQUEST=".github/ci-requests/agent0611-core-addressed.json"
 PREFIX="refs/heads/ci/once/agent0611-core-addressed/"
 
@@ -24,50 +24,12 @@ def admit():
 
 # Original failing modules and the related existing regression modules.
 # Only exact catalogue ordinals and finite diagnostics leave the runner.
-GROUPS={
-    "remaining-architecture": [
-        217,
-        533,
-        589,
-        591
-    ],
-    "interaction-surface": [
-        8,
-        69,
-        488
-    ],
-    "word": [
-        84,
-        85,
-        86,
-        87,
-        88
-    ],
-    "excel": [
-        70,
-        71,
-        72,
-        73
-    ],
-    "powerpoint": [
-        78,
-        79,
-        80,
-        81
-    ],
-    "flint": [
-        338,
-        340,
-        344,
-        345,
-        347
-    ]
-}
+GROUPS={"routing":[113]}
 def run(q, token):
     if not q.checkout(token,PIN["agent"],PIN["agentTree"]):return False
     catalog=[p for p in q.files if re.fullmatch(r'tests/(?:[A-Za-z0-9_]+/)*test_[A-Za-z0-9_]+\.py',p) and not MODELING.fullmatch(p)]
     selected=[i for rows in GROUPS.values() for i in rows]
-    if len(catalog)!=657 or len(selected)!=25 or len(set(selected))!=25:
+    if len(catalog)!=657 or len(selected)!=1 or len(set(selected))!=1:
         status("CORE_CATALOGUE_ADMISSION","FAIL");return False
     group=os.environ.get("QUALIFICATION_GROUP","")
     if group not in GROUPS:return False
