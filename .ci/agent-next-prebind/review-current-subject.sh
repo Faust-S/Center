@@ -25,6 +25,8 @@ cp "$RUNNER_TEMP/k036-security-source-files.json" "$WORK/second-source-inventory
 # not a release URL or a claim inferred from an old qualification run.
 (
  cd "$PLATFORM"
+ export npm_config_registry=https://registry.npmjs.org
+ export npm_config_omit_lockfile_registry_resolved=true
  npm ci --ignore-scripts --include=dev --no-audit --no-fund >>"$LOG" 2>&1 || { echo PLATFORM_041_DEPENDENCIES_FAIL; exit 1; }
  node scripts/qualify-bli-inherited-host.mjs >>"$LOG" 2>&1 || { echo PLATFORM_041_BUILD_FAIL; exit 1; }
  node scripts/package-t3-portable-platform.mjs "$WORK/platform" d055952b2fb56371dcf36559187d2afb9b70db89 "$GITHUB_RUN_ID" >>"$LOG" 2>&1 || { echo PLATFORM_041_PACKAGE_FAIL; exit 1; }
