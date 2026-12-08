@@ -1,5 +1,5 @@
 """Joined qualification-only original components. No installed application or production grants."""
-import base64,hashlib,os,re,shutil,sys,tempfile,zipfile
+import base64,hashlib,os,re,shutil,sys,tempfile
 from pathlib import Path
 from admit import admit,EXPECTED as P
 sys.path.insert(1,str(Path(__file__).resolve().parents[1]/'agent065-modeling'))
@@ -31,15 +31,17 @@ def run(q,token):
       'GIT_CONFIG_VALUE_0':'AUTHORIZATION: basic '+base64.b64encode(('x-access-token:'+token).encode()).decode()})
     if not q.checkout(token,P['agent'],P['agentTree']):return False
     for name,expected in (
-        ('runtime/session_runtime.py','60aef0ddd0a4f1f0f41605e7ef373e7335a79cce'),
-        ('runtime/t3_personal_workflow_composer.py','42ce493c73fab7897056665d19c24775e2aaa8b6'),
-        ('runtime/t3_original_personal_workflow_port.mjs','451077d6d23c1a58e0ea50f3b3f0fa47408c356b')):
+        ('runtime/session_runtime.py','3eb36518243829c3169d3dae630dbcb7442ee925'),
+        ('runtime/t3_personal_workflow_composer.py','1b4cdacbae6195973c22e71635b2047c7dc07183'),
+        ('runtime/t3_original_personal_workflow_port.mjs','a8964d37a64a240559999fab727f29f8886b5477')):
         code,value=q.run('ORIGINAL_NATIVE_COMPONENT',['git','rev-parse','HEAD:'+name],cwd=q.src,report=False)
         if code or value.strip()!=expected:return False
     status('THREE_ORIGINAL_AGENT_COMPONENT_IDENTITIES','3/3')
     if not checkout(q,core,'knowledge',P['core'],P['coreTree']):return False
     if not checkout(q,t2,'T2',P['t2'],P['t2Tree'],auth):return False
     del auth,token
+    overlay=q.root/'overlay'
+    if not checkout(q,overlay,'knowledge','29729fe5575a95b26709cbef7c1d33e4bb85c39e','8a4378c8808bca60750f8eca7055e8b7e071b712'):return False
     core=core/'packages/t3-core'
     source=t2/'t2/current/final-successor';cs=source/'canonical-source/scripts'
     target=q.root/'kernel';target.mkdir()
@@ -65,16 +67,21 @@ def run(q,token):
     if npm is None:return False
     npm_cli=Path(npm).parent/'node_modules/npm/bin/npm-cli.js'
     if not npm_cli.is_file():return False
-    if not do('ORIGINAL_KERNEL_DEPENDENCIES',['node',npm_cli,'ci','--ignore-scripts','--no-audit','--no-fund'],cwd=target/'protected'):return False
+    helper=overlay/'tools/ci/t3-041-original-k036-build.mjs'
+    if not do('ORIGINAL_SECURITY_OVERLAY',['node',helper,'prepare',target/'protected',core/'qualified-runtime-source/k036-security-20261204']):return False
+    if not do('ORIGINAL_KERNEL_DEPENDENCIES',['node',npm_cli,'ci','--ignore-scripts','--include=dev','--no-audit','--no-fund'],cwd=target/'protected'):return False
     if not do('ORIGINAL_KERNEL_BUILD',['node','scripts/build.mjs'],cwd=target/'protected'):return False
-    staged=q.root/'candidate-archive'
-    if not do('ORIGINAL_KERNEL_ARCHIVE',[sys.executable,core/'scripts/prepare-protected-k036-candidate.py','--rebuild',
-        core/'qualified-runtime/iwxa-kernel-k036-same-store-history-20261019-qualified.1.zip',
-        target/'protected/dist',staged]):return False
-    archive=staged/'iwxa-kernel-k036-protected-history-20261129-candidate.1.zip'
-    assert hashlib.sha256(archive.read_bytes()).hexdigest()=='97e59135e6cc692107ef3082c89ef23c79b48b454f3885f7a3d7014f81ac38e3'
-    dist=q.root/'qualified-kernel';dist.mkdir()
-    with zipfile.ZipFile(archive) as z:z.extractall(dist)
+    if not do('ORIGINAL_DEPENDENCY_VERIFY',['node',helper,'verify',target/'protected']):return False
+    import json
+    dist=target/'protected/dist'
+    identity=json.loads((core/'scripts/protected-k036-combined-security-candidate-identity.json').read_text(encoding='utf-8'))
+    assert identity['artifactId']=='iwxa-kernel-k036-protected-history-20261204-candidate.3'
+    assert identity['archiveSha256']=='fe04ed17c7f7caf3354e3e576224b8693df2df699e22b83e30643c665375365e'
+    assert identity['releaseAccepted'] is False and identity['productionActivation'] is False and len(identity['files'])==4
+    for f in identity['files']:
+        path=dist/f['path']
+        assert path.is_file() and not path.is_symlink() and hashlib.sha256(path.read_bytes()).hexdigest()==f['sha256']
+    assert hashlib.sha256((dist/'_iwxa/runtime/0.3.6/runtime.js').read_bytes()).hexdigest()=='0428bdfeade544f3c962cb2913f3c48c98f1069b4928130a2bd225afa80c823e'
     status('EXACT_PROTECTED_KERNEL_WINDOWS','PASS')
     # Public test-only dependencies required by the original signed owner.
     if not do('T3_CORE_DEPENDENCIES',['node',npm_cli,'ci','--ignore-scripts','--no-audit','--no-fund'],cwd=core):return False

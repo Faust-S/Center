@@ -1,4 +1,4 @@
-name: Agent 0.6.7 W08.56 joined native journal and original protected owner
+name: Agent 0.6.12 joined native journal and original combined protected owner
 on:
   push:
     branches: ['ci/once/agent067-protected-history/**']

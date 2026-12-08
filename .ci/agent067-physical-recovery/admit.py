@@ -1,6 +1,6 @@
 import json,os,re,subprocess
 from pathlib import Path
-EXPECTED=json.loads("{\"core\":\"105738cdba6c4ed6c412e989577ee01b709d50ba\",\"coreTree\":\"6548bed4f8387e4cb05fe77f77ac47bf5b4efb76\",\"t2\":\"0ef367272ce58d9f72d1126ed291590a0a3e45e2\",\"t2Tree\":\"2163af2af15b8c1a0bb49e1516bd0c5f39c6fa10\",\"agent\":\"7594a923da6ef0d581a10a39c0120f5614628fa5\",\"agentTree\":\"e5e2992095a351e47ab394bf56566fee59eef890\",\"scope\":\"W08_56_JOINED_NATIVE_JOURNAL_AND_PROTECTED_OWNER_NONPROMOTING\",\"product_accepted\":false}")
+EXPECTED=json.loads("{\"core\":\"cba2c4b6d09f0665ae07091f632602b280ed222a\",\"coreTree\":\"c5463fea39700196c506158d38c16be06065a151\",\"t2\":\"2a85af7bb28c84eba3e2a69f4191707d3347c107\",\"t2Tree\":\"d90cdfea6604e303e87aa97304a95d3173386d24\",\"agent\":\"70b6c7d16d82fab202ac327485ca4eb1d05ed426\",\"agentTree\":\"6a404e7c97d854836f5110d896e31415740aa062\",\"scope\":\"W08_56_JOINED_NATIVE_JOURNAL_AND_PROTECTED_OWNER_NONPROMOTING\",\"product_accepted\":false}")
 WORKFLOW='agent067-joined-method'
 REQUEST='.github/ci-requests/'+WORKFLOW+'.json'
 def require(ok):

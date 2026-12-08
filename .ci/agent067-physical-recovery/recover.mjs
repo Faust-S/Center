@@ -17,7 +17,7 @@ const {qualifyJoinedNativeMethod}=await import(pathToFileURL(join(agent,'qualifi
 const {PROJECT_PROCESS_PROTECTED_DECLARATIONS,PROJECT_PROCESS_PROTECTED_SCHEMA_IDS}=await import(pathToFileURL(join(core,'src/modules/base/owners/project-process-protected-declarations.mjs')));
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const runtimeBytes=readFileSync(join(dist,'_iwxa/runtime/0.3.6/runtime.js'));
-assert.equal(hash(runtimeBytes),'3753c891d7712f7c47dda79696dccb427b0ec8245b034bf77f0e62ebc58bbbaa');
+assert.equal(hash(runtimeBytes),'0428bdfeade544f3c962cb2913f3c48c98f1069b4928130a2bd225afa80c823e');
 const origin='http://127.0.0.1:4174',serviceId='iwxa.personal-agent.workspace',anchorSchema='qualification.c3.anchor',schemaVersion='1.0.0';
 const ids=[anchorSchema,...PROJECT_PROCESS_PROTECTED_SCHEMA_IDS];
 const passport={service_id:serviceId,service_version:schemaVersion,base_path:'/writer/',supported_levels:['T0','T1','T2'],
