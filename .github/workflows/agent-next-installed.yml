@@ -1,4 +1,4 @@
-name: Preparatory combined Workspace Windows catalogue
+name: Agent 0.6.12 protected candidate read-only Windows catalogue
 on:
   push:
     branches: ['ci/once/agent067-protected-history/**']
