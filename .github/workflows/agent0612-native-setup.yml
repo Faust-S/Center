@@ -91,8 +91,7 @@ jobs:
           python-version: '3.12'
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
-          global-json-file: original-powerpoint/global.json
+          dotnet-version: '10.0.404'
       - name: Admit actual original One Dist before native packaging
         shell: pwsh
         run: |
@@ -195,9 +194,13 @@ jobs:
           python private-agent/tools/prepare_agent0610_powerpoint_attach.py original-powerpoint --reviewed-edit
           if ($LASTEXITCODE -ne 0 -or @(git -C original-powerpoint diff --name-only).Count -ne 6) { throw 'PATCH_SCOPE_MISMATCH' }
           Push-Location original-powerpoint
+          $sdkPinPath=(Resolve-Path 'global.json').Path
+          $sdkOriginal=[System.IO.File]::ReadAllBytes($sdkPinPath)
           try {
+            [System.IO.File]::WriteAllText($sdkPinPath,'{"sdk":{"version":"10.0.404","rollForward":"disable"}}')
+            if ((& dotnet --version).Trim() -cne '10.0.404') { throw 'POWERPOINT_EXACT_SDK_REQUIRED' }
             $log=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-publish.log'
-            dotnet publish src/PowerPointMcp.McpServer/PowerPointMcp.McpServer.csproj --configuration Release --runtime win-x64 --self-contained true '-p:PublishSingleFile=true' '-p:IncludeNativeLibrariesForSelfExtract=true' '-p:PublishReadyToRun=false' '-p:PublishTrimmed=false' '-p:Version=0.3.4' '-p:AssemblyVersion=0.3.4.0' '-p:FileVersion=0.3.4.0' '-p:PowerPointMcpSkipCleanup=true' --output ./candidate-publish *> $log
+            dotnet publish src/PowerPointMcp.McpServer/PowerPointMcp.McpServer.csproj --configuration Release --runtime win-x64 --self-contained true '-p:PublishSingleFile=true' '-p:IncludeNativeLibrariesForSelfExtract=true' '-p:PublishReadyToRun=false' '-p:PublishTrimmed=false' '-p:Version=0.3.4' '-p:AssemblyVersion=0.3.4.0' '-p:FileVersion=0.3.4.0' '-p:PowerPointMcpSkipCleanup=true' '-p:RuntimeFrameworkVersion=10.0.15' '-p:TargetLatestRuntimePatch=false' --output ./candidate-publish *> $log
             if ($LASTEXITCODE -ne 0) {
               [regex]::Matches((Get-Content -Raw $log),'(?i)\b(CS|CA|IDE|SYSLIB|NU|MSB|NETSDK|IL|AD)[0-9]+\b') | ForEach-Object {$_.Value} | Sort-Object -Unique
               throw 'STANDALONE_PUBLISH_FAILED'
@@ -208,7 +211,7 @@ jobs:
             New-Item -ItemType Directory -Path $out | Out-Null
             Copy-Item -LiteralPath $exe -Destination (Join-Path $out 'mcp-powerpoint.exe')
             Copy-Item -LiteralPath 'LICENSE','README.md' -Destination $out
-          } finally { Pop-Location }
+          } finally { [System.IO.File]::WriteAllBytes($sdkPinPath,$sdkOriginal); Pop-Location }
           Write-Host POWERPOINT_STANDALONE_PUBLISH=PASS
       - name: Actual server with the existing Agent MCP transport
         working-directory: private-agent
