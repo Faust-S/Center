@@ -480,8 +480,45 @@ jobs:
             Write-Host INDEPENDENT_FINAL_ACCEPTANCE=NOT_RUN
             Write-Host PRODUCT_ACCEPTED=false
             Write-Host NATIVE_SETUP_ENGINEERING=PASS
-            Write-Host INSTALLER_DELIVERY=NOT_REQUESTED
           } finally { Pop-Location }
+      - name: Encrypt qualified installer for delivery
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $root=Join-Path $env:RUNNER_TEMP 'iwxa0611-setup-native'
+          $exe=Join-Path $root 'IWXA-Private-SetupCore-Candidate.exe'
+          $receipt=Get-Content -LiteralPath (Join-Path $root 'logs/private-setup-core-build.json') -Raw | ConvertFrom-Json
+          $sha=(Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          if($sha -cne $receipt.setup_sha256){throw 'DELIVERY_INSTALLER_IDENTITY'}
+          $public=[Convert]::FromBase64String('MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAqKWYVbj0xxqUsdUSkylyoWq6qRsk0C0W4/6A3SiN8jyiLn4QayjIqqpgKPxxd0FLBAr6luaqR45FSqXL2XWitJZDNAryFF3pJ6pFHsHP3DJuK2nSKrHobZb5BrOxqvnkJ55iGioYBiTrHdiJHTxot+aJ/FPZwrp559nP/5Z/qMxBUsY/eieGNw5h9gqln8MvARyLhNC6BLyl8sagPQKINqLBQMXUyEmt+x4sHQfPBSnNWGBoneFM/Ev59ln+bHXo8bhiXNSkzOh3f8AS0WGuMNwpIyFRjz4p2oyHYytWaCBNmrKh9MIL79Yu+tIG1eTGNq+2xkPkSivHcr4il3YATmvfCNCF0OSKtKhMXA+orrjfBajnKexaqSdEu7VTCSVWyPmeGm1vb9b+mO5U2w8H8IiabGl0ZemD4JJ0/1YxAtMPGnzjGERWH7B5yzbCWA2QGKtmkGO8vrlT7a97YF0oZguV1BLLgsqMCt+ANNwPCWkOTf86fTseXPFAvg72S1hLAgMBAAE=')
+          $rsa=[Security.Cryptography.RSA]::Create()
+          $key=[Security.Cryptography.RandomNumberGenerator]::GetBytes(32)
+          try {
+            $read=0
+            $rsa.ImportSubjectPublicKeyInfo($public,[ref]$read)
+            $wrapped=$rsa.Encrypt($key,[Security.Cryptography.RSAEncryptionPadding]::OaepSHA256)
+            $nonce=[Security.Cryptography.RandomNumberGenerator]::GetBytes(12)
+            $plain=[IO.File]::ReadAllBytes($exe)
+            $cipher=[byte[]]::new($plain.Length)
+            $tag=[byte[]]::new(16)
+            $aad=[Text.Encoding]::ASCII.GetBytes('IWXA Personal Agent 0.6.11')
+            $aes=[Security.Cryptography.AesGcm]::new($key)
+            try {$aes.Encrypt($nonce,$plain,$cipher,$tag,$aad)} finally {$aes.Dispose()}
+            $delivery=Join-Path $env:RUNNER_TEMP 'iwxa0611-delivery.sealed'
+            $out=[IO.File]::Create($delivery)
+            try {foreach($part in @($wrapped,$nonce,$tag,$cipher)){$out.Write($part,0,$part.Length)}} finally {$out.Dispose()}
+            Write-Host ('DELIVERY_SETUP_SHA256='+$sha)
+          } finally {
+            [Array]::Clear($key,0,$key.Length)
+            $rsa.Dispose()
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IWXA-Agent-0.6.11-encrypted
+          path: ${{ runner.temp }}/iwxa0611-delivery.sealed
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
       - name: Remove private code, built candidate and logs
         if: always()
         shell: pwsh
@@ -500,4 +537,5 @@ jobs:
           foreach ($path in @('iwxa0611-setup-native','iwxa0611-setup-qa','iwxa0611-setup-cache','iwxa0611-setup-one-dist','ppt-borrowed-edit.zip','ppt-borrowed-standalone')) {
             if (Test-Path -LiteralPath (Join-Path $env:RUNNER_TEMP $path)) { throw 'PRIVATE_BUILD_CLEANUP_FAILED' }
           }
+          Remove-Item -LiteralPath (Join-Path $env:RUNNER_TEMP 'iwxa0611-delivery.sealed') -Force -ErrorAction SilentlyContinue
           Write-Host PRIVATE_CLEANUP=PASS
