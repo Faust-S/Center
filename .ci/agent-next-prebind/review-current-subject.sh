@@ -29,9 +29,11 @@ cp "$RUNNER_TEMP/k036-security-source-files.json" "$WORK/second-source-inventory
  node scripts/qualify-bli-inherited-host.mjs >>"$LOG" 2>&1 || { echo PLATFORM_041_BUILD_FAIL; exit 1; }
  node scripts/package-t3-portable-platform.mjs "$WORK/platform" d055952b2fb56371dcf36559187d2afb9b70db89 "$GITHUB_RUN_ID" >>"$LOG" 2>&1 || { echo PLATFORM_041_PACKAGE_FAIL; exit 1; }
 )
-node .ci/agent-next-prebind/review-current-subject.mjs "$T2" "$CORE" "$WORK" "$RUNNER_TEMP/agent067-one-dist-proof" "$GITHUB_WORKSPACE/exact-agent" "$GITHUB_WORKSPACE/exact-native" >"$WORK/source.log" 2>&1 || { echo EXACT_041_SUBJECT_REVIEW=FAIL; exit 1; }
+diagnostic_log=source.log
+node .ci/agent-next-prebind/review-current-subject.mjs "$T2" "$CORE" "$WORK" "$RUNNER_TEMP/agent067-one-dist-proof" "$GITHUB_WORKSPACE/exact-agent" "$GITHUB_WORKSPACE/exact-native" >"$WORK/source.log" 2>&1 || { echo EXACT_041_SUBJECT_REVIEW=FAIL; sed -nE 's#^.*at .*\/(review-current-subject|bind-current-candidate)\.mjs:([0-9]+):[0-9]+.*$#CI_ASSERTION_LINE=\1:\2#p' "$WORK/${diagnostic_log}" | head -n 1; exit 1; }
 grep -E '^(ORIGINAL_SOURCE_INVENTORY_FILES=[0-9]+|ORIGINAL_SOURCE_INVENTORY_REPRODUCIBLE=PASS|K036_PROTECTED_SOURCE_TREE_SHA256=[a-f0-9]{64}|T3_PLATFORM_041_EXACT_REBUILD=PASS|CURRENT_041_ONE_DIST_SHA256=[a-f0-9]{64}|CURRENT_041_WORKSPACE_SHA256=[a-f0-9]{64}|TECHNICAL_REVIEW_SHA256=[a-f0-9]{64}|PRODUCTION_WRITE_ACTIVATED=false|PRODUCT_ACCEPTED=false)$' "$WORK/source.log"
-node .ci/agent-next-prebind/bind-current-candidate.mjs "$T2" "$CORE" "$WORK" >"$WORK/graph.log" 2>&1 || { echo ORIGINAL_041_GRAPH_CANDIDATE=FAIL; exit 1; }
+diagnostic_log=graph.log
+node .ci/agent-next-prebind/bind-current-candidate.mjs "$T2" "$CORE" "$WORK" >"$WORK/graph.log" 2>&1 || { echo ORIGINAL_041_GRAPH_CANDIDATE=FAIL; sed -nE 's#^.*at .*\/(review-current-subject|bind-current-candidate)\.mjs:([0-9]+):[0-9]+.*$#CI_ASSERTION_LINE=\1:\2#p' "$WORK/${diagnostic_log}" | head -n 1; exit 1; }
 grep -E '^(ORIGINAL_FACTORY2_SEAL_ALGORITHM=PASS|COMPONENT_(commonModules|domainEngineering|domainKeys|kernel|studio|workspace)=0\.(3\.6|4\.1):[a-f0-9]{64}|SEAL_FILES_(commonModules|domainEngineering|domainKeys|studio)=[0-9]+|SIX_COMPONENT_CANDIDATE_BINDING=PASS|PRODUCT_GRAPH_CANDIDATE_SHA256=[a-f0-9]{64}|CURRENT_CANDIDATE_SUBJECT_SHA256=[a-f0-9]{64}|CURRENT_CANDIDATE_REVIEW_SHA256=[a-f0-9]{64}|GRAPH_SUBSTITUTION_CONTROLS=8/8|CURRENT_GRAPH_OWNER_ADOPTION=PENDING|PRODUCTION_WRITE_ACTIVATED=false|PRODUCT_ACCEPTED=false)$' "$WORK/graph.log"
 echo EXACT_041_SUBJECT_REVIEW=PASS
 echo ORIGINAL_041_GRAPH_CANDIDATE=PASS
