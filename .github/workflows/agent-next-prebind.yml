@@ -63,7 +63,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Faust-S/iwxa-personal-agent
-          ref: 873622a02fcf06b4380d90023242d905ee2656d5
+          ref: 70b6c7d16d82fab202ac327485ca4eb1d05ed426
           path: exact-agent
           persist-credentials: false
           show-progress: false

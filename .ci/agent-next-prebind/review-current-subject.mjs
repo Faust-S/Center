@@ -17,8 +17,8 @@ const pins={
  coreTree:'c5463fea39700196c506158d38c16be06065a151',
  t2:'2a85af7bb28c84eba3e2a69f4191707d3347c107',
  t2Tree:'d90cdfea6604e303e87aa97304a95d3173386d24',
- agent:'873622a02fcf06b4380d90023242d905ee2656d5',
- agentTree:'7102001b39d26eab04b79ebf80500356e504b393',
+ agent:'70b6c7d16d82fab202ac327485ca4eb1d05ed426',
+ agentTree:'6a404e7c97d854836f5110d896e31415740aa062',
  native:'98755b1214e6b0cf4ca775370c62805a505b60c7',
  nativeTree:'d33299f7c7b84d1a208863402286921e38dfdccc'
 };
@@ -69,7 +69,8 @@ const oneDistSha=sha(zip),workspaceSha=sha(ws1);
 const run='https://github.com/Faust-S/Center/actions/runs/'+process.env.GITHUB_RUN_ID;
 const observed={oneDist:{run,sha256:oneDistSha},workspace:{run,sha256:workspaceSha},
  platform:{run,sha256:fixed.platformArchiveSha256,manifestSha256:fixed.platformManifestSha256},
- installed:{run:'https://github.com/Faust-S/Center/actions/runs/47790250069/job/146530432812',sha256:'cb55f53aca3e0d4f3933e224db9b477dc26a057763995f33996d5837cad29312',readOnly:true,agentSourceCommit:pins.agent},
+ installed:{run:'https://github.com/Faust-S/Center/actions/runs/47790250069/job/146530432812',sha256:'cb55f53aca3e0d4f3933e224db9b477dc26a057763995f33996d5837cad29312',readOnly:true,historical:true,agentSourceCommit:'873622a02fcf06b4380d90023242d905ee2656d5'},
+ installedCurrent:{status:'NOT_RUN'},
  originalWriter:{run:'https://github.com/Faust-S/Center/actions/runs/47661658504/job/146120335206',componentQualificationOnly:true}};
 const review={status:'TECHNICAL_REVIEW_ONLY',subject:{...fixed,coreSourceCommit:pins.core,coreTreeSha:pins.coreTree,nativeSourceCommit:pins.native,agentSourceCommit:pins.agent,kernelSourceSha256,workspaceSha256:workspaceSha,preAcceptanceDistSha256:oneDistSha,productGraphSha256:null},
  observed,sourceFiles:first.length,independentMaterializations:2,productionWriteActivation:false,commonResultAcceptanceWrites:'FORBIDDEN',productAccepted:false};

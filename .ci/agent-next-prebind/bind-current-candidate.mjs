@@ -24,7 +24,7 @@ const {buildFactory2ProductSeal,FACTORY2_PRODUCT_SEAL_SPECS}=await import(pathTo
 const {productGraphComponentsBindingSha256}=await import(pathToFileURL(join(orig,'product/tools/k035-product-graph-successor.mjs')));
 const {currentC3EvidenceDigest,T3_CURRENT_C3_CHECKS}=await import(pathToFileURL(join(core,'scripts/run-c3-project-process-activation-binding-plan.mjs')));
 const {assertT3ProtectedProjectProcessActivationSubject,PROJECT_PROCESS_SOURCE_ACTIVATION}=await import(pathToFileURL(join(core,'src/modules/base/owners/project-process-source-owner.mjs')));
-assert.equal(review.subject.agentSourceCommit,'873622a02fcf06b4380d90023242d905ee2656d5');
+assert.equal(review.subject.agentSourceCommit,'70b6c7d16d82fab202ac327485ca4eb1d05ed426');
 assert.equal(PROJECT_PROCESS_SOURCE_ACTIVATION.writesAuthorized,false);
 const pkg=read(join(core,'package.json'));
 assert.equal(pkg.version,'0.4.1');
