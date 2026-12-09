@@ -44,7 +44,7 @@ print('TWO_ORIGINAL_KERNEL_BUILDS_EXACT_FILES=8/8')
 print('BOTH_ORIGINAL_SOURCE_INVENTORIES_UNCHANGED=PASS')
 PY
 for source in exact-agent exact-t2 exact-native exact-core exact-overlay exact-platform; do
- git -C "$root/$source" diff --quiet HEAD -- || { echo TRACKED_SOURCE_CHANGED; exit 1; }
+ git -C "$root/$source" diff --quiet HEAD -- || { echo "TRACKED_SOURCE_CHANGED_CHECKOUT=$source"; exit 1; }
 done
 echo TRACKED_SOURCE_UNCHANGED=PASS
 mkdir "$work/payload"

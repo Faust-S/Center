@@ -73,7 +73,7 @@ jobs:
       - name: Reproduce actual read-only One Dist and admit original Agent payload
         run: bash .ci/agent0612-materialization/build-one-dist.sh
       - name: Reconstruct the exact platform and derive the original six-component candidate
-        run: bash .ci/agent-next-prebind/review-current-subject.sh
+        run: bash .ci/agent0612-materialization/review-current-subject.sh
       - name: Verify second original Kernel build and encrypt exact private evidence
         run: bash .ci/agent0612-materialization/verify-and-encrypt.sh
       - uses: actions/upload-artifact@v4
