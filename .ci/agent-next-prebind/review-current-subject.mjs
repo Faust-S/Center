@@ -13,12 +13,12 @@ const read=p=>JSON.parse(readFileSync(p,'utf8'));
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const git=(root,...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();
 const pins={
- core:'cba2c4b6d09f0665ae07091f632602b280ed222a',
- coreTree:'c5463fea39700196c506158d38c16be06065a151',
+ core:'74efdca457d5ec7b5c79c19e8edefaea022e02fb',
+ coreTree:'6f18559cdff138391de25a3368b3f185ea581969',
  t2:'2a85af7bb28c84eba3e2a69f4191707d3347c107',
  t2Tree:'d90cdfea6604e303e87aa97304a95d3173386d24',
- agent:'70b6c7d16d82fab202ac327485ca4eb1d05ed426',
- agentTree:'6a404e7c97d854836f5110d896e31415740aa062',
+ agent:'f5eacfbd4e51b8c8c17c20ed203b7730bf0773df',
+ agentTree:'092513c790d318bf90ba4578b2990d00d92f9fc8',
  native:'98755b1214e6b0cf4ca775370c62805a505b60c7',
  nativeTree:'d33299f7c7b84d1a208863402286921e38dfdccc'
 };

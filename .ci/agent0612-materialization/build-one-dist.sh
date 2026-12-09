@@ -5,12 +5,12 @@ AGENT="$GITHUB_WORKSPACE/exact-agent"
 NATIVE="$GITHUB_WORKSPACE/exact-native"
 WORK="$RUNNER_TEMP/agent067-one-dist-proof"
 LOG="$WORK/private.log"
-test "$(git -C "$AGENT" rev-parse HEAD)" = "70b6c7d16d82fab202ac327485ca4eb1d05ed426"
-test "$(git -C "$AGENT" rev-parse 'HEAD^{tree}')" = "6a404e7c97d854836f5110d896e31415740aa062"
+test "$(git -C "$AGENT" rev-parse HEAD)" = "f5eacfbd4e51b8c8c17c20ed203b7730bf0773df"
+test "$(git -C "$AGENT" rev-parse 'HEAD^{tree}')" = "092513c790d318bf90ba4578b2990d00d92f9fc8"
 test "$(git -C "$NATIVE" rev-parse HEAD)" = "98755b1214e6b0cf4ca775370c62805a505b60c7"
 test "$(git -C "$NATIVE" rev-parse 'HEAD^{tree}')" = "d33299f7c7b84d1a208863402286921e38dfdccc"
-test "$(git -C "$CORE" rev-parse HEAD)" = "cba2c4b6d09f0665ae07091f632602b280ed222a"
-test "$(git -C "$CORE" rev-parse 'HEAD^{tree}')" = "c5463fea39700196c506158d38c16be06065a151"
+test "$(git -C "$CORE" rev-parse HEAD)" = "74efdca457d5ec7b5c79c19e8edefaea022e02fb"
+test "$(git -C "$CORE" rev-parse 'HEAD^{tree}')" = "6f18559cdff138391de25a3368b3f185ea581969"
 mkdir "$WORK"
 echo EXACT_PRODUCT_INPUTS=PASS
 python - "$CORE" "$RUNNER_TEMP/personal-protected-k036/protected/dist" "$WORK/kernel" <<'PY'
@@ -33,6 +33,8 @@ PY
 (
  cd "$CORE"
  npm ci --ignore-scripts --no-audit --no-fund >>"$LOG" 2>&1 || { echo CORE_DEPENDENCIES_FAIL; exit 1; }
+ npm run typecheck >>"$LOG" 2>&1 || { echo CURRENT_CORE_TYPECHECK_FAIL; exit 1; }
+ echo CURRENT_CORE_TYPECHECK=PASS
  npm run build >>"$LOG" 2>&1 || { echo CORE_BUILD_FAIL; exit 1; }
  node scripts/verify-dist.mjs >>"$LOG" 2>&1 || { echo ORIGINAL_WORKSPACE_DIST_VERIFY_FAIL; exit 1; }
 )

@@ -1,6 +1,6 @@
 import hashlib, json, os, re, subprocess
 from pathlib import Path
-REQ='.github/ci-requests/agent0612-materialization.json'
+REQ='.github/ci-requests/agent0612-current-inputs.json'
 DIR=Path(__file__).parent
 def need(ok):
     if not ok:
@@ -23,9 +23,9 @@ def admit():
     cert=DIR/'recipient.pem'
     need(cert.is_file() and not cert.is_symlink())
     q=dict(prepared_sha=parent, scope='EXACT_MATERIALIZATION_ONLY', productionActivation=False,publish=False,
-           agent='70b6c7d16d82fab202ac327485ca4eb1d05ed426', core='cba2c4b6d09f0665ae07091f632602b280ed222a',
+           agent='f5eacfbd4e51b8c8c17c20ed203b7730bf0773df', core='74efdca457d5ec7b5c79c19e8edefaea022e02fb',
            native='98755b1214e6b0cf4ca775370c62805a505b60c7', kernelSource='2a85af7bb28c84eba3e2a69f4191707d3347c107',
-           subject='089bc5cbee255810e8c872bbd766045bf23d0707a82ec1919e1204fc0a47b7f9',
+           subject='DERIVE_NEW_UNAPPROVED_SUBJECT',
            recipient_sha256=hashlib.sha256(cert.read_bytes()).hexdigest())
     need(json.loads(Path(REQ).read_text())==q)
 if __name__=='__main__':
