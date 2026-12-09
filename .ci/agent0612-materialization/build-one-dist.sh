@@ -5,12 +5,23 @@ AGENT="$GITHUB_WORKSPACE/exact-agent"
 NATIVE="$GITHUB_WORKSPACE/exact-native"
 WORK="$RUNNER_TEMP/agent067-one-dist-proof"
 LOG="$WORK/private.log"
-test "$(git -C "$AGENT" rev-parse HEAD)" = "70b6c7d16d82fab202ac327485ca4eb1d05ed426"
-test "$(git -C "$AGENT" rev-parse 'HEAD^{tree}')" = "6a404e7c97d854836f5110d896e31415740aa062"
+test "$(git -C "$AGENT" rev-parse HEAD)" = "8c21a8f4f848913438ceaa320de093f50c969504"
+test "$(git -C "$AGENT" rev-parse 'HEAD^{tree}')" = "8b293ece6671fa96fb0389c6e3a0b8b01e5a6618"
 test "$(git -C "$NATIVE" rev-parse HEAD)" = "98755b1214e6b0cf4ca775370c62805a505b60c7"
 test "$(git -C "$NATIVE" rev-parse 'HEAD^{tree}')" = "d33299f7c7b84d1a208863402286921e38dfdccc"
-test "$(git -C "$CORE" rev-parse HEAD)" = "cba2c4b6d09f0665ae07091f632602b280ed222a"
-test "$(git -C "$CORE" rev-parse 'HEAD^{tree}')" = "c5463fea39700196c506158d38c16be06065a151"
+test "$(git -C "$CORE" rev-parse HEAD)" = "74efdca457d5ec7b5c79c19e8edefaea022e02fb"
+test "$(git -C "$CORE" rev-parse 'HEAD^{tree}')" = "6f18559cdff138391de25a3368b3f185ea581969"
+# Check the same source lock the original Agent packaging uses before building.
+python - "$AGENT" "$CORE" <<'PYLOCK'
+import json, subprocess, sys
+from pathlib import Path
+agent, core = map(Path, sys.argv[1:])
+lock = json.loads((agent/'config/public-module-sources.json').read_text())
+entries = [row for row in lock['modules'] if row['id'] == 't3']
+head = subprocess.check_output(['git', '-C', core, 'rev-parse', 'HEAD'], text=True).strip()
+assert len(entries) == 1 and entries[0]['revision'] == head, 'AGENT_PUBLIC_T3_PIN_MISMATCH'
+print('AGENT_PUBLIC_T3_PIN_MATCH=PASS')
+PYLOCK
 mkdir "$WORK"
 echo EXACT_PRODUCT_INPUTS=PASS
 python - "$CORE" "$RUNNER_TEMP/personal-protected-k036/protected/dist" "$WORK/kernel" <<'PY'
@@ -33,6 +44,8 @@ PY
 (
  cd "$CORE"
  npm ci --ignore-scripts --no-audit --no-fund >>"$LOG" 2>&1 || { echo CORE_DEPENDENCIES_FAIL; exit 1; }
+ npm run typecheck >>"$LOG" 2>&1 || { echo CURRENT_CORE_TYPECHECK_FAIL; exit 1; }
+ echo CURRENT_CORE_TYPECHECK=PASS
  npm run build >>"$LOG" 2>&1 || { echo CORE_BUILD_FAIL; exit 1; }
  node scripts/verify-dist.mjs >>"$LOG" 2>&1 || { echo ORIGINAL_WORKSPACE_DIST_VERIFY_FAIL; exit 1; }
 )

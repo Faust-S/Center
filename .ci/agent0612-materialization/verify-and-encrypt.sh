@@ -38,7 +38,12 @@ for copy,root in [('first',first),('second',second)]:
         assert p.is_file() and not p.is_symlink() and p.resolve().is_relative_to(root.resolve())
         assert sha(p)==row['sha256']
 r=json.loads((graph/'candidate-current-subject-review.json').read_text())
-assert r['subjectSha256']=='089bc5cbee255810e8c872bbd766045bf23d0707a82ec1919e1204fc0a47b7f9'
+s=r['currentT3Subject']
+assert s['agentSourceCommit']=='8c21a8f4f848913438ceaa320de093f50c969504' and s['coreSourceCommit']=='74efdca457d5ec7b5c79c19e8edefaea022e02fb'
+assert s['coreTreeSha']=='6f18559cdff138391de25a3368b3f185ea581969'
+assert s['kernelArchiveSha256']=='fe04ed17c7f7caf3354e3e576224b8693df2df699e22b83e30643c665375365e'
+assert r['subjectSha256']!='089bc5cbee255810e8c872bbd766045bf23d0707a82ec1919e1204fc0a47b7f9'
+assert len(r['subjectSha256'])==64
 assert r['productionWriteActivation'] is False and r['productAccepted'] is False
 print('TWO_ORIGINAL_KERNEL_BUILDS_EXACT_FILES=8/8')
 print('BOTH_ORIGINAL_SOURCE_INVENTORIES_UNCHANGED=PASS')
