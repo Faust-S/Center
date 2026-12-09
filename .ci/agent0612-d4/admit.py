@@ -10,7 +10,7 @@ def git(*args):
 def admit():
     event=json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
     ref=os.environ['GITHUB_REF']
-    prefix='refs/heads/ci/once/agent0612-d4/'
+    prefix='refs/heads/ci/once/agent067-protected-history/'
     head=os.environ['GITHUB_SHA']
     parent=ref.removeprefix(prefix)
     need(os.environ.get('GITHUB_RUN_ATTEMPT')=='1')

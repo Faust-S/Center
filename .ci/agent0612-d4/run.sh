@@ -16,7 +16,13 @@ run_step admission python "$tools/private-input.py" "$GITHUB_WORKSPACE/exact-d4-
 python "$tools/preflight.py" "$GITHUB_WORKSPACE" "$admit/stage.json" >>"$work/result/admission.log" 2>&1
 cp "$tools/verify-materialization.mjs" "$admit/canonical/scripts/verify-c3-current-stage-d-materialization.mjs"
 run_step original-kernel-first-build bash .ci/agent-next-prebind/run-personal-writer.sh
-run_step two-workspaces-and-one-dists bash .ci/agent0612-materialization/build-one-dist.sh
+if ! bash .ci/agent0612-materialization/build-one-dist.sh >"$work/result/two-workspaces-and-one-dists.log" 2>&1; then
+  if test -f "$dist/private.log" && test ! -L "$dist/private.log"; then
+    tail -c 32768 "$dist/private.log" >"$work/result/one-dist-error.log"
+  fi
+  exit 1
+fi
+printf '%s\n' two-workspaces-and-one-dists >> "$work/phases"
 run_step independent-reconstruction-and-graph bash .ci/agent0612-materialization/review-current-subject.sh
 run_step second-kernel-build-and-source-integrity bash "$tools/verify-builds.sh"
 python - "$work" <<'PY'

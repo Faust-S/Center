@@ -1,7 +1,7 @@
 name: D4
 on:
   push:
-    branches: ['ci/once/agent0612-d4/**']
+    branches: ['ci/once/agent067-protected-history/**']
     paths: ['.github/ci-requests/agent0612-d4-once.json']
 permissions:
   contents: read
