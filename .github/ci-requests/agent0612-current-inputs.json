@@ -1,0 +1,13 @@
+{
+  "prepared_sha": "beec006e47e4173df7bd4047fcd73411114163f0",
+  "scope": "EXACT_POST_DECISION_D4_MATERIALIZATION_ONLY",
+  "productionActivation": false,
+  "publish": false,
+  "agent": "8c21a8f4f848913438ceaa320de093f50c969504",
+  "core": "74efdca457d5ec7b5c79c19e8edefaea022e02fb",
+  "native": "98755b1214e6b0cf4ca775370c62805a505b60c7",
+  "kernelSource": "2a85af7bb28c84eba3e2a69f4191707d3347c107",
+  "subject": "14fa21323caaffa725eaa887df1798209521c10e83692c3f7ad6018b38723059",
+  "execution_subject_sha256": "e43f936cb05543e84d74471bacdf7ca86682224b47c3420471b818639a7e7f3b",
+  "recipient_sha256": "75f67925e996d7e0a28a231da6af600f76f10343b32e027cc5c9f3c1f39e6854"
+}
