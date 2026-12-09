@@ -1,4 +1,4 @@
-name: Mobile 0.5.4-dev.3 Android Workspace requalification
+name: Mobile 0.5.4-dev.3 Android qualification with Maven Central mirror
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']

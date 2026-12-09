@@ -40,6 +40,11 @@ def main():
         env.update({"GIT_TERMINAL_PROMPT":"0","GIT_LFS_SKIP_SMUDGE":"1",
                     "GRADLE_USER_HOME":str(root/"gradle"),"npm_config_cache":str(root/"npm"),
                     "ANDROID_AVD_HOME":str(root/"avd"),"ANDROID_EMULATOR_HOME":str(root/"emulator-home")})
+        gradle_init=Path(env["GRADLE_USER_HOME"])/"init.d"
+        gradle_init.mkdir(parents=True)
+        shutil.copyfile(Path(__file__).with_name("maven-central-mirror.gradle"),
+                        gradle_init/"maven-central-mirror.gradle")
+        status("GRADLE_MAVEN_CENTRAL_MIRROR","CONFIGURED")
         sdkroot=Path(env.get("ANDROID_HOME") or env.get("ANDROID_SDK_ROOT") or "/usr/local/lib/android/sdk")
         env["ANDROID_HOME"]=env["ANDROID_SDK_ROOT"]=str(sdkroot)
         emulator=None
