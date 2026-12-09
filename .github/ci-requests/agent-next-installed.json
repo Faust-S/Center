@@ -1,0 +1,21 @@
+{
+  "agent": "8c21a8f4f848913438ceaa320de093f50c969504",
+  "agentTree": "8b293ece6671fa96fb0389c6e3a0b8b01e5a6618",
+  "core": "74efdca457d5ec7b5c79c19e8edefaea022e02fb",
+  "coreTree": "6f18559cdff138391de25a3368b3f185ea581969",
+  "t2": "2a85af7bb28c84eba3e2a69f4191707d3347c107",
+  "t2Tree": "d90cdfea6604e303e87aa97304a95d3173386d24",
+  "t3": "98755b1214e6b0cf4ca775370c62805a505b60c7",
+  "t3Tree": "d33299f7c7b84d1a208863402286921e38dfdccc",
+  "overlay": "29729fe5575a95b26709cbef7c1d33e4bb85c39e",
+  "overlayTree": "8a4378c8808bca60750f8eca7055e8b7e071b712",
+  "atlas": "6fa3389e1f3cac3fe23eaac851c25a0367aed7e3",
+  "atlasTree": "749fb5b07d5f5c73c9d0b4e120e3bf7131fb12e1",
+  "scope": "PREPARATORY_ORIGINAL_WORKSPACE_WINDOWS_CATALOG",
+  "productionActivation": false,
+  "publish": false,
+  "version": "0.6.12",
+  "setup": "029c43c203cb2198e5ede8d482a3ffcdd9256c33",
+  "setupTree": "b41aa615f660acf319efe764197b9fa9197a266d",
+  "prepared_sha": "4a1c85ef9c57cf7ba91a1516f377fd4ab5e45a13"
+}
