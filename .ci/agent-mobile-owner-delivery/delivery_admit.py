@@ -13,11 +13,11 @@ REQUEST='.github/ci-requests/'+WORKFLOW+'.json'
 PREPARED='.ci/agent-mobile-owner-delivery/delivery-request.json'
 KEY_PATH='.ci/agent-mobile-owner-delivery/delivery-recipient.pem'
 EXPECTED={
-  "candidate": "60fbd472a2ef610a36e723cbef8a8cb0194f1a67",
-  "tree": "50628d4bf6d2dc51df0c4c230014f5896d211709",
-  "original_t3": "70596406435db66d6fda82ea735906f43fa1025d",
-  "original_t3_tree": "0455a845e88a334a75aaa2e60d87569aff652959",
-  "recipient_sha256": "abb98b5305cf04243e0070a35104dec062c2fd0230e045a04fd0a9d2f5338bea",
+  "candidate": "cbda870e59d6ae83630036827d9d2890622655e9",
+  "tree": "362dccf37a7944865290c279a717c216dd11d9d0",
+  "original_t3": "683fcede8ca8882c70ed2e4d95ae9a11a98e2edf",
+  "original_t3_tree": "5ac2508e8a4b36bade3cfc4110ae44e31570051b",
+  "recipient_sha256": "bf2d88c26ed7ba81de230d3e019c90eb46a31373a8ab0b967b3731ece95d0335",
   "scope": "ENCRYPTED_ARM64_ONE_TIME_PRIVATE_CHAT_TRANSFER",
   "format": "IWXAENC1",
   "release_status": "CANDIDATE_NOT_ACCEPTED"
