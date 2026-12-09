@@ -1,0 +1,101 @@
+name: D4
+on:
+  push:
+    branches: ['ci/once/agent0612-d4/**']
+    paths: ['.github/ci-requests/agent0612-d4-once.json']
+permissions:
+  contents: read
+jobs:
+  prebind:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.18.1'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Admission
+        run: python .ci/agent0612-d4/admit.py
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/knowledge
+          ref: d055952b2fb56371dcf36559187d2afb9b70db89
+          path: exact-platform
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/knowledge
+          ref: 74efdca457d5ec7b5c79c19e8edefaea022e02fb
+          path: exact-core
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/knowledge
+          ref: 29729fe5575a95b26709cbef7c1d33e4bb85c39e
+          path: exact-overlay
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/T2
+          ref: 2a85af7bb28c84eba3e2a69f4191707d3347c107
+          path: exact-t2
+          persist-credentials: false
+          show-progress: false
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/T3
+          ref: 98755b1214e6b0cf4ca775370c62805a505b60c7
+          path: exact-native
+          persist-credentials: false
+          show-progress: false
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: 8c21a8f4f848913438ceaa320de093f50c969504
+          path: exact-agent
+          persist-credentials: false
+          show-progress: false
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/T3
+          ref: 6dcce0caae5a4564f4d764a5e130da32dd22a546
+          path: exact-d4-data
+          persist-credentials: false
+          show-progress: false
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+      - name: D4
+        run: bash .ci/agent0612-d4/run.sh
+      - name: CMS
+        if: always()
+        run: |
+          set -euo pipefail
+          umask 077
+          test -d "$RUNNER_TEMP/agent0612-d4/result" || exit 0
+          tar -czf "$RUNNER_TEMP/agent0612-d4/result.tar.gz" -C "$RUNNER_TEMP/agent0612-d4/result" .
+          openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$RUNNER_TEMP/agent0612-d4/result.tar.gz" -out "$RUNNER_TEMP/agent0612-d4.cms" .ci/agent0612-d4/recipient.pem
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: agent0612-d4-encrypted-result
+          path: ${{ runner.temp }}/agent0612-d4.cms
+          if-no-files-found: ignore
+          retention-days: 1
+      - name: Cleanup
+        if: always()
+        run: |
+          rm -rf exact-d4-data exact-t2 exact-native exact-agent exact-core exact-overlay exact-platform
+          rm -rf "$RUNNER_TEMP/personal-protected-k036" "$RUNNER_TEMP/personal-protected-private.log" "$RUNNER_TEMP/personal-protected-report.json" "$RUNNER_TEMP/agent067-one-dist-proof" "$RUNNER_TEMP/k036-security-source-files.json" "$RUNNER_TEMP/agent-next-current-subject"
+          rm -rf "$RUNNER_TEMP/agent0612-materialization" "$RUNNER_TEMP/agent0612-d4" "$RUNNER_TEMP/agent0612-d4.cms"
