@@ -43,7 +43,11 @@ assert s['agentSourceCommit']=='8c21a8f4f848913438ceaa320de093f50c969504' and s[
 assert s['coreTreeSha']=='6f18559cdff138391de25a3368b3f185ea581969'
 assert s['kernelArchiveSha256']=='fe04ed17c7f7caf3354e3e576224b8693df2df699e22b83e30643c665375365e'
 assert r['subjectSha256']!='089bc5cbee255810e8c872bbd766045bf23d0707a82ec1919e1204fc0a47b7f9'
-assert len(r['subjectSha256'])==64
+assert r['subjectSha256']=='14fa21323caaffa725eaa887df1798209521c10e83692c3f7ad6018b38723059'
+assert s['productGraphSha256']=='ea5c4b846e234463976d3bc8cabdf4fbf3ea43f59c01d2ff68ae9833fc212005'
+assert s['workspaceSha256']=='3ed64bdceff4091c7fa05451b19b7528b90077e9332564427d7c459708513285'
+assert s['preAcceptanceDistSha256']=='898f6308438540c1b810502c106f9b80fb6b535160ccf754a5a95504ae651f3f'
+print('EXACT_PREACCEPTANCE_BYTES_MATCH=PASS')
 assert r['productionWriteActivation'] is False and r['productAccepted'] is False
 print('TWO_ORIGINAL_KERNEL_BUILDS_EXACT_FILES=8/8')
 print('BOTH_ORIGINAL_SOURCE_INVENTORIES_UNCHANGED=PASS')

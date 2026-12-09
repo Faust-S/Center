@@ -22,13 +22,14 @@ def admit():
     need(git('diff-tree','--no-commit-id','--name-status','-r',parent,head)=='A\t'+REQ)
     cert=DIR/'recipient.pem'
     need(cert.is_file() and not cert.is_symlink())
-    q=dict(prepared_sha=parent, scope='EXACT_MATERIALIZATION_ONLY', productionActivation=False,publish=False,
+    q=dict(prepared_sha=parent, scope='EXACT_POST_DECISION_D4_MATERIALIZATION_ONLY', productionActivation=False,publish=False,
            agent='8c21a8f4f848913438ceaa320de093f50c969504', core='74efdca457d5ec7b5c79c19e8edefaea022e02fb',
            native='98755b1214e6b0cf4ca775370c62805a505b60c7', kernelSource='2a85af7bb28c84eba3e2a69f4191707d3347c107',
-           subject='DERIVE_NEW_UNAPPROVED_SUBJECT',
+           subject='14fa21323caaffa725eaa887df1798209521c10e83692c3f7ad6018b38723059', execution_subject_sha256='e43f936cb05543e84d74471bacdf7ca86682224b47c3420471b818639a7e7f3b',
            recipient_sha256=hashlib.sha256(cert.read_bytes()).hexdigest())
     need(json.loads(Path(REQ).read_text())==q)
 if __name__=='__main__':
     try: admit()
     except Exception: raise SystemExit('EXACT_MATERIALIZATION_ADMISSION_DENIED')
     print('EXACT_MATERIALIZATION_ADMISSION=PASS')
+    print('APPROVED_EXECUTION_SUBJECT_SHA256=e43f936cb05543e84d74471bacdf7ca86682224b47c3420471b818639a7e7f3b')
