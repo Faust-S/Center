@@ -1,0 +1,12 @@
+{
+  "prepared_sha": "2082e82528d2ced793478f6dfffca8557a876766",
+  "scope": "EXACT_MATERIALIZATION_ONLY",
+  "productionActivation": false,
+  "publish": false,
+  "agent": "f5eacfbd4e51b8c8c17c20ed203b7730bf0773df",
+  "core": "74efdca457d5ec7b5c79c19e8edefaea022e02fb",
+  "native": "98755b1214e6b0cf4ca775370c62805a505b60c7",
+  "kernelSource": "2a85af7bb28c84eba3e2a69f4191707d3347c107",
+  "subject": "DERIVE_NEW_UNAPPROVED_SUBJECT",
+  "recipient_sha256": "f8ec29708d0e1b4ec57305d512365108df5baef53acf99e2311d63026864eb8b"
+}
