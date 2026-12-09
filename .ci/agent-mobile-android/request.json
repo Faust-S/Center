@@ -1,9 +1,9 @@
 {
-  "candidate": "67f6c73832fca8a696f2959e33952654927fc394",
-  "tree": "49a195340f8a57a6eb893c6d67aa773b9758ab7a",
-  "original_t3": "70596406435db66d6fda82ea735906f43fa1025d",
-  "original_t3_tree": "0455a845e88a334a75aaa2e60d87569aff652959",
-  "scope": "MOBILE_0_5_4_CATALOG_REAL_CPU",
-  "reason": "QUALIFY_FIRST_SIX_PINNED_TEXT_MODELS_IN_COMPACT_AND_DEFAULT_MODES",
+  "candidate": "d61e387109dbbfd00f016e30c9807996489069e1",
+  "tree": "3fb3f4e97b9213da3da9b694846cd4a08354e8be",
+  "original_t3": "683fcede8ca8882c70ed2e4d95ae9a11a98e2edf",
+  "original_t3_tree": "5ac2508e8a4b36bade3cfc4110ae44e31570051b",
+  "scope": "MOBILE_0_5_4_SEND_RELEASE_TRANSCRIPT_ANDROID",
+  "reason": "QUALIFY_REAL_TOUCH_SEND_ACKNOWLEDGED_RELEASE_AND_T3_TRANSCRIPT",
   "physical": "NOT_RUN"
 }

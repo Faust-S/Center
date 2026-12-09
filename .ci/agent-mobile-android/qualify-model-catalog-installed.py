@@ -518,16 +518,6 @@ def main():
                 check(run([adb,"shell","getprop","ro.kernel.qemu"],timeout=30).stdout.strip()==b"1" and
                       run([adb,"emu","avd","name"],timeout=30).stdout.splitlines()[0].strip()==b"iwxa_mobile_ci",
                       "MODEL_ROUTE_DISPOSABLE_TARGET")
-                if catalog_keys:
-                    try:
-                        ok=run_catalog(adb,apk,mobile,root,env,catalog_keys,status)
-                    except (RuntimeError,OSError,ValueError,KeyError,subprocess.TimeoutExpired):
-                        status("CATALOG_CPU_QUALIFICATION","BLOCKED")
-                        return 1
-                    status("CATALOG_CPU_QUALIFICATION","PASS" if ok else "FAIL")
-                    status("FULL_INSTALLED_REGRESSION","NOT_RUN_CATALOG_ONLY")
-                    status("PHYSICAL_ARM64","NOT_RUN")
-                    return 0 if ok else 1
                 failures=0
                 allowed={"HOME","NAVIGATION","DOMAINS","MODELS","LOCAL_STATUS","RECOMMENDED_MODELS",
                          "SAFE_WINDOW_LANDSCAPE","SAFE_WINDOW_PORTRAIT","SAFE_WEB_HEADER","ANDROID_BACK","ANDROID_BACK_PANEL","CHAT_ACTIONS","CHAT_ACTIONS_OPEN","REMOTE_CONNECTION","REMOTE_TOKEN_MASK","REMOTE_WORKS_DISCONNECTED","REMOTE_CHATS_DISCONNECTED","ATTENTION_DISCONNECTED","PROVIDER_CATALOG","DOMAIN_IDENTITIES","LOCAL_IMPORT_CONTROL","PERSISTENT_PRODUCT_FRAME","CAPABILITIES_OVERVIEW","CAPABILITIES_NATIVE_STATE","CAPABILITIES_MODEL_ROUTE","CAPABILITIES_BACK","UI_BACK","UI_BACK_REMOTE","MODEL_NETWORK_LINK","MORE_REMOTE_LINK","CATALOG_SEARCH_14B","CATALOG_SEARCH_CLEAR","CATALOG_COMPARE","CATALOG_ARM64_MEMORY","LLAMA_COMPARISON_TEXT","LLAMA_HOME","LLAMA_FIXTURE",
@@ -733,6 +723,14 @@ def main():
                 grant_storage()
                 shared_witness("reinstall")
                 status("SHARED_STORAGE_REINSTALL_QUALIFICATION","PASS")
+                if catalog_keys:
+                    try:
+                        ok=run_catalog(adb,apk,mobile,root,env,catalog_keys,status)
+                    except (RuntimeError,OSError,ValueError,KeyError,subprocess.TimeoutExpired):
+                        status("CATALOG_CPU_QUALIFICATION","BLOCKED")
+                        return 1
+                    status("CATALOG_CPU_QUALIFICATION","PASS" if ok else "FAIL")
+                    check(ok,"CATALOG_CPU_QUALIFICATION")
                 check(failures==0,"MODEL_ROUTE_INSTALLED")
                 check(graphics_ok,"NATIVE_REAL_IMG2IMG_AFTER_REINSTALL")
 
