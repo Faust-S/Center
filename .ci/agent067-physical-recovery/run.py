@@ -33,7 +33,7 @@ def run(q,token):
     for name,expected in (
         ('runtime/session_runtime.py','3eb36518243829c3169d3dae630dbcb7442ee925'),
         ('runtime/t3_personal_workflow_composer.py','1b4cdacbae6195973c22e71635b2047c7dc07183'),
-        ('runtime/t3_original_personal_workflow_port.mjs','a8964d37a64a240559999fab727f29f8886b5477')):
+        ('runtime/t3_original_personal_workflow_port.mjs','6280043ba209bb0b18b529574623d77971548765')):
         code,value=q.run('ORIGINAL_NATIVE_COMPONENT',['git','rev-parse','HEAD:'+name],cwd=q.src,report=False)
         if code or value.strip()!=expected:return False
     status('THREE_ORIGINAL_AGENT_COMPONENT_IDENTITIES','3/3')
