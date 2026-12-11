@@ -122,11 +122,17 @@ def main():
     phase = "ADMISSION"
     progress = {}
     owner = spec = None
+    final_witness = None
+    completed = False
     try:
         need(admitted(), "UPGRADE_RUNNER_NOT_ADMITTED")
         runner = Path(os.environ["RUNNER_TEMP"]).resolve(strict=True)
         root = args.agent.resolve(strict=True)
         verify_checkout(root)
+        args.qualification_root = args.qualification_root.resolve()
+        need(args.qualification_root != runner and args.qualification_root.is_relative_to(runner)
+             and not args.qualification_root.exists(), "UPGRADE_SANDBOX_INVALID")
+        final_witness = args.qualification_root / "upgrade-witness.json"
         # Both installers and build receipts must remain local to this runner.
         for key in ("old_setup", "new_setup", "new_receipt", "old_receipt"):
             val = getattr(args, key)
@@ -166,6 +172,12 @@ def main():
                 rollback_cycle(program, sandbox, owner, native, args.old_setup, args.new_setup))
         finally:
             owner.verify_build, owner.CENTER_SOURCE = original_verify, original_center
+        # The original owner's PASS is intermediate, not this migration's
+        # final result. Remove it before admitting the combined evidence.
+        intermediate = final_witness.with_name("owner-witness.json")
+        final_witness.rename(intermediate)
+        need(json.loads(intermediate.read_text(encoding="utf-8")) == result,
+             "UPGRADE_OWNER_RECEIPT_CHANGED")
         need(result.get("status") == "PASS"
              and result.get("old_setup_sha256") == old_digest
              and result.get("new_setup_sha256") == sha(args.new_setup)
@@ -179,8 +191,11 @@ def main():
                       historical_setup_sha256=OLD_SHA, old_version="0.6.11",
                       new_version="0.6.12", setup_core_commit=SETUP,
                       productAccepted=False, independentAccepted=False)
-        (args.qualification_root / "upgrade-witness.json").write_text(
-            json.dumps(result, sort_keys=True), encoding="utf-8")
+        pending = final_witness.with_suffix(".tmp")
+        with pending.open("x", encoding="utf-8") as stream:
+            json.dump(result, stream, sort_keys=True)
+        pending.replace(final_witness)
+        completed = True
         print("UPGRADE_BASELINE_KIND=" + kind)
         print("UPGRADE_BASELINE_SHA256=" + old_digest)
         print("UPGRADE_CANDIDATE_SHA256=" + result["new_setup_sha256"])
@@ -195,6 +210,10 @@ def main():
         print("UPGRADE_PHASE=" + phase, file=sys.stderr)
         print("UPGRADE_0611_TO_0612_WITH_ROLLBACK=FAIL", file=sys.stderr)
         return 1
+    finally:
+        if final_witness is not None and not completed:
+            final_witness.unlink(missing_ok=True)
+            final_witness.with_suffix(".tmp").unlink(missing_ok=True)
 
 
 class Tests(unittest.TestCase):
