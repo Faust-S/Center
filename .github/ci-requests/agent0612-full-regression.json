@@ -1,0 +1,11 @@
+{
+  "agent": "b74a5aa06c83c1d7f5927c8d4889f5933aa5edae",
+  "agentTree": "eb71d314d40bc847bd3075466967b67c1b558147",
+  "source_run": 48821295534,
+  "native_run": 48825481437,
+  "scope": "AGENT0612_FULL_ACCUMULATED_REGRESSION_ONLY",
+  "publish": false,
+  "productAccepted": false,
+  "independentAccepted": false,
+  "prepared_sha": "26e5c50d77bfdf2637d0e67d192facc2295191db"
+}
