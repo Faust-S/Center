@@ -1,0 +1,13 @@
+{
+  "agent": "cc0d04d7a56574def4f0c2dfddad10b0dfa0d2ee",
+  "agentTree": "388bdc36a4937c9520e1b8996fd6594e2cadc42f",
+  "core": "100dcb40bfb95fbdd495a6b91c92dbc379e6e035",
+  "coreTree": "6e6ab36a94bfe71fe4104573b7034e85127cc76d",
+  "priorRun": 48884594033,
+  "priorRequest": "df984f50ab3a9bab8871b69027d0fca3000cd20c",
+  "scope": "AGENT0613_ORIGINAL_LOCAL_MODEL_TRANSPORT_ONLY",
+  "publish": false,
+  "productAccepted": false,
+  "independentAccepted": false,
+  "prepared_sha": "954f3dc5b3a02698aeabd78da779ba9cde60afc1"
+}
