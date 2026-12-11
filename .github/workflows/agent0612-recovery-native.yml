@@ -40,7 +40,7 @@ jobs:
           if($env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:GITHUB_REPOSITORY -cne 'Faust-S/Center' -or $env:GITHUB_EVENT_NAME -cne 'push' -or $env:GITHUB_REF -cne $ref -or $event.ref -cne $ref -or $event.before -cne $parent -or $event.after -cne $head -or $head -cne $env:GITHUB_SHA -or $event.created -ne $false -or $event.deleted -ne $false -or $event.forced -ne $false){throw 'NATIVE_SETUP_REQUEST_SCOPE'}
           if(((& git diff-tree --no-commit-id --name-status -r $parent $head)-join "`n") -cne "A`t.github/ci-requests/agent0612-recovery-native.json"){throw 'NATIVE_SETUP_REQUEST_CHANGE'}
           $q=Get-Content -LiteralPath '.github/ci-requests/agent0612-recovery-native.json' -Raw|ConvertFrom-Json
-          if($q.prepared_sha -cne $parent -or $q.agent -cne 'a2538a484eea19615cd7f3b5a920991c03c4a9a2' -or $q.agentTree -cne '9f812d9cf4f4885239711f64857a67ae72824cfb' -or $q.setup -cne '029c43c203cb2198e5ede8d482a3ffcdd9256c33' -or $q.knowledge -cne '74efdca457d5ec7b5c79c19e8edefaea022e02fb' -or $q.knowledgeTree -cne '6f18559cdff138391de25a3368b3f185ea581969' -or $q.atlas -cne '6fa3389e1f3cac3fe23eaac851c25a0367aed7e3' -or $q.atlasTree -cne '749fb5b07d5f5c73c9d0b4e120e3bf7131fb12e1' -or $q.native -cne '98755b1214e6b0cf4ca775370c62805a505b60c7' -or $q.nativeTree -cne 'd33299f7c7b84d1a208863402286921e38dfdccc' -or $q.source_run -ne 48783934289 -or $q.scope -cne 'AGENT0612_RECOVERY_NATIVE_ENGINEERING_ONLY' -or $q.publish -ne $false -or $q.productAccepted -ne $false -or $q.independentAccepted -ne $false){throw 'NATIVE_SETUP_REQUEST_PIN'}
+          if($q.prepared_sha -cne $parent -or $q.agent -cne 'a2538a484eea19615cd7f3b5a920991c03c4a9a2' -or $q.agentTree -cne '9f812d9cf4f4885239711f64857a67ae72824cfb' -or $q.setup -cne '029c43c203cb2198e5ede8d482a3ffcdd9256c33' -or $q.knowledge -cne '74efdca457d5ec7b5c79c19e8edefaea022e02fb' -or $q.knowledgeTree -cne '6f18559cdff138391de25a3368b3f185ea581969' -or $q.atlas -cne '6fa3389e1f3cac3fe23eaac851c25a0367aed7e3' -or $q.atlasTree -cne '749fb5b07d5f5c73c9d0b4e120e3bf7131fb12e1' -or $q.native -cne '98755b1214e6b0cf4ca775370c62805a505b60c7' -or $q.nativeTree -cne 'd33299f7c7b84d1a208863402286921e38dfdccc' -or $q.source_run -ne 48783934289 -or $q.office_security_run -ne 48812997019 -or $q.officeSdk -cne '10.0.405' -or $q.officeRuntime -cne '10.0.16' -or $q.officeDependency -cne 'System.Net.Http.WinHttpHandler/10.0.16' -or $q.officeAdvisory -cne 'GHSA-8965-ccpx-x224' -or $q.scope -cne 'AGENT0612_RECOVERY_NATIVE_ENGINEERING_ONLY' -or $q.publish -ne $false -or $q.productAccepted -ne $false -or $q.independentAccepted -ne $false){throw 'NATIVE_SETUP_REQUEST_PIN'}
           Write-Host NATIVE_SETUP_REQUEST=PASS
       - uses: actions/checkout@v4
         with:
@@ -91,7 +91,7 @@ jobs:
           python-version: '3.12'
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.404'
+          dotnet-version: '10.0.405'
       - name: Admit actual original One Dist before native packaging
         shell: pwsh
         run: |
@@ -196,22 +196,47 @@ jobs:
           Push-Location original-powerpoint
           $sdkPinPath=(Resolve-Path 'global.json').Path
           $sdkOriginal=[System.IO.File]::ReadAllBytes($sdkPinPath)
+          $propsPinPath=(Resolve-Path 'Directory.Packages.props').Path
+          $propsOriginal=[System.IO.File]::ReadAllBytes($propsPinPath)
+          $ownerChanges=@(git diff --name-only)
+          if((git rev-parse 'HEAD^{tree}') -cne 'dda6517282371c820cae2fdfeb1ff433237434d2' -or
+             (git hash-object --no-filters Directory.Packages.props) -cne 'e40e6b3da426eeeabea2590e62e10a376af80438' -or
+             $ownerChanges -contains 'Directory.Packages.props'){throw 'OFFICE_SECURITY_ORIGINAL_PIN'}
           try {
-            [System.IO.File]::WriteAllText($sdkPinPath,'{"sdk":{"version":"10.0.404","rollForward":"disable"}}')
-            if ((& dotnet --version).Trim() -cne '10.0.404') { throw 'POWERPOINT_EXACT_SDK_REQUIRED' }
+            # Exact verified public-source pin from Center 48812997019.
+            # Reuse the original central package owner; never suppress NU1902.
+            $pinScript=Join-Path $env:GITHUB_WORKSPACE 'delivery-owner/.ci/agent0612-powerpoint-security/probe.py'
+            python -B -c 'import runpy; from pathlib import Path; import sys; p=Path("Directory.Packages.props"); ns=runpy.run_path(sys.argv[1]); p.write_bytes(ns["patch_props"](p.read_bytes()))' $pinScript
+            if($LASTEXITCODE -ne 0){throw 'OFFICE_SECURITY_PIN_FAILED'}
+
+            [System.IO.File]::WriteAllText($sdkPinPath,'{"sdk":{"version":"10.0.405","rollForward":"disable"}}')
+            if ((& dotnet --version).Trim() -cne '10.0.405') { throw 'POWERPOINT_EXACT_SDK_REQUIRED' }
             $log=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-publish.log'
-            dotnet publish src/PowerPointMcp.McpServer/PowerPointMcp.McpServer.csproj --configuration Release --runtime win-x64 --self-contained true '-p:PublishSingleFile=true' '-p:IncludeNativeLibrariesForSelfExtract=true' '-p:PublishReadyToRun=false' '-p:PublishTrimmed=false' '-p:Version=0.3.4' '-p:AssemblyVersion=0.3.4.0' '-p:FileVersion=0.3.4.0' '-p:PowerPointMcpSkipCleanup=true' '-p:RuntimeFrameworkVersion=10.0.15' '-p:TargetLatestRuntimePatch=false' --output ./candidate-publish *> $log
+            dotnet publish src/PowerPointMcp.McpServer/PowerPointMcp.McpServer.csproj --configuration Release --runtime win-x64 --self-contained true '-p:PublishSingleFile=true' '-p:IncludeNativeLibrariesForSelfExtract=true' '-p:PublishReadyToRun=false' '-p:PublishTrimmed=false' '-p:Version=0.3.4' '-p:AssemblyVersion=0.3.4.0' '-p:FileVersion=0.3.4.0' '-p:PowerPointMcpSkipCleanup=true' '-p:RuntimeFrameworkVersion=10.0.16' '-p:TargetLatestRuntimePatch=false' '-p:NuGetAudit=true' '-p:NuGetAuditMode=all' '-p:NuGetAuditLevel=low' --output ./candidate-publish *> $log
             if ($LASTEXITCODE -ne 0) {
               [regex]::Matches((Get-Content -Raw $log),'(?i)\b(CS|CA|IDE|SYSLIB|NU|MSB|NETSDK|IL|AD)[0-9]+\b') | ForEach-Object {$_.Value} | Sort-Object -Unique
               throw 'STANDALONE_PUBLISH_FAILED'
             }
+            $assets=Get-Content -LiteralPath 'src/PowerPointMcp.McpServer/obj/project.assets.json' -Raw | ConvertFrom-Json
+            $resolved=@($assets.libraries.PSObject.Properties.Name | Where-Object {$_ -match '^System[.]Net[.]Http[.]WinHttpHandler/'})
+            if($resolved.Count -ne 1 -or $resolved[0] -cne 'System.Net.Http.WinHttpHandler/10.0.16'){throw 'OFFICE_SECURITY_RESOLUTION_MISMATCH'}
+            if([regex]::IsMatch((Get-Content -Raw $log),'(?i)\bNU190[1-4]\b')){throw 'OFFICE_SECURITY_AUDIT_FAILED'}
+            Write-Host POWERPOINT_SECURITY_DEPENDENCY=System.Net.Http.WinHttpHandler:10.0.16
+            Write-Host POWERPOINT_SECURITY_AUDIT=PASS
             $exe='candidate-publish/Sbroenne.PowerPointMcp.McpServer.exe'
             if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'STANDALONE_EXECUTABLE_MISSING' }
             $out=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-standalone'
             New-Item -ItemType Directory -Path $out | Out-Null
             Copy-Item -LiteralPath $exe -Destination (Join-Path $out 'mcp-powerpoint.exe')
             Copy-Item -LiteralPath 'LICENSE','README.md' -Destination $out
-          } finally { [System.IO.File]::WriteAllBytes($sdkPinPath,$sdkOriginal); Pop-Location }
+          } finally {
+            [System.IO.File]::WriteAllBytes($propsPinPath,$propsOriginal)
+            [System.IO.File]::WriteAllBytes($sdkPinPath,$sdkOriginal)
+            if((git hash-object --no-filters Directory.Packages.props) -cne 'e40e6b3da426eeeabea2590e62e10a376af80438' -or
+               (Compare-Object $ownerChanges @(git diff --name-only))){throw 'OFFICE_SECURITY_PIN_RESTORE_FAILED'}
+            Pop-Location
+          }
+          Write-Host POWERPOINT_SECURITY_SOURCE_RESTORED=PASS
           Write-Host POWERPOINT_STANDALONE_PUBLISH=PASS
       - name: Actual server with the existing Agent MCP transport
         working-directory: private-agent
