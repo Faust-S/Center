@@ -1,0 +1,47 @@
+name: Agent 0.6.12 addressed accumulated regression and Qwen path diagnostic
+on:
+  push:
+    branches: ['ci/once/agent0612-addressed/**']
+    paths: ['.github/ci-requests/agent0612-addressed.json']
+permissions:
+  contents: read
+concurrency:
+  group: agent0612-addressed
+  cancel-in-progress: false
+jobs:
+  addressed:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: windows-2022
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [python, desktop, qwen-default, qwen-short]
+    env:
+      QUALIFICATION_GROUP: ${{ matrix.group }}
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      IWXA_EXCEL_MCP_NATIVE_INSTALL: '0'
+      IWXA_WORD_MCP_NATIVE_INSTALL: '0'
+      IWXA_POWERPOINT_ATTACH_REAL_COM: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Disposable Git settings
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Exact addressed regression without publication
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python .ci/agent0612-addressed/qualify.py
