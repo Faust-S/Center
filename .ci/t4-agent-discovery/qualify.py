@@ -3,7 +3,7 @@ import base64,json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"54efac203aee2648e020366fb4df1d16e086ab19\",\"agentTree\":\"fedd2451d9a7796623523ba18f16558e1a35f31b\",\"t4\":\"e1af2d98109fee97d454e8f6bdc6e41b718b0337\",\"t4Tree\":\"a6e04fcabf4f4ce2586551b267ee13c7a4d1f58f\",\"scope\":\"T4_PREPARATION_REPLAY_ADDRESSED_QUALIFICATION\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"8b73d8a87234222b0aeb5623f88e48d94cb2e86a\",\"agentTree\":\"6953fa420d890f10396de5adc723d84a2cbbf6eb\",\"t4\":\"e1af2d98109fee97d454e8f6bdc6e41b718b0337\",\"t4Tree\":\"a6e04fcabf4f4ce2586551b267ee13c7a4d1f58f\",\"scope\":\"T4_REPLAY_INTEGRITY_AND_ACCUMULATED_CORE_REGRESSION\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -105,14 +105,21 @@ def qualify_source(q,token):
             status(label+"_COMPLETE","PASS" if complete else "FAIL")
             ok=ok and complete
         return ok
-    # Addressed checks for the operation-local replay extension. The long
-    # persisted-history baseline is already admitted on its previous pin.
+    # Check the actual saved-material mutation witness separately, then
+    # rerun the complete previously accepted short/large Core and transport
+    # regression on the optimized runtime. Do not repeat the long 17/24 test.
+    code,blob=q.run("T4_INTEGRITY_TEST_BLOB",["git","rev-parse","HEAD:tests/test_t4_quantities_tool.py"],report=False)
+    same=code==0 and blob.strip()=="83ea1e9020c49521d2cd416f91bd3b0eb22856b0"
+    status("T4_INTEGRITY_TEST_BLOB_MATCH","PASS" if same else "FAIL")
+    if not same:return False
+    integrity=timed_tests("T4_REPLAY_CORE_INTEGRITY",["tests/test_t4_quantities_tool.py::test_replay_cache_rejects_changed_saved_core_material"],1,300)
     addressed=timed_tests("T4_PREPARATION_ADDRESSED",["tests/test_t4_research_catalog.py","tests/test_t4_readback_packets.py","tests/test_t4_verified_prefix.py"],36,180)
+    product=timed_tests("T4_READINESS_BATCHES",["tests/test_t4_quantities_tool.py","-k","not test_extended_core_research_history_restart and not test_replay_cache_rejects_changed_saved_core_material"],8,1200)
     discovery=timed_tests("T4_DISCOVERY_REGRESSION",["tests/test_freeserp_agent_preview.py","tests/test_crossref_agent_tool_runtime.py"],47,180)
     status("T4_EXTENDED_CORE","NOT_RUN")
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
     status("LIVE_PROVIDER_CALLS","NOT_RUN")
-    return syntax and js and addressed and discovery
+    return syntax and js and integrity and addressed and product and discovery
 
 def run(q,token):
     case=os.environ["T4_PRODUCT_CASE"]
