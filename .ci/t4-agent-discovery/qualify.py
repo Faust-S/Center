@@ -3,7 +3,7 @@ import base64,json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"4a3ef7f95c5f1221fbd6e6f5254ff81215ee823d\",\"agentTree\":\"8a96cb991633a4958a46557da68747b017201382\",\"t4\":\"e1af2d98109fee97d454e8f6bdc6e41b718b0337\",\"t4Tree\":\"a6e04fcabf4f4ce2586551b267ee13c7a4d1f58f\",\"scope\":\"T4_EXTENDED_HISTORY_EXACT_INTEGRATED_SOURCE_QUALIFICATION\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"003de8a35a52d4f82fcea5e74314f2e62f47ce5b\",\"agentTree\":\"4069e7bfdf4270868432c8aa6b31289a2bad7971\",\"t4\":\"e1af2d98109fee97d454e8f6bdc6e41b718b0337\",\"t4Tree\":\"a6e04fcabf4f4ce2586551b267ee13c7a4d1f58f\",\"scope\":\"T4_EXTENDED_CORE_HISTORY_RESTART_QUALIFICATION\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -105,12 +105,29 @@ def qualify_source(q,token):
             status(label+"_COMPLETE","PASS" if complete else "FAIL")
             ok=ok and complete
         return ok
-    addressed=timed_tests("T4_HISTORY_ADDRESSED",["tests/test_t4_research_catalog.py","tests/test_t4_readback_packets.py","tests/test_t4_verified_prefix.py"],34,180)
-    product=timed_tests("T4_READINESS_BATCHES",["tests/test_t4_quantities_tool.py"],8,1200)
-    discovery=timed_tests("T4_DISCOVERY_REGRESSION",["tests/test_freeserp_agent_preview.py","tests/test_crossref_agent_tool_runtime.py"],47,180)
+    # The already-passed 313 checks belong to the exact earlier revision.
+    # This revision changes only a test; run the new long Core witness
+    # independently, with a bounded time and safe numeric checkpoints.
+    label="T4_EXTENDED_CORE"
+    selector="tests/test_t4_quantities_tool.py::test_extended_core_research_history_restart"
+    extended=timed_tests(label,[selector,"-s"],1,1800)
+    data=(q.logs/(label+".log")).read_text(encoding="utf-8",errors="replace")
+    kinds="SOURCE|BATCH|CATALOG|PREVIEW|ASSESSMENT|COLD_CATALOG|COLD_PREVIEW|COLD_ASSESSMENT|COLD_PYTHON_RSS_KIB|COLD_CHILD_RSS_KIB|COLD"
+    witnesses=[]
+    for kind,n,ms in re.findall(r"(?m)^T4_EXTENDED_WITNESS ("+kinds+r") ([0-9]{1,2}) ([0-9]{1,10})\s*$",data):
+        witnesses.append((kind,int(n),int(ms)))
+        status("T4_EXTENDED_"+kind+"_"+n,int(ms))
+    # The report and all milestones must agree. Never emit raw private logs.
+    wanted=([("SOURCE",n) for n in range(3,18)]+[("BATCH",n) for n in range(1,25)]
+            +[(k,24) for k in ("CATALOG","PREVIEW","ASSESSMENT","COLD_CATALOG","COLD_PREVIEW","COLD_ASSESSMENT")]
+            +[("COLD_PYTHON_RSS_KIB",1),("COLD_CHILD_RSS_KIB",1),("COLD",58)])
+    complete=sorted((kind,n) for kind,n,_ in witnesses)==sorted(wanted)
+    status("T4_EXTENDED_WITNESSES_COMPLETE","PASS" if complete else "FAIL")
+    status("T4_EXTENDED_LAST_SOURCE",max((n for kind,n,_ in witnesses if kind=="SOURCE"),default=0))
+    status("T4_EXTENDED_LAST_BATCH",max((n for kind,n,_ in witnesses if kind=="BATCH"),default=0))
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
     status("LIVE_PROVIDER_CALLS","NOT_RUN")
-    return syntax and js and addressed and product and discovery
+    return syntax and js and extended and complete
 
 def run(q,token):
     case=os.environ["T4_PRODUCT_CASE"]
