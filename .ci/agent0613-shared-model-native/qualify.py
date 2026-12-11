@@ -114,7 +114,7 @@ def main():
             status("ADMISSION","FAIL")
             return 1
         status("ADMISSION","PASS")
-        root=Path(tempfile.mkdtemp(prefix="iwxa0613-model-",dir=os.environ["RUNNER_TEMP"]))
+        root=Path(tempfile.mkdtemp(prefix="iwxa-agent065-0613-model-",dir=os.environ["RUNNER_TEMP"]))
         q=Qualification(root)
         ok=run(q,token)
     except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError):
