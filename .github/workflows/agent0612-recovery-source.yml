@@ -43,12 +43,12 @@ jobs:
           $diff=(& git diff-tree --no-commit-id --name-status -r $parent $head)-join "`n"
           if($diff -cne "A`t.github/ci-requests/agent0612-recovery-source.json"){throw 'RECOVERY_REQUEST_CHANGE'}
           $q=Get-Content -LiteralPath '.github/ci-requests/agent0612-recovery-source.json' -Raw|ConvertFrom-Json
-          if($q.prepared_sha -cne $parent -or $q.agent -cne 'a2538a484eea19615cd7f3b5a920991c03c4a9a2' -or $q.agentTree -cne '9f812d9cf4f4885239711f64857a67ae72824cfb' -or $q.atlas -cne '6fa3389e1f3cac3fe23eaac851c25a0367aed7e3' -or $q.atlasTree -cne '749fb5b07d5f5c73c9d0b4e120e3bf7131fb12e1' -or $q.scope -cne 'AGENT0612_RECOVERY_SOURCE_ONLY' -or $q.publish -ne $false -or $q.productAccepted -ne $false -or $q.independentAccepted -ne $false){throw 'RECOVERY_REQUEST_PIN'}
+          if($q.prepared_sha -cne $parent -or $q.agent -cne 'b74a5aa06c83c1d7f5927c8d4889f5933aa5edae' -or $q.agentTree -cne 'eb71d314d40bc847bd3075466967b67c1b558147' -or $q.atlas -cne '6fa3389e1f3cac3fe23eaac851c25a0367aed7e3' -or $q.atlasTree -cne '749fb5b07d5f5c73c9d0b4e120e3bf7131fb12e1' -or $q.scope -cne 'AGENT0612_RECOVERY_SOURCE_ONLY' -or $q.publish -ne $false -or $q.productAccepted -ne $false -or $q.independentAccepted -ne $false){throw 'RECOVERY_REQUEST_PIN'}
           Write-Host RECOVERY_REQUEST=PASS
       - uses: actions/checkout@v4
         with:
           repository: Faust-S/iwxa-personal-agent
-          ref: a2538a484eea19615cd7f3b5a920991c03c4a9a2
+          ref: b74a5aa06c83c1d7f5927c8d4889f5933aa5edae
           token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
           path: private-agent
           persist-credentials: false
@@ -69,13 +69,13 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          if((git rev-parse HEAD) -cne 'a2538a484eea19615cd7f3b5a920991c03c4a9a2' -or (git rev-parse 'HEAD^{tree}') -cne '9f812d9cf4f4885239711f64857a67ae72824cfb'){throw 'RECOVERY_SOURCE_IDENTITY'}
+          if((git rev-parse HEAD) -cne 'b74a5aa06c83c1d7f5927c8d4889f5933aa5edae' -or (git rev-parse 'HEAD^{tree}') -cne 'eb71d314d40bc847bd3075466967b67c1b558147'){throw 'RECOVERY_SOURCE_IDENTITY'}
           $atlas=Join-Path $env:GITHUB_WORKSPACE 'atlas-owner'
           if((git -C $atlas rev-parse HEAD) -cne '6fa3389e1f3cac3fe23eaac851c25a0367aed7e3' -or (git -C $atlas rev-parse 'HEAD^{tree}') -cne '749fb5b07d5f5c73c9d0b4e120e3bf7131fb12e1'){throw 'RECOVERY_ATLAS_IDENTITY'}
           $log=Join-Path $env:RUNNER_TEMP 'iwxa0612-recovery-source.log'
           python -m pip install -r requirements-ci.txt *> $log
           if($LASTEXITCODE -ne 0){throw 'RECOVERY_REQUIREMENTS_FAILED'}
-          python -B qualification/agent0612-recovery/run.py --commit 'a2538a484eea19615cd7f3b5a920991c03c4a9a2' --tree '9f812d9cf4f4885239711f64857a67ae72824cfb' --atlas-root $atlas *> $log
+          python -B qualification/agent0612-recovery/run.py --commit 'b74a5aa06c83c1d7f5927c8d4889f5933aa5edae' --tree 'eb71d314d40bc847bd3075466967b67c1b558147' --atlas-root $atlas *> $log
           $rc=$LASTEXITCODE
           $pattern='^(?:RECOVERY_ADMISSION|RECOVERY_SOURCE_REGRESSION|RECOVERY_SOURCE_READBACK|RECOVERY|WORKSPACE_MODELS|OFFICE_ATLAS_GRAPHICS|PACKAGE_ARCHITECTURE)=(?:PASS|FAIL)$|^(?:RECOVERY|WORKSPACE_MODELS|OFFICE_ATLAS_GRAPHICS|PACKAGE_ARCHITECTURE)_COUNTS=PASS:[0-9]+;FAIL:[0-9]+;SKIP:[0-9]+;ERROR:[0-9]+$|^(?:RECOVERY|WORKSPACE_MODELS|OFFICE_ATLAS_GRAPHICS|PACKAGE_ARCHITECTURE)_FAILURE_AT=[0-9]+:[0-9]+$|^(?:RECOVERY|WORKSPACE_MODELS|OFFICE_ATLAS_GRAPHICS|PACKAGE_ARCHITECTURE)_MORE_FAILURES=[0-9]+$|^(?:RECOVERY|WORKSPACE_MODELS|OFFICE_ATLAS_GRAPHICS|PACKAGE_ARCHITECTURE)_RESULT_UNAVAILABLE$|^INSTALLED_WINDOWS_ACCEPTANCE=NOT_RUN$|^PRODUCT_ACCEPTED=false$'
           $safe=@(Get-Content -LiteralPath $log | Where-Object { $_ -cmatch $pattern })
