@@ -1,0 +1,100 @@
+name: Agent 0.6.12 public PowerPoint dependency audit
+on:
+  push:
+    branches: ['ci/once/agent0612-powerpoint-audit/**']
+    paths: ['.github/ci-requests/agent0612-powerpoint-audit.json']
+permissions:
+  contents: read
+concurrency:
+  group: agent0612-native-setup
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: windows-2022
+    timeout-minutes: 25
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          path: request-owner
+          persist-credentials: false
+      - name: Admit exact public-only diagnostic
+        working-directory: request-owner
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $event=Get-Content -LiteralPath $env:GITHUB_EVENT_PATH -Raw | ConvertFrom-Json
+          $head=(& git rev-parse HEAD).Trim()
+          $parent=(& git rev-parse HEAD^).Trim()
+          $ref='refs/heads/ci/once/agent0612-powerpoint-audit/'+$parent
+          if($env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:GITHUB_REPOSITORY -cne 'Faust-S/Center' -or $env:GITHUB_EVENT_NAME -cne 'push' -or $env:GITHUB_REF -cne $ref -or $event.ref -cne $ref -or $event.before -cne $parent -or $event.after -cne $head -or $head -cne $env:GITHUB_SHA -or $event.created -ne $false -or $event.deleted -ne $false -or $event.forced -ne $false){throw 'AUDIT_REQUEST_SCOPE'}
+          $diff=(& git diff-tree --no-commit-id --name-status -r $parent $head)-join "`n"
+          if($diff -cne "A`t.github/ci-requests/agent0612-powerpoint-audit.json"){throw 'AUDIT_REQUEST_CHANGE'}
+          $q=Get-Content -LiteralPath '.github/ci-requests/agent0612-powerpoint-audit.json' -Raw|ConvertFrom-Json
+          if($q.prepared_sha -cne $parent -or $q.office -cne '336d827060dd217f27d6e750606329d141f39415' -or $q.officeTree -cne 'dda6517282371c820cae2fdfeb1ff433237434d2' -or $q.failed_run -ne 48808367162 -or $q.scope -cne 'PUBLIC_POWEROFFICE_DEPENDENCY_AUDIT' -or $q.publish -ne $false -or $q.productAccepted -ne $false){throw 'AUDIT_REQUEST_PIN'}
+          Write-Host AUDIT_ADMISSION=PASS
+      - uses: actions/checkout@v4
+        with:
+          repository: sbroenne/mcp-server-powerpoint
+          ref: 336d827060dd217f27d6e750606329d141f39415
+          path: original-powerpoint
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            10.0.404
+            10.0.405
+      - name: Compare exact November and December servicing restore
+        working-directory: original-powerpoint
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if((git rev-parse HEAD) -cne '336d827060dd217f27d6e750606329d141f39415' -or (git rev-parse 'HEAD^{tree}') -cne 'dda6517282371c820cae2fdfeb1ff433237434d2'){throw 'AUDIT_OFFICE_PIN'}
+          $sdk=(Resolve-Path 'global.json').Path
+          $original=[IO.File]::ReadAllBytes($sdk)
+          $project='src/PowerPointMcp.McpServer/PowerPointMcp.McpServer.csproj'
+          $log=Join-Path $env:RUNNER_TEMP 'iwxa-powerpoint-audit.log'
+          $results=@()
+          try{
+            foreach($item in @(@{label='NOVEMBER';sdk='10.0.404';runtime='10.0.15'},@{label='DECEMBER';sdk='10.0.405';runtime='10.0.16'})){
+              [IO.File]::WriteAllText($sdk,('{"sdk":{"version":"'+$item.sdk+'","rollForward":"disable"}}'))
+              if((& dotnet --version).Trim() -cne $item.sdk){throw 'AUDIT_SDK_MISMATCH'}
+              Write-Host ('AUDIT_CASE='+$item.label)
+              # Same runtime, target and audit policy as the failed publish.
+              # No NoWarn, audit suppression, or warning severity override.
+              & dotnet restore $project --runtime win-x64 --force --no-cache '-p:SelfContained=true' '-p:PublishSingleFile=true' '-p:IncludeNativeLibrariesForSelfExtract=true' '-p:PublishReadyToRun=false' '-p:PublishTrimmed=false' "-p:RuntimeFrameworkVersion=$($item.runtime)" '-p:TargetLatestRuntimePatch=false' *> $log
+              $rc=$LASTEXITCODE
+              # This is a public upstream project; dependency identifiers and
+              # advisory links are public, but do not print raw runner logs.
+              $raw=Get-Content -LiteralPath $log -Raw
+              $warnings=[regex]::Matches($raw,"(?i)\b(NU190[1-4]):\s*Package '([A-Za-z0-9_.-]+)' ([0-9A-Za-z.+-]+) has a known [a-z]+ severity vulnerability,\s*(https://github\.com/advisories/GHSA-[a-z0-9-]+)")
+              $warnings | ForEach-Object {Write-Host ('AUDIT_FINDING='+$item.label+':'+$_.Groups[1].Value+':'+$_.Groups[2].Value+':'+$_.Groups[3].Value+':'+$_.Groups[4].Value)} | Select-Object -Unique
+              [regex]::Matches($raw,'(?i)\b(?:NU|NETSDK|MSB)[0-9]{4}\b') | ForEach-Object {$_.Value.ToUpperInvariant()} | Sort-Object -Unique | ForEach-Object {Write-Host ('AUDIT_CODE='+$item.label+':'+$_)}
+              Write-Host ('AUDIT_RESTORE='+$item.label+':'+$rc)
+              $results+=@{label=$item.label;rc=$rc}
+            }
+          }finally{
+            [IO.File]::WriteAllBytes($sdk,$original)
+            if(Test-Path -LiteralPath $log){Remove-Item -LiteralPath $log -Force}
+          }
+          Write-Host AUDIT_DIAGNOSTIC=COMPLETE
+          Write-Host PRODUCT_ACCEPTED=false
+          # Failure of either restore is an observed result, not a green
+          # dependency acceptance. In particular December must pass before
+          # any new runtime identity can be proposed for the real product.
+          if(@($results | Where-Object {$_.label -ceq 'DECEMBER' -and $_.rc -eq 0}).Count -ne 1){throw 'DECEMBER_RESTORE_NOT_ACCEPTED'}
+      - name: Remove disposable public source
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          foreach($name in @('original-powerpoint','request-owner')){
+            $path=Join-Path $env:GITHUB_WORKSPACE $name
+            if(Test-Path -LiteralPath $path){Remove-Item -LiteralPath $path -Recurse -Force}
+            if(Test-Path -LiteralPath $path){throw 'AUDIT_CLEANUP_FAILED'}
+          }
+          Write-Host AUDIT_CLEANUP=PASS
