@@ -1,0 +1,98 @@
+name: Agent 0.6.12 exact recovery source regression
+on:
+  push:
+    branches: ['ci/once/agent0612-recovery-source/**']
+    paths: ['.github/ci-requests/agent0612-recovery-source.json']
+permissions:
+  contents: read
+concurrency:
+  group: agent0612-native-setup
+  cancel-in-progress: false
+jobs:
+  source:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: windows-2022
+    timeout-minutes: 240
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      IWXA_EXCEL_MCP_NATIVE_INSTALL: '0'
+      IWXA_WORD_MCP_NATIVE_INSTALL: '0'
+      IWXA_POWERPOINT_ATTACH_REAL_COM: '0'
+    steps:
+      - name: Disposable Windows Git configuration
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          path: request-owner
+          persist-credentials: false
+      - name: Admit exact single source request before private access
+        working-directory: request-owner
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $event=Get-Content -LiteralPath $env:GITHUB_EVENT_PATH -Raw | ConvertFrom-Json
+          $head=(& git rev-parse HEAD).Trim()
+          $parent=(& git rev-parse HEAD^).Trim()
+          $ref='refs/heads/ci/once/agent0612-recovery-source/'+$parent
+          if($env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:GITHUB_REPOSITORY -cne 'Faust-S/Center' -or $env:GITHUB_EVENT_NAME -cne 'push' -or $env:GITHUB_REF -cne $ref -or $event.ref -cne $ref -or $event.before -cne $parent -or $event.after -cne $head -or $head -cne $env:GITHUB_SHA -or $event.created -ne $false -or $event.deleted -ne $false -or $event.forced -ne $false){throw 'RECOVERY_REQUEST_SCOPE'}
+          $diff=(& git diff-tree --no-commit-id --name-status -r $parent $head)-join "`n"
+          if($diff -cne "A`t.github/ci-requests/agent0612-recovery-source.json"){throw 'RECOVERY_REQUEST_CHANGE'}
+          $q=Get-Content -LiteralPath '.github/ci-requests/agent0612-recovery-source.json' -Raw|ConvertFrom-Json
+          if($q.prepared_sha -cne $parent -or $q.agent -cne '44efe69bfbd49c1d201992bb99b09e2c2aef617f' -or $q.agentTree -cne '653fa96f111bdc7052f198e78b4da131c95d351f' -or $q.atlas -cne '6fa3389e1f3cac3fe23eaac851c25a0367aed7e3' -or $q.atlasTree -cne '749fb5b07d5f5c73c9d0b4e120e3bf7131fb12e1' -or $q.scope -cne 'AGENT0612_RECOVERY_SOURCE_ONLY' -or $q.publish -ne $false -or $q.productAccepted -ne $false -or $q.independentAccepted -ne $false){throw 'RECOVERY_REQUEST_PIN'}
+          Write-Host RECOVERY_REQUEST=PASS
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: 44efe69bfbd49c1d201992bb99b09e2c2aef617f
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-agent
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/Atlas
+          ref: 6fa3389e1f3cac3fe23eaac851c25a0367aed7e3
+          path: atlas-owner
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Exact recovery source qualification without artifact delivery
+        working-directory: private-agent
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if((git rev-parse HEAD) -cne '44efe69bfbd49c1d201992bb99b09e2c2aef617f' -or (git rev-parse 'HEAD^{tree}') -cne '653fa96f111bdc7052f198e78b4da131c95d351f'){throw 'RECOVERY_SOURCE_IDENTITY'}
+          $atlas=Join-Path $env:GITHUB_WORKSPACE 'atlas-owner'
+          if((git -C $atlas rev-parse HEAD) -cne '6fa3389e1f3cac3fe23eaac851c25a0367aed7e3' -or (git -C $atlas rev-parse 'HEAD^{tree}') -cne '749fb5b07d5f5c73c9d0b4e120e3bf7131fb12e1'){throw 'RECOVERY_ATLAS_IDENTITY'}
+          $log=Join-Path $env:RUNNER_TEMP 'iwxa0612-recovery-source.log'
+          python -m pip install -r requirements-ci.txt *> $log
+          if($LASTEXITCODE -ne 0){throw 'RECOVERY_REQUIREMENTS_FAILED'}
+          python -B qualification/agent0612-recovery/run.py --commit '44efe69bfbd49c1d201992bb99b09e2c2aef617f' --tree '653fa96f111bdc7052f198e78b4da131c95d351f' --atlas-root $atlas *> $log
+          $rc=$LASTEXITCODE
+          $pattern='^(?:RECOVERY_ADMISSION|RECOVERY_SOURCE_REGRESSION|RECOVERY_SOURCE_READBACK|RECOVERY|WORKSPACE_MODELS|OFFICE_ATLAS_GRAPHICS|PACKAGE_ARCHITECTURE)=(?:PASS|FAIL)$|^(?:RECOVERY|WORKSPACE_MODELS|OFFICE_ATLAS_GRAPHICS|PACKAGE_ARCHITECTURE)_COUNTS=PASS:[0-9]+;FAIL:[0-9]+;SKIP:[0-9]+;ERROR:[0-9]+$|^(?:RECOVERY|WORKSPACE_MODELS|OFFICE_ATLAS_GRAPHICS|PACKAGE_ARCHITECTURE)_FAILURE_AT=[0-9]+:[0-9]+$|^(?:RECOVERY|WORKSPACE_MODELS|OFFICE_ATLAS_GRAPHICS|PACKAGE_ARCHITECTURE)_MORE_FAILURES=[0-9]+$|^(?:RECOVERY|WORKSPACE_MODELS|OFFICE_ATLAS_GRAPHICS|PACKAGE_ARCHITECTURE)_RESULT_UNAVAILABLE$|^INSTALLED_WINDOWS_ACCEPTANCE=NOT_RUN$|^PRODUCT_ACCEPTED=false$'
+          $safe=@(Get-Content -LiteralPath $log | Where-Object { $_ -cmatch $pattern })
+          $safe | ForEach-Object { Write-Host $_ }
+          if($rc -ne 0 -or $safe -cnotcontains 'RECOVERY_SOURCE_REGRESSION=PASS'){throw 'RECOVERY_SOURCE_REGRESSION_FAILED'}
+      - name: Remove temporary private source and test evidence
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          foreach($name in @('private-agent','atlas-owner','request-owner')){
+            $path=Join-Path $env:GITHUB_WORKSPACE $name
+            if(Test-Path -LiteralPath $path){Remove-Item -LiteralPath $path -Recurse -Force}
+            if(Test-Path -LiteralPath $path){throw 'RECOVERY_PRIVATE_CLEANUP_FAILED'}
+          }
+          $log=Join-Path $env:RUNNER_TEMP 'iwxa0612-recovery-source.log'
+          if(Test-Path -LiteralPath $log){Remove-Item -LiteralPath $log -Force}
+          if(Test-Path -LiteralPath $log){throw 'RECOVERY_PRIVATE_CLEANUP_FAILED'}
+          Get-ChildItem -LiteralPath $env:RUNNER_TEMP -Directory -Filter 'iwxa-agent0612-source-*' | Remove-Item -Recurse -Force
+          Write-Host PRIVATE_CLEANUP=PASS
