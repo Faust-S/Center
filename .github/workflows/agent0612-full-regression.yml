@@ -46,7 +46,7 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 2
           persist-credentials: false
-      - name: Admit exact one-time request and confirmed source and native qualification
+      - name: Admit exact one-time request and confirmed predecessor source and native qualification
         shell: pwsh
         env:
           QUALIFICATION_READ_TOKEN: ${{ github.token }}
@@ -59,7 +59,7 @@ jobs:
           if($env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:GITHUB_REPOSITORY -cne 'Faust-S/Center' -or $env:GITHUB_EVENT_NAME -cne 'push' -or $env:GITHUB_REF -cne $ref -or $event.ref -cne $ref -or $event.before -cne $parent -or $event.after -cne $head -or $head -cne $env:GITHUB_SHA -or $event.created -ne $false -or $event.deleted -ne $false -or $event.forced -ne $false){throw 'FULL_REGRESSION_REQUEST_SCOPE'}
           if(((& git diff-tree --no-commit-id --name-status -r $parent $head)-join "`n") -cne "A`t.github/ci-requests/agent0612-full-regression.json"){throw 'FULL_REGRESSION_REQUEST_CHANGE'}
           $q=Get-Content -LiteralPath '.github/ci-requests/agent0612-full-regression.json' -Raw|ConvertFrom-Json
-          if($q.prepared_sha -cne $parent -or $q.agent -cne 'b74a5aa06c83c1d7f5927c8d4889f5933aa5edae' -or $q.agentTree -cne 'eb71d314d40bc847bd3075466967b67c1b558147' -or $q.source_run -ne 48821295534 -or $q.native_run -ne 48825481437 -or $q.scope -cne 'AGENT0612_FULL_ACCUMULATED_REGRESSION_ONLY' -or $q.publish -ne $false -or $q.productAccepted -ne $false -or $q.independentAccepted -ne $false){throw 'FULL_REGRESSION_REQUEST_PIN'}
+          if($q.prepared_sha -cne $parent -or $q.agent -cne 'a97b64bd5e878b9605a6fd3d285feb9bdb87d4e2' -or $q.agentTree -cne 'f825cea67dc3a75335d5b053ae7b539310c7f9d2' -or $q.source_run -ne 48821295534 -or $q.native_run -ne 48825481437 -or $q.scope -cne 'AGENT0612_FULL_ACCUMULATED_REGRESSION_ONLY' -or $q.publish -ne $false -or $q.productAccepted -ne $false -or $q.independentAccepted -ne $false){throw 'FULL_REGRESSION_REQUEST_PIN'}
           foreach($row in @(
             @{id=48821295534;sha='b6b2edeb584cac692352853c8c5e2a0b34b44c2f';path='.github/workflows/agent0612-recovery-source.yml'},
             @{id=48825481437;sha='d05013ce53e9b025760b8848c6a08b415a73bb48';path='.github/workflows/agent0612-recovery-native.yml'}
@@ -72,6 +72,7 @@ jobs:
           git config --global core.autocrlf false
           git config --global core.longpaths true
           Write-Host PRIOR_QUALIFICATION=PASS
+          Write-Host PREDECESSOR_NATIVE_QUALIFICATION_ONLY=PASS
       - uses: actions/checkout@v4
         if: startsWith(matrix.group, 'core-')
         with:

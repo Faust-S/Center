@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent065-modeling"
 from qualify import Qualification, cleanup_private, status, MODELING
 from release_gate import OCR_MODULE, ocr_gate
 
-PIN = json.loads(r'''{"agent":"b74a5aa06c83c1d7f5927c8d4889f5933aa5edae","agentTree":"eb71d314d40bc847bd3075466967b67c1b558147","source_run":48821295534,"native_run":48825481437,"scope":"AGENT0612_FULL_ACCUMULATED_REGRESSION_ONLY","publish":false,"productAccepted":false,"independentAccepted":false}''')
+PIN = json.loads(r'''{"agent":"a97b64bd5e878b9605a6fd3d285feb9bdb87d4e2","agentTree":"f825cea67dc3a75335d5b053ae7b539310c7f9d2","source_run":48821295534,"native_run":48825481437,"scope":"AGENT0612_FULL_ACCUMULATED_REGRESSION_ONLY","publish":false,"productAccepted":false,"independentAccepted":false}''')
 REQUEST = ".github/ci-requests/agent0612-full-regression.json"
 PREFIX = "refs/heads/ci/once/agent0612-full-regression/"
 ATLAS = "6fa3389e1f3cac3fe23eaac851c25a0367aed7e3"
@@ -85,6 +85,16 @@ def run(q, token):
     group = os.environ.get("QUALIFICATION_GROUP", "")
     if group == "desktop":
         return q.desktop()
+    if os.name == "nt":
+        # Use the prior confirmed fixture layout for real CreateProcessW.
+        # The independent original-profile tests exercise realistic long paths.
+        short = q.root / "p"
+        if short.exists() or len(str(short)) > 100:
+            q.block("SHORT_TEST_ROOT_ADMISSION")
+            return False
+        q.env["PYTEST_ADDOPTS"] = '--basetemp="' + str(short) + '"'
+        status("SHORT_TEST_ROOT_LENGTH", len(str(short)))
+        status("SHORT_TEST_ROOT_ADMISSION", "PASS")
     if group not in groups:
         return False
     files = groups[group]
@@ -114,6 +124,19 @@ def run(q, token):
             return False
         q.pytest("ROUTING_NATIVE_REGRESSION", py, files, native=True, timeout=1800)
         return all(q.results.values())
+    # The original dependent-work module contains a real OR-Tools solve.
+    # Pin its dependency, never skip or replace its real solver.
+    workflow_native = [p for p in files if p == "tests/test_agent067_workflow_program_dependency.py"]
+    if bool(workflow_native) != (group == "core-03"):
+        q.block("WORKFLOW_NATIVE_GROUP_ADMISSION")
+        return False
+    if workflow_native:
+        if q.run("WORKFLOW_ORTOOLS_DEPENDENCY", [py, "-m", "pip", "install",
+                 "ortools==9.14.6206", "simpy==4.1.2"], timeout=600)[0]:
+            return False
+        if q.run("WORKFLOW_ORTOOLS_VERSION", [py, "-c",
+                "from importlib.metadata import version; from ortools.constraint_solver import pywrapcp; assert version('ortools')=='9.14.6206'; assert callable(pywrapcp.RoutingModel); assert version('simpy')=='4.1.2'"], timeout=60)[0]:
+            return False
     atlas = Path(os.environ["GITHUB_WORKSPACE"]) / "atlas-source"
     if (git("-C", str(atlas), "rev-parse", "HEAD") != ATLAS
             or git("-C", str(atlas), "rev-parse", "HEAD^{tree}") != ATLAS_TREE
