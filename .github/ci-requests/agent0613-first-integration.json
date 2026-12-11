@@ -1,0 +1,16 @@
+{
+  "agent": "cc0d04d7a56574def4f0c2dfddad10b0dfa0d2ee",
+  "agentTree": "388bdc36a4937c9520e1b8996fd6594e2cadc42f",
+  "platformSource": "100dcb40bfb95fbdd495a6b91c92dbc379e6e035",
+  "platformTree": "6e6ab36a94bfe71fe4104573b7034e85127cc76d",
+  "platformArtifact": 16537559858,
+  "nativeSource": "7e8a0e76172fba63f8079390da5b52897be06116",
+  "nativeTree": "7abcb779001742afdc370e6eb6f6c29c64c7df17",
+  "nativePackageTree": "7702fdb1a9bde17397bc10d2642c26c585510960",
+  "nativeSourceTree": "324571439433cfb7ffe20877dbec78c56eae1d15",
+  "scope": "AGENT0613_FIRST_INTEGRATION_ENGINEERING_ONLY",
+  "publish": false,
+  "productAccepted": false,
+  "independentAccepted": false,
+  "prepared_sha": "987cb5a669cf9fc9a5950dd4eca236769bb098a7"
+}
