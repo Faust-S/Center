@@ -15,10 +15,11 @@ import unittest
 
 OLD = "6a804c73717723cf8369c6bd5c9db26c72840dfd"
 OLD_TREE = "f84f8567cb4210ed919abc82d9448f40d1aded22"
-NEW = "a2538a484eea19615cd7f3b5a920991c03c4a9a2"
-NEW_TREE = "9f812d9cf4f4885239711f64857a67ae72824cfb"
+NEW = "b74a5aa06c83c1d7f5927c8d4889f5933aa5edae"
+NEW_TREE = "eb71d314d40bc847bd3075466967b67c1b558147"
 SETUP = "029c43c203cb2198e5ede8d482a3ffcdd9256c33"
 OLD_RUN = 48014475393
+NEW_SOURCE_RUN = 48821295534
 OLD_BYTES = 92543488
 OLD_SHA = "7cccf695bac89672a6b9d76d00c480711721fd7f6a3828cd99b874c628c9ad2b"
 OWNER = "tools/qualify_setup_core_upgrade_064_to_065.py"
@@ -118,6 +119,8 @@ def main():
     for name in ("agent", "old-setup", "new-setup", "new-receipt", "qualification-root"):
         p.add_argument("--" + name, required=True, type=Path)
     p.add_argument("--old-receipt", type=Path)
+    p.add_argument("--allow-rebuilt-baseline", action="store_true",
+                   help="Explicitly admit a verified rebuild from the exact frozen old source; not a historical binary test.")
     args = p.parse_args()
     phase = "ADMISSION"
     progress = {}
@@ -142,8 +145,9 @@ def main():
                 setattr(args, key, val)
         old_digest = sha(args.old_setup)
         kind = baseline_kind(old_digest, args.old_setup.stat().st_size)
-        need(kind == "ORIGINAL_HISTORICAL_BINARY" or args.old_receipt is not None,
-             "REBUILT_BASELINE_RECEIPT_REQUIRED")
+        need(kind == "ORIGINAL_HISTORICAL_BINARY" or
+             (args.allow_rebuilt_baseline and args.old_receipt is not None),
+             "REBUILT_BASELINE_EXPLICIT_ADMISSION_REQUIRED")
         sys.path.insert(0, str(root / "tools"))
         sys.path.insert(0, str(root))
         import qualify_setup_core_upgrade_064_to_065 as owner
@@ -188,6 +192,7 @@ def main():
              and result.get("new_install_witness", {}).get("cross_version_rollback_verified") is True,
              "UPGRADE_WITNESS_INCOMPLETE")
         result.update(baseline_kind=kind, historical_run=OLD_RUN,
+                      candidate_source_run=NEW_SOURCE_RUN,
                       historical_setup_sha256=OLD_SHA, old_version="0.6.11",
                       new_version="0.6.12", setup_core_commit=SETUP,
                       productAccepted=False, independentAccepted=False)
