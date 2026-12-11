@@ -1,0 +1,13 @@
+{
+  "agent": "0dd44adecf5721218b7c465f2f4f9e70b57a58a6",
+  "agentTree": "bfd7082a57ef7559356daa940eeb905318ea7bb9",
+  "base": "31bdf5b55ca8deab556c73e9e7211b226c8d241c",
+  "fixtureBlob": "7ff96115ccc51885e46b036e72aa57d60eb28113",
+  "testBlob": "bf44884337aa52c02ebfdd2d5c454df2359433f3",
+  "priorRun": 48893040208,
+  "scope": "AGENT0613_LEARN_ORIGINAL_ARCHIVE_REAL_LOCAL_TASK_REVIEW_ONLY",
+  "publish": false,
+  "productAccepted": false,
+  "independentAccepted": false,
+  "prepared_sha": "3d7eee36b3030236149f4cb1ba19efe507bc09d6"
+}
