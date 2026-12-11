@@ -3,7 +3,7 @@ import base64,json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"54efac203aee2648e020366fb4df1d16e086ab19\",\"agentTree\":\"fedd2451d9a7796623523ba18f16558e1a35f31b\",\"t4\":\"e1af2d98109fee97d454e8f6bdc6e41b718b0337\",\"t4Tree\":\"a6e04fcabf4f4ce2586551b267ee13c7a4d1f58f\",\"scope\":\"T4_OPTIMIZED_EXTENDED_CORE_COMPARATIVE_QUALIFICATION\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"54efac203aee2648e020366fb4df1d16e086ab19\",\"agentTree\":\"fedd2451d9a7796623523ba18f16558e1a35f31b\",\"t4\":\"e1af2d98109fee97d454e8f6bdc6e41b718b0337\",\"t4Tree\":\"a6e04fcabf4f4ce2586551b267ee13c7a4d1f58f\",\"scope\":\"T4_EXTENDED_HISTORY_RESEARCH_UI_SOURCE_QUALIFICATION\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -27,9 +27,13 @@ def qualify_ui(q):
     npmcli=Path(npm).parent/"node_modules"/"npm"/"bin"/"npm-cli.js"
     if not npmcli.is_file():
         status("T4_UI_TOOLCHAIN","BLOCKED");return False
+    code,version=q.run("T4_UI_NODE_VERSION",[node,"--version"],report=False)
+    if code or not re.fullmatch(r"v22\.\d+\.\d+",version.strip()):
+        status("T4_UI_NODE_VERSION","FAIL");return False
+    status("T4_UI_NODE_VERSION",version.strip())
     desktop=q.src/"desktop"
     if q.run("T4_UI_NPM_CI",[node,npmcli,"ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=900)[0]:return False
-    tests=["tests/research-followup-control.test.mjs","tests/combined-research-control.test.mjs","tests/web-research-entry.test.mjs","tests/tools-read-execution-route.test.mjs","tests/task-composer-workspace.test.mjs","tests/browser-pane-model.test.mjs"]
+    tests=["tests/research-followup-control.test.mjs","tests/combined-research-control.test.mjs","tests/web-research-entry.test.mjs","tests/tools-read-execution-route.test.mjs","tests/task-composer-workspace.test.mjs","tests/browser-pane-model.test.mjs","tests/research-quantity-control.test.mjs"]
     code,out=q.run("T4_UI_NODE",[node,"--test","--test-reporter=tap",*tests],cwd=desktop,timeout=240)
     counts={}
     for key in ("tests","pass","fail","skipped","cancelled","todo"):
@@ -37,7 +41,8 @@ def qualify_ui(q):
         if len(found)==1:
             counts[key]=int(found[0]);status("T4_UI_"+key.upper(),counts[key])
     if code:q.node_locations(out)
-    test_ok=code==0 and len(counts)==6 and counts["tests"]>0 and counts["pass"]==counts["tests"] and not any(counts[k] for k in ("fail","skipped","cancelled","todo"))
+    test_ok=code==0 and len(counts)==6 and counts["tests"]==89 and counts["pass"]==counts["tests"] and not any(counts[k] for k in ("fail","skipped","cancelled","todo"))
+    status("T4_UI_EXPECTED_COUNT",89)
     status("T4_UI_COMPLETE","PASS" if test_ok else "FAIL")
     tc,ts_output=q.run("T4_UI_TYPECHECK",[node,desktop/"node_modules"/"typescript"/"bin"/"tsc","--noEmit","--pretty","false"],cwd=desktop,timeout=300)
     check=tc==0
@@ -47,6 +52,7 @@ def qualify_ui(q):
             if location:status("T4_UI_TYPECHECK_LOCATION",match[4]+":"+location)
     build=q.run("T4_UI_CORE_VITE",[node,desktop/"node_modules"/"vite"/"bin"/"vite.js","build","--mode","core-only"],cwd=desktop,timeout=600)[0]==0
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
+    status("LIVE_PROVIDER_CALLS","NOT_RUN")
     return test_ok and check and build and all(q.results.values())
 def checkout_t4(q,token):
     target=q.root/"t4";target.mkdir()
