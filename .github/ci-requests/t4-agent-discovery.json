@@ -1,0 +1,9 @@
+{
+  "agent": "90ecc6540445896db3e0bc67304131715e5ac121",
+  "agentTree": "5a3eb3a6ed77308dc45004061c19da35b8594e53",
+  "t4": "e1af2d98109fee97d454e8f6bdc6e41b718b0337",
+  "t4Tree": "a6e04fcabf4f4ce2586551b267ee13c7a4d1f58f",
+  "scope": "T4_BOUNDED_REFERENCE_SCHEMA_REPLAY_CORE_REGRESSION",
+  "installed_accepted": false,
+  "prepared_sha": "05a5368b48dc040b30d5b7ceae1b374e01ec97a1"
+}
