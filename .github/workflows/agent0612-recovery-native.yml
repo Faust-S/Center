@@ -199,9 +199,24 @@ jobs:
           $propsPinPath=(Resolve-Path 'Directory.Packages.props').Path
           $propsOriginal=[System.IO.File]::ReadAllBytes($propsPinPath)
           $ownerChanges=@(git diff --name-only)
+          $propsBlob='e40e6b3da426eeeabea2590e62e10a376af80438'
+          $sdkBlob='c75ccaa37e4f6b1a4251abc393b1f21e57944165'
+          # Upstream .gitattributes specifies CRLF on checkout. Compare Git blobs
+          # through the path's clean filter; independently witness the raw bytes.
+          $propsRawHash=(git hash-object --no-filters Directory.Packages.props).Trim()
+          $sdkRawHash=(git hash-object --no-filters global.json).Trim()
           if((git rev-parse 'HEAD^{tree}') -cne 'dda6517282371c820cae2fdfeb1ff433237434d2' -or
-             (git hash-object --no-filters Directory.Packages.props) -cne 'e40e6b3da426eeeabea2590e62e10a376af80438' -or
-             $ownerChanges -contains 'Directory.Packages.props'){throw 'OFFICE_SECURITY_ORIGINAL_PIN'}
+             (git rev-parse 'HEAD:Directory.Packages.props') -cne $propsBlob -or
+             (git rev-parse ':Directory.Packages.props') -cne $propsBlob -or
+             (git hash-object --path=Directory.Packages.props Directory.Packages.props) -cne $propsBlob -or
+             (git rev-parse 'HEAD:global.json') -cne $sdkBlob -or
+             (git rev-parse ':global.json') -cne $sdkBlob -or
+             (git hash-object --path=global.json global.json) -cne $sdkBlob -or
+             @(git diff --cached --name-only).Count -ne 0 -or
+             $ownerChanges.Count -ne 6 -or
+             $ownerChanges -contains 'Directory.Packages.props' -or
+             $ownerChanges -contains 'global.json'){throw 'OFFICE_SECURITY_ORIGINAL_PIN'}
+          Write-Host POWERPOINT_SECURITY_CHECKOUT_PIN=PASS
           try {
             # Exact verified public-source pin from Center 48812997019.
             # Reuse the original central package owner; never suppress NU1902.
@@ -232,8 +247,15 @@ jobs:
           } finally {
             [System.IO.File]::WriteAllBytes($propsPinPath,$propsOriginal)
             [System.IO.File]::WriteAllBytes($sdkPinPath,$sdkOriginal)
-            if((git hash-object --no-filters Directory.Packages.props) -cne 'e40e6b3da426eeeabea2590e62e10a376af80438' -or
+            if((git hash-object --no-filters Directory.Packages.props) -cne $propsRawHash -or
+               (git hash-object --no-filters global.json) -cne $sdkRawHash -or
+               (git hash-object --path=Directory.Packages.props Directory.Packages.props) -cne $propsBlob -or
+               (git hash-object --path=global.json global.json) -cne $sdkBlob -or
+               (git rev-parse ':Directory.Packages.props') -cne $propsBlob -or
+               (git rev-parse ':global.json') -cne $sdkBlob -or
+               @(git diff --cached --name-only).Count -ne 0 -or
                (Compare-Object $ownerChanges @(git diff --name-only))){throw 'OFFICE_SECURITY_PIN_RESTORE_FAILED'}
+            Write-Host POWERPOINT_SECURITY_BYTE_RESTORE=PASS
             Pop-Location
           }
           Write-Host POWERPOINT_SECURITY_SOURCE_RESTORED=PASS
