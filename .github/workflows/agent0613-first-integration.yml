@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [core, platform]
+        group: [desktop, core, platform]
     env:
       QUALIFICATION_GROUP: ${{ matrix.group }}
       PYTHONUTF8: '1'
@@ -42,7 +42,7 @@ jobs:
           if($env:GITHUB_REPOSITORY -cne 'Faust-S/Center' -or $env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:GITHUB_REF -cne $ref -or $event.ref -cne $ref -or $event.before -cne $parent -or $event.after -cne $head -or $head -cne $env:GITHUB_SHA -or $event.created -ne $false -or $event.deleted -ne $false -or $event.forced -ne $false){throw 'REQUEST_SCOPE'}
           if(((& git diff-tree --no-commit-id --name-status -r $parent $head)-join "`n") -cne "A`t.github/ci-requests/agent0613-first-integration.json"){throw 'REQUEST_CHANGE'}
           $q=Get-Content -LiteralPath '.github/ci-requests/agent0613-first-integration.json' -Raw|ConvertFrom-Json
-          if($q.prepared_sha -cne $parent -or $q.agent -cne '3260633f52113dcee8d689c191547947f53f6f2d' -or $q.agentTree -cne '62fbf559882e40eff61341e6282ae27baf47718a' -or $q.platformSource -cne '100dcb40bfb95fbdd495a6b91c92dbc379e6e035' -or $q.platformTree -cne '6e6ab36a94bfe71fe4104573b7034e85127cc76d' -or $q.platformArtifact -ne 16537559858 -or $q.nativeSource -cne '7e8a0e76172fba63f8079390da5b52897be06116' -or $q.nativeTree -cne '7abcb779001742afdc370e6eb6f6c29c64c7df17' -or $q.nativePackageTree -cne '7702fdb1a9bde17397bc10d2642c26c585510960' -or $q.nativeSourceTree -cne '324571439433cfb7ffe20877dbec78c56eae1d15' -or $q.scope -cne 'AGENT0613_FIRST_INTEGRATION_ENGINEERING_ONLY' -or $q.publish -ne $false -or $q.productAccepted -ne $false -or $q.independentAccepted -ne $false){throw 'REQUEST_PIN'}
+          if($q.prepared_sha -cne $parent -or $q.agent -cne 'cc0d04d7a56574def4f0c2dfddad10b0dfa0d2ee' -or $q.agentTree -cne '388bdc36a4937c9520e1b8996fd6594e2cadc42f' -or $q.platformSource -cne '100dcb40bfb95fbdd495a6b91c92dbc379e6e035' -or $q.platformTree -cne '6e6ab36a94bfe71fe4104573b7034e85127cc76d' -or $q.platformArtifact -ne 16537559858 -or $q.nativeSource -cne '7e8a0e76172fba63f8079390da5b52897be06116' -or $q.nativeTree -cne '7abcb779001742afdc370e6eb6f6c29c64c7df17' -or $q.nativePackageTree -cne '7702fdb1a9bde17397bc10d2642c26c585510960' -or $q.nativeSourceTree -cne '324571439433cfb7ffe20877dbec78c56eae1d15' -or $q.scope -cne 'AGENT0613_FIRST_INTEGRATION_ENGINEERING_ONLY' -or $q.publish -ne $false -or $q.productAccepted -ne $false -or $q.independentAccepted -ne $false){throw 'REQUEST_PIN'}
           git config --global core.autocrlf false
           git config --global core.longpaths true
           Write-Host REQUEST_ADMISSION=PASS
@@ -52,6 +52,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: dtolnay/rust-toolchain@stable
+        if: matrix.group == 'desktop'
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'

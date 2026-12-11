@@ -12,7 +12,17 @@ foreach($name in $wanted){
     . ([scriptblock]::Create($defs[0].Extent.Text))
 }
 $pin=@((Get-Content -LiteralPath (Join-Path $Agent 'config/public-module-sources.json') -Raw -Encoding UTF8 | ConvertFrom-Json).modules | Where-Object {$_.id -ceq 't3'})
-if($pin.Count -ne 1 -or $pin[0].revision -cne '100dcb40bfb95fbdd495a6b91c92dbc379e6e035' -or $pin[0].platformRelease.version -cne '0.4.4'){throw 'PLATFORM_OWNER_PIN'}
+if($pin.Count -ne 1 -or
+   $pin[0].revision -cne '7e8a0e76172fba63f8079390da5b52897be06116' -or
+   $pin[0].nativeComposition.revision -cne '7e8a0e76172fba63f8079390da5b52897be06116' -or
+   $pin[0].nativeComposition.repositoryGitTree -cne '7abcb779001742afdc370e6eb6f6c29c64c7df17' -or
+   $pin[0].nativeComposition.sourcePackageGitTree -cne '7702fdb1a9bde17397bc10d2642c26c585510960' -or
+   $pin[0].nativeComposition.sourceTree -cne '324571439433cfb7ffe20877dbec78c56eae1d15' -or
+   $pin[0].nativeComposition.compositionReceiptBlob -cne '6900b4744f4a0bb7b3615e2bff701740195c9132' -or
+   $pin[0].platformRelease.sourceCommit -cne '100dcb40bfb95fbdd495a6b91c92dbc379e6e035' -or
+   $pin[0].platformRelease.repositoryGitTree -cne '6e6ab36a94bfe71fe4104573b7034e85127cc76d' -or
+   $pin[0].platformRelease.version -cne '0.4.4'){throw 'PLATFORM_OWNER_PIN'}
+Write-Host PLATFORM_OWNER_PIN=PASS
 if(Test-Path -LiteralPath $Stage){throw 'PLATFORM_OWNER_STAGE_EXISTS'}
 New-Item -ItemType Directory -Path $Stage | Out-Null
 # Check actual refusal of a changed archive before staging any usable host.

@@ -11,7 +11,7 @@ import tempfile
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
 
-PIN=json.loads(r'''{"agent":"3260633f52113dcee8d689c191547947f53f6f2d","agentTree":"62fbf559882e40eff61341e6282ae27baf47718a","platformSource":"100dcb40bfb95fbdd495a6b91c92dbc379e6e035","platformTree":"6e6ab36a94bfe71fe4104573b7034e85127cc76d","platformArtifact":16537559858,"nativeSource":"7e8a0e76172fba63f8079390da5b52897be06116","nativeTree":"7abcb779001742afdc370e6eb6f6c29c64c7df17","nativePackageTree":"7702fdb1a9bde17397bc10d2642c26c585510960","nativeSourceTree":"324571439433cfb7ffe20877dbec78c56eae1d15","scope":"AGENT0613_FIRST_INTEGRATION_ENGINEERING_ONLY","publish":false,"productAccepted":false,"independentAccepted":false}''')
+PIN=json.loads(r'''{"agent":"cc0d04d7a56574def4f0c2dfddad10b0dfa0d2ee","agentTree":"388bdc36a4937c9520e1b8996fd6594e2cadc42f","platformSource":"100dcb40bfb95fbdd495a6b91c92dbc379e6e035","platformTree":"6e6ab36a94bfe71fe4104573b7034e85127cc76d","platformArtifact":16537559858,"nativeSource":"7e8a0e76172fba63f8079390da5b52897be06116","nativeTree":"7abcb779001742afdc370e6eb6f6c29c64c7df17","nativePackageTree":"7702fdb1a9bde17397bc10d2642c26c585510960","nativeSourceTree":"324571439433cfb7ffe20877dbec78c56eae1d15","scope":"AGENT0613_FIRST_INTEGRATION_ENGINEERING_ONLY","publish":false,"productAccepted":false,"independentAccepted":false}''')
 PREFIX="refs/heads/ci/once/agent0613-first-integration/"
 REQUEST=".github/ci-requests/agent0613-first-integration.json"
 CORE_TESTS=(
@@ -25,6 +25,7 @@ CORE_TESTS=(
     "tests/test_t2_domain_exchange_v1.py",
     "tests/test_t2_domain_file_bridge.py",
     "tests/test_t2_domain_receipt_match.py",
+    "tests/test_t3_local_model_share.py",
 )
 
 def git(*args):
@@ -55,6 +56,8 @@ def run(q,token):
     if sys.version_info[:2]!=(3,12) or os.name!="nt":
         return False
     group=os.environ["QUALIFICATION_GROUP"]
+    if group=="desktop":
+        return q.desktop()
     if group not in ("core","platform"):
         return False
     py=q.venv("agentqa",["requirements-ci.txt"])
@@ -79,7 +82,23 @@ def run(q,token):
     q.results["PLATFORM_OWNER_IMPORT"]=good
     status("PLATFORM_OWNER_IMPORT","PASS" if good else "FAIL")
     status("PLATFORM_OWNER_TAMPER_REFUSAL","PASS" if good else "NOT_CONFIRMED")
-    if not good:return False
+    if not good:
+        # Report only fixed public failure codes, never raw private logs.
+        allowed=("PLATFORM_OWNER_PS_PARSE","PLATFORM_OWNER_FUNCTION_IDENTITY",
+                 "PLATFORM_OWNER_PIN","PLATFORM_OWNER_STAGE_EXISTS",
+                 "PLATFORM_OWNER_BAD_ARCHIVE_NOT_REFUSED","PLATFORM_OWNER_KERNEL_IDENTITY",
+                 "PLATFORM_OWNER_DIST_COUNT","original_t3_044_stable_platform_identity_changed",
+                 "original_t3_044_platform_archive_hash_changed",
+                 "original_t3_044_platform_input_missing",
+                 "original_t3_g4_exact_qualified_t2_archive_required",
+                 "original_t3_044_platform_manifest_identity_changed",
+                 "original_t3_044_archive_inventory","original_t3_044_manifest_path",
+                 "original_t3_044_manifest_file_missing","original_t3_044_manifest_file_changed",
+                 "original_t3_044_dist_copy_changed","original_t3_044_dist_inventory")
+        for reason in allowed:
+            if reason in out:status("PLATFORM_OWNER_FAILURE_REASON",reason)
+        return False
+    status("PLATFORM_OWNER_PIN","PASS")
     node=shutil.which("node")
     npm=shutil.which("npm.cmd")
     if not node or not npm:return False
