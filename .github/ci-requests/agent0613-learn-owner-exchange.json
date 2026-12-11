@@ -1,0 +1,17 @@
+{
+  "agent": "31bdf5b55ca8deab556c73e9e7211b226c8d241c",
+  "agentTree": "578df5cfcecc20b07b55ef4020787916522ebad4",
+  "base": "63d12f3e023e10abf3d76d47b5d95fdf2d96b7ee",
+  "adapterBlob": "5e14d1301044a41a4d203e7e10d6ec15dfb3f19a",
+  "learnTestBlob": "a96611f360a2cb9fe6585fc13f955128937d5384",
+  "learnSmallBlob": "fa4e1fe5e70f32b85168a9b0813c413c88212ce6",
+  "learnLargeBlob": "7ff96115ccc51885e46b036e72aa57d60eb28113",
+  "clubTestBlob": "910f204dfb49a6e73e30390680e9f50d3b651351",
+  "clubFixtureBlob": "1229b205c6fda35e2b1e49c7bb45831ad8e64043",
+  "priorRun": 48891292828,
+  "scope": "AGENT0613_LEARN_TWO_ORIGINAL_ARCHIVES_P02_REGRESSION_ONLY",
+  "publish": false,
+  "productAccepted": false,
+  "independentAccepted": false,
+  "prepared_sha": "a128b000a2a81934cce6ae3b11c00a784c341772"
+}
