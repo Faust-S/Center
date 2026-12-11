@@ -11,7 +11,7 @@ import tempfile
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
 
-PIN=json.loads(r'''{"agent":"37a64792acc9e97418ef66e668fa2907bb6a26b7","agentTree":"585c6b53112370dceffa512f60ab0c9689bb7a5b","platformSource":"100dcb40bfb95fbdd495a6b91c92dbc379e6e035","platformTree":"6e6ab36a94bfe71fe4104573b7034e85127cc76d","platformArtifact":16537559858,"scope":"AGENT0613_FIRST_INTEGRATION_ENGINEERING_ONLY","publish":false,"productAccepted":false,"independentAccepted":false}''')
+PIN=json.loads(r'''{"agent":"3260633f52113dcee8d689c191547947f53f6f2d","agentTree":"62fbf559882e40eff61341e6282ae27baf47718a","platformSource":"100dcb40bfb95fbdd495a6b91c92dbc379e6e035","platformTree":"6e6ab36a94bfe71fe4104573b7034e85127cc76d","platformArtifact":16537559858,"nativeSource":"7e8a0e76172fba63f8079390da5b52897be06116","nativeTree":"7abcb779001742afdc370e6eb6f6c29c64c7df17","nativePackageTree":"7702fdb1a9bde17397bc10d2642c26c585510960","nativeSourceTree":"324571439433cfb7ffe20877dbec78c56eae1d15","scope":"AGENT0613_FIRST_INTEGRATION_ENGINEERING_ONLY","publish":false,"productAccepted":false,"independentAccepted":false}''')
 PREFIX="refs/heads/ci/once/agent0613-first-integration/"
 REQUEST=".github/ci-requests/agent0613-first-integration.json"
 CORE_TESTS=(
@@ -55,8 +55,6 @@ def run(q,token):
     if sys.version_info[:2]!=(3,12) or os.name!="nt":
         return False
     group=os.environ["QUALIFICATION_GROUP"]
-    if group=="desktop":
-        return q.desktop()
     if group not in ("core","platform"):
         return False
     py=q.venv("agentqa",["requirements-ci.txt"])
@@ -65,9 +63,11 @@ def run(q,token):
     if group=="core":
         return q.pytest("ADDRESSED_CORE_REGRESSION",py,CORE_TESTS,timeout=1800)
     core=Path(os.environ["GITHUB_WORKSPACE"])/"knowledge-owner/packages/t3-core"
-    if (git("-C",str(core),"rev-parse","HEAD")!=PIN["platformSource"]
-            or git("-C",str(core),"rev-parse","HEAD^{tree}")!=PIN["platformTree"]
-            or git("-C",str(core),"rev-parse","HEAD:packages/t3-core")!="a1ea4a5939b409572f8c5c6b4410031728e70665"):
+    if (git("-C",str(core),"rev-parse","HEAD")!=PIN["nativeSource"]
+            or git("-C",str(core),"rev-parse","HEAD^{tree}")!=PIN["nativeTree"]
+            or git("-C",str(core),"rev-parse","HEAD:packages/t3-core")!=PIN["nativePackageTree"]
+            or git("-C",str(core),"rev-parse","HEAD:packages/t3-core/src")!=PIN["nativeSourceTree"]
+            or git("-C",str(core),"status","--porcelain","--untracked-files=all","--",".")):
         q.block("PLATFORM_SOURCE_IDENTITY")
         return False
     stage=q.root/"t3-platform"
@@ -87,7 +87,53 @@ def run(q,token):
     if not cli.is_file():return False
     if q.run("PLATFORM_ORIGINAL_DEPS",[node,cli,"ci","--ignore-scripts","--no-audit","--no-fund"],cwd=core,timeout=900)[0]:
         return False
-    if q.run("ORIGINAL_AGENT_ONE_DIST",[node,core/"scripts/build-original-agent-one-dist.mjs","--qualified-kernel-dist",stage/"kernel","--agent-profile",q.src/"config/original-t2-agent-product.json","--t3-build",stage/"t3-platform-dist","--output",stage/"agent-dist","--receipt",stage/"receipt.json","--desktop-agent-control"],cwd=core,timeout=600)[0]:
+    # Exercise the original owner boundary: the exact portable web Host
+    # contains BLI and must not be admitted to the desktop Agent.
+    builder=core/"scripts/build-original-agent-one-dist.mjs"
+    args=[node,builder,"--qualified-kernel-dist",stage/"kernel",
+          "--agent-profile",q.src/"config/original-t2-agent-product.json"]
+    code,negative=q.run("PORTABLE_HOST_REFUSAL",args+["--t3-build",stage/"t3-platform-dist",
+        "--output",stage/"forbidden-dist","--receipt",stage/"forbidden.json",
+        "--desktop-agent-control"],cwd=core,timeout=600,report=False)
+    rejected=(code!=0 and "T3_D1_DIST_DESKTOP_AGENT_WEBGPU_WORKER_FORBIDDEN" in negative
+              and not (stage/"forbidden-dist").exists() and not (stage/"forbidden.json").exists())
+    q.results["PORTABLE_HOST_REFUSAL"]=rejected
+    status("PORTABLE_HOST_REFUSAL","PASS" if rejected else "FAIL")
+    if not rejected:
+        for reason in ("T3_AGENT_ONE_DIST_OWNING_AGENT_PRODUCT_PROFILE_INVALID",
+                       "T3_AGENT_ONE_DIST_ORIGINAL_QUALIFIED_ASSEMBLY_REQUIRED",
+                       "T3_D1_DIST_DESKTOP_AGENT_WEBGPU_WORKER_FORBIDDEN"):
+            if reason in negative:status("OWNER_REFUSAL_REASON",reason)
+        return False
+    if q.run("T3_044_AUTONOMY_REGRESSION",[node,"--test",
+        "tests/t3-domain-offline.test.mjs","tests/t3-domain-storage-permission.test.mjs"],
+        cwd=core,timeout=600)[0]:return False
+    if q.run("T3_044_EXCHANGE_REGRESSION",[node,core/"node_modules/vitest/vitest.mjs","run",
+        "--config","vitest.t3-product.config.mjs","tests/exchange/exchange-entry-scope.dom.test.tsx"],
+        cwd=core,timeout=600)[0]:return False
+    if q.run("ORIGINAL_NATIVE_HOST_BUILD",[node,cli,"run","build"],cwd=core,timeout=1200)[0]:
+        return False
+    native_dist=core/"dist"
+    if (not all((native_dist/p).is_file() for p in ("signed-workspace.html","isolated-signed-workspace.html","trusted-kernel-realm.html"))
+        or any((native_dist/"assets").rglob("model-worker-*.js"))
+        or git("-C",str(core),"status","--porcelain","--untracked-files=all","--",".")):
+        q.block("NATIVE_HOST_BOUNDARY")
+        return False
+    status("NATIVE_HOST_BOUNDARY","PASS")
+    code,raw=q.run("ORIGINAL_AGENT_ONE_DIST",args+["--t3-build",native_dist,
+        "--output",stage/"agent-dist","--receipt",stage/"receipt.json","--desktop-agent-control"],
+        cwd=core,timeout=600,report=False)
+    q.results["ORIGINAL_AGENT_ONE_DIST"]=code==0
+    status("ORIGINAL_AGENT_ONE_DIST","PASS" if code==0 else "FAIL")
+    if code:
+        for reason in ("T3_AGENT_ONE_DIST_OWNING_AGENT_PRODUCT_PROFILE_INVALID",
+                       "T3_AGENT_ONE_DIST_ORIGINAL_QUALIFIED_ASSEMBLY_REQUIRED",
+                       "T3_AGENT_ONE_DIST_ORIGINAL_T2_DOMAIN_VALIDATION_FAILED",
+                       "T3_D1_DIST_DESKTOP_AGENT_WEBGPU_WORKER_FORBIDDEN",
+                       "T3_D1_DIST_ORIGINAL_AGENT_D6_SCHEMA_CONFLICT",
+                       "T3_D1_DIST_ORIGINAL_AGENT_D6_ATOMIC_OPERATION_CONFLICT",
+                       "T3_D1_DIST_ORIGINAL_KERNEL_CHANGED"):
+            if reason in raw:status("OWNER_REFUSAL_REASON",reason)
         return False
     q.env.update(IWXA_T3_044_ASSEMBLY_ROOT=str(stage),IWXA_T3_044_SOURCE_ROOT=str(core))
     return q.pytest("ORIGINAL_AGENT_PLATFORM_ADMISSION",py,["tests/test_agent0610_t3_041_adoption.py"],native=True,timeout=1200) and all(q.results.values())
