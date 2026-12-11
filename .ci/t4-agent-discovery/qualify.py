@@ -3,7 +3,7 @@ import base64,json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"003de8a35a52d4f82fcea5e74314f2e62f47ce5b\",\"agentTree\":\"4069e7bfdf4270868432c8aa6b31289a2bad7971\",\"t4\":\"e1af2d98109fee97d454e8f6bdc6e41b718b0337\",\"t4Tree\":\"a6e04fcabf4f4ce2586551b267ee13c7a4d1f58f\",\"scope\":\"T4_EXTENDED_CORE_HISTORY_RESTART_QUALIFICATION\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"54efac203aee2648e020366fb4df1d16e086ab19\",\"agentTree\":\"fedd2451d9a7796623523ba18f16558e1a35f31b\",\"t4\":\"e1af2d98109fee97d454e8f6bdc6e41b718b0337\",\"t4Tree\":\"a6e04fcabf4f4ce2586551b267ee13c7a4d1f58f\",\"scope\":\"T4_OPTIMIZED_EXTENDED_CORE_COMPARATIVE_QUALIFICATION\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -105,9 +105,12 @@ def qualify_source(q,token):
             status(label+"_COMPLETE","PASS" if complete else "FAIL")
             ok=ok and complete
         return ok
-    # The already-passed 313 checks belong to the exact earlier revision.
-    # This revision changes only a test; run the new long Core witness
-    # independently, with a bounded time and safe numeric checkpoints.
+    # Compare against the timed-out baseline using the exact same test,
+    # runner, timeout, original sources and numeric witness contract.
+    code,blob=q.run("T4_EXTENDED_TEST_BLOB",["git","rev-parse","HEAD:tests/test_t4_quantities_tool.py"],report=False)
+    same=code==0 and blob.strip()=="d7e1215fc9fb322aa04977d191adae0013c575fa"
+    status("T4_EXTENDED_TEST_BLOB_MATCH","PASS" if same else "FAIL")
+    if not same:return False
     label="T4_EXTENDED_CORE"
     selector="tests/test_t4_quantities_tool.py::test_extended_core_research_history_restart"
     extended=timed_tests(label,[selector,"-s"],1,1800)
