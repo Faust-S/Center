@@ -1,0 +1,12 @@
+{
+  "agent": "0bf6fdac6f207d3c9a1de128761032377c5b5978",
+  "agentTree": "3f1018f36595ae10e11d2a9343e4c0799f72d91c",
+  "base": "daf0de8449c6640e2aa61ae26009398d58097ee6",
+  "fixtureBlob": "1229b205c6fda35e2b1e49c7bb45831ad8e64043",
+  "testBlob": "910f204dfb49a6e73e30390680e9f50d3b651351",
+  "scope": "AGENT0613_CLUB_ORIGINAL_ARCHIVE_FILE_TO_DRAFT_ONLY",
+  "publish": false,
+  "productAccepted": false,
+  "independentAccepted": false,
+  "prepared_sha": "f3a1acd6cbf44cd7b54df8b96b51a91293bb3d9b"
+}
