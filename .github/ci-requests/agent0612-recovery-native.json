@@ -1,0 +1,22 @@
+{
+  "prepared_sha": "d5e77a0622a98428ef37adbafebf699ab68f6657",
+  "agent": "a2538a484eea19615cd7f3b5a920991c03c4a9a2",
+  "agentTree": "9f812d9cf4f4885239711f64857a67ae72824cfb",
+  "setup": "029c43c203cb2198e5ede8d482a3ffcdd9256c33",
+  "knowledge": "74efdca457d5ec7b5c79c19e8edefaea022e02fb",
+  "knowledgeTree": "6f18559cdff138391de25a3368b3f185ea581969",
+  "atlas": "6fa3389e1f3cac3fe23eaac851c25a0367aed7e3",
+  "atlasTree": "749fb5b07d5f5c73c9d0b4e120e3bf7131fb12e1",
+  "native": "98755b1214e6b0cf4ca775370c62805a505b60c7",
+  "nativeTree": "d33299f7c7b84d1a208863402286921e38dfdccc",
+  "source_run": 48783934289,
+  "scope": "AGENT0612_RECOVERY_NATIVE_ENGINEERING_ONLY",
+  "publish": false,
+  "productAccepted": false,
+  "independentAccepted": false,
+  "office_security_run": 48812997019,
+  "officeSdk": "10.0.405",
+  "officeRuntime": "10.0.16",
+  "officeDependency": "System.Net.Http.WinHttpHandler/10.0.16",
+  "officeAdvisory": "GHSA-8965-ccpx-x224"
+}
