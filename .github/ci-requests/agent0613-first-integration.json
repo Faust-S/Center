@@ -1,0 +1,12 @@
+{
+  "agent": "37a64792acc9e97418ef66e668fa2907bb6a26b7",
+  "agentTree": "585c6b53112370dceffa512f60ab0c9689bb7a5b",
+  "platformSource": "100dcb40bfb95fbdd495a6b91c92dbc379e6e035",
+  "platformTree": "6e6ab36a94bfe71fe4104573b7034e85127cc76d",
+  "platformArtifact": 16537559858,
+  "scope": "AGENT0613_FIRST_INTEGRATION_ENGINEERING_ONLY",
+  "publish": false,
+  "productAccepted": false,
+  "independentAccepted": false,
+  "prepared_sha": "39fb458ff4bc8b2d503c9980172ee4343a5ebed9"
+}
