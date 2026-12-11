@@ -3,7 +3,7 @@ import base64,json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"0f4dc0f61ce056039b4746bacf2fcbffb3ab4614\",\"agentTree\":\"3d9ae764e35a2949552a8f8798cadcb38141ae3f\",\"t4\":\"e1af2d98109fee97d454e8f6bdc6e41b718b0337\",\"t4Tree\":\"a6e04fcabf4f4ce2586551b267ee13c7a4d1f58f\",\"scope\":\"T4_SYNTHESIS_LIFECYCLE_PROFILE_9_13_17\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"70c0db4f4f6695b6d0617d021e39bb3bde51d75c\",\"agentTree\":\"1ae88f3ae1a8b00c564ac4c1d182441edf8e9db9\",\"t4\":\"e1af2d98109fee97d454e8f6bdc6e41b718b0337\",\"t4Tree\":\"a6e04fcabf4f4ce2586551b267ee13c7a4d1f58f\",\"scope\":\"T4_SYNTHESIS_LIFECYCLE_PROFILE_9_13_17_FIXTURE_CORRECTION\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -108,7 +108,7 @@ def qualify_source(q,token):
     # Diagnostic sample: real Core route, one synthesis at each prefix.
     # Report only a fixed vocabulary of numeric profiling observations.
     code,blob=q.run("T4_PROFILE_TEST_BLOB",["git","rev-parse","HEAD:tests/test_t4_quantities_tool.py"],report=False)
-    same=code==0 and blob.strip()=="34f87533df95da7b10d6431e6bca4522a02bb710"
+    same=code==0 and blob.strip()=="6743a0122c5f78f252616ec17d605342060116e8"
     status("T4_PROFILE_TEST_BLOB_MATCH","PASS" if same else "FAIL")
     if not same:return False
     label="T4_SYNTHESIS_PROFILE"
