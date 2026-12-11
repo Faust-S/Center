@@ -3,7 +3,7 @@ import base64,json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"54efac203aee2648e020366fb4df1d16e086ab19\",\"agentTree\":\"fedd2451d9a7796623523ba18f16558e1a35f31b\",\"t4\":\"e1af2d98109fee97d454e8f6bdc6e41b718b0337\",\"t4Tree\":\"a6e04fcabf4f4ce2586551b267ee13c7a4d1f58f\",\"scope\":\"T4_OPTIMIZED_EXTENDED_CORE_COMPARATIVE_QUALIFICATION\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"0f4dc0f61ce056039b4746bacf2fcbffb3ab4614\",\"agentTree\":\"3d9ae764e35a2949552a8f8798cadcb38141ae3f\",\"t4\":\"e1af2d98109fee97d454e8f6bdc6e41b718b0337\",\"t4Tree\":\"a6e04fcabf4f4ce2586551b267ee13c7a4d1f58f\",\"scope\":\"T4_SYNTHESIS_LIFECYCLE_PROFILE_9_13_17\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -105,32 +105,40 @@ def qualify_source(q,token):
             status(label+"_COMPLETE","PASS" if complete else "FAIL")
             ok=ok and complete
         return ok
-    # Compare against the timed-out baseline using the exact same test,
-    # runner, timeout, original sources and numeric witness contract.
-    code,blob=q.run("T4_EXTENDED_TEST_BLOB",["git","rev-parse","HEAD:tests/test_t4_quantities_tool.py"],report=False)
-    same=code==0 and blob.strip()=="d7e1215fc9fb322aa04977d191adae0013c575fa"
-    status("T4_EXTENDED_TEST_BLOB_MATCH","PASS" if same else "FAIL")
+    # Diagnostic sample: real Core route, one synthesis at each prefix.
+    # Report only a fixed vocabulary of numeric profiling observations.
+    code,blob=q.run("T4_PROFILE_TEST_BLOB",["git","rev-parse","HEAD:tests/test_t4_quantities_tool.py"],report=False)
+    same=code==0 and blob.strip()=="34f87533df95da7b10d6431e6bca4522a02bb710"
+    status("T4_PROFILE_TEST_BLOB_MATCH","PASS" if same else "FAIL")
     if not same:return False
-    label="T4_EXTENDED_CORE"
-    selector="tests/test_t4_quantities_tool.py::test_extended_core_research_history_restart"
-    extended=timed_tests(label,[selector,"-s"],1,1800)
+    label="T4_SYNTHESIS_PROFILE"
+    selector="tests/test_t4_quantities_tool.py::test_profile_extended_core_synthesis"
+    profiled=timed_tests(label,[selector,"-s"],1,1800)
     data=(q.logs/(label+".log")).read_text(encoding="utf-8",errors="replace")
-    kinds="SOURCE|BATCH|CATALOG|PREVIEW|ASSESSMENT|COLD_CATALOG|COLD_PREVIEW|COLD_ASSESSMENT|COLD_PYTHON_RSS_KIB|COLD_CHILD_RSS_KIB|COLD"
-    witnesses=[]
-    for kind,n,ms in re.findall(r"(?m)^T4_EXTENDED_WITNESS ("+kinds+r") ([0-9]{1,2}) ([0-9]{1,10})\s*$",data):
-        witnesses.append((kind,int(n),int(ms)))
-        status("T4_EXTENDED_"+kind+"_"+n,int(ms))
-    # The report and all milestones must agree. Never emit raw private logs.
-    wanted=([("SOURCE",n) for n in range(3,18)]+[("BATCH",n) for n in range(1,25)]
-            +[(k,24) for k in ("CATALOG","PREVIEW","ASSESSMENT","COLD_CATALOG","COLD_PREVIEW","COLD_ASSESSMENT")]
-            +[("COLD_PYTHON_RSS_KIB",1),("COLD_CHILD_RSS_KIB",1),("COLD",58)])
-    complete=sorted((kind,n) for kind,n,_ in witnesses)==sorted(wanted)
-    status("T4_EXTENDED_WITNESSES_COMPLETE","PASS" if complete else "FAIL")
-    status("T4_EXTENDED_LAST_SOURCE",max((n for kind,n,_ in witnesses if kind=="SOURCE"),default=0))
-    status("T4_EXTENDED_LAST_BATCH",max((n for kind,n,_ in witnesses if kind=="BATCH"),default=0))
+    phases=("PREPARE","SUBMIT","EXECUTE","IMPORTED","REVIEW","CLOSED")
+    categories=("CHAIN","SOURCE","LOAD","PLAN","DETAIL","WORKSPACE","RECEIPTS","STATE_CHAIN",
+                "ARTIFACTS","BUNDLE","SCHEMA","PACKET","PROCESS")
+    phase_rows=[]
+    for stage,phase,ms in re.findall(r"(?m)^T4_PROFILE_PHASE (9|13|17) ("+"|".join(phases)+r") ([0-9]{1,10})\s*$",data):
+        phase_rows.append((int(stage),phase))
+        status("T4_PROFILE_"+stage+"_"+phase+"_MS",int(ms))
+    call_rows=[]
+    for stage,category,count,own,total in re.findall(r"(?m)^T4_PROFILE_CALLS (9|13|17) ("+"|".join(categories)+r") ([0-9]{1,10}) ([0-9]{1,10}) ([0-9]{1,10})\s*$",data):
+        call_rows.append((int(stage),category))
+        prefix="T4_PROFILE_"+stage+"_"+category
+        status(prefix+"_CALLS",int(count))
+        status(prefix+"_SELF_MS",int(own))
+        status(prefix+"_CUMULATIVE_MS",int(total))
+    witnessed=sorted((kind,int(n)) for kind,n,_ in re.findall(r"(?m)^T4_EXTENDED_WITNESS (SOURCE|BATCH) ([0-9]{1,2}) ([0-9]{1,10})\s*$",data))
+    expected=sorted([("SOURCE",n) for n in range(3,18)]+[("BATCH",n) for n in range(1,4)])
+    complete=(sorted(phase_rows)==sorted((n,k) for n in (9,13,17) for k in phases)
+              and sorted(call_rows)==sorted((n,k) for n in (9,13,17) for k in categories)
+              and witnessed==expected)
+    status("T4_PROFILE_WITNESSES_COMPLETE","PASS" if complete else "FAIL")
+    status("T4_EXTENDED_CORE","NOT_RUN")
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
     status("LIVE_PROVIDER_CALLS","NOT_RUN")
-    return syntax and js and extended and complete
+    return syntax and js and profiled and complete
 
 def run(q,token):
     case=os.environ["T4_PRODUCT_CASE"]
