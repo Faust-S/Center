@@ -1,0 +1,109 @@
+name: Agent 0.6.13 first integration engineering
+on:
+  push:
+    branches: ['ci/once/agent0613-first-integration/**']
+    paths: ['.github/ci-requests/agent0613-first-integration.json']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: agent0613-first-integration
+  cancel-in-progress: false
+jobs:
+  engineering:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: windows-2022
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [desktop, core, platform]
+    env:
+      QUALIFICATION_GROUP: ${{ matrix.group }}
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      IWXA_EXCEL_MCP_NATIVE_INSTALL: '0'
+      IWXA_WORD_MCP_NATIVE_INSTALL: '0'
+      IWXA_POWERPOINT_ATTACH_REAL_COM: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Admit exact one-time source and platform request
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $event=Get-Content -LiteralPath $env:GITHUB_EVENT_PATH -Raw|ConvertFrom-Json
+          $head=(& git rev-parse HEAD).Trim()
+          $parent=(& git rev-parse HEAD^).Trim()
+          $ref='refs/heads/ci/once/agent0613-first-integration/'+$parent
+          if($env:GITHUB_REPOSITORY -cne 'Faust-S/Center' -or $env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:GITHUB_REF -cne $ref -or $event.ref -cne $ref -or $event.before -cne $parent -or $event.after -cne $head -or $head -cne $env:GITHUB_SHA -or $event.created -ne $false -or $event.deleted -ne $false -or $event.forced -ne $false){throw 'REQUEST_SCOPE'}
+          if(((& git diff-tree --no-commit-id --name-status -r $parent $head)-join "`n") -cne "A`t.github/ci-requests/agent0613-first-integration.json"){throw 'REQUEST_CHANGE'}
+          $q=Get-Content -LiteralPath '.github/ci-requests/agent0613-first-integration.json' -Raw|ConvertFrom-Json
+          if($q.prepared_sha -cne $parent -or $q.agent -cne '37a64792acc9e97418ef66e668fa2907bb6a26b7' -or $q.agentTree -cne '585c6b53112370dceffa512f60ab0c9689bb7a5b' -or $q.platformSource -cne '100dcb40bfb95fbdd495a6b91c92dbc379e6e035' -or $q.platformTree -cne '6e6ab36a94bfe71fe4104573b7034e85127cc76d' -or $q.platformArtifact -ne 16537559858 -or $q.scope -cne 'AGENT0613_FIRST_INTEGRATION_ENGINEERING_ONLY' -or $q.publish -ne $false -or $q.productAccepted -ne $false -or $q.independentAccepted -ne $false){throw 'REQUEST_PIN'}
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+          Write-Host REQUEST_ADMISSION=PASS
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: dtolnay/rust-toolchain@stable
+        if: matrix.group == 'desktop'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/checkout@v4
+        if: matrix.group == 'platform'
+        with:
+          repository: Faust-S/knowledge
+          ref: 100dcb40bfb95fbdd495a6b91c92dbc379e6e035
+          path: knowledge-owner
+          persist-credentials: false
+      - name: Obtain exact original public platform input without widening grants
+        if: matrix.group == 'platform'
+        shell: pwsh
+        env:
+          PUBLIC_ARTIFACT_READ_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $base='https://api.github.com/repos/Faust-S/knowledge/actions/artifacts/16537559858'
+          $outer=Join-Path $env:RUNNER_TEMP 'iwxa0613-platform-original.zip'
+          $inner=Join-Path $env:RUNNER_TEMP 'iwxa0613-platform-inputs.zip'
+          if((Test-Path -LiteralPath $outer) -or (Test-Path -LiteralPath $inner)){throw 'PLATFORM_INPUT_PATH_EXISTS'}
+          $headers=@{Authorization=('Bearer '+$env:PUBLIC_ARTIFACT_READ_TOKEN);Accept='application/vnd.github+json'}
+          try{
+            $artifact=Invoke-RestMethod -Uri $base -Headers $headers
+            if($artifact.id -ne 16537559858 -or $artifact.expired -ne $false -or $artifact.workflow_run.id -ne 48812869587 -or $artifact.size_in_bytes -ne 10294072 -or $artifact.digest -cne 'sha256:3d452d512611c5f2c50cfac2903cba8dd6f5a8986c4c22753fa1ce36803c5a3a'){throw 'PLATFORM_ARTIFACT_IDENTITY'}
+            Invoke-WebRequest -Uri ($base+'/zip') -Headers $headers -OutFile $outer -ErrorAction Stop
+          }catch{throw 'ORIGINAL_PUBLIC_PLATFORM_ARTIFACT_UNAVAILABLE'}
+          if((Get-Item -LiteralPath $outer).Length -ne 10294072 -or (Get-FileHash -LiteralPath $outer -Algorithm SHA256).Hash.ToLowerInvariant() -cne '3d452d512611c5f2c50cfac2903cba8dd6f5a8986c4c22753fa1ce36803c5a3a'){throw 'PLATFORM_OUTER_HASH'}
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $z=[IO.Compression.ZipFile]::OpenRead($outer)
+          try{
+            $e=$z.GetEntry('platform-inputs.zip')
+            if($null -eq $e){throw 'PLATFORM_INNER_MISSING'}
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($e,$inner,$false)
+          }finally{$z.Dispose()}
+          if((Get-FileHash -LiteralPath $inner -Algorithm SHA256).Hash.ToLowerInvariant() -cne '9cc30f526d0ac4dd217a22fa9d5f735c1ff2a2bfbc7a0d97b869e3e64a83b0eb'){throw 'PLATFORM_INNER_HASH'}
+          Write-Host EXACT_PUBLIC_PLATFORM_ARCHIVE=PASS
+      - name: Existing source and original-owner qualification
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python .ci/agent0613-first-integration/qualify.py
+      - name: Remove disposable original platform inputs
+        if: always() && matrix.group == 'platform'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          foreach($p in @('iwxa0613-platform-original.zip','iwxa0613-platform-inputs.zip')){
+            $f=Join-Path $env:RUNNER_TEMP $p
+            if(Test-Path -LiteralPath $f){Remove-Item -LiteralPath $f -Force}
+          }
+          $p=Join-Path $env:GITHUB_WORKSPACE 'knowledge-owner'
+          if(Test-Path -LiteralPath $p){Remove-Item -LiteralPath $p -Recurse -Force}
+          Write-Host PLATFORM_INPUT_CLEANUP=PASS
