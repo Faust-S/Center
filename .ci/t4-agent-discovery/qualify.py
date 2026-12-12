@@ -3,7 +3,7 @@ import base64,json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"t4\":\"a49a9f6627b536c55e567044838e47a93f2cc1b1\",\"t4Tree\":\"24ba892b218774771ede61956755b75cb95d0e2d\",\"agent\":\"2db78881362d6a71a1eb94b4a7293f08661387c2\",\"agentTree\":\"756e5d4d01da23497cada7d627a9946d1b29af15\",\"files\":{\"native_t4_readback.py\":\"499d3a56e4070044e894c7f1d3b6b848cb6a2804\",\"test_native_t4_readback.py\":\"7795bfd49c988859f1af39099d04e409f33c80f7\",\"native_engineering_evidence.py\":\"0e18927b058ab656470789665106617732099988\",\"test_native_engineering_evidence.py\":\"049114fbb54f735ccf3412d0462e284eadfb6cc7\"},\"priorFullRun\":49018738913,\"priorPackageRun\":49023117089,\"scope\":\"T4_EXACT_CORRECTED_WINDOWS_PORTABLE_STRUCTURED_DIAGNOSTIC_ONLY\",\"installed_accepted\":false,\"priorRepinRun\":49025053501}")
+P=json.loads("{\"t4\":\"4e357737ded78b53aded081e29da42dc02b83477\",\"t4Tree\":\"859b11c61804552399648aa13eb3b2930ae2ce56\",\"agent\":\"2db78881362d6a71a1eb94b4a7293f08661387c2\",\"agentTree\":\"756e5d4d01da23497cada7d627a9946d1b29af15\",\"files\":{\"native_t4_readback.py\":\"499d3a56e4070044e894c7f1d3b6b848cb6a2804\",\"test_native_t4_readback.py\":\"7795bfd49c988859f1af39099d04e409f33c80f7\",\"native_engineering_evidence.py\":\"caccd341eebe4740cc7441430051264fd775adee\",\"test_native_engineering_evidence.py\":\"186068ced7c93cd035fe2a495e163223b503e0e4\"},\"priorFullRun\":49018738913,\"priorPackageRun\":49023117089,\"scope\":\"T4_NATIVE_REPIN_HANDLE_IDENTITY_PORTABLE_ONLY\",\"installed_accepted\":false,\"priorRepinRun\":49025945499}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -42,8 +42,7 @@ def run(q,token):
         if c or h.strip()!=expected or hashlib.sha1(("blob "+str(len(raw))+"\0").encode()+raw).hexdigest()!=expected:
             status("T4_REPIN_EXACT_BLOBS","FAIL");return False
     status("T4_REPIN_EXACT_BLOBS","PASS")
-    if os.name!="nt":return False
-    allowed=set(["test_exact_receipts_read_only","test_wrong_fields_and_exact_types","test_absent_input","test_invalid_json","test_hash_and_expected_identity","test_marker_must_be_complete_line","test_rollback_identity_and_scope","test_package_identity_and_owner_flags","test_manifest_inventory","test_marker_order_and_uniqueness","test_bounds","test_symlink_refused","test_changed_earlier_file_at_final_recheck"])
+    allowed=set(["test_exact_receipts_read_only","test_wrong_fields_and_exact_types","test_absent_input","test_invalid_json","test_hash_and_expected_identity","test_marker_must_be_complete_line","test_rollback_identity_and_scope","test_package_identity_and_owner_flags","test_manifest_inventory","test_marker_order_and_uniqueness","test_bounds","test_symlink_refused","test_changed_earlier_file_at_final_recheck","test_path_ctime_is_not_used_as_handle_identity","test_reopened_handle_checks_each_identity_field","test_same_handle_checks_each_identity_field","test_replacement_with_same_bytes_and_mtime_rejected"])
     # Only synthetic unittest fixtures; no installed owner or Windows session.
     if q.run("T4_REPIN_SYNTAX",[sys.executable,"-m","py_compile",*P["files"]],cwd=folder,timeout=60)[0]:return False
     good=True
@@ -68,7 +67,7 @@ def run(q,token):
         m=re.fullmatch(r"FIXTURE_CRLF=([0-9]{1,3})",line)
         if m:status("T4_FIXED_FIXTURE_CRLF",int(m[1]))
     count=sum(v=="PASS" for v in counts.values())
-    passed=c==0 and set(counts)==allowed and count==13
+    passed=c==0 and set(counts)==allowed and count==17
     status("T4_REPIN_ENGINEERING_COUNT",count)
     status("T4_REPIN_ENGINEERING","PASS" if passed else "FAIL")
     good=good and passed

@@ -1,4 +1,4 @@
-name: T4 corrected Windows portable structured diagnosis
+name: T4 exact handle identity portable repin regression
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
@@ -12,7 +12,11 @@ concurrency:
 jobs:
   portable:
     if: github.event.created == false && github.event.deleted == false && github.event.forced == false
-    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -32,8 +36,8 @@ jobs:
             $a=Invoke-RestMethod -Uri ('https://api.github.com/repos/Faust-S/Center/actions/runs/'+$p.id) -Headers $headers
             if($a.repository.full_name -cne 'Faust-S/Center' -or $a.head_sha -cne $p.sha -or $a.run_attempt -ne 1 -or $a.path -cne $p.path -or $a.status -cne 'completed' -or $a.conclusion -cne 'success'){throw 'PRIOR_FULL_OR_PACKAGE_NOT_ADMITTED'}
           }
-          $b=Invoke-RestMethod -Uri 'https://api.github.com/repos/Faust-S/Center/actions/runs/49025053501' -Headers $headers
-          if($b.repository.full_name -cne 'Faust-S/Center' -or $b.head_sha -cne 'ff3d69a9cfbea5af9535b3a337b2f7296c6fab53' -or $b.run_attempt -ne 1 -or $b.status -cne 'completed' -or $b.conclusion -cne 'failure'){throw 'PRIOR_WINDOWS_BLOCKER_NOT_ADMITTED'}
+          $b=Invoke-RestMethod -Uri 'https://api.github.com/repos/Faust-S/Center/actions/runs/49025945499' -Headers $headers
+          if($b.repository.full_name -cne 'Faust-S/Center' -or $b.head_sha -cne 'dd55a668bcc3cabfa113900f350523b07dc55e67' -or $b.run_attempt -ne 1 -or $b.status -cne 'completed' -or $b.conclusion -cne 'success'){throw 'PRIOR_WINDOWS_STAMP_DIAGNOSTIC_NOT_ADMITTED'}
           Write-Host PRIOR_FULL_AND_PACKAGE=PASS
       - uses: actions/setup-python@v5
         with:

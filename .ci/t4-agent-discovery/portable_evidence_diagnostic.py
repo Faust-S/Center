@@ -6,7 +6,7 @@ sys.path.insert(0,str(folder))
 import test_native_engineering_evidence as tests
 import native_engineering_evidence as checker
 
-NAMES=["test_exact_receipts_read_only","test_wrong_fields_and_exact_types","test_absent_input","test_invalid_json","test_hash_and_expected_identity","test_marker_must_be_complete_line","test_rollback_identity_and_scope","test_package_identity_and_owner_flags","test_manifest_inventory","test_marker_order_and_uniqueness","test_bounds","test_symlink_refused","test_changed_earlier_file_at_final_recheck"]
+NAMES=["test_exact_receipts_read_only","test_wrong_fields_and_exact_types","test_absent_input","test_invalid_json","test_hash_and_expected_identity","test_marker_must_be_complete_line","test_rollback_identity_and_scope","test_package_identity_and_owner_flags","test_manifest_inventory","test_marker_order_and_uniqueness","test_bounds","test_symlink_refused","test_changed_earlier_file_at_final_recheck","test_path_ctime_is_not_used_as_handle_identity","test_reopened_handle_checks_each_identity_field","test_same_handle_checks_each_identity_field","test_replacement_with_same_bytes_and_mtime_rejected"]
 SAFE_TYPES={"AssertionError","FileNotFoundError","PermissionError","OSError","ValueError","TypeError","UnicodeError","Rejected"}
 SAFE_CODES={"path_not_canonical","reparse_path","input_changed","lifecycle_markers_invalid","file_invalid","wrong_file_type","path_outside_output"}
 CHECKER=Path(checker.__file__).resolve()
