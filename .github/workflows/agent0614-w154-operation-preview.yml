@@ -1,0 +1,43 @@
+name: Agent 0.6.14 W15.3 package operation preview qualification
+on:
+  push:
+    branches: ['ci/once/agent0614-w154-operation-preview/**']
+    paths: ['.github/ci-requests/agent0614-w154-operation-preview.json']
+permissions:
+  contents: read
+concurrency:
+  group: agent0614-w154-operation-preview
+  cancel-in-progress: false
+jobs:
+  qualify:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: windows-2022
+    timeout-minutes: 100
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      IWXA_EXCEL_MCP_NATIVE_INSTALL: '0'
+      IWXA_WORD_MCP_NATIVE_INSTALL: '0'
+      IWXA_POWERPOINT_ATTACH_REAL_COM: '0'
+    steps:
+      - name: Set original Windows checkout convention
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Admit exact one-time request without private token
+        run: python .ci/agent0614-w154-operation-preview/qualify.py --admit
+      - name: Exact package operation preview source qualification without private publication
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python .ci/agent0614-w154-operation-preview/qualify.py
