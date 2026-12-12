@@ -1,0 +1,230 @@
+"""Bounded original Exchange source qualification. No private output publication."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import xml.etree.ElementTree as ET
+
+PIN = {
+    "agent": "b1fc626b1f9ddd349996d3e92f9cacdd394fb9fc",
+    "agentTree": "9d6855a5fba570667df9b19e931ee3a3440abe6c",
+    "scope": "AGENT0614_W154_MATERIAL_EDITOR_SOURCE_ONLY",
+    "publish": False,
+    "productAccepted": False,
+    "independentAccepted": False,
+}
+REQUEST = ".github/ci-requests/agent0614-w154-material-editor.json"
+PREFIX = "refs/heads/ci/once/agent0614-w154-material-editor/"
+HELPERS = {
+    "qualify.py": "3fe0f376b6cffbf8705113b12005e96d75991833",
+    "public_lock.py": "8024b3ed6442ea87adb7656f28f4c3994f2c5e7b",
+    "failure_coordinates.py": "8f45754fdb2d7b4a448373fa055028e2c7db23f1",
+    "report_evidence.py": "12016a7c57b55ec7827cea95509b05fe28c647f9",
+}
+PYTHON_GROUPS = [
+    ("W15_WITNESS", ["tests/test_iwxa_working_package_preview.py",
+        "tests/test_iwxa_working_package_interaction.py"], 41),
+    ("W152_REFERENCES", ["tests/test_iwxa_working_package_references.py"], 24),
+    ("W153_SCHEMA", ["tests/test_iwxa_schema_dependency_readback.py"], 27),
+    ("W153_PROGRAM_READBACK", ["tests/test_w153_program_dependency_readback.py"], 26),
+    ("U01_SURFACE_REGRESSION", ["tests/test_public_program_composition.py"], 44),
+    ("U01_OWNER_REGRESSION", ["tests/test_u01_u03_host_integration.py"], 29),
+    ("FLINT_OWNER_REGRESSION", ["tests/test_flint_u01_route.py"], 7),
+    ("W153_RESOURCE_READBACK", ["tests/test_w153_flint_resources.py"], 30),
+    ("FLINT_SUPPLY_REGRESSION", ["tests/test_flint_chart_supply.py", "tests/test_flint_professional_lifecycle.py"], 21),
+    ("W153_MESA_READBACK", ["tests/test_w153_mesa_resources.py"], 29),
+    ("MESA_OWNER_PROBE_REGRESSION", ["tests/test_mesa_live_dependency_probe.py"], 6),
+    ("W153_VERSION_API_READBACK", ["tests/test_w153_modeling_version_resources.py"], 100),
+    ("W153_GRAPHICS_ENGINE_READBACK", ["tests/test_w153_graphics_engine_resources.py"], 24),
+    ("W153_GRAPHICS_MODEL_READBACK", ["tests/test_w153_graphics_model_resources.py"], 40),
+    ("W154_PACKAGE_MATERIAL", ["tests/test_w154_working_package_material.py"], 26),
+    ("P03_REGRESSION", ["tests/test_p03_iwxa_exchange.py",
+        "tests/test_p03_real_core_session.py", "tests/test_meta_harness_acp_exchange.py"], 44),
+    ("P02_REGRESSION", ["tests/test_t2_domain_exchange_v1.py",
+        "tests/test_t2_domain_file_bridge.py", "tests/test_t2_domain_atomic_workspace.py",
+        "tests/test_t2_domain_receipt_match.py"], 43),
+    ("INTERACTION_REGRESSION", ["tests/cells/test_interaction_surface.py"], 108),
+    ("WORKSPACE_SESSION_REGRESSION", ["tests/test_work_areas_interaction.py",
+        "tests/test_workspace_composer_integration.py", "tests/test_session_runtime_state_transaction.py",
+        "tests/test_session_runtime_long_paths.py", "tests/test_state_bundle_journal.py"], 132),
+]
+NODE_FILES = ["tests/iwxa-working-package-preview.test.mjs",
+    "tests/meta-harness-exchange-readback.test.mjs",
+    "tests/t2-domain-composer-readback.test.mjs",
+    "tests/interaction-response-deadline.test.mjs",
+    "tests/working-package-material-editor.test.mjs"]
+DESKTOP_PINS = {"package.json": "6c439cead5d858bc0d4b36a1b2ece30c54aa48fa",
+    "package-lock.json": "d0e4dea73a1f20cb8a5f7a707fc52eee71ab0aaf"}
+
+
+def status(key, value):
+    print(key + "=" + str(value), flush=True)
+
+
+def git(*args):
+    return subprocess.check_output(["git", *args], stderr=subprocess.DEVNULL, encoding="utf-8").strip()
+
+
+def admit():
+    event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+    ref = os.environ["GITHUB_REF"]
+    if (os.environ.get("GITHUB_REPOSITORY") != "Faust-S/Center"
+            or os.environ.get("GITHUB_EVENT_NAME") != "push"
+            or os.environ.get("GITHUB_RUN_ATTEMPT") != "1"
+            or os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted"
+            or not ref.startswith(PREFIX)):
+        return False
+    parent = ref[len(PREFIX):]
+    head = git("rev-parse", "HEAD")
+    return (bool(re.fullmatch("[0-9a-f]{40}", parent))
+            and all(event.get(k) is False for k in ("created", "deleted", "forced"))
+            and event.get("ref") == ref and event.get("before") == parent
+            and event.get("after") == head == os.environ["GITHUB_SHA"]
+            and git("rev-list", "--parents", "-n", "1", head).split() == [head, parent]
+            and git("diff-tree", "--no-commit-id", "--name-status", "-r", parent, head) == "A\t" + REQUEST
+            and not git("status", "--porcelain", "--untracked-files=no")
+            and json.loads(Path(REQUEST).read_text(encoding="utf-8")) == {**PIN, "prepared_sha": parent}
+            and all(git("rev-parse", "HEAD:.ci/agent065-modeling/" + path) == sha
+                    for path, sha in HELPERS.items()))
+
+
+def groups(files):
+    catalogue = [p for _, paths, _ in PYTHON_GROUPS for p in paths]
+    catalogue += ["desktop/" + p for p in NODE_FILES]
+    if len(catalogue) != 35 or len(set(catalogue)) != 35 or any(files.count(p) != 1 for p in catalogue):
+        raise ValueError("CATALOGUE_SCOPE")
+    return PYTHON_GROUPS
+
+
+def strict_count(report, expected):
+    cases = list(ET.parse(report).iter("testcase"))
+    return bool(cases) and (expected is None or len(cases) == expected) and all(
+        c.find(k) is None for c in cases for k in ("failure", "error", "skipped"))
+
+
+def desktop_identity(desktop):
+    for path, expected in DESKTOP_PINS.items():
+        raw = (desktop / path).read_bytes()
+        actual = hashlib.sha1(("blob " + str(len(raw)) + "\0").encode() + raw).hexdigest()
+        if actual != expected:
+            return False
+    lock = json.loads((desktop / "package-lock.json").read_bytes())
+    return all(not key or (isinstance(value.get("resolved"), str)
+        and value["resolved"].startswith("https://registry.npmjs.org/")
+        and isinstance(value.get("integrity"), str) and value["integrity"])
+        for key, value in lock["packages"].items())
+
+
+def desktop_check(q):
+    from report_evidence import node_counts, node_accepted
+    desktop = q.src / "desktop"
+    node, npm = shutil.which("node"), shutil.which("npm.cmd")
+    if not node or not npm:
+        status("NODE_TOOLCHAIN", "FAIL")
+        return False
+    npmcli = Path(npm).parent / "node_modules" / "npm" / "bin" / "npm-cli.js"
+    version, value = q.run("NODE_VERSION", [node, "--version"], report=False)
+    ready = version == 0 and value.strip() == "v22.16.0" and npmcli.is_file()
+    status("NODE_TOOLCHAIN", "PASS" if ready else "FAIL")
+    if not ready or not desktop_identity(desktop):
+        status("DESKTOP_LOCK_IDENTITY", "FAIL")
+        return False
+    status("DESKTOP_LOCK_IDENTITY", "PASS")
+    if q.run("DESKTOP_NPM_CI", [node, npmcli, "ci", "--ignore-scripts", "--no-audit", "--no-fund",
+            "--registry=https://registry.npmjs.org"], cwd=desktop, timeout=900)[0] != 0:
+        return False
+    locked = desktop_identity(desktop)
+    status("DESKTOP_LOCK_AFTER_CI", "PASS" if locked else "FAIL")
+    if not locked:
+        return False
+    tsc = desktop / "node_modules" / "typescript" / "bin" / "tsc"
+    types = q.run("EXCHANGE_TYPECHECK", [node, tsc, "--noEmit", "--strict", "--skipLibCheck",
+        "--target", "ES2022", "--lib", "DOM,ES2022", "--module", "ESNext", "--moduleResolution", "Bundler",
+        "--jsx", "react-jsx", "--allowSyntheticDefaultImports", "src/iwxa-exchange-control.tsx",
+        "src/runtime-client/interaction.ts", "src/workbench.tsx",
+        "src/modeling-native-build.d.ts", "src/modeling-native-css.d.ts"], cwd=desktop, timeout=600)[0] == 0
+    code, out = q.run("EXCHANGE_NODE", [node, "--test", "--test-reporter=tap", *NODE_FILES],
+        cwd=desktop, timeout=600, report=False)
+    counts = node_counts(out)
+    if counts is not None:
+        for k, v in counts.items():
+            status("EXCHANGE_NODE_" + k.upper(), v)
+    ok = node_accepted(code, True, counts) and counts["tests"] == 382
+    status("EXCHANGE_NODE_EXACT", "PASS" if ok else "FAIL")
+    if not ok:
+        q.diagnostics("EXCHANGE_NODE", out)
+    return types and ok
+
+
+def run(q, token):
+    if not q.checkout(token, PIN["agent"], PIN["agentTree"]):
+        return False
+    del token
+    stages = groups(q.files)
+    status("PYTHON_MODULES", sum(len(files) for _, files, _ in stages))
+    status("NODE_MODULES", len(NODE_FILES))
+    catalogue = [p for _, files, _ in stages for p in files] + ["desktop/" + p for p in NODE_FILES]
+    status("CATALOGUE_SHA256", hashlib.sha256("\n".join(catalogue).encode()).hexdigest())
+    py = q.venv("exchangeqa", ["requirements-ci.txt"])
+    ok = py is not None
+    if py is not None:
+        for i, (label, files, expected) in enumerate(stages):
+            base = q.root / ("p" + str(i))
+            q.env["PYTEST_ADDOPTS"] = '--basetemp="' + str(base) + '"'
+            passed = q.pytest(label, py, files, timeout=1500)
+            try:
+                exact = strict_count(q.logs / (label + ".xml"), expected)
+            except (OSError, ET.ParseError):
+                exact = False
+            status(label + "_ALL_PASS", "PASS" if exact else "FAIL")
+            ok = ok and passed and exact
+    desktop_ok = desktop_check(q)
+    return ok and desktop_ok
+
+
+def main():
+    token = os.environ.pop("IWXA_TEMP_READ_TOKEN", "")
+    root = None
+    cleanup = None
+    ok = False
+    clean = True
+    try:
+        if not admit() or os.name != "nt" or sys.version_info[:2] != (3, 12):
+            status("ADMISSION", "FAIL")
+            return 1
+        status("ADMISSION", "PASS")
+        if sys.argv[1:] == ["--admit"]:
+            return 0
+        if sys.argv[1:] or not token:
+            status("RUN_SCOPE", "FAIL")
+            return 1
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent065-modeling"))
+        from qualify import Qualification, cleanup_private
+        cleanup = cleanup_private
+        root = Path(tempfile.mkdtemp(prefix="iwxa-agent065-w154me-", dir=os.environ["RUNNER_TEMP"]))
+        ok = run(Qualification(root), token)
+    except Exception:
+        status("QUALIFICATION_INTERNAL", "FAIL")
+    finally:
+        del token
+        if root is not None:
+            try:
+                clean = cleanup(root) if cleanup is not None else False
+            except Exception:
+                clean = False
+            status("PRIVATE_CLEANUP", "PASS" if clean else "FAIL")
+        status("NATIVE_EXCHANGE", "NOT_RUN")
+        status("REAL_INFERENCE", "NOT_RUN")
+        status("INSTALLED", "NOT_RUN")
+        status("PRODUCT_ACCEPTED", "false")
+    status("W154_MATERIAL_EDITOR_SOURCE_QUALIFICATION", "PASS" if ok and clean else "FAIL")
+    return 0 if ok and clean else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
