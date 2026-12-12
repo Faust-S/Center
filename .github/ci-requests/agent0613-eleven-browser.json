@@ -1,0 +1,22 @@
+{
+  "agent": "84a0903963586aebd674d45627580b66cc84c207",
+  "agentTree": "a2394e8b2e35fb8460ee22ccb30adf9bd3d0231d",
+  "core": "100dcb40bfb95fbdd495a6b91c92dbc379e6e035",
+  "coreTree": "6e6ab36a94bfe71fe4104573b7034e85127cc76d",
+  "registry": "22bbb5b9d02a2af53c984dd22a748ad1e4e0acef",
+  "registryBlob": "320dd7c5bb0b6d9c305368577370d67c2e59a5f0",
+  "catalogBlob": "b7b4f25e473d79c80b1a169919b8f727eab9a452",
+  "witnessBlob": "362dfe9854983b5c265f61aa55f320f464a9880c",
+  "browserBlob": "6f9365060bb1972602f47ef0b949bad079b207cb",
+  "priorRun": 48949297694,
+  "priorRequest": "0c688a97e2f107a22d7be0c977cea4507ce9940c",
+  "originalNativeRun": 48887757130,
+  "scope": "AGENT0613_DYNAMIC_LOCAL_MODEL_AND_CANONICAL_LOOPBACK_TLS_BROWSER_ONLY",
+  "publish": false,
+  "productAccepted": false,
+  "independentAccepted": false,
+  "modelTestBlob": "bcaef0e96b30352ac6a813e03dd6c885173374fb",
+  "sharingUiBlob": "87995fecaaf3899250f0a7b7abb49dc272338f69",
+  "failedRun": 48950910075,
+  "prepared_sha": "f13d4d5a62820eb1d7dd49a4b744f37c7189573a"
+}
