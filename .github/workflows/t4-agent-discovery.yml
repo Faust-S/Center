@@ -1,4 +1,4 @@
-name: T4 exact source-only package payload qualification
+name: T4 exact native repin portable regression only
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
@@ -7,36 +7,40 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: t4-causal-source-payload
+  group: t4-native-repin-portable
   cancel-in-progress: false
 jobs:
-  source-package:
+  portable:
     if: github.event.created == false && github.event.deleted == false && github.event.forced == false
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
           fetch-depth: 2
           persist-credentials: false
-      - name: Admit exact prior source and UI regression results
+      - name: Admit exact completed full benchmark and source package
         shell: pwsh
         env:
           QUALIFICATION_READ_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference='Stop'
           $headers=@{Authorization=('Bearer '+$env:QUALIFICATION_READ_TOKEN);Accept='application/vnd.github+json'}
-          $runs=@(@{id=49016131758;sha='feabc1e9adc6d087b193e8507e2133b45926b16c'},@{id=49017100889;sha='f75483faf97c2803b45a4b7d287dc41da22cef68'})
+          $runs=@(@{id=49018738913;sha='d8b8e600a15ccca1febdd392a9bc81156b0fe565';path='.github/workflows/t4-agent-full-paired.yml'},@{id=49023117089;sha='35fe091df3d7a02708f6118eac791ff0bb394934';path='.github/workflows/t4-agent-discovery.yml'})
           foreach($p in $runs){
             $a=Invoke-RestMethod -Uri ('https://api.github.com/repos/Faust-S/Center/actions/runs/'+$p.id) -Headers $headers
-            if($a.repository.full_name -cne 'Faust-S/Center' -or $a.head_sha -cne $p.sha -or $a.run_attempt -ne 1 -or $a.path -cne '.github/workflows/t4-agent-discovery.yml' -or $a.status -cne 'completed' -or $a.conclusion -cne 'success'){throw 'PRIOR_CAUSAL_REGRESSION_NOT_ADMITTED'}
+            if($a.repository.full_name -cne 'Faust-S/Center' -or $a.head_sha -cne $p.sha -or $a.run_attempt -ne 1 -or $a.path -cne $p.path -or $a.status -cne 'completed' -or $a.conclusion -cne 'success'){throw 'PRIOR_FULL_OR_PACKAGE_NOT_ADMITTED'}
           }
-          Write-Host PRIOR_CAUSAL_REGRESSION=PASS
+          Write-Host PRIOR_FULL_AND_PACKAGE=PASS
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Build and inspect private source-only ZIP, no native build or upload
+      - name: Check exact portable observer and evidence tests without native installation
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
         run: python .ci/t4-agent-discovery/qualify.py

@@ -3,7 +3,7 @@ import base64,json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"2db78881362d6a71a1eb94b4a7293f08661387c2\",\"agentTree\":\"756e5d4d01da23497cada7d627a9946d1b29af15\",\"priorSourceRun\":49016131758,\"priorUIRun\":49017100889,\"builderBlob\":\"28c40d7b219b66340830b90d51f364c8a030d459\",\"nodeVersion\":\"22.23.5\",\"nodeSHA256\":\"247e9693d316da9857e44990e5e11709f596f18112251b8026ec6eed80bdf38a\",\"payloadPins\":{\"cells/interaction_surface.py\":\"2d8bb7b4cc2033e850088a78ec4437114b04d4d4\",\"config/runtime-bootstrap/windows-runtime-wheels.json\":\"9e8853cf62fb9515926e6d6532349fd5074fe397\",\"requirements.txt\":\"fd09c5c906c6f8bd6813f050c3f4f97469162bf6\",\"runtime/browser_mcp_bundle.py\":\"77163a84b055c2c8b8228b25d45c862c908141d0\",\"runtime/daily_driver_engine.py\":\"6086463de0b4bc6c13c25a1dcd2c34ba79e41aaa\",\"runtime/explorer_bootstrap.py\":\"005a893aa65d8afe637bda4aa85df43db35efcca\",\"runtime/personal_agent.py\":\"b4dcbd22688ea829f15f4a7acdbe716479daa180\",\"runtime/t4-original/RESEARCH_SOURCE.json\":\"054977816066e05543ed3202c2fa977dc82bae97\",\"runtime/t4-original/SOURCE.json\":\"de48a82647f9e8e89365ca60d353f89bf1250d41\",\"runtime/t4-original/crossref.mjs\":\"34ebaf21a345640e41d835826c7191b3f558ec24\",\"runtime/t4-original/evidence-model.mjs\":\"063a9edf1363c2fc120a3228c2a724372328e68c\",\"runtime/t4-original/research-lineage-readiness.mjs\":\"a1cb1be0b29dd462cb249ebb39b69f1d77ae138a\",\"runtime/t4-original/research-next-actions.mjs\":\"2fefbac041ac2ff50fb600d57455f623c133da6d\",\"runtime/t4-original/research-readiness.mjs\":\"5f2ef008167cacf6d7265a571d30bcea6acf9f06\",\"runtime/t4-original/research-synthesis-references.mjs\":\"59eceb7cb1fe80d53ec7b53e8d2fcdf8f6b922e2\",\"runtime/t4-original/research-synthesis.mjs\":\"24038d736d5387282ca696302c444a2ba0118d96\",\"runtime/t4-original/research.mjs\":\"d4a8f7532cc896a7c94d1aa995e76276a52c4ff2\",\"runtime/t4-original/review.mjs\":\"eb06a31c8d6fa024b1a268d8c9cb11e56db1d469\",\"runtime/t4_combined_research.py\":\"b916908b63e3c0011a1bf07bbf4073f2bc580256\",\"runtime/t4_combined_worker.mjs\":\"3ef1b4b2e6aaf4e7b0462bffecf5f351141ba8ed\",\"runtime/t4_continuation_task.py\":\"477184d33e2bbfe8305e903bc28809be4e9ef1bd\",\"runtime/t4_gap_task.py\":\"41db0daa0fbf727026cc3b00653030ef23f1bb73\",\"runtime/t4_quantities_tool.py\":\"ccbbc2cb4ae4048e8bb6ce525c00b625a1ddf04a\",\"runtime/t4_quantity_contract.py\":\"61dabe0d8e8e0b30c6a7242ca43aac32ea3951ea\",\"runtime/t4_quantity_entry.mjs\":\"62a74c332dd5e709053a022359672b1de2192897\",\"runtime/t4_quantity_worker.mjs\":\"db841cc01f27d73a78c89d9c87275cb9afa918ee\",\"runtime/t4_research_assessment_task.py\":\"57bdb5e72ef587e12600ea837bba6f2a23907afc\",\"runtime/t4_research_readiness.py\":\"49b8c7fdc97da35fe0c341faeea701c1b3f93b6c\",\"runtime/t4_research_task.py\":\"bdc58d3c8970880df67c25ef4b1baa6cf9164207\",\"runtime/t4_result_projection.py\":\"5fd464f29ef260e03c0a608442fffc460b379f31\",\"runtime/t4_synthesis_bridge.py\":\"8464e4f431aeb0f3fd30b34c29d23a8cb654377e\",\"runtime/t4_synthesis_task.py\":\"ec4e7293cb6d3908bde0be008b9e87f144dd0163\",\"runtime/t4_synthesis_worker.mjs\":\"709ff4101dde2c691d08a03e012df217203bdbbf\",\"runtime/t4_task_binding.py\":\"3ccd1c071f560a4ca084eac8999808bdfd1c8dd5\",\"runtime/web_research_materials.py\":\"412e1b29fef78aa4fe5d9da7260b8887434282ba\",\"schemas/causal-binding.schema.json\":\"d1bd1c808b9e20e0ad9462982e195d9ca6330fa6\",\"schemas/typed-ref.schema.json\":\"cc2f4b34dc73081496b988769b81010c4eadea5b\"},\"scope\":\"T4_CAUSAL_SOURCE_ONLY_ORIGINAL_PACKAGE_ZIP_BYTE_IDENTITY\",\"installed_accepted\":false}")
+P=json.loads("{\"t4\":\"a70346d2b355a456eebb0c0858ca348d7cdf57df\",\"t4Tree\":\"4feaab8209990b4c90bb350cbce52b8d163f8e88\",\"agent\":\"2db78881362d6a71a1eb94b4a7293f08661387c2\",\"agentTree\":\"756e5d4d01da23497cada7d627a9946d1b29af15\",\"files\":{\"native_t4_readback.py\":\"499d3a56e4070044e894c7f1d3b6b848cb6a2804\",\"test_native_t4_readback.py\":\"7795bfd49c988859f1af39099d04e409f33c80f7\",\"native_engineering_evidence.py\":\"0e18927b058ab656470789665106617732099988\",\"test_native_engineering_evidence.py\":\"187d0b3b5e7603beacb34d9bdfbab4c76b273e48\"},\"priorFullRun\":49018738913,\"priorPackageRun\":49023117089,\"scope\":\"T4_NATIVE_EXACT_REPIN_PORTABLE_ONLY\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -20,25 +20,50 @@ def admit():
         and git("diff-tree","--no-commit-id","--name-status","-r",parent,head)=="A\t"+REQUEST
         and json.loads(Path(REQUEST).read_text(encoding="utf-8"))=={**P,"prepared_sha":parent})
 def run(q,token):
-    if not q.checkout(token,P["agent"],P["agentTree"]):return False
-    token=""
-    py=q.venv("payloadqa",["requirements-ci.txt"])
-    if py is None:return False
-    script=Path(__file__).resolve().with_name("package_probe.py")
-    result,out=q.run("T4_SOURCE_PACKAGE",[py,"-B",script,q.src,q.root/"private-source-only.zip",json.dumps(P,separators=(",",":"))],timeout=1200,report=False)
-    expected={"NODE_POLICY":"PASS","SOURCE_BLOBS":"37","PINNED_ROWS":"37","ORIGINAL_ROWS":"11","NATIVE_NODE":"NOT_RUN","COMPLETE":"PASS"}
-    got={}
-    for line in out.splitlines():
-        m=re.fullmatch(r"T4_PAYLOAD_(NODE_POLICY|SOURCE_BLOBS|PINNED_ROWS|ORIGINAL_ROWS|NATIVE_NODE|COMPLETE|ARCHIVE_MEMBERS|MANIFEST_BYTES)=(PASS|NOT_RUN|[0-9]{1,9})",line)
-        if m:
-            if m[1] in got:return False
-            got[m[1]]=m[2]
-    good=result==0 and all(got.get(k)==v for k,v in expected.items()) and int(got.get("ARCHIVE_MEMBERS","0"))>=37 and int(got.get("MANIFEST_BYTES","0"))>0
-    if good:
-        for key,value in got.items():status("T4_PAYLOAD_"+key,value)
-    status("T4_SOURCE_PACKAGE_BYTE_IDENTITY","PASS" if good else "FAIL")
-    status("INSTALLED_WINDOWS_GUI","NOT_RUN")
-    return good
+    if not token:return False
+    import hashlib
+    target=q.root/"t4";target.mkdir()
+    if q.run("T4_INIT",["git","init","-q"],cwd=target,report=False)[0]:return False
+    auth=dict(q.env)
+    auth.update({"GIT_CONFIG_COUNT":"1","GIT_CONFIG_KEY_0":"http.https://github.com/.extraheader",
+                 "GIT_CONFIG_VALUE_0":"Authorization: Basic "+base64.b64encode(("x-access-token:"+token).encode()).decode()})
+    if q.run("T4_FETCH",["git","fetch","--no-tags","--depth","1","https://github.com/Faust-S/T4.git",P["t4"]],cwd=target,env=auth,report=False,timeout=180)[0]:return False
+    del auth,token
+    if q.run("T4_CHECKOUT",["git","-c","core.autocrlf=false","checkout","--detach","-q",P["t4"]],cwd=target,report=False)[0]:return False
+    c,h=q.run("T4_HEAD",["git","rev-parse","HEAD"],cwd=target,report=False)
+    d,t=q.run("T4_TREE",["git","rev-parse","HEAD^{tree}"],cwd=target,report=False)
+    exact=c==d==0 and h.strip()==P["t4"] and t.strip()==P["t4Tree"]
+    status("T4_REPIN_EXACT_SOURCE","PASS" if exact else "FAIL")
+    if not exact:return False
+    folder=target/"search"/"qualification"
+    for name,expected in P["files"].items():
+        raw=(folder/name).read_bytes()
+        c,h=q.run("T4_REPIN_FILE",["git","rev-parse","HEAD:search/qualification/"+name],cwd=target,report=False)
+        if c or h.strip()!=expected or hashlib.sha1(("blob "+str(len(raw))+"\0").encode()+raw).hexdigest()!=expected:
+            status("T4_REPIN_EXACT_BLOBS","FAIL");return False
+    status("T4_REPIN_EXACT_BLOBS","PASS")
+    # Only synthetic unittest fixtures; no installed owner or Windows session.
+    if q.run("T4_REPIN_SYNTAX",[sys.executable,"-m","py_compile",*P["files"]],cwd=folder,timeout=60)[0]:return False
+    good=True
+    for module,count,label in (("test_native_t4_readback",12,"READBACK"),("test_native_engineering_evidence",13,"ENGINEERING")):
+        c,out=q.run("T4_REPIN_"+label,[sys.executable,"-B","-m","unittest","-v",module],cwd=folder,timeout=180,report=False)
+        passed=c==0 and re.findall(r"(?m)^Ran (\d+) tests? in ",out)==[str(count)] and re.search(r"(?m)^OK\s*$",out) is not None and not re.search(r"(?mi)^.*\.\.\. (?:skipped|expected failure|unexpected success)",out)
+        status("T4_REPIN_"+label+"_COUNT",count if passed else 0)
+        status("T4_REPIN_"+label,"PASS" if passed else "FAIL")
+        good=good and passed
+    sandbox=q.root/"guard-sandbox";sandbox.mkdir()
+    # Actual CLI must refuse CI/hosted execution on both operating systems.
+    guard_env=dict(q.env);guard_env["GITHUB_ACTIONS"]="true";guard_env["RUNNER_ENVIRONMENT"]="github-hosted"
+    refusals=0
+    for history in ("short","extended"):
+        for phase in ("warm","cold"):
+            c,out=q.run("T4_REPIN_CLI_GUARD",[sys.executable,"-B",folder/"native_t4_readback.py","--sandbox-root",sandbox,"--roles",sandbox/"absent.json","--history",history,"--phase",phase,"--confirmed-disposable-windows"],cwd=folder,env=guard_env,timeout=30,report=False)
+            if c==1 and out.strip()=="T4_NATIVE_READBACK_FAIL:private_windows_required" and not list(sandbox.iterdir()):
+                refusals+=1
+    status("T4_REPIN_CI_REFUSALS",refusals)
+    clean=q.run("T4_REPIN_TRACKED_CLEAN",["git","diff","--quiet","HEAD","--"],cwd=target)[0]==0
+    status("T4_NATIVE_ACTUAL","NOT_RUN")
+    return good and refusals==4 and clean
 def main():
     token=os.environ.pop("IWXA_TEMP_READ_TOKEN","")
     root=None;good=False
@@ -53,6 +78,6 @@ def main():
     finally:
         if root is not None:
             clean=cleanup_private(root);status("PRIVATE_CLEANUP","PASS" if clean else "FAIL");good=good and clean
-    status("T4_SOURCE_PACKAGE_QUALIFICATION","PASS" if good else "FAIL")
+    status("T4_NATIVE_REPIN_PORTABLE","PASS" if good else "FAIL")
     return 0 if good else 1
 if __name__=="__main__":sys.exit(main())
