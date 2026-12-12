@@ -1,0 +1,20 @@
+{
+  "agent": "c03e176be3b169eb4fbd9545098291dd56ca4cb9",
+  "agentTree": "ca48a3cff4419af2d46abfb84d8b5b4c32b04400",
+  "source_run": 48884594033,
+  "source_commit": "df984f50ab3a9bab8871b69027d0fca3000cd20c",
+  "p02_run": 48949297694,
+  "p02_commit": "0c688a97e2f107a22d7be0c977cea4507ce9940c",
+  "browser_run": 48951860900,
+  "browser_commit": "bfe471309b2497b4d58e5f774a7e7980d9c99aca",
+  "scope": "AGENT0613_FAILED_WINDOWS_GROUPS_AND_WITNESS_REFERENCES_ONLY",
+  "ocrLinux": "NOT_RUN_THIS_WINDOWS_GATE",
+  "publish": false,
+  "productAccepted": false,
+  "independentAccepted": false,
+  "priorAgent": "77c4428ded17fe283aab05b8ee1d14cbbd0d6ba5",
+  "priorAgentTree": "0240f1c6def1e9b44536dbe8ece22ec7d8abe367",
+  "failedRun": 48990638967,
+  "failedCommit": "561d8d65222de0b7d99e402eeeab309252e42abe",
+  "prepared_sha": "6dacc8042446baaf3e13c4d84b357063a88ab77a"
+}
