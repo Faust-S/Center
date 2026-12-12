@@ -3,7 +3,7 @@ import base64,json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"90ecc6540445896db3e0bc67304131715e5ac121\",\"agentTree\":\"5a3eb3a6ed77308dc45004061c19da35b8594e53\",\"t4\":\"e1af2d98109fee97d454e8f6bdc6e41b718b0337\",\"t4Tree\":\"a6e04fcabf4f4ce2586551b267ee13c7a4d1f58f\",\"scope\":\"T4_BOUNDED_REFERENCE_SCHEMA_REPLAY_CORE_REGRESSION\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"2217fbadea96019e127fcf252e11227ef06a1d02\",\"agentTree\":\"ed286cb047d6debe8fb9f4f5ee8ce79500dc1560\",\"t4\":\"e1af2d98109fee97d454e8f6bdc6e41b718b0337\",\"t4Tree\":\"a6e04fcabf4f4ce2586551b267ee13c7a4d1f58f\",\"scope\":\"T4_BOUNDED_EXACT_ARTIFACT_SCHEMA_REPLAY_CORE_REGRESSION\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -109,11 +109,11 @@ def qualify_source(q,token):
     # rerun the complete previously accepted short/large Core and transport
     # regression on the optimized runtime. Do not repeat the long 17/24 test.
     code,blob=q.run("T4_INTEGRITY_TEST_BLOB",["git","rev-parse","HEAD:tests/test_t4_quantities_tool.py"],report=False)
-    same=code==0 and blob.strip()=="83ea1e9020c49521d2cd416f91bd3b0eb22856b0"
+    same=code==0 and blob.strip()=="bc4447e7efeeb5fc02b71707d9a2c1b16a637886"
     status("T4_INTEGRITY_TEST_BLOB_MATCH","PASS" if same else "FAIL")
     if not same:return False
     integrity=timed_tests("T4_REPLAY_CORE_INTEGRITY",["tests/test_t4_quantities_tool.py::test_replay_cache_rejects_changed_saved_core_material"],1,300)
-    addressed=timed_tests("T4_PREPARATION_ADDRESSED",["tests/test_t4_research_catalog.py","tests/test_t4_readback_packets.py","tests/test_t4_verified_prefix.py"],38,180)
+    addressed=timed_tests("T4_PREPARATION_ADDRESSED",["tests/test_t4_research_catalog.py","tests/test_t4_readback_packets.py","tests/test_t4_verified_prefix.py"],40,180)
     product=timed_tests("T4_READINESS_BATCHES",["tests/test_t4_quantities_tool.py","-k","not test_extended_core_research_history_restart and not test_replay_cache_rejects_changed_saved_core_material"],8,1200)
     discovery=timed_tests("T4_DISCOVERY_REGRESSION",["tests/test_freeserp_agent_preview.py","tests/test_crossref_agent_tool_runtime.py"],47,180)
     core_schema=timed_tests("CORE_TASK_SCHEMA_REGRESSION",["tests/test_agent069_task_schema_memo.py"],10,180)
