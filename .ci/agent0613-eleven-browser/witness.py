@@ -5,6 +5,7 @@ All connection codes, prompts, responses and weights remain in disposable QA.
 """
 from __future__ import annotations
 import argparse
+from collections import Counter
 import hashlib
 import importlib.util
 import json
@@ -72,6 +73,14 @@ def run(agent, core):
         server = None
         thread = None
         calls = []
+        http_observations = []
+
+        class ObservedHandler(Handler):
+            def send_response(self, code, message=None):
+                if self.path in ("/api/t3-local-model/status", "/api/t3-local-model/invoke"):
+                    http_observations.append((self.headers.get("Origin"), self.command, self.path, code))
+                return super().send_response(code, message)
+
 
         def observe(current, pin):
             invoke = current.model_invocation.invoke
@@ -111,7 +120,7 @@ def run(agent, core):
 
             def start_core(current, port):
                 Handler.engine = current
-                instance = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+                instance = ThreadingHTTPServer(("127.0.0.1", port), ObservedHandler)
                 try:
                     allow_bound_loopback_origin(current, "127.0.0.1", instance.server_port)
                     return instance, owner.start(instance)
@@ -147,6 +156,41 @@ def run(agent, core):
                         and result["permission_persisted"] is True, "permission_save_failed")
                 return result["connection_code"]
 
+            def verify_http_phase(phase, observed):
+                # A browser denial alone is insufficient: verify the genuine
+                # Core received and denied the request, even if a preflight
+                # was not visible to Playwright routing.
+                require(all(origin in {r["origin"] for r in CANONICAL}
+                            and method in ("POST","OPTIONS") for origin,method,_,_ in observed),
+                        "unexpected_http_observation")
+                posts = Counter((origin,path,code) for origin,method,path,code in observed if method=="POST")
+                status_path = "/api/t3-local-model/status"
+                invoke_path = "/api/t3-local-model/invoke"
+                expected = Counter()
+                for row in CANONICAL:
+                    origin = row["origin"]
+                    domain = row["id"]
+                    if phase == "ungranted" or (phase == "changed" and domain == "D04"):
+                        denied = [o for o in observed if o[0]==origin]
+                        require(bool(denied) and all(o[2]==status_path and o[3]==403 for o in denied),
+                                "denial_not_observed_at_core")
+                        # OPTIONS denial or POST denial are both valid. It
+                        # must not be counted as a successful inference.
+                        for o in denied:
+                            if o[1]=="POST":
+                                expected[(origin,status_path,403)] += 1
+                        continue
+                    expected[(origin,status_path,200)] += 1
+                    if phase == "warm":
+                        expected[(origin,status_path,403)] += 10
+                        expected[(origin,invoke_path,200)] += 1
+                    elif phase == "changed":
+                        if domain=="D02":
+                            expected[(origin,status_path,403)] += 1
+                        if domain in ("D01","D02"):
+                            expected[(origin,invoke_path,200)] += 1
+                require(posts == expected, "actual_core_http_matrix_mismatch")
+
             def browser(phase, sites, old_code=None):
                 setup = {"phase":phase,"agent":base,"sites":sites,"model":pin["name"],
                          "core":str(core),"profile":str(root/"browser-profile"),
@@ -155,8 +199,10 @@ def run(agent, core):
                 # The browser process receives only disposable site codes,
                 # never the normal Agent session credential.
                 env.pop("IWXA_WEB_SESSION_TOKEN", None)
+                offset = len(http_observations)
                 subprocess.run(["node", str(Path(__file__).with_name("browser.mjs"))],
                                env=env, check=True, timeout=1800)
+                verify_http_phase(phase, http_observations[offset:])
 
             require(listing() == set(), "unexpected_initial_grants")
             require(admin("authorize", {"origin":CANONICAL[0]["origin"],

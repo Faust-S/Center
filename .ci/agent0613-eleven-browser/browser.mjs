@@ -96,7 +96,7 @@ try{
     }finally{await page.close();}
   }
   assert.equal(outside.length,0,'only synthetic documents and narrow loopback routes allowed');
-  assert.ok(localRequests>0,'actual loopback request required');
+  if(s.phase!=='ungranted')assert.ok(localRequests>0,'actual loopback request required');
   const expected={ungranted:[0,11,0],warm:[11,110,11],cold:[11,0,0],changed:[10,2,2]}[s.phase];
   assert.deepEqual([valid,denied,inferred],expected);
   console.log({ungranted:'ELEVEN_BROWSER_UNGRANTED_11_DENIED',warm:'ELEVEN_BROWSER_WARM_121_MATRIX_PASS',
