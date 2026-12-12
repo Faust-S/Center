@@ -1,0 +1,64 @@
+name: Agent 0.6.13 preserved exact signed lifecycle qualification
+on:
+  push:
+    branches: ['ci/once/agent0613-preserved-lifecycle/**']
+    paths: ['.github/ci-requests/agent0613-preserved-lifecycle.json']
+permissions:
+  contents: read
+concurrency:
+  group: agent0613-preserved-lifecycle
+  cancel-in-progress: false
+jobs:
+  lifecycle:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 3
+          persist-credentials: false
+          path: request
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.18.1'
+      - name: Admit immutable request before private access
+        run: python -B request/.ci/agent0613-preserved-lifecycle/run.py --admit
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/knowledge
+          ref: 'eb99da49e0b653cc6c457eba1af479d3c397638d'
+          persist-credentials: false
+          path: core
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: 'e928f2019dead68e5466ac863d88b97578ea4683'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+          show-progress: false
+          sparse-checkout: qualification/agent0613
+          path: private-agent
+      - name: Verify preserved Git inputs and execute original signed writer and lifecycle
+        run: python -B request/.ci/agent0613-preserved-lifecycle/run.py --qualify
+      - name: Cleanup private files and fixture data
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf private-agent core "$RUNNER_TEMP/agent0613-preserved-lifecycle"
+          test ! -e private-agent && test ! -e "$RUNNER_TEMP/agent0613-preserved-lifecycle"
+          echo PRIVATE_CLEANUP=PASS
+          echo PRIVATE_SIGNER_USED=false
+          echo PROTECTED_WRITE_ACTIVATION=false
+          echo D4=NOT_ACCEPTED
+          echo INSTALLED_QUALIFICATION=NOT_RUN
+          echo PRODUCT_ACCEPTED=false
