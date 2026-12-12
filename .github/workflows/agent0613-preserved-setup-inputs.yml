@@ -1,0 +1,75 @@
+name: Agent 0.6.13 exact Git installation input restoration and owner refusal
+on:
+  push:
+    branches: ['ci/once/agent067-protected-history/**']
+    paths: ['.github/ci-requests/agent0613-preserved-setup-inputs.json']
+permissions:
+  contents: read
+concurrency:
+  group: agent0613-preserved-setup-inputs
+  cancel-in-progress: false
+jobs:
+  restore:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: windows-2022
+    timeout-minutes: 15
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Preserve exact Git bytes
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 3
+          persist-credentials: false
+          path: request
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Admit exact request before private access
+        run: python -B request/.ci/agent0613-preserved-setup-inputs/run.py --admit
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: 'a3c1c85c2a5b74061df15cf3a485246fe04abde4'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+          show-progress: false
+          path: private-agent
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/knowledge
+          ref: 'eb99da49e0b653cc6c457eba1af479d3c397638d'
+          persist-credentials: false
+          path: core
+          sparse-checkout: packages/t3-core
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/Center
+          ref: '029c43c203cb2198e5ede8d482a3ffcdd9256c33'
+          persist-credentials: false
+          path: setup-owner
+          sparse-checkout: installer/windows
+      - name: Restore exact private Git bytes twice and verify original guards
+        run: python -B request/.ci/agent0613-preserved-setup-inputs/run.py --verify
+      - name: Remove private inputs, copies and diagnostic logs
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          foreach($p in @('private-agent','core','setup-owner',(Join-Path $env:RUNNER_TEMP 'agent0613-preserved-setup-inputs'))){
+            if(Test-Path -LiteralPath $p){Remove-Item -LiteralPath $p -Force -Recurse}
+            if(Test-Path -LiteralPath $p){throw 'PRIVATE_CLEANUP_FAILED'}
+          }
+          Write-Host PRIVATE_CLEANUP=PASS
+          Write-Host PRIVATE_T3_CHECKOUT=false
+          Write-Host PRIVATE_SIGNER_USED=false
+          Write-Host PROTECTED_WRITE_ACTIVATION=false
+          Write-Host INSTALLED_QUALIFICATION=NOT_RUN
+          Write-Host D4=NOT_ACCEPTED
+          Write-Host PRODUCT_ACCEPTED=false
