@@ -1,0 +1,10 @@
+{
+  "agent": "2badac40517491a2ddb0af19073dd030c8d8655d",
+  "agentTree": "ce90b4a5ae3cd1dbcbd5384f6ebdb318b4f060ad",
+  "priorRun": 48990510764,
+  "priorHead": "ba016f88bac651acee216ba9bf977e9b0ee1b7d8",
+  "scope": "T4_AGENT0613_EXACT_WINDOWS_SOURCE_PACKAGE_PREFLIGHT",
+  "nativeInstalled": false,
+  "publish": false,
+  "prepared_sha": "a756eb480873bd609ff3cc02ed567f8371d2adb1"
+}
