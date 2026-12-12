@@ -7,11 +7,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification, cleanup_private, status
 
-PIN=json.loads(r'''{"agent":"cd6a1d1789dc40fccd9fd034c83a4b165d4b8432","agentTree":"43dbe2cab55dde2b4096ca1a1d562e0d5a055993","core":"100dcb40bfb95fbdd495a6b91c92dbc379e6e035","coreTree":"6e6ab36a94bfe71fe4104573b7034e85127cc76d","registry":"22bbb5b9d02a2af53c984dd22a748ad1e4e0acef","registryBlob":"320dd7c5bb0b6d9c305368577370d67c2e59a5f0","catalogBlob":"b7b4f25e473d79c80b1a169919b8f727eab9a452","witnessBlob":"2028f3db77b419a106a66732b4fc89ee9a238182","browserBlob":"539c05d954bbd737f6b64663d28ea378f8babaa9","priorRun":48949297694,"priorRequest":"0c688a97e2f107a22d7be0c977cea4507ce9940c","originalNativeRun":48887757130,"scope":"AGENT0613_CANONICAL_ELEVEN_SYNTHETIC_BROWSER_TRANSPORT_ONLY","publish":false,"productAccepted":false,"independentAccepted":false}''')
+PIN=json.loads(r'''{"agent":"84a0903963586aebd674d45627580b66cc84c207","agentTree":"a2394e8b2e35fb8460ee22ccb30adf9bd3d0231d","core":"100dcb40bfb95fbdd495a6b91c92dbc379e6e035","coreTree":"6e6ab36a94bfe71fe4104573b7034e85127cc76d","registry":"22bbb5b9d02a2af53c984dd22a748ad1e4e0acef","registryBlob":"320dd7c5bb0b6d9c305368577370d67c2e59a5f0","catalogBlob":"b7b4f25e473d79c80b1a169919b8f727eab9a452","witnessBlob":"362dfe9854983b5c265f61aa55f320f464a9880c","browserBlob":"6f9365060bb1972602f47ef0b949bad079b207cb","priorRun":48949297694,"priorRequest":"0c688a97e2f107a22d7be0c977cea4507ce9940c","originalNativeRun":48887757130,"scope":"AGENT0613_DYNAMIC_LOCAL_MODEL_AND_CANONICAL_LOOPBACK_TLS_BROWSER_ONLY","publish":false,"productAccepted":false,"independentAccepted":false,"modelTestBlob":"bcaef0e96b30352ac6a813e03dd6c885173374fb","sharingUiBlob":"87995fecaaf3899250f0a7b7abb49dc272338f69","failedRun":48950910075}''')
 PREFIX="refs/heads/ci/once/agent0613-eleven-browser/"
 REQUEST=".github/ci-requests/agent0613-eleven-browser.json"
 MARKERS=(
@@ -79,12 +80,28 @@ def run(q,token):
         q.block("CANONICAL_CATALOG_IDENTITY")
         return False
     status("CANONICAL_CATALOG_IDENTITY","PASS")
+    for path,key in (("tests/test_t3_local_model_share.py","modelTestBlob"),
+                     ("desktop/src/t3-model-sharing.tsx","sharingUiBlob")):
+        if git("-C",str(q.src),"rev-parse","HEAD:"+path)!=PIN[key]:
+            q.block("MODEL_SELECTION_INPUT_IDENTITY")
+            return False
+    status("MODEL_SELECTION_INPUT_IDENTITY","PASS")
     if git("-C",str(q.src),"rev-parse","HEAD:runtime/t3_local_model_share.py")!="f9b5d9b4582802ce2d019a139f169e8715be9baa":
         q.block("ORIGINAL_MODEL_PORT_IDENTITY")
         return False
     status("ORIGINAL_MODEL_PORT_IDENTITY","PASS")
     py=q.venv("agentqa",["requirements-ci.txt"])
     if py is None:return False
+    label="DYNAMIC_LOCAL_MODEL_HTTP"
+    if not q.pytest(label,py,["tests/test_t3_local_model_share.py"],native=True,timeout=600):
+        return False
+    try:
+        cases=list(ET.parse(q.logs/(label+".xml")).iter("testcase"))
+        exact=len(cases)==9 and all(c.find("failure") is None and c.find("error") is None and c.find("skipped") is None for c in cases)
+    except (OSError,ET.ParseError):
+        exact=False
+    status("DYNAMIC_LOCAL_MODEL_HTTP_EXACT_CASES","PASS" if exact else "FAIL")
+    if not exact:return False
     node=shutil.which("node")
     npm=shutil.which("npm.cmd")
     if not node or not npm:return False
@@ -121,6 +138,8 @@ def run(q,token):
             "unexpected_model_call_count","unexpected_model_route","cold_grant_readback_failed",
             "cold_model_pin_changed","independent_grants_missing","permission_save_failed",
             "plaintext_grant_persisted","model_pin_mismatch","model_bytes_changed",
+            "actual_synthetic_https_visits_missing","unexpected_browser_authority",
+            "ERR_NAME_NOT_RESOLVED","ERR_CERT_AUTHORITY_INVALID","ERR_CERT_COMMON_NAME_INVALID",
             "expected original adapter success","expected original adapter denial","AGENT_LOCAL_PERMISSION_DENIED",
             "AGENT_LOCAL_UNAVAILABLE","TimeoutError","ERR_CONNECTION_REFUSED"):
             if reason in out:status("ELEVEN_BROWSER_FAILURE_REASON",reason)
@@ -148,6 +167,8 @@ def main():
             status("PRIVATE_CLEANUP","PASS" if clean else "FAIL")
         status("LIVE_SITE_ACCEPTANCE","NOT_RUN")
         status("FULL_ASSISTANT_UI","NOT_RUN")
+        status("OTHER_REAL_MODEL_WEIGHTS","NOT_RUN")
+        status("REMOTE_MODEL_SHARING","NOT_ENABLED")
         status("DOMAIN_RESULT_EXCHANGE","NOT_RUN")
         status("INSTALLED_GUI","NOT_RUN")
         status("PRODUCT_ACCEPTED","false")
