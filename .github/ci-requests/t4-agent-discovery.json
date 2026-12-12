@@ -1,0 +1,18 @@
+{
+  "t4": "a49a9f6627b536c55e567044838e47a93f2cc1b1",
+  "t4Tree": "24ba892b218774771ede61956755b75cb95d0e2d",
+  "agent": "2db78881362d6a71a1eb94b4a7293f08661387c2",
+  "agentTree": "756e5d4d01da23497cada7d627a9946d1b29af15",
+  "files": {
+    "native_t4_readback.py": "499d3a56e4070044e894c7f1d3b6b848cb6a2804",
+    "test_native_t4_readback.py": "7795bfd49c988859f1af39099d04e409f33c80f7",
+    "native_engineering_evidence.py": "0e18927b058ab656470789665106617732099988",
+    "test_native_engineering_evidence.py": "049114fbb54f735ccf3412d0462e284eadfb6cc7"
+  },
+  "priorFullRun": 49018738913,
+  "priorPackageRun": 49023117089,
+  "scope": "T4_EXACT_CORRECTED_WINDOWS_PORTABLE_STRUCTURED_DIAGNOSTIC_ONLY",
+  "installed_accepted": false,
+  "priorRepinRun": 49025053501,
+  "prepared_sha": "527a80643e508a3c3dcd8879aa5ea117d99e2b97"
+}
