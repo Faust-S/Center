@@ -1,4 +1,4 @@
-name: T4 exact native repin portable regression only
+name: T4 native repin CRLF diagnostic and portable regression
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
