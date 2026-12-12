@@ -1,0 +1,74 @@
+name: Agent 0.6.13 canonical eleven-origin isolated browser witness
+on:
+  push:
+    branches: ['ci/once/agent0613-eleven-browser/**']
+    paths: ['.github/ci-requests/agent0613-eleven-browser.json']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: agent0613-eleven-browser
+  cancel-in-progress: false
+jobs:
+  qualify:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: windows-2022
+    timeout-minutes: 100
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      IWXA_EXCEL_MCP_NATIVE_INSTALL: '0'
+      IWXA_WORD_MCP_NATIVE_INSTALL: '0'
+      IWXA_POWERPOINT_ATTACH_REAL_COM: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Admit exact request and prior successful Windows qualification
+        shell: pwsh
+        env:
+          QUALIFICATION_READ_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $event=Get-Content -LiteralPath $env:GITHUB_EVENT_PATH -Raw|ConvertFrom-Json
+          $head=(& git rev-parse HEAD).Trim()
+          $parent=(& git rev-parse HEAD^).Trim()
+          $ref='refs/heads/ci/once/agent0613-eleven-browser/'+$parent
+          if($env:GITHUB_REPOSITORY -cne 'Faust-S/Center' -or $env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:GITHUB_REF -cne $ref -or $event.ref -cne $ref -or $event.before -cne $parent -or $event.after -cne $head -or $head -cne $env:GITHUB_SHA -or $event.created -ne $false -or $event.deleted -ne $false -or $event.forced -ne $false){throw 'REQUEST_SCOPE'}
+          if(((& git diff-tree --no-commit-id --name-status -r $parent $head)-join "`n") -cne "A`t.github/ci-requests/agent0613-eleven-browser.json"){throw 'REQUEST_CHANGE'}
+          $q=Get-Content -LiteralPath '.github/ci-requests/agent0613-eleven-browser.json' -Raw|ConvertFrom-Json
+          if($q.prepared_sha -cne $parent -or $q.agent -cne 'cd6a1d1789dc40fccd9fd034c83a4b165d4b8432' -or $q.agentTree -cne '43dbe2cab55dde2b4096ca1a1d562e0d5a055993' -or $q.core -cne '100dcb40bfb95fbdd495a6b91c92dbc379e6e035' -or $q.coreTree -cne '6e6ab36a94bfe71fe4104573b7034e85127cc76d' -or $q.priorRun -ne 48949297694 -or $q.priorRequest -cne '0c688a97e2f107a22d7be0c977cea4507ce9940c' -or $q.scope -cne 'AGENT0613_CANONICAL_ELEVEN_SYNTHETIC_BROWSER_TRANSPORT_ONLY' -or $q.publish -ne $false -or $q.productAccepted -ne $false -or $q.independentAccepted -ne $false){throw 'REQUEST_PIN'}
+          $headers=@{Authorization=('Bearer '+$env:QUALIFICATION_READ_TOKEN);Accept='application/vnd.github+json'}
+          $r=Invoke-RestMethod -Uri 'https://api.github.com/repos/Faust-S/Center/actions/runs/48949297694' -Headers $headers
+          if($r.head_sha -cne '0c688a97e2f107a22d7be0c977cea4507ce9940c' -or $r.run_attempt -ne 1 -or $r.path -cne '.github/workflows/agent0613-p02-snapshot-identity.yml' -or $r.repository.full_name -cne 'Faust-S/Center' -or $r.conclusion -cne 'success'){throw 'PRIOR_P02_NOT_ADMITTED'}
+          $m=Invoke-RestMethod -Uri 'https://api.github.com/repos/Faust-S/Center/actions/runs/48887757130' -Headers $headers
+          if($m.head_sha -cne '4691f74485e587d1f5c4166a2073185f473332af' -or $m.run_attempt -ne 1 -or $m.path -cne '.github/workflows/agent0613-shared-model-native.yml' -or $m.repository.full_name -cne 'Faust-S/Center' -or $m.conclusion -cne 'success'){throw 'PRIOR_NATIVE_MODEL_NOT_ADMITTED'}
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+          Write-Host PRIOR_P02_AND_ORIGINAL_NATIVE_MODEL=PASS
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/knowledge
+          ref: 100dcb40bfb95fbdd495a6b91c92dbc379e6e035
+          path: public-core
+          persist-credentials: false
+      - name: Run exact eleven-origin browser witness with private output isolation
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python .ci/agent0613-eleven-browser/qualify.py
+      - name: Remove disposable public platform source
+        if: always()
+        shell: pwsh
+        run: |
+          $p=Join-Path $env:GITHUB_WORKSPACE 'public-core'
+          if(Test-Path -LiteralPath $p){Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction Stop}
+          if(Test-Path -LiteralPath $p){throw 'PUBLIC_PLATFORM_CLEANUP_FAILED'}
+          Write-Host PUBLIC_PLATFORM_CLEANUP=PASS
