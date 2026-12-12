@@ -3,7 +3,7 @@ import base64,json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"39cdd39dbdbfc9587772a6ea2202e041dcfaa649\",\"agentTree\":\"3439227ea2f818e6896a3f9b08b0d9cfa67419f2\",\"t4\":\"e1af2d98109fee97d454e8f6bdc6e41b718b0337\",\"t4Tree\":\"a6e04fcabf4f4ce2586551b267ee13c7a4d1f58f\",\"scope\":\"T4_SCHEMA_OBSERVATION_PAIRED_PREPARATION_DIAGNOSTIC\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"afc84752217e7a75605345d5166963a15e0b8ae8\",\"agentTree\":\"718a7d0033c6f9f9f905751f19cb6a4a2cda5b6d\",\"t4\":\"e1af2d98109fee97d454e8f6bdc6e41b718b0337\",\"t4Tree\":\"a6e04fcabf4f4ce2586551b267ee13c7a4d1f58f\",\"scope\":\"T4_RECORD_SCHEMA_OBSERVATION_PAIRED_PREPARATION_DIAGNOSTIC\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -105,33 +105,37 @@ def qualify_source(q,token):
             status(label+"_COMPLETE","PASS" if complete else "FAIL")
             ok=ok and complete
         return ok
-    # Paired observations on exact saved chains; only schema memo scope differs.
-    code,blob=q.run("T4_SCHEMA_PROBE_TEST_BLOB",["git","rev-parse","HEAD:tests/test_t4_quantities_tool.py"],report=False)
-    same=code==0 and blob.strip()=="d5116f6a9057f08762abc01e666c685b7f7c70d9"
-    status("T4_SCHEMA_PROBE_TEST_BLOB_MATCH","PASS" if same else "FAIL")
+    # Paired exact-byte file schema observations on identical saved chains.
+    code,blob=q.run("T4_RECORD_PROBE_TEST_BLOB",["git","rev-parse","HEAD:tests/test_t4_quantities_tool.py"],report=False)
+    same=code==0 and blob.strip()=="f15913d9b3f031692bff2f6525ac19c9f9ae516f"
+    status("T4_RECORD_PROBE_TEST_BLOB_MATCH","PASS" if same else "FAIL")
     if not same:return False
-    label="T4_SCHEMA_OBSERVATION_PROBE"
-    selector="tests/test_t4_quantities_tool.py::test_profile_extended_core_schema_observations"
+    label="T4_RECORD_SCHEMA_OBSERVATION_PROBE"
+    selector="tests/test_t4_quantities_tool.py::test_profile_extended_core_record_schema_observations"
     observed=timed_tests(label,[selector,"-s"],1,1800)
     data=(q.logs/(label+".log")).read_text(encoding="utf-8",errors="replace")
-    labels=("REF","CAUSAL","TASK","STATE","PROJECTION","BUNDLE","RESULT","REVIEW","ACCEPTED","GROWTH","SKILL","RECEIPT","OTHER")
+    labels=("TASK","STATE","PROJECTION","BUNDLE","RESULT","REVIEW","ACCEPTED","GROWTH","SKILL")
     trials=[]
-    for stage,mode,trial,ms in re.findall(r"(?m)^T4_SCHEMA_PROBE_TRIAL (9|13|17) (OFF|ON) ([1-4]) ([0-9]{1,10})\s*$",data):
-        trials.append((int(stage),mode,int(trial)))
-        status("T4_SCHEMA_PROBE_"+stage+"_"+mode+"_"+trial+"_MS",int(ms))
-    rows=[]
     consistent=True
-    for stage,mode,trial,category,requested,checks,ms in re.findall(r"(?m)^T4_SCHEMA_PROBE_CATEGORY (9|13|17) (OFF|ON) ([1-4]) ("+"|".join(labels)+r") ([0-9]{1,10}) ([0-9]{1,10}) ([0-9]{1,10})\s*$",data):
+    for stage,mode,trial,ms,entries,bytes_ in re.findall(r"(?m)^T4_RECORD_PROBE_TRIAL (9|13|17) (OFF|ON) ([1-4]) ([0-9]{1,10}) ([0-9]{1,10}) ([0-9]{1,10})\s*$",data):
+        trials.append((int(stage),mode,int(trial)))
+        count,size=int(entries),int(bytes_)
+        consistent=consistent and ((count==size==0) if mode=="OFF" else
+                                    (0<count<=2048 and 0<size<=16777216))
+        status("T4_RECORD_PROBE_"+stage+"_"+mode+"_"+trial+"_MS",int(ms))
+        status("T4_RECORD_PROBE_"+stage+"_"+mode+"_"+trial+"_MEMO",entries+","+bytes_)
+    rows=[]
+    for stage,mode,trial,category,reads,checks,ms in re.findall(r"(?m)^T4_RECORD_PROBE_CATEGORY (9|13|17) (OFF|ON) ([1-4]) ("+"|".join(labels)+r") ([0-9]{1,10}) ([0-9]{1,10}) ([0-9]{1,10})\s*$",data):
         rows.append((int(stage),mode,int(trial),category))
-        consistent=consistent and int(checks)<=int(requested)
-        status("T4_SCHEMA_PROBE_"+stage+"_"+mode+"_"+trial+"_"+category,
-               ",".join((requested,checks,ms)))
+        consistent=consistent and int(checks)<=int(reads) and (mode!="OFF" or checks==reads)
+        status("T4_RECORD_PROBE_"+stage+"_"+mode+"_"+trial+"_"+category,
+               ",".join((reads,checks,ms)))
     expected=[(stage,mode,i) for stage in (9,13,17) for i,mode in enumerate(("OFF","ON","ON","OFF"),1)]
     witnessed=sorted(int(n) for n,_ in re.findall(r"(?m)^T4_EXTENDED_WITNESS SOURCE ([0-9]{1,2}) ([0-9]{1,10})\s*$",data))
     complete=(sorted(trials)==sorted(expected) and
               sorted(rows)==sorted((*trial,k) for trial in expected for k in labels)
               and witnessed==list(range(3,18)) and consistent)
-    status("T4_SCHEMA_PROBE_WITNESSES_COMPLETE","PASS" if complete else "FAIL")
+    status("T4_RECORD_PROBE_WITNESSES_COMPLETE","PASS" if complete else "FAIL")
     status("T4_EXTENDED_CORE","NOT_RUN")
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
     status("LIVE_PROVIDER_CALLS","NOT_RUN")
