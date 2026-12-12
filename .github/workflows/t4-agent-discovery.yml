@@ -1,4 +1,4 @@
-name: T4 submission-local reuse regression and exact performance
+name: T4 causal schema observation source regression only
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
@@ -7,42 +7,13 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: t4-agent0613-submission-reuse
+  group: t4-causal-schema-observation-source
   cancel-in-progress: false
 jobs:
-  live:
-    if: ${{ github.event.created == false && github.event.deleted == false && github.event.forced == false }}
-    name: Live research ${{ matrix.case }}
-    strategy:
-      fail-fast: false
-      matrix:
-        case: [SOURCE, UI]
-    runs-on: ${{ matrix.case == 'SOURCE' && 'ubuntu-24.04' || 'windows-2022' }}
-    timeout-minutes: 50
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 2
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        if: matrix.case == 'UI'
-        with:
-          node-version: '22'
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Qualify exact integrated sources in disposable private checkout
-        env:
-          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
-          T4_PRODUCT_CASE: ${{ matrix.case }}
-        run: python .ci/t4-agent-discovery/qualify.py
-  performance:
-    needs: live
+  source:
     if: github.event.created == false && github.event.deleted == false && github.event.forced == false
-    name: Exact optimized full T4 benchmark
     runs-on: ubuntu-24.04
-    timeout-minutes: 70
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
         with:
@@ -55,7 +26,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
-      - name: Verify optimized candidate against unchanged 17-24-58 benchmark after source and UI regression
+      - name: Qualify exact isolated causal schema candidate without full benchmark
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
-        run: python .ci/t4-agent-discovery/performance.py
+          T4_PRODUCT_CASE: SOURCE
+        run: python .ci/t4-agent-discovery/qualify.py

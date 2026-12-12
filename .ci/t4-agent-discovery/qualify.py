@@ -3,7 +3,7 @@ import base64,json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"8e5fa8dc03b83863d66e0307976334c79a216abf\",\"agentTree\":\"f77f5530ed98b2ca380eff913c49aba70b9d71c4\",\"product\":\"8e5fa8dc03b83863d66e0307976334c79a216abf\",\"productTree\":\"f77f5530ed98b2ca380eff913c49aba70b9d71c4\",\"integrated\":\"a03f3dcc009eeb31e54d396873e0f5f68c8dbca5\",\"integratedTree\":\"3ab4e9b4572ccfea6cd2a70f3c71444179c75086\",\"t4\":\"e1af2d98109fee97d454e8f6bdc6e41b718b0337\",\"t4Tree\":\"a6e04fcabf4f4ce2586551b267ee13c7a4d1f58f\",\"benchmarkBlob\":\"d7e1215fc9fb322aa04977d191adae0013c575fa\",\"priorFullPaired\":49001244304,\"priorUI\":49003934547,\"scope\":\"T4_DURABLE_SUBMISSION_LOCAL_REUSE_REGRESSION_THEN_EXACT_PERFORMANCE\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"2db78881362d6a71a1eb94b4a7293f08661387c2\",\"agentTree\":\"756e5d4d01da23497cada7d627a9946d1b29af15\",\"parent\":\"8e5fa8dc03b83863d66e0307976334c79a216abf\",\"coreBlob\":\"b4dcbd22688ea829f15f4a7acdbe716479daa180\",\"testBlob\":\"26c743716f1f0e0565041c9f613d75c6c311f414\",\"t4\":\"e1af2d98109fee97d454e8f6bdc6e41b718b0337\",\"t4Tree\":\"a6e04fcabf4f4ce2586551b267ee13c7a4d1f58f\",\"priorRegression\":49008625657,\"scope\":\"T4_CAUSAL_SCHEMA_OBSERVATION_SOURCE_REGRESSION_ONLY\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -113,12 +113,12 @@ def qualify_source(q,token):
     status("T4_INTEGRITY_TEST_BLOB_MATCH","PASS" if same else "FAIL")
     if not same:return False
     integrity=timed_tests("T4_REPLAY_CORE_INTEGRITY",["tests/test_t4_quantities_tool.py::test_replay_cache_rejects_changed_saved_core_material"],1,300)
-    addressed=timed_tests("T4_PREPARATION_ADDRESSED",["tests/test_t4_research_catalog.py","tests/test_t4_readback_packets.py","tests/test_t4_verified_prefix.py"],43,180)
+    addressed=timed_tests("T4_PREPARATION_ADDRESSED",["tests/test_t4_research_catalog.py","tests/test_t4_readback_packets.py","tests/test_t4_verified_prefix.py"],45,180)
     product=timed_tests("T4_READINESS_BATCHES",["tests/test_t4_quantities_tool.py","-k","not test_extended_core_research_history_restart and not test_replay_cache_rejects_changed_saved_core_material"],8,1200)
     discovery=timed_tests("T4_DISCOVERY_REGRESSION",["tests/test_freeserp_agent_preview.py","tests/test_crossref_agent_tool_runtime.py"],47,180)
     core_schema=timed_tests("CORE_TASK_SCHEMA_REGRESSION",["tests/test_agent069_task_schema_memo.py"],10,180)
     core_audit=timed_tests("CORE_AUDIT_SCOPE_REGRESSION",["tests/test_agent069_audit_scope.py"],18,180)
-    target=timed_tests("AGENT0613_TARGET_BOUNDARIES",["tests/test_agent0612_t4_isolation.py","tests/test_agent0612_optional_program_boundaries.py","tests/test_runtime_release_manifest_authority.py","tests/test_flint_direct_workbook.py","tests/test_flint_chart_workbook.py","tests/test_t2_domain_exchange_v1.py","tests/test_t2_domain_atomic_workspace.py","tests/test_agent05_release_identity.py","tests/test_agent063_workspace_view_installed_witness.py","tests/test_setup_core_browser_installed.py","tests/test_t3_local_model_share.py"],None,900)
+    target=timed_tests("AGENT0613_TARGET_BOUNDARIES",["tests/test_agent0612_t4_isolation.py","tests/test_agent0612_optional_program_boundaries.py","tests/test_runtime_release_manifest_authority.py","tests/test_flint_direct_workbook.py","tests/test_flint_chart_workbook.py","tests/test_t2_domain_exchange_v1.py","tests/test_t2_domain_atomic_workspace.py","tests/test_agent05_release_identity.py","tests/test_agent063_workspace_view_installed_witness.py","tests/test_setup_core_browser_installed.py","tests/test_t3_local_model_share.py"],316,900)
     import xml.etree.ElementTree as ET
     try:
         cases=list(ET.parse(q.logs/"AGENT0613_TARGET_BOUNDARIES.xml").iter("testcase"))
@@ -135,10 +135,19 @@ def run(q,token):
     case=os.environ["T4_PRODUCT_CASE"]
     if case not in ("UI","SOURCE"):return False
     status("T4_PRODUCT_CASE",case)
+    if case!="SOURCE":return False
     if not q.checkout(token,P["agent"],P["agentTree"]):return False
-    if case=="UI":return qualify_ui(q)
-    if case=="SOURCE":return qualify_source(q,token)
-    return False
+    import hashlib
+    for rel,expected in (("runtime/personal_agent.py",P["coreBlob"]),
+                         ("tests/test_t4_readback_packets.py",P["testBlob"]),
+                         ("schemas/causal-binding.schema.json","d1bd1c808b9e20e0ad9462982e195d9ca6330fa6"),
+                         ("schemas/typed-ref.schema.json","cc2f4b34dc73081496b988769b81010c4eadea5b")):
+        raw=(q.src/rel).read_bytes()
+        code,out=q.run("CAUSAL_EXACT_BLOB",["git","rev-parse","HEAD:"+rel],report=False)
+        if code or out.strip()!=expected or hashlib.sha1(("blob "+str(len(raw))+"\0").encode()+raw).hexdigest()!=expected:
+            status("CAUSAL_EXACT_BLOBS","FAIL");return False
+    status("CAUSAL_EXACT_BLOBS","PASS")
+    return qualify_source(q,token)
 def main():
     token=os.environ.pop("IWXA_TEMP_READ_TOKEN","")
     root=None;good=False
@@ -153,6 +162,6 @@ def main():
     finally:
         if root is not None:
             clean=cleanup_private(root);status("PRIVATE_CLEANUP","PASS" if clean else "FAIL");good=good and clean
-    status("T4_AGENT_DIRECT_PAGE_QUALIFICATION","PASS" if good else "FAIL")
+    status("T4_CAUSAL_SCHEMA_SOURCE_REGRESSION","PASS" if good else "FAIL")
     return 0 if good else 1
 if __name__=="__main__":sys.exit(main())
