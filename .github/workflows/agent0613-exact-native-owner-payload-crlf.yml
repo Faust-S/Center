@@ -1,0 +1,62 @@
+name: Agent 0.6.13 native owner exact tracked-byte CRLF correction and regression
+on:
+  push:
+    branches: ['ci/once/agent067-protected-history/**']
+    paths: ['.github/ci-requests/agent0613-exact-native-owner-payload-crlf.json']
+permissions:
+  contents: read
+concurrency:
+  group: agent0613-exact-native-owner-payload-crlf
+  cancel-in-progress: false
+jobs:
+  regression:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: windows-2022
+    timeout-minutes: 15
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Preserve exact Git bytes
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 3
+          persist-credentials: false
+          path: request
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Admit exact request before private access
+        run: python -B request/.ci/agent0613-exact-native-owner-payload-crlf/run.py --admit
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: 'd64580ac778eb7add8c1636d4be52453cf109e45'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+          show-progress: false
+          fetch-depth: 2
+          path: private-agent
+      - name: Qualify native owner exact byte admission and original package regressions
+        run: python -B request/.ci/agent0613-exact-native-owner-payload-crlf/run.py --verify
+      - name: Remove private source and diagnostic logs
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          foreach($p in @('private-agent',(Join-Path $env:RUNNER_TEMP 'agent0613-exact-native-owner-payload-crlf'))){
+            if(Test-Path -LiteralPath $p){Remove-Item -LiteralPath $p -Force -Recurse}
+            if(Test-Path -LiteralPath $p){throw 'PRIVATE_CLEANUP_FAILED'}
+          }
+          Write-Host PRIVATE_CLEANUP=PASS
+          Write-Host PRIVATE_T3_CHECKOUT=false
+          Write-Host PRIVATE_SIGNER_USED=false
+          Write-Host PROTECTED_WRITE_ACTIVATION=false
+          Write-Host INSTALLED_QUALIFICATION=NOT_RUN
+          Write-Host D4=NOT_ACCEPTED
+          Write-Host PRODUCT_ACCEPTED=false
