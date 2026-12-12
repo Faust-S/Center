@@ -1,0 +1,78 @@
+name: Agent 0.6.13 two real local models with unchanged eleven grants
+on:
+  push:
+    branches: ['ci/once/agent0613-real-model-switch/**']
+    paths: ['.github/ci-requests/agent0613-real-model-switch.json']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: agent0613-real-model-switch
+  cancel-in-progress: false
+jobs:
+  qualify:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: windows-2022
+    timeout-minutes: 100
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      IWXA_EXCEL_MCP_NATIVE_INSTALL: '0'
+      IWXA_WORD_MCP_NATIVE_INSTALL: '0'
+      IWXA_POWERPOINT_ATTACH_REAL_COM: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Admit exact request and prior successful Windows qualification
+        shell: pwsh
+        env:
+          QUALIFICATION_READ_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $event=Get-Content -LiteralPath $env:GITHUB_EVENT_PATH -Raw|ConvertFrom-Json
+          $head=(& git rev-parse HEAD).Trim()
+          $parent=(& git rev-parse HEAD^).Trim()
+          $ref='refs/heads/ci/once/agent0613-real-model-switch/'+$parent
+          if($env:GITHUB_REPOSITORY -cne 'Faust-S/Center' -or $env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:GITHUB_REF -cne $ref -or $event.ref -cne $ref -or $event.before -cne $parent -or $event.after -cne $head -or $head -cne $env:GITHUB_SHA -or $event.created -ne $false -or $event.deleted -ne $false -or $event.forced -ne $false){throw 'REQUEST_SCOPE'}
+          if(((& git diff-tree --no-commit-id --name-status -r $parent $head)-join "`n") -cne "A`t.github/ci-requests/agent0613-real-model-switch.json"){throw 'REQUEST_CHANGE'}
+          $q=Get-Content -LiteralPath '.github/ci-requests/agent0613-real-model-switch.json' -Raw|ConvertFrom-Json
+          if($q.prepared_sha -cne $parent -or $q.agent -cne '7127b06c2c46ef4fa158d8ddbbf5184f5a243bd9' -or $q.agentTree -cne '7c1c356e2079e25c5a8947b93a003630c22749d7' -or $q.core -cne '100dcb40bfb95fbdd495a6b91c92dbc379e6e035' -or $q.coreTree -cne '6e6ab36a94bfe71fe4104573b7034e85127cc76d' -or $q.witnessBlob -cne '68ad536d9b23255e30ff3e5f0594de2722d473eb' -or $q.browserBlob -cne 'a9370ededd5ac957950a62e8e39d94246de68824' -or $q.secondModelRevision -cne '8637628433dc3df4a2d363adc89e4c3917f299dc' -or $q.secondModelSha -cne 'c4a3dd037301b6ecea31d6da37f5cd793ead920dd5ddfe6d589294628d6ce66a' -or $q.secondModelBytes -ne 144811072 -or $q.priorRun -ne 48951860900 -or $q.priorRequest -cne 'bfe471309b2497b4d58e5f774a7e7980d9c99aca' -or $q.finalSourceRun -ne 48996301328 -or $q.finalSourceRequest -cne '6c3ce44437386041c84a1966b42203af691bb524' -or $q.scope -cne 'AGENT0613_TWO_REAL_LOCAL_GGUF_MODELS_SAME_ELEVEN_GRANTS_ONLY' -or $q.publish -ne $false -or $q.productAccepted -ne $false -or $q.independentAccepted -ne $false){throw 'REQUEST_PIN'}
+          $headers=@{Authorization=('Bearer '+$env:QUALIFICATION_READ_TOKEN);Accept='application/vnd.github+json'}
+          foreach($row in @(
+            @{id=48951860900;sha='bfe471309b2497b4d58e5f774a7e7980d9c99aca';path='.github/workflows/agent0613-eleven-browser.yml'},
+            @{id=48996301328;sha='6c3ce44437386041c84a1966b42203af691bb524';path='.github/workflows/agent0613-final-source-gate.yml'}
+          )){
+            $run=Invoke-RestMethod -Uri ('https://api.github.com/repos/Faust-S/Center/actions/runs/'+$row.id) -Headers $headers
+            if($run.id -ne $row.id -or $run.head_sha -cne $row.sha -or $run.path -cne $row.path -or $run.status -cne 'completed' -or $run.conclusion -cne 'success' -or $run.run_attempt -ne 1 -or $run.repository.full_name -cne 'Faust-S/Center'){throw 'PRIOR_QUALIFICATION_NOT_ADMITTED'}
+          }
+          Write-Host PRIOR_ELEVEN_BROWSER_AND_FINAL_SOURCE=PASS
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+          Write-Host PRIOR_SOURCE_AND_BROWSER=PASS
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/knowledge
+          ref: 100dcb40bfb95fbdd495a6b91c92dbc379e6e035
+          path: public-core
+          persist-credentials: false
+      - name: Run exact real model switch witness with private output isolation
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python .ci/agent0613-real-model-switch/qualify.py
+      - name: Remove disposable public platform source
+        if: always()
+        shell: pwsh
+        run: |
+          $p=Join-Path $env:GITHUB_WORKSPACE 'public-core'
+          if(Test-Path -LiteralPath $p){Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction Stop}
+          if(Test-Path -LiteralPath $p){throw 'PUBLIC_PLATFORM_CLEANUP_FAILED'}
+          Write-Host PUBLIC_PLATFORM_CLEANUP=PASS
