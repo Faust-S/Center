@@ -3,7 +3,7 @@ import base64,json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"6efcfb235575ef47c8aa12d39bdd38f4f7d977b1\",\"agentTree\":\"631264d3c8f2eaad8fd73b095862d4d5a223f87d\",\"t4\":\"e1af2d98109fee97d454e8f6bdc6e41b718b0337\",\"t4Tree\":\"a6e04fcabf4f4ce2586551b267ee13c7a4d1f58f\",\"scope\":\"T4_AGENT0613_FINAL_SOURCE_INTEGRATION_CORE_UI_AND_TARGET_BOUNDARIES\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"8e5fa8dc03b83863d66e0307976334c79a216abf\",\"agentTree\":\"f77f5530ed98b2ca380eff913c49aba70b9d71c4\",\"product\":\"8e5fa8dc03b83863d66e0307976334c79a216abf\",\"productTree\":\"f77f5530ed98b2ca380eff913c49aba70b9d71c4\",\"integrated\":\"a03f3dcc009eeb31e54d396873e0f5f68c8dbca5\",\"integratedTree\":\"3ab4e9b4572ccfea6cd2a70f3c71444179c75086\",\"t4\":\"e1af2d98109fee97d454e8f6bdc6e41b718b0337\",\"t4Tree\":\"a6e04fcabf4f4ce2586551b267ee13c7a4d1f58f\",\"benchmarkBlob\":\"d7e1215fc9fb322aa04977d191adae0013c575fa\",\"priorFullPaired\":49001244304,\"priorUI\":49003934547,\"scope\":\"T4_DURABLE_SUBMISSION_LOCAL_REUSE_REGRESSION_THEN_EXACT_PERFORMANCE\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -113,7 +113,7 @@ def qualify_source(q,token):
     status("T4_INTEGRITY_TEST_BLOB_MATCH","PASS" if same else "FAIL")
     if not same:return False
     integrity=timed_tests("T4_REPLAY_CORE_INTEGRITY",["tests/test_t4_quantities_tool.py::test_replay_cache_rejects_changed_saved_core_material"],1,300)
-    addressed=timed_tests("T4_PREPARATION_ADDRESSED",["tests/test_t4_research_catalog.py","tests/test_t4_readback_packets.py","tests/test_t4_verified_prefix.py"],40,180)
+    addressed=timed_tests("T4_PREPARATION_ADDRESSED",["tests/test_t4_research_catalog.py","tests/test_t4_readback_packets.py","tests/test_t4_verified_prefix.py"],43,180)
     product=timed_tests("T4_READINESS_BATCHES",["tests/test_t4_quantities_tool.py","-k","not test_extended_core_research_history_restart and not test_replay_cache_rejects_changed_saved_core_material"],8,1200)
     discovery=timed_tests("T4_DISCOVERY_REGRESSION",["tests/test_freeserp_agent_preview.py","tests/test_crossref_agent_tool_runtime.py"],47,180)
     core_schema=timed_tests("CORE_TASK_SCHEMA_REGRESSION",["tests/test_agent069_task_schema_memo.py"],10,180)

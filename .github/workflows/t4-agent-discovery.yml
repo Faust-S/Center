@@ -1,4 +1,4 @@
-name: T4 final Agent 0.6.13 source integration qualification
+name: T4 submission-local reuse regression and exact performance
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
@@ -7,7 +7,7 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: t4-agent0613-final-source-regression
+  group: t4-agent0613-submission-reuse
   cancel-in-progress: false
 jobs:
   live:
@@ -37,3 +37,25 @@ jobs:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
           T4_PRODUCT_CASE: ${{ matrix.case }}
         run: python .ci/t4-agent-discovery/qualify.py
+  performance:
+    needs: live
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    name: Exact optimized full T4 benchmark
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Verify optimized candidate against unchanged 17-24-58 benchmark after source and UI regression
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python .ci/t4-agent-discovery/performance.py
