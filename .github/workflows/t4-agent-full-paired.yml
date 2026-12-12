@@ -20,7 +20,7 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 2
           persist-credentials: false
-      - name: Admit completed paired diagnosis and exact causal source regression
+      - name: Admit exact successful paired diagnostic, causal source and UI regressions
         shell: pwsh
         env:
           QUALIFICATION_READ_TOKEN: ${{ github.token }}
@@ -30,7 +30,10 @@ jobs:
           $a=Invoke-RestMethod -Uri 'https://api.github.com/repos/Faust-S/Center/actions/runs/49014465301' -Headers $headers
           $b=Invoke-RestMethod -Uri 'https://api.github.com/repos/Faust-S/Center/actions/runs/49016131758' -Headers $headers
           if($a.repository.full_name -cne 'Faust-S/Center' -or $a.head_sha -cne '9b46af7468d5509e4dfba676bd65228369cfb8eb' -or $a.run_attempt -ne 1 -or $a.path -cne '.github/workflows/t4-agent-paired-diagnostic.yml' -or $a.conclusion -cne 'success' -or $b.repository.full_name -cne 'Faust-S/Center' -or $b.head_sha -cne 'feabc1e9adc6d087b193e8507e2133b45926b16c' -or $b.run_attempt -ne 1 -or $b.path -cne '.github/workflows/t4-agent-discovery.yml' -or $b.conclusion -cne 'success'){throw 'PRIOR_PAIRED_AND_SOURCE_NOT_ADMITTED'}
+          $c=Invoke-RestMethod -Uri 'https://api.github.com/repos/Faust-S/Center/actions/runs/49017100889' -Headers $headers
+          if($c.repository.full_name -cne 'Faust-S/Center' -or $c.head_sha -cne 'f75483faf97c2803b45a4b7d287dc41da22cef68' -or $c.run_attempt -ne 1 -or $c.path -cne '.github/workflows/t4-agent-discovery.yml' -or $c.status -cne 'completed' -or $c.conclusion -cne 'success'){throw 'PRIOR_CAUSAL_UI_NOT_ADMITTED'}
           Write-Host PRIOR_PAIRED_AND_SOURCE=PASS
+          Write-Host PRIOR_CAUSAL_UI=PASS
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
