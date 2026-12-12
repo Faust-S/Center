@@ -3,7 +3,7 @@ import base64,json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"2db78881362d6a71a1eb94b4a7293f08661387c2\",\"agentTree\":\"756e5d4d01da23497cada7d627a9946d1b29af15\",\"parent\":\"8e5fa8dc03b83863d66e0307976334c79a216abf\",\"coreBlob\":\"b4dcbd22688ea829f15f4a7acdbe716479daa180\",\"testBlob\":\"26c743716f1f0e0565041c9f613d75c6c311f414\",\"t4\":\"e1af2d98109fee97d454e8f6bdc6e41b718b0337\",\"t4Tree\":\"a6e04fcabf4f4ce2586551b267ee13c7a4d1f58f\",\"priorRegression\":49008625657,\"scope\":\"T4_CAUSAL_SCHEMA_OBSERVATION_SOURCE_REGRESSION_ONLY\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"2db78881362d6a71a1eb94b4a7293f08661387c2\",\"agentTree\":\"756e5d4d01da23497cada7d627a9946d1b29af15\",\"priorSourceRun\":49016131758,\"priorUIRun\":49017100889,\"builderBlob\":\"28c40d7b219b66340830b90d51f364c8a030d459\",\"nodeVersion\":\"22.23.5\",\"nodeSHA256\":\"247e9693d316da9857e44990e5e11709f596f18112251b8026ec6eed80bdf38a\",\"payloadPins\":{\"cells/interaction_surface.py\":\"2d8bb7b4cc2033e850088a78ec4437114b04d4d4\",\"config/runtime-bootstrap/windows-runtime-wheels.json\":\"9e8853cf62fb9515926e6d6532349fd5074fe397\",\"requirements.txt\":\"fd09c5c906c6f8bd6813f050c3f4f97469162bf6\",\"runtime/browser_mcp_bundle.py\":\"77163a84b055c2c8b8228b25d45c862c908141d0\",\"runtime/daily_driver_engine.py\":\"6086463de0b4bc6c13c25a1dcd2c34ba79e41aaa\",\"runtime/explorer_bootstrap.py\":\"005a893aa65d8afe637bda4aa85df43db35efcca\",\"runtime/personal_agent.py\":\"b4dcbd22688ea829f15f4a7acdbe716479daa180\",\"runtime/t4-original/RESEARCH_SOURCE.json\":\"054977816066e05543ed3202c2fa977dc82bae97\",\"runtime/t4-original/SOURCE.json\":\"de48a82647f9e8e89365ca60d353f89bf1250d41\",\"runtime/t4-original/crossref.mjs\":\"34ebaf21a345640e41d835826c7191b3f558ec24\",\"runtime/t4-original/evidence-model.mjs\":\"063a9edf1363c2fc120a3228c2a724372328e68c\",\"runtime/t4-original/research-lineage-readiness.mjs\":\"a1cb1be0b29dd462cb249ebb39b69f1d77ae138a\",\"runtime/t4-original/research-next-actions.mjs\":\"2fefbac041ac2ff50fb600d57455f623c133da6d\",\"runtime/t4-original/research-readiness.mjs\":\"5f2ef008167cacf6d7265a571d30bcea6acf9f06\",\"runtime/t4-original/research-synthesis-references.mjs\":\"59eceb7cb1fe80d53ec7b53e8d2fcdf8f6b922e2\",\"runtime/t4-original/research-synthesis.mjs\":\"24038d736d5387282ca696302c444a2ba0118d96\",\"runtime/t4-original/research.mjs\":\"d4a8f7532cc896a7c94d1aa995e76276a52c4ff2\",\"runtime/t4-original/review.mjs\":\"eb06a31c8d6fa024b1a268d8c9cb11e56db1d469\",\"runtime/t4_combined_research.py\":\"b916908b63e3c0011a1bf07bbf4073f2bc580256\",\"runtime/t4_combined_worker.mjs\":\"3ef1b4b2e6aaf4e7b0462bffecf5f351141ba8ed\",\"runtime/t4_continuation_task.py\":\"477184d33e2bbfe8305e903bc28809be4e9ef1bd\",\"runtime/t4_gap_task.py\":\"41db0daa0fbf727026cc3b00653030ef23f1bb73\",\"runtime/t4_quantities_tool.py\":\"ccbbc2cb4ae4048e8bb6ce525c00b625a1ddf04a\",\"runtime/t4_quantity_contract.py\":\"61dabe0d8e8e0b30c6a7242ca43aac32ea3951ea\",\"runtime/t4_quantity_entry.mjs\":\"62a74c332dd5e709053a022359672b1de2192897\",\"runtime/t4_quantity_worker.mjs\":\"db841cc01f27d73a78c89d9c87275cb9afa918ee\",\"runtime/t4_research_assessment_task.py\":\"57bdb5e72ef587e12600ea837bba6f2a23907afc\",\"runtime/t4_research_readiness.py\":\"49b8c7fdc97da35fe0c341faeea701c1b3f93b6c\",\"runtime/t4_research_task.py\":\"bdc58d3c8970880df67c25ef4b1baa6cf9164207\",\"runtime/t4_result_projection.py\":\"5fd464f29ef260e03c0a608442fffc460b379f31\",\"runtime/t4_synthesis_bridge.py\":\"8464e4f431aeb0f3fd30b34c29d23a8cb654377e\",\"runtime/t4_synthesis_task.py\":\"ec4e7293cb6d3908bde0be008b9e87f144dd0163\",\"runtime/t4_synthesis_worker.mjs\":\"709ff4101dde2c691d08a03e012df217203bdbbf\",\"runtime/t4_task_binding.py\":\"3ccd1c071f560a4ca084eac8999808bdfd1c8dd5\",\"runtime/web_research_materials.py\":\"412e1b29fef78aa4fe5d9da7260b8887434282ba\",\"schemas/causal-binding.schema.json\":\"d1bd1c808b9e20e0ad9462982e195d9ca6330fa6\",\"schemas/typed-ref.schema.json\":\"cc2f4b34dc73081496b988769b81010c4eadea5b\"},\"scope\":\"T4_CAUSAL_SOURCE_ONLY_ORIGINAL_PACKAGE_ZIP_BYTE_IDENTITY\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -19,135 +19,26 @@ def admit():
         and git("rev-list","--parents","-n","1",head).split()==[head,parent]
         and git("diff-tree","--no-commit-id","--name-status","-r",parent,head)=="A\t"+REQUEST
         and json.loads(Path(REQUEST).read_text(encoding="utf-8"))=={**P,"prepared_sha":parent})
-def qualify_ui(q):
-    node=shutil.which("node")
-    npm=shutil.which("npm.cmd")
-    if not node or not npm:
-        status("T4_UI_TOOLCHAIN","BLOCKED");return False
-    npmcli=Path(npm).parent/"node_modules"/"npm"/"bin"/"npm-cli.js"
-    if not npmcli.is_file():
-        status("T4_UI_TOOLCHAIN","BLOCKED");return False
-    desktop=q.src/"desktop"
-    if q.run("T4_UI_NPM_CI",[node,npmcli,"ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=900)[0]:return False
-    tests=["tests/research-followup-control.test.mjs","tests/combined-research-control.test.mjs","tests/web-research-entry.test.mjs","tests/tools-read-execution-route.test.mjs","tests/task-composer-workspace.test.mjs","tests/browser-pane-model.test.mjs","tests/research-quantity-control.test.mjs","tests/t2-domain-composer-readback.test.mjs","tests/workbench-workspace-refresh.test.mjs","tests/workspace-navigation-integration.test.mjs","tests/workspace-navigation.test.mjs","tests/preview-dock-model.test.mjs","tests/agent062-v8-progressive-ux.test.mjs"]
-    code,out=q.run("T4_UI_NODE",[node,"--test","--test-reporter=tap",*tests],cwd=desktop,timeout=240)
-    counts={}
-    for key in ("tests","pass","fail","skipped","cancelled","todo"):
-        found=re.findall(r"(?m)^# "+key+r" (\d+)\s*$",out)
-        if len(found)==1:
-            counts[key]=int(found[0]);status("T4_UI_"+key.upper(),counts[key])
-    if code:q.node_locations(out)
-    test_ok=code==0 and len(counts)==6 and counts["tests"]>0 and counts["pass"]==counts["tests"] and not any(counts[k] for k in ("fail","skipped","cancelled","todo"))
-    status("T4_UI_COMPLETE","PASS" if test_ok else "FAIL")
-    tc,ts_output=q.run("T4_UI_TYPECHECK",[node,desktop/"node_modules"/"typescript"/"bin"/"tsc","--noEmit","--pretty","false"],cwd=desktop,timeout=300)
-    check=tc==0
-    if not check:
-        for match in re.finditer(r"(?m)^([^\r\n]+)\((\d{1,7}),(\d{1,5})\): error (TS[0-9]{4,5}):",ts_output):
-            location=q.coordinate(match[1],match[2],match[3],cwd="desktop")
-            if location:status("T4_UI_TYPECHECK_LOCATION",match[4]+":"+location)
-    build=q.run("T4_UI_CORE_VITE",[node,desktop/"node_modules"/"vite"/"bin"/"vite.js","build","--mode","core-only"],cwd=desktop,timeout=600)[0]==0
-    status("INSTALLED_WINDOWS_GUI","NOT_RUN")
-    return test_ok and check and build and all(q.results.values())
-def checkout_t4(q,token):
-    target=q.root/"t4";target.mkdir()
-    if not token:return None
-    if q.run("T4_INIT",["git","init","-q"],cwd=target,report=False)[0]:return None
-    auth=dict(q.env)
-    auth.update({"GIT_CONFIG_COUNT":"1","GIT_CONFIG_KEY_0":"http.https://github.com/.extraheader",
-                 "GIT_CONFIG_VALUE_0":"Authorization: Basic "+base64.b64encode(("x-access-token:"+token).encode()).decode()})
-    if q.run("T4_FETCH",["git","fetch","--no-tags","--depth","1","https://github.com/Faust-S/T4.git",P["t4"]],cwd=target,env=auth,report=False,timeout=180)[0]:return None
-    del auth
-    if q.run("T4_CHECKOUT",["git","checkout","--detach","-q",P["t4"]],cwd=target,report=False)[0]:return None
-    head=q.run("T4_HEAD",["git","rev-parse","HEAD"],cwd=target,report=False)
-    tree=q.run("T4_TREE",["git","rev-parse","HEAD^{tree}"],cwd=target,report=False)
-    exact=head[0]==tree[0]==0 and head[1].strip()==P["t4"] and tree[1].strip()==P["t4Tree"]
-    status("T4_EXACT_SOURCE","PASS" if exact else "FAIL")
-    return target if exact else None
-
-def qualify_source(q,token):
-    t4=checkout_t4(q,token);token=""
-    if t4 is None:
-        status("T4_EXACT_SOURCE","BLOCKED");return False
-    for name,expected in (("research-synthesis.mjs","24038d736d5387282ca696302c444a2ba0118d96"),
-                          ("research-readiness.mjs","5f2ef008167cacf6d7265a571d30bcea6acf9f06"),
-                          ("research-next-actions.mjs","2fefbac041ac2ff50fb600d57455f623c133da6d"),
-                          ("research-lineage-readiness.mjs","a1cb1be0b29dd462cb249ebb39b69f1d77ae138a")):
-        c1,b1=q.run("T4_ORIGINAL_BLOB",["git","rev-parse","HEAD:search/runtime/"+name],cwd=t4,report=False)
-        c2,b2=q.run("AGENT_ORIGINAL_BLOB",["git","rev-parse","HEAD:runtime/t4-original/"+name],report=False)
-        exact=c1==c2==0 and b1.strip()==b2.strip()==expected
-        status("T4_"+("LINEAGE" if "lineage" in name else "PLANNER" if "next-actions" in name else "READINESS" if name=="research-readiness.mjs" else "SYNTHESIS")+"_BLOB_MATCH","PASS" if exact else "FAIL")
-        if not exact:return False
-    for name,count in (("research-synthesis.test.mjs",75),("research-readiness.test.mjs",149)):
-        code,out=q.run("T4_ORIGINAL_NODE_"+str(count),["node",str(t4/"search/runtime"/name)],timeout=120,report=False)
-        ok=code==0 and bool(re.search(r"assertions: "+str(count)+r" PASS",out))
-        status("T4_ORIGINAL_NODE_"+str(count),"PASS" if ok else "FAIL")
-        if not ok:return False
-    syntax=q.run("PYTHON_SYNTAX",[sys.executable,"-m","py_compile","runtime/personal_agent.py","runtime/t4_research_readiness.py","runtime/t4_research_assessment_task.py","runtime/t4_synthesis_task.py","runtime/t4_synthesis_bridge.py","runtime/t4_continuation_task.py","runtime/t4_gap_task.py","runtime/t4_research_task.py","runtime/daily_driver_engine.py","cells/interaction_surface.py","runtime/t4_quantities_tool.py","tests/test_t4_quantities_tool.py","tests/test_t4_research_catalog.py","tests/test_t4_readback_packets.py","tests/test_t4_verified_prefix.py"],timeout=120)[0]==0
-    js=all(q.run("T4_NODE_SYNTAX_"+str(i),["node","--check",path],timeout=60)[0]==0 for i,path in enumerate(("runtime/t4_combined_worker.mjs","runtime/t4_quantity_entry.mjs","runtime/t4_synthesis_worker.mjs","runtime/t4-original/research-synthesis.mjs","runtime/t4-original/research-readiness.mjs","runtime/t4-original/research-next-actions.mjs","runtime/t4-original/research-synthesis-references.mjs","runtime/t4-original/research-lineage-readiness.mjs")))
-    py=q.venv("t4qa",["requirements-ci.txt"])
-    if py is None:
-        q.block("T4_READINESS_BATCHES","T4_DISCOVERY_REGRESSION");return False
-    import time
-    import xml.etree.ElementTree as ET
-    def timed_tests(label,files,count,timeout):
-        started=time.monotonic()
-        ok=q.pytest(label,py,files,timeout=timeout)
-        status(label+"_ELAPSED_SECONDS",round(time.monotonic()-started,3))
-        if count is not None:
-            try:
-                cases=list(ET.parse(q.logs/(label+".xml")).iter("testcase"))
-                complete=len(cases)==count and not any(
-                    c.find("skipped") is not None or c.find("failure") is not None or
-                    c.find("error") is not None for c in cases)
-            except (OSError,ET.ParseError):
-                complete=False
-            status(label+"_EXPECTED_COUNT",count)
-            status(label+"_COMPLETE","PASS" if complete else "FAIL")
-            ok=ok and complete
-        return ok
-    # Check the actual saved-material mutation witness separately, then
-    # rerun the complete previously accepted short/large Core and transport
-    # regression on the optimized runtime. Do not repeat the long 17/24 test.
-    code,blob=q.run("T4_INTEGRITY_TEST_BLOB",["git","rev-parse","HEAD:tests/test_t4_quantities_tool.py"],report=False)
-    same=code==0 and blob.strip()=="38f098b8e9cba0db2ade3e9b7b6535033936bc68"
-    status("T4_INTEGRITY_TEST_BLOB_MATCH","PASS" if same else "FAIL")
-    if not same:return False
-    integrity=timed_tests("T4_REPLAY_CORE_INTEGRITY",["tests/test_t4_quantities_tool.py::test_replay_cache_rejects_changed_saved_core_material"],1,300)
-    addressed=timed_tests("T4_PREPARATION_ADDRESSED",["tests/test_t4_research_catalog.py","tests/test_t4_readback_packets.py","tests/test_t4_verified_prefix.py"],45,180)
-    product=timed_tests("T4_READINESS_BATCHES",["tests/test_t4_quantities_tool.py","-k","not test_extended_core_research_history_restart and not test_replay_cache_rejects_changed_saved_core_material"],8,1200)
-    discovery=timed_tests("T4_DISCOVERY_REGRESSION",["tests/test_freeserp_agent_preview.py","tests/test_crossref_agent_tool_runtime.py"],47,180)
-    core_schema=timed_tests("CORE_TASK_SCHEMA_REGRESSION",["tests/test_agent069_task_schema_memo.py"],10,180)
-    core_audit=timed_tests("CORE_AUDIT_SCOPE_REGRESSION",["tests/test_agent069_audit_scope.py"],18,180)
-    target=timed_tests("AGENT0613_TARGET_BOUNDARIES",["tests/test_agent0612_t4_isolation.py","tests/test_agent0612_optional_program_boundaries.py","tests/test_runtime_release_manifest_authority.py","tests/test_flint_direct_workbook.py","tests/test_flint_chart_workbook.py","tests/test_t2_domain_exchange_v1.py","tests/test_t2_domain_atomic_workspace.py","tests/test_agent05_release_identity.py","tests/test_agent063_workspace_view_installed_witness.py","tests/test_setup_core_browser_installed.py","tests/test_t3_local_model_share.py"],316,900)
-    import xml.etree.ElementTree as ET
-    try:
-        cases=list(ET.parse(q.logs/"AGENT0613_TARGET_BOUNDARIES.xml").iter("testcase"))
-        target=target and bool(cases) and not any(c.find("skipped") is not None or c.find("failure") is not None or c.find("error") is not None for c in cases)
-    except (OSError,ET.ParseError):
-        target=False
-    status("AGENT0613_TARGET_BOUNDARIES_COMPLETE","PASS" if target else "FAIL")
-    status("T4_EXTENDED_CORE","NOT_RUN")
-    status("INSTALLED_WINDOWS_GUI","NOT_RUN")
-    status("LIVE_PROVIDER_CALLS","NOT_RUN")
-    return syntax and js and integrity and addressed and product and discovery and core_schema and core_audit and target
-
 def run(q,token):
-    case=os.environ["T4_PRODUCT_CASE"]
-    if case not in ("UI","SOURCE"):return False
-    status("T4_PRODUCT_CASE",case)
-    if case!="SOURCE":return False
     if not q.checkout(token,P["agent"],P["agentTree"]):return False
-    import hashlib
-    for rel,expected in (("runtime/personal_agent.py",P["coreBlob"]),
-                         ("tests/test_t4_readback_packets.py",P["testBlob"]),
-                         ("schemas/causal-binding.schema.json","d1bd1c808b9e20e0ad9462982e195d9ca6330fa6"),
-                         ("schemas/typed-ref.schema.json","cc2f4b34dc73081496b988769b81010c4eadea5b")):
-        raw=(q.src/rel).read_bytes()
-        code,out=q.run("CAUSAL_EXACT_BLOB",["git","rev-parse","HEAD:"+rel],report=False)
-        if code or out.strip()!=expected or hashlib.sha1(("blob "+str(len(raw))+"\0").encode()+raw).hexdigest()!=expected:
-            status("CAUSAL_EXACT_BLOBS","FAIL");return False
-    status("CAUSAL_EXACT_BLOBS","PASS")
-    return qualify_source(q,token)
+    token=""
+    py=q.venv("payloadqa",["requirements-ci.txt"])
+    if py is None:return False
+    script=Path(__file__).resolve().with_name("package_probe.py")
+    result,out=q.run("T4_SOURCE_PACKAGE",[py,"-B",script,q.src,q.root/"private-source-only.zip",json.dumps(P,separators=(",",":"))],timeout=1200,report=False)
+    expected={"NODE_POLICY":"PASS","SOURCE_BLOBS":"37","PINNED_ROWS":"37","ORIGINAL_ROWS":"11","NATIVE_NODE":"NOT_RUN","COMPLETE":"PASS"}
+    got={}
+    for line in out.splitlines():
+        m=re.fullmatch(r"T4_PAYLOAD_(NODE_POLICY|SOURCE_BLOBS|PINNED_ROWS|ORIGINAL_ROWS|NATIVE_NODE|COMPLETE|ARCHIVE_MEMBERS|MANIFEST_BYTES)=(PASS|NOT_RUN|[0-9]{1,9})",line)
+        if m:
+            if m[1] in got:return False
+            got[m[1]]=m[2]
+    good=result==0 and all(got.get(k)==v for k,v in expected.items()) and int(got.get("ARCHIVE_MEMBERS","0"))>=37 and int(got.get("MANIFEST_BYTES","0"))>0
+    if good:
+        for key,value in got.items():status("T4_PAYLOAD_"+key,value)
+    status("T4_SOURCE_PACKAGE_BYTE_IDENTITY","PASS" if good else "FAIL")
+    status("INSTALLED_WINDOWS_GUI","NOT_RUN")
+    return good
 def main():
     token=os.environ.pop("IWXA_TEMP_READ_TOKEN","")
     root=None;good=False
@@ -162,6 +53,6 @@ def main():
     finally:
         if root is not None:
             clean=cleanup_private(root);status("PRIVATE_CLEANUP","PASS" if clean else "FAIL");good=good and clean
-    status("T4_CAUSAL_SCHEMA_SOURCE_REGRESSION","PASS" if good else "FAIL")
+    status("T4_SOURCE_PACKAGE_QUALIFICATION","PASS" if good else "FAIL")
     return 0 if good else 1
 if __name__=="__main__":sys.exit(main())
