@@ -1,0 +1,44 @@
+name: T4 Agent 0.6.13 exact Windows source package preflight
+on:
+  push:
+    branches: ['ci/once/t4-agent-package-preflight/**']
+    paths: ['.github/ci-requests/t4-agent-package-preflight.json']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: t4-agent-package-preflight
+  cancel-in-progress: false
+jobs:
+  package:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Admit prior exact T4 integrated source and GUI checks
+        shell: pwsh
+        env:
+          QUALIFICATION_READ_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $headers=@{Authorization=('Bearer '+$env:QUALIFICATION_READ_TOKEN);Accept='application/vnd.github+json'}
+          $r=Invoke-RestMethod -Uri 'https://api.github.com/repos/Faust-S/Center/actions/runs/48990510764' -Headers $headers
+          if($r.repository.full_name -cne 'Faust-S/Center' -or $r.head_sha -cne 'ba016f88bac651acee216ba9bf977e9b0ee1b7d8' -or $r.run_attempt -ne 1 -or $r.path -cne '.github/workflows/t4-agent-discovery.yml' -or $r.conclusion -cne 'success'){throw 'PRIOR_T4_REGRESSION_NOT_ADMITTED'}
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+          Write-Host PRIOR_T4_REGRESSION=PASS
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify exact package and extracted runtime without native installation
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python .ci/t4-agent-package-preflight/qualify.py
