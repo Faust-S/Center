@@ -1,0 +1,16 @@
+{
+  "agent": "8e5fa8dc03b83863d66e0307976334c79a216abf",
+  "agentTree": "f77f5530ed98b2ca380eff913c49aba70b9d71c4",
+  "product": "8e5fa8dc03b83863d66e0307976334c79a216abf",
+  "productTree": "f77f5530ed98b2ca380eff913c49aba70b9d71c4",
+  "integrated": "a03f3dcc009eeb31e54d396873e0f5f68c8dbca5",
+  "integratedTree": "3ab4e9b4572ccfea6cd2a70f3c71444179c75086",
+  "t4": "e1af2d98109fee97d454e8f6bdc6e41b718b0337",
+  "t4Tree": "a6e04fcabf4f4ce2586551b267ee13c7a4d1f58f",
+  "benchmarkBlob": "d7e1215fc9fb322aa04977d191adae0013c575fa",
+  "priorFullPaired": 49001244304,
+  "priorUI": 49003934547,
+  "scope": "T4_DURABLE_SUBMISSION_LOCAL_REUSE_REGRESSION_THEN_EXACT_PERFORMANCE",
+  "installed_accepted": false,
+  "prepared_sha": "85f2fa3cb80dd396688f14b99c46db6d58c56544"
+}
