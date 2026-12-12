@@ -42,6 +42,9 @@ jobs:
           $r=Invoke-RestMethod -Uri 'https://api.github.com/repos/Faust-S/Center/actions/runs/48893040208' -Headers $headers
           if($r.repository.full_name -cne 'Faust-S/Center' -or $r.head_sha -cne '84a21651ba6d10b764da76c1c9fd44be0c546ec5' -or $r.run_attempt -ne 1 -or $r.conclusion -cne 'success' -or $r.path -cne '.github/workflows/agent0613-learn-owner-exchange.yml'){throw 'PRIOR_LEARN_ARCHIVE_NOT_ADMITTED'}
           Write-Host PRIOR_LEARN_ARCHIVE=PASS
+          $f=Invoke-RestMethod -Uri 'https://api.github.com/repos/Faust-S/Center/actions/runs/48894131137' -Headers $headers
+          if($f.repository.full_name -cne 'Faust-S/Center' -or $f.head_sha -cne 'ce13dd5013646155f0c3ac919e230e2e5ba873f5' -or $f.run_attempt -ne 1 -or $f.conclusion -cne 'failure' -or $f.path -cne '.github/workflows/agent0613-learn-real-task.yml'){throw 'PRIOR_LEARN_FAILURE_NOT_ADMITTED'}
+          Write-Host PRIOR_LEARN_FAILURE=CONFIRMED
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
