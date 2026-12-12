@@ -1,4 +1,4 @@
-name: T4 same-runner paired Core performance diagnostic
+name: T4 same-runner submission reuse 17-6 diagnostic
 on:
   push:
     branches: ['ci/once/t4-agent-paired-diagnostic/**']
@@ -20,24 +20,24 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 2
           persist-credentials: false
-      - name: Admit exact prior comparable success and failure
+      - name: Admit both exact failed full benchmark runs
         shell: pwsh
         env:
           QUALIFICATION_READ_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference='Stop'
           $headers=@{Authorization=('Bearer '+$env:QUALIFICATION_READ_TOKEN);Accept='application/vnd.github+json'}
-          $a=Invoke-RestMethod -Uri 'https://api.github.com/repos/Faust-S/Center/actions/runs/48949250864' -Headers $headers
-          $b=Invoke-RestMethod -Uri 'https://api.github.com/repos/Faust-S/Center/actions/runs/48994128073' -Headers $headers
-          if($a.repository.full_name -cne 'Faust-S/Center' -or $a.head_sha -cne '008552d1fdb7b52dbfe851c6ffcbb4a42e80b2da' -or $a.run_attempt -ne 1 -or $a.path -cne '.github/workflows/t4-agent-discovery.yml' -or $a.conclusion -cne 'success' -or $b.repository.full_name -cne 'Faust-S/Center' -or $b.head_sha -cne 'ffa419d725a45001a07159cb1f6a814f2c439e15' -or $b.run_attempt -ne 1 -or $b.path -cne '.github/workflows/t4-agent-discovery.yml' -or $b.conclusion -cne 'failure'){throw 'PRIOR_COMPARISON_NOT_ADMITTED'}
+          $a=Invoke-RestMethod -Uri 'https://api.github.com/repos/Faust-S/Center/actions/runs/49001244304' -Headers $headers
+          $b=Invoke-RestMethod -Uri 'https://api.github.com/repos/Faust-S/Center/actions/runs/49008625657' -Headers $headers
+          if($a.repository.full_name -cne 'Faust-S/Center' -or $a.head_sha -cne '3737d8a0f891a447b6763b9169abf549fb561a63' -or $a.run_attempt -ne 1 -or $a.path -cne '.github/workflows/t4-agent-full-paired.yml' -or $a.conclusion -cne 'failure' -or $b.repository.full_name -cne 'Faust-S/Center' -or $b.head_sha -cne '5358aeac596491b1b2b97647022bab538a5072a4' -or $b.run_attempt -ne 1 -or $b.path -cne '.github/workflows/t4-agent-discovery.yml' -or $b.conclusion -cne 'failure'){throw 'PRIOR_COMPARISON_NOT_ADMITTED'}
           Write-Host PRIOR_COMPARISONS=PASS
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
-      - name: Run bounded same-runner ABBA comparison in disposable checkouts
+          node-version: '22.16.0'
+      - name: Run bounded same-runner A/B 17-source 6-synthesis diagnostic
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
         run: python .ci/t4-agent-paired-diagnostic/qualify.py
