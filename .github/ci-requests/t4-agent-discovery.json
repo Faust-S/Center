@@ -1,0 +1,21 @@
+{
+  "t4": "a49a9f6627b536c55e567044838e47a93f2cc1b1",
+  "t4Tree": "24ba892b218774771ede61956755b75cb95d0e2d",
+  "agent": "2db78881362d6a71a1eb94b4a7293f08661387c2",
+  "agentTree": "756e5d4d01da23497cada7d627a9946d1b29af15",
+  "files": {
+    "native_t4_readback.py": "499d3a56e4070044e894c7f1d3b6b848cb6a2804",
+    "test_native_t4_readback.py": "7795bfd49c988859f1af39099d04e409f33c80f7",
+    "native_engineering_evidence.py": "0e18927b058ab656470789665106617732099988",
+    "test_native_engineering_evidence.py": "049114fbb54f735ccf3412d0462e284eadfb6cc7"
+  },
+  "priorFullRun": 49018738913,
+  "priorPackageRun": 49023117089,
+  "scope": "T4_NATIVE_REPIN_FIXTURE_CRLF_DIAGNOSTIC_AND_PORTABLE_REGRESSION_ONLY",
+  "installed_accepted": false,
+  "baselineT4": "a70346d2b355a456eebb0c0858ca348d7cdf57df",
+  "baselineTree": "4feaab8209990b4c90bb350cbce52b8d163f8e88",
+  "baselineTest": "187d0b3b5e7603beacb34d9bdfbab4c76b273e48",
+  "priorRepinRun": 49024876269,
+  "prepared_sha": "b406e2d5c7a5b3cce861710a9bae0d3be2690787"
+}
