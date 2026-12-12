@@ -1,0 +1,80 @@
+{
+  "schema": "IWXA_AGENT0613_OFFICE_CIPHERTEXT_TRANSPORT_V1",
+  "request": "b2a012aca57cd222626cf5c9f0ed17844dff79fe",
+  "receipt": {
+    "schema": "IWXA_AGENT0613_OFFICE_SEALED_V1",
+    "agent": "f5fc8dffeac5e5347d518df3a3c94eb96700be0b",
+    "request": "b2a012aca57cd222626cf5c9f0ed17844dff79fe",
+    "recipientSpkiSha256": "6a3d92a1aefe4d8d84298bcfe8fed1f434734810dc68af85d27df69e5c0b027f",
+    "targetSha256": "3af83b63440d7213f8f3409168812ab8abc06cdcd7ff564984c2afac601654dc",
+    "targetBytes": 200928423,
+    "bundleSha256": "c52af03d62f8b1dc471c4c9022d2e8b100586752ae19c82d0d99b42d7c827fe3",
+    "bundleBytes": 4255848,
+    "sealedSha256": "9ee3cabe0b30d01a8f65d69011215b3fec73281ea9c1c7269eadcd8a954a6004",
+    "deltaBytes": 4252293,
+    "deltaBlocks": 12,
+    "securityAudit": "PASS",
+    "runtime": "10.0.16",
+    "aad": "IWXA Agent 0.6.13 Office component;request=b2a012aca57cd222626cf5c9f0ed17844dff79fe;bundle_sha256=c52af03d62f8b1dc471c4c9022d2e8b100586752ae19c82d0d99b42d7c827fe3",
+    "privateT3Checkout": false,
+    "productionWriteActivation": false,
+    "productAccepted": false,
+    "livePowerPointCOM": "NOT_RUN"
+  },
+  "parts": [
+    {
+      "path": "ciphertext/part-0000.sealed",
+      "bytes": 524288,
+      "sha256": "70c869e22516e0dd0798a1aea5ef3e970d9a9cf79ba00d3861acb4afa465e3a5",
+      "blob": "12ed0e6ee2824c87601e5e5b66bbdc5d89270815"
+    },
+    {
+      "path": "ciphertext/part-0001.sealed",
+      "bytes": 524288,
+      "sha256": "01a971333ad2f53374656ca1829683549ce196ad7cd4e4e581f90e5b65394fc9",
+      "blob": "a04e99e8bf0d2af97432753defb180dda7b6a5be"
+    },
+    {
+      "path": "ciphertext/part-0002.sealed",
+      "bytes": 524288,
+      "sha256": "ea2f642feba51ab468d3bdd4a7b06590378a983481b7690dde231144795bb000",
+      "blob": "b9c9ebd2cf4589e9538963fd4f77517c9fb63c7f"
+    },
+    {
+      "path": "ciphertext/part-0003.sealed",
+      "bytes": 524288,
+      "sha256": "39fe09fa2ed6b9e96cb5c3811e889a853a17eb067c11a97d82238f8a03e5a732",
+      "blob": "2b24fab8040f8d4068bbf317f689465a22bada31"
+    },
+    {
+      "path": "ciphertext/part-0004.sealed",
+      "bytes": 524288,
+      "sha256": "15191cc58bb1f39a8be69e54934f1d680eabe92553f7e616b8322583756d044b",
+      "blob": "1dcdf498b3e11288db9cf2045d9d41bc876f93a7"
+    },
+    {
+      "path": "ciphertext/part-0005.sealed",
+      "bytes": 524288,
+      "sha256": "3df318bab547c1ab2bd7c473e2a2b9f226a58ac823eabc873813ad721c98ddcf",
+      "blob": "966407820d76ba0504a5cea123a4dbaffec2139c"
+    },
+    {
+      "path": "ciphertext/part-0006.sealed",
+      "bytes": 524288,
+      "sha256": "a9898d6835495faf417a26582402e46ba71958773ebd67db89e74462ddbe3f97",
+      "blob": "66841835717028333571a68cbe7c1f512d75f83d"
+    },
+    {
+      "path": "ciphertext/part-0007.sealed",
+      "bytes": 524288,
+      "sha256": "dcbbda4a5fdc05259b0804368be84149b58092cef02131ee628afdb703ae59f6",
+      "blob": "0c3b60b443bb127c794b75ffb6411de10faf8341"
+    },
+    {
+      "path": "ciphertext/part-0008.sealed",
+      "bytes": 61956,
+      "sha256": "a0ae72ebf926e55c27ec5074e2edef47c3f39ae7c3af6f86d5d58f52fd45f6e3",
+      "blob": "35765e838ac74adf477cda973cd5c77c67b00afb"
+    }
+  ]
+}
