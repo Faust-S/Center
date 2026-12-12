@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification, cleanup_private, status
 
-PIN=json.loads(r'''{"agent":"7d4075780cb2ada2c98f8f4273d42e13b1925c04","agentTree":"80d2812e6f94d382b985ce7751f8c0724c090e2e","base":"d6c83041d0e7622e13c6446d83c45a36c6aba1c2","adapterBlob":"5c839453fe141de76ba3fdb9a88c22310c0be53c","regressionTestBlob":"9fb7cd87802e57f6172f87db868ff0cb8ce12b1d","learnTestBlob":"a96611f360a2cb9fe6585fc13f955128937d5384","learnSmallBlob":"fa4e1fe5e70f32b85168a9b0813c413c88212ce6","learnLargeBlob":"7ff96115ccc51885e46b036e72aa57d60eb28113","clubTestBlob":"910f204dfb49a6e73e30390680e9f50d3b651351","clubFixtureBlob":"1229b205c6fda35e2b1e49c7bb45831ad8e64043","priorRun":48946630289,"priorArchiveRun":48893040208,"scope":"AGENT0613_P02_SINGLE_SNAPSHOT_ORIGINAL_ARCHIVE_REGRESSION_ONLY","publish":false,"productAccepted":false,"independentAccepted":false}''')
+PIN=json.loads(r'''{"agent":"4d06d650288ba37b9c8a0708a1cb20d409ab7c06","agentTree":"35bc7aa384b940c113297e77f17356e749676acb","base":"8b725f362ecca4c6ee3d8c9bd7aaf98018326eb5","adapterBlob":"efea9ef08c1774e0579ebac586b491b7647363b6","regressionTestBlob":"42060289f5a83ff65a622d561dba1399e2a9b345","learnTestBlob":"a96611f360a2cb9fe6585fc13f955128937d5384","learnSmallBlob":"fa4e1fe5e70f32b85168a9b0813c413c88212ce6","learnLargeBlob":"7ff96115ccc51885e46b036e72aa57d60eb28113","clubTestBlob":"910f204dfb49a6e73e30390680e9f50d3b651351","clubFixtureBlob":"1229b205c6fda35e2b1e49c7bb45831ad8e64043","priorRun":48946630289,"priorArchiveRun":48893040208,"scope":"AGENT0613_P02_SINGLE_SNAPSHOT_WINDOWS_STAT_REGRESSION_ONLY","publish":false,"productAccepted":false,"independentAccepted":false,"failedRun":48947720960}''')
 PREFIX="refs/heads/ci/once/agent0613-p02-snapshot-identity/"
 REQUEST=".github/ci-requests/agent0613-p02-snapshot-identity.json"
 
@@ -62,7 +62,7 @@ def run(q,token):
         return False
     all_good=True
     for label,files,count in (
-        ("P02_REGRESSION",["tests/test_t2_domain_exchange_v1.py","tests/test_t2_domain_atomic_workspace.py","tests/test_t2_domain_file_bridge.py","tests/test_t2_domain_receipt_match.py"],49),
+        ("P02_REGRESSION",["tests/test_t2_domain_exchange_v1.py","tests/test_t2_domain_atomic_workspace.py","tests/test_t2_domain_file_bridge.py","tests/test_t2_domain_receipt_match.py"],52),
         ("CLUB_ARCHIVE_REGRESSION",["tests/test_t2_club_db8_owner_archive.py"],6),
         ("LEARN_OWNER_ARCHIVES",["tests/test_t2_learn_owner_archives.py"],3),
     ):

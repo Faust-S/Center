@@ -45,6 +45,9 @@ jobs:
           $a=Invoke-RestMethod -Uri 'https://api.github.com/repos/Faust-S/Center/actions/runs/48893040208' -Headers $headers
           if($a.repository.full_name -cne 'Faust-S/Center' -or $a.head_sha -cne '84a21651ba6d10b764da76c1c9fd44be0c546ec5' -or $a.run_attempt -ne 1 -or $a.conclusion -cne 'success' -or $a.path -cne '.github/workflows/agent0613-learn-owner-exchange.yml'){throw 'PRIOR_ARCHIVE_NOT_ADMITTED'}
           Write-Host PRIOR_ARCHIVE=PASS
+          $f=Invoke-RestMethod -Uri 'https://api.github.com/repos/Faust-S/Center/actions/runs/48947720960' -Headers $headers
+          if($f.repository.full_name -cne 'Faust-S/Center' -or $f.head_sha -cne '77a14ea6ad619de7c96df1a80a4b90ea273dbc4f' -or $f.run_attempt -ne 1 -or $f.conclusion -cne 'failure' -or $f.path -cne '.github/workflows/agent0613-p02-snapshot-identity.yml'){throw 'PRIOR_SNAPSHOT_FAILURE_NOT_ADMITTED'}
+          Write-Host PRIOR_SNAPSHOT_FAILURE=CONFIRMED
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
