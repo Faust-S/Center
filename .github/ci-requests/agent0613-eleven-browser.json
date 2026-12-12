@@ -1,0 +1,19 @@
+{
+  "agent": "cd6a1d1789dc40fccd9fd034c83a4b165d4b8432",
+  "agentTree": "43dbe2cab55dde2b4096ca1a1d562e0d5a055993",
+  "core": "100dcb40bfb95fbdd495a6b91c92dbc379e6e035",
+  "coreTree": "6e6ab36a94bfe71fe4104573b7034e85127cc76d",
+  "registry": "22bbb5b9d02a2af53c984dd22a748ad1e4e0acef",
+  "registryBlob": "320dd7c5bb0b6d9c305368577370d67c2e59a5f0",
+  "catalogBlob": "b7b4f25e473d79c80b1a169919b8f727eab9a452",
+  "witnessBlob": "2028f3db77b419a106a66732b4fc89ee9a238182",
+  "browserBlob": "539c05d954bbd737f6b64663d28ea378f8babaa9",
+  "priorRun": 48949297694,
+  "priorRequest": "0c688a97e2f107a22d7be0c977cea4507ce9940c",
+  "originalNativeRun": 48887757130,
+  "scope": "AGENT0613_CANONICAL_ELEVEN_SYNTHETIC_BROWSER_TRANSPORT_ONLY",
+  "publish": false,
+  "productAccepted": false,
+  "independentAccepted": false,
+  "prepared_sha": "eec15e68eeef820606d12349474e2302b7cfeaa8"
+}
