@@ -1,0 +1,19 @@
+{
+  "agent": "7d4075780cb2ada2c98f8f4273d42e13b1925c04",
+  "agentTree": "80d2812e6f94d382b985ce7751f8c0724c090e2e",
+  "base": "d6c83041d0e7622e13c6446d83c45a36c6aba1c2",
+  "adapterBlob": "5c839453fe141de76ba3fdb9a88c22310c0be53c",
+  "regressionTestBlob": "9fb7cd87802e57f6172f87db868ff0cb8ce12b1d",
+  "learnTestBlob": "a96611f360a2cb9fe6585fc13f955128937d5384",
+  "learnSmallBlob": "fa4e1fe5e70f32b85168a9b0813c413c88212ce6",
+  "learnLargeBlob": "7ff96115ccc51885e46b036e72aa57d60eb28113",
+  "clubTestBlob": "910f204dfb49a6e73e30390680e9f50d3b651351",
+  "clubFixtureBlob": "1229b205c6fda35e2b1e49c7bb45831ad8e64043",
+  "priorRun": 48946630289,
+  "priorArchiveRun": 48893040208,
+  "scope": "AGENT0613_P02_SINGLE_SNAPSHOT_ORIGINAL_ARCHIVE_REGRESSION_ONLY",
+  "publish": false,
+  "productAccepted": false,
+  "independentAccepted": false,
+  "prepared_sha": "7dc08d0cc5202736883d5f7d3b2fc9c13de290b4"
+}
