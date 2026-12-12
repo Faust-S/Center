@@ -1,0 +1,33 @@
+{
+  "schema": "iwxa.ci.once/1",
+  "profile": "EXACT_AGENT0613_OFFICE_COMPONENT_PRESERVATION_ONLY",
+  "agent": "f5fc8dffeac5e5347d518df3a3c94eb96700be0b",
+  "agentTree": "0f8f8b745ea26af9d68f7603846b27095634f11f",
+  "donor": "336d827060dd217f27d6e750606329d141f39415",
+  "donorTree": "dda6517282371c820cae2fdfeb1ff433237434d2",
+  "historicalRun": 48846614069,
+  "originalWorkflow": "5f665d461b97b345213febb1323ea210afb55cc3",
+  "securityProbeBlob": "c7d89b26ff1b848d2d5f1577252d7d72e948e4b0",
+  "sdk": "10.0.405",
+  "runtime": "10.0.16",
+  "dependency": "System.Net.Http.WinHttpHandler/10.0.16",
+  "targetBytes": 200928423,
+  "targetSha": "3af83b63440d7213f8f3409168812ab8abc06cdcd7ff564984c2afac601654dc",
+  "deltaBytes": 4252293,
+  "deltaBlocks": 12,
+  "budget": 4325376,
+  "recipientSpkiSha256": "6a3d92a1aefe4d8d84298bcfe8fed1f434734810dc68af85d27df69e5c0b027f",
+  "privateT3Checkout": false,
+  "privateSigner": false,
+  "publish": false,
+  "productionActivation": false,
+  "productAccepted": false,
+  "blobs": {
+    "tools/prepare_agent0610_powerpoint_attach.py": "5b18c3fe43ddce469f3f588d75740b2f3266b3c1",
+    "tools/measure_agent0610_powerpoint_delta.py": "2c86ee5c6f10f99fb5d4dac5d664f16e93c0404d",
+    "runtime/powerpoint_borrowed_bundle.py": "48ee502d5d3bd88cd6586bd98789a30811966f49",
+    "config/office-powerpoint-mcp-release.json": "22b0dc8128b8c7da6c3931aea28013c410aeeec8",
+    "tests/test_agent0610_powerpoint_borrowed_bundle.py": "4c8d1a6efe74966ae1a328d728f1db890808c4cb"
+  },
+  "preparedSha": "de9d54fea3eb4b75993da8a493ee2f5e7657bc6e"
+}
