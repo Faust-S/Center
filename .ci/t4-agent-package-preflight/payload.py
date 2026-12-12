@@ -71,7 +71,7 @@ def build(root,scratch,pin,tree):
             need(mode=="100644" and safe_rel(rel) and re.fullmatch("[0-9a-f]{40}",sha),"INVENTORY")
             tracked[rel]=sha
     t4={rel for rel in tracked if rel not in SUPPORT}
-    need(len(t4)==26 and SUPPORT<=tracked.keys(),"INVENTORY")
+    need(len(t4)==27 and SUPPORT<=tracked.keys(),"INVENTORY")
     package=scratch/"source-package.zip"
     result=builder.build_package(package)
     need(result["status"]=="BUILT" and result["production_materialization_performed"] is False and result["authorization_granted"] is False and result["personal_credentials_embedded"] is False,"BUILD")

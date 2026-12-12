@@ -25,7 +25,7 @@ def run(q,token):
     if py is None:return False
     code,data=q.run("T4_PACKAGE_PAYLOAD",[py,"-I","-B",Path(__file__).with_name("payload.py"),q.src,q.root,P["agent"],P["agentTree"]],timeout=600,report=False)
     lines=data.splitlines()
-    expected={"T4_PACKAGE_PIN=PASS","T4_PACKAGE_MANIFEST=PASS","T4_PACKAGE_CONTENT=PASS","T4_PACKAGE_RUNTIME_FILES=26","T4_PACKAGE_SUPPORT_FILES=8","T4_PACKAGE_EXTRACTED_PYTHON=PASS","T4_PACKAGE_EXTRACTED_NODE=PASS","T4_PACKAGE_QUANTITY_PREVIEW_COMPARISON=PASS","T4_PACKAGE_WITHOUT_PINNED_NODE_FAIL_CLOSED=PASS"}
+    expected={"T4_PACKAGE_PIN=PASS","T4_PACKAGE_MANIFEST=PASS","T4_PACKAGE_CONTENT=PASS","T4_PACKAGE_RUNTIME_FILES=27","T4_PACKAGE_SUPPORT_FILES=8","T4_PACKAGE_EXTRACTED_PYTHON=PASS","T4_PACKAGE_EXTRACTED_NODE=PASS","T4_PACKAGE_QUANTITY_PREVIEW_COMPARISON=PASS","T4_PACKAGE_WITHOUT_PINNED_NODE_FAIL_CLOSED=PASS"}
     observed={s for s in lines if s in expected}
     for line in sorted(observed):print(line,flush=True)
     for line in lines:
