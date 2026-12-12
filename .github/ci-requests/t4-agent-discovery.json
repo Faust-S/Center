@@ -1,0 +1,13 @@
+{
+  "agent": "2db78881362d6a71a1eb94b4a7293f08661387c2",
+  "agentTree": "756e5d4d01da23497cada7d627a9946d1b29af15",
+  "parent": "8e5fa8dc03b83863d66e0307976334c79a216abf",
+  "coreBlob": "b4dcbd22688ea829f15f4a7acdbe716479daa180",
+  "testBlob": "26c743716f1f0e0565041c9f613d75c6c311f414",
+  "t4": "e1af2d98109fee97d454e8f6bdc6e41b718b0337",
+  "t4Tree": "a6e04fcabf4f4ce2586551b267ee13c7a4d1f58f",
+  "priorRegression": 49008625657,
+  "scope": "T4_CAUSAL_SCHEMA_OBSERVATION_SOURCE_REGRESSION_ONLY",
+  "installed_accepted": false,
+  "prepared_sha": "bb78fbe5bdf5e643561bc5ac9573a58a32bc9f82"
+}
