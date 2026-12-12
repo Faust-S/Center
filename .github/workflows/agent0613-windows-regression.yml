@@ -1,0 +1,98 @@
+name: Agent 0.6.13 accumulated Windows regression
+on:
+  push:
+    branches: ['ci/once/agent0613-windows-regression/**']
+    paths: ['.github/ci-requests/agent0613-windows-regression.json']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: agent0613-windows-regression
+  cancel-in-progress: false
+jobs:
+  full:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        include:
+          - { group: core-01, os: windows-2022 }
+          - { group: core-02, os: windows-2022 }
+          - { group: core-03, os: windows-2022 }
+          - { group: core-04, os: windows-2022 }
+          - { group: core-05, os: windows-2022 }
+          - { group: core-06, os: windows-2022 }
+          - { group: core-07, os: windows-2022 }
+          - { group: core-08, os: windows-2022 }
+          - { group: core-09, os: windows-2022 }
+          - { group: core-10, os: windows-2022 }
+          - { group: modeling, os: windows-2022 }
+          - { group: routing, os: windows-2022 }
+          - { group: desktop, os: windows-2022 }
+    env:
+      QUALIFICATION_GROUP: ${{ matrix.group }}
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      IWXA_EXCEL_MCP_NATIVE_INSTALL: '0'
+      IWXA_WORD_MCP_NATIVE_INSTALL: '0'
+      IWXA_POWERPOINT_ATTACH_REAL_COM: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Admit exact one-time request and confirmed 0.6.13 source, P02 and browser qualification
+        shell: pwsh
+        env:
+          QUALIFICATION_READ_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $event=Get-Content -LiteralPath $env:GITHUB_EVENT_PATH -Raw|ConvertFrom-Json
+          $head=(& git rev-parse HEAD).Trim()
+          $parent=(& git rev-parse HEAD^).Trim()
+          $ref='refs/heads/ci/once/agent0613-windows-regression/'+$parent
+          if($env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:GITHUB_REPOSITORY -cne 'Faust-S/Center' -or $env:GITHUB_EVENT_NAME -cne 'push' -or $env:GITHUB_REF -cne $ref -or $event.ref -cne $ref -or $event.before -cne $parent -or $event.after -cne $head -or $head -cne $env:GITHUB_SHA -or $event.created -ne $false -or $event.deleted -ne $false -or $event.forced -ne $false){throw 'FULL_REGRESSION_REQUEST_SCOPE'}
+          if(((& git diff-tree --no-commit-id --name-status -r $parent $head)-join "`n") -cne "A`t.github/ci-requests/agent0613-windows-regression.json"){throw 'FULL_REGRESSION_REQUEST_CHANGE'}
+          $q=Get-Content -LiteralPath '.github/ci-requests/agent0613-windows-regression.json' -Raw|ConvertFrom-Json
+          if($q.prepared_sha -cne $parent -or $q.agent -cne '77c4428ded17fe283aab05b8ee1d14cbbd0d6ba5' -or $q.agentTree -cne '0240f1c6def1e9b44536dbe8ece22ec7d8abe367' -or $q.source_run -ne 48884594033 -or $q.source_commit -cne 'df984f50ab3a9bab8871b69027d0fca3000cd20c' -or $q.p02_run -ne 48949297694 -or $q.p02_commit -cne '0c688a97e2f107a22d7be0c977cea4507ce9940c' -or $q.browser_run -ne 48951860900 -or $q.browser_commit -cne 'bfe471309b2497b4d58e5f774a7e7980d9c99aca' -or $q.scope -cne 'AGENT0613_ACCUMULATED_WINDOWS_REGRESSION_ONLY' -or $q.ocrLinux -cne 'NOT_RUN_THIS_WINDOWS_GATE' -or $q.publish -ne $false -or $q.productAccepted -ne $false -or $q.independentAccepted -ne $false){throw 'FULL_REGRESSION_REQUEST_PIN'}
+          foreach($row in @(
+            @{id=48884594033;sha='df984f50ab3a9bab8871b69027d0fca3000cd20c';path='.github/workflows/agent0613-first-integration.yml'},
+            @{id=48949297694;sha='0c688a97e2f107a22d7be0c977cea4507ce9940c';path='.github/workflows/agent0613-p02-snapshot-identity.yml'},
+            @{id=48951860900;sha='bfe471309b2497b4d58e5f774a7e7980d9c99aca';path='.github/workflows/agent0613-eleven-browser.yml'}
+          )){
+            $r=Invoke-RestMethod -Uri ('https://api.github.com/repos/Faust-S/Center/actions/runs/'+$row.id) -Headers @{Authorization=('Bearer '+$env:QUALIFICATION_READ_TOKEN);Accept='application/vnd.github+json'}
+            if($r.id -ne $row.id -or $r.head_sha -cne $row.sha -or $r.path -cne $row.path -or $r.status -cne 'completed' -or $r.conclusion -cne 'success' -or $r.run_attempt -ne 1 -or $r.repository.full_name -cne 'Faust-S/Center'){throw 'PRIOR_QUALIFICATION_NOT_ADMITTED'}
+          }
+          & git diff --exit-code $parent $head -- .ci/agent065-modeling .ci/agent0613-windows-regression
+          if($LASTEXITCODE -ne 0){throw 'ORIGINAL_REGRESSION_RUNNER_CHANGED'}
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+          Write-Host PRIOR_QUALIFICATION=PASS
+          Write-Host PRIOR_0613_TRANSPORT_AND_PLATFORM_QUALIFICATION=PASS
+      - uses: actions/checkout@v4
+        if: startsWith(matrix.group, 'core-')
+        with:
+          repository: Faust-S/Atlas
+          ref: 6fa3389e1f3cac3fe23eaac851c25a0367aed7e3
+          path: atlas-source
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: dtolnay/rust-toolchain@stable
+        if: matrix.group == 'desktop'
+      - uses: actions/setup-dotnet@v4
+        if: runner.os == 'Windows'
+        with:
+          dotnet-version: '8.0.x'
+      - name: Exact original regression without private source or artifact publication
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python .ci/agent0613-windows-regression/qualify.py
