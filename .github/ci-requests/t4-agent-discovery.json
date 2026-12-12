@@ -1,0 +1,9 @@
+{
+  "agent": "2db78881362d6a71a1eb94b4a7293f08661387c2",
+  "agentTree": "756e5d4d01da23497cada7d627a9946d1b29af15",
+  "coreBlob": "b4dcbd22688ea829f15f4a7acdbe716479daa180",
+  "priorSourceRegression": 49016131758,
+  "scope": "T4_CAUSAL_SCHEMA_CANDIDATE_UI_SOURCE_REGRESSION_ONLY",
+  "installed_accepted": false,
+  "prepared_sha": "9acc493c9660a237a84b6ec8f24cc8639cd0dd1e"
+}
