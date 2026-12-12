@@ -16,7 +16,8 @@ import secrets
 import subprocess
 import sys
 import tempfile
-from http.server import ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 
@@ -41,6 +42,55 @@ def verify_domains(agent):
     require(match is not None, "canonical_desktop_catalog_missing")
     rows = [{"id": r["id"], "origin": r["url"]} for r in json.loads(match.group(1))]
     require(rows == CANONICAL, "canonical_desktop_catalog_mismatch")
+
+
+def start_synthetic_https(owner, root, core):
+    # Real loopback HTTPS, never a DNS/system hosts-file modification.
+    # Chromium maps the eleven exact hostnames to this ephemeral listener.
+    # The one pinned disposable certificate is accepted only by that profile.
+    tls, spki = owner.make_certificate(root)
+    policy = (core / "integration-sources/bli1/policy.mjs").read_bytes()
+    page = (b'<!doctype html><html><head><meta charset="utf-8">'
+            b'<title>IWXA synthetic transport witness</title></head>'
+            b'<body><main>LOCAL QA FIXTURE - NOT A LIVE SITE</main></body></html>')
+    hosts = {urlsplit(row["origin"]).hostname for row in CANONICAL}
+    visits = []
+
+    class FixtureHandler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_GET(self):
+            host = self.headers.get("Host")
+            if host not in hosts:
+                self.send_error(403)
+                return
+            if self.path == "/":
+                data, content_type = page, "text/html; charset=utf-8"
+                visits.append(host)
+            elif self.path == "/qa-original-policy.mjs":
+                data, content_type = policy, "text/javascript; charset=utf-8"
+            elif self.path == "/favicon.ico":
+                data, content_type = b"", "image/x-icon"
+            else:
+                self.send_error(404)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), FixtureHandler)
+    try:
+        server.socket = tls.wrap_socket(server.socket, server_side=True)
+        thread = owner.start(server)
+    except BaseException:
+        server.server_close()
+        raise
+    return server, thread, spki, visits
 
 
 def run(agent, core):
@@ -74,11 +124,15 @@ def run(agent, core):
         thread = None
         calls = []
         http_observations = []
+        unexpected_authority = []
+        site_server = site_thread = None
 
         class ObservedHandler(Handler):
             def send_response(self, code, message=None):
                 if self.path in ("/api/t3-local-model/status", "/api/t3-local-model/invoke"):
                     http_observations.append((self.headers.get("Origin"), self.command, self.path, code))
+                    if any(self.headers.get(h) for h in ("X-IWXA-Session-Token","Cookie","Authorization","X-Telegram-Init-Data")):
+                        unexpected_authority.append(True)
                 return super().send_response(code, message)
 
 
@@ -191,17 +245,23 @@ def run(agent, core):
                             expected[(origin,invoke_path,200)] += 1
                 require(posts == expected, "actual_core_http_matrix_mismatch")
 
+            site_server, site_thread, tls_spki, visits = start_synthetic_https(owner, root, core)
+
             def browser(phase, sites, old_code=None):
                 setup = {"phase":phase,"agent":base,"sites":sites,"model":pin["name"],
                          "core":str(core),"profile":str(root/"browser-profile"),
-                         "oldCode":old_code}
+                         "oldCode":old_code,"fixturePort":site_server.server_port,"tlsSpki":tls_spki}
                 env = dict(os.environ, IWXA_ELEVEN_WITNESS=json.dumps(setup))
                 # The browser process receives only disposable site codes,
                 # never the normal Agent session credential.
                 env.pop("IWXA_WEB_SESSION_TOKEN", None)
                 offset = len(http_observations)
+                visit_offset = len(visits)
                 subprocess.run(["node", str(Path(__file__).with_name("browser.mjs"))],
                                env=env, check=True, timeout=1800)
+                require(Counter(visits[visit_offset:]) == Counter(urlsplit(r["origin"]).hostname for r in CANONICAL),
+                        "actual_synthetic_https_visits_missing")
+                require(not unexpected_authority, "unexpected_browser_authority")
                 verify_http_phase(phase, http_observations[offset:])
 
             require(listing() == set(), "unexpected_initial_grants")
@@ -263,7 +323,11 @@ def run(agent, core):
                 if server is not None:
                     owner.stop(server, thread)
             finally:
-                engine.iwxa_basic_model_control(False, confirmed=True)
+                try:
+                    if site_server is not None:
+                        owner.stop(site_server, site_thread)
+                finally:
+                    engine.iwxa_basic_model_control(False, confirmed=True)
                 os.environ.pop("IWXA_WEB_SESSION_TOKEN", None)
     marker("ELEVEN_TEMPORARY_WITNESS_CLEANUP")
 

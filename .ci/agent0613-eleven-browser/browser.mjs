@@ -1,7 +1,6 @@
 // Canonical-origin synthetic documents; never request real domain sites.
 // Unmodified public AgentLocalModelAdapter is served from exact owner bytes.
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {join} from 'node:path';
 
@@ -13,42 +12,31 @@ assert.equal(allowed.size,11);
 assert.match(s.agent,/^http:\/\/127\.0\.0\.1:[0-9]+$/);
 const require=createRequire(join(s.core,'package.json'));
 const {chromium}=require('playwright');
-const policy=readFileSync(join(s.core,'integration-sources/bli1/policy.mjs'));
+assert.ok(Number.isInteger(s.fixturePort)&&s.fixturePort>0&&s.fixturePort<=65535);
+assert.match(s.tlsSpki,/^[A-Za-z0-9+/]{43}=$/);
+const hosts=s.sites.map(row=>new URL(row.origin).hostname);
+assert.ok(hosts.every(host=>/^[a-z0-9.-]+$/.test(host)));
+const rules=hosts.map(host=>'MAP '+host+' 127.0.0.1:'+s.fixturePort)
+  .concat(['MAP * ~NOTFOUND','EXCLUDE 127.0.0.1']).join(', ');
 const context=await chromium.launchPersistentContext(s.profile,{
   headless:true,serviceWorkers:'block',
-  args:['--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
-        '--disable-background-networking','--disable-dns-prefetch'],
+  args:['--no-proxy-server','--host-resolver-rules='+rules,
+        '--ignore-certificate-errors-spki-list='+s.tlsSpki,
+        '--disable-background-networking','--disable-dns-prefetch','--disable-quic'],
 });
 const outside=[];
-let localRequests=0;
-const pageBody='<!doctype html><html><head><meta charset="utf-8"><title>IWXA synthetic transport witness</title></head><body><main>LOCAL QA FIXTURE — NOT A LIVE SITE</main></body></html>';
 try{
-  await context.route('**/*',async route=>{
+  // Do not fulfill documents with Playwright: use real loopback TLS and
+  // browser-generated CORS/Origin/permission behavior, without header changes.
+  await context.route('**/*',route=>{
     const req=route.request(),u=new URL(req.url());
-    if(allowed.has(u.origin)&&req.method()==='GET'){
-      const headers={'cache-control':'no-store','x-content-type-options':'nosniff'};
-      if(u.pathname==='/'&&!u.search)
-        return route.fulfill({status:200,contentType:'text/html; charset=utf-8',headers,body:pageBody});
-      if(u.pathname==='/qa-original-policy.mjs'&&!u.search)
-        return route.fulfill({status:200,contentType:'text/javascript',headers,body:policy});
-      if(u.pathname==='/favicon.ico'&&!u.search)
-        return route.fulfill({status:204,headers});
-    }
+    if(allowed.has(u.origin)&&req.method()==='GET'&&!u.search&&
+        ['/','/qa-original-policy.mjs','/favicon.ico'].includes(u.pathname))
+      return route.continue();
     if(u.origin===s.agent&&!u.search&&
         ['/api/t3-local-model/status','/api/t3-local-model/invoke'].includes(u.pathname)&&
-        ['POST','OPTIONS'].includes(req.method())){
-      const h=await req.allHeaders();
-      if(h['x-iwxa-session-token']||h.cookie||h.authorization){
-        outside.push('unexpected_authority_header');
-        return route.abort();
-      }
-      if(!allowed.has(h.origin)){
-        outside.push('unexpected_origin');
-        return route.abort();
-      }
-      localRequests++;
+        ['POST','OPTIONS'].includes(req.method()))
       return route.continue();
-    }
     outside.push('unexpected_request');
     return route.abort();
   });
@@ -57,7 +45,7 @@ try{
     const page=await context.newPage();
     try{
       await page.goto(site.origin+'/',{waitUntil:'domcontentloaded'});
-      assert.equal(await page.locator('main').innerText(),'LOCAL QA FIXTURE — NOT A LIVE SITE');
+      assert.equal(await page.locator('main').innerText(),'LOCAL QA FIXTURE - NOT A LIVE SITE');
       assert.equal(await page.evaluate(()=>location.origin),site.origin);
       assert.equal(await page.evaluate(()=>isSecureContext),true);
       const check=async(code,shouldAllow,infer=false)=>{
@@ -96,7 +84,6 @@ try{
     }finally{await page.close();}
   }
   assert.equal(outside.length,0,'only synthetic documents and narrow loopback routes allowed');
-  if(s.phase!=='ungranted')assert.ok(localRequests>0,'actual loopback request required');
   const expected={ungranted:[0,11,0],warm:[11,110,11],cold:[11,0,0],changed:[10,2,2]}[s.phase];
   assert.deepEqual([valid,denied,inferred],expected);
   console.log({ungranted:'ELEVEN_BROWSER_UNGRANTED_11_DENIED',warm:'ELEVEN_BROWSER_WARM_121_MATRIX_PASS',
