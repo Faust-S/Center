@@ -1,0 +1,14 @@
+{
+  "agent": "ff3fd0d223989a503ba278ee98a120d537d6d2af",
+  "agentTree": "4c12b20670ef1005fcf16740fc83a7c5922d061e",
+  "base": "0dd44adecf5721218b7c465f2f4f9e70b57a58a6",
+  "fixtureBlob": "7ff96115ccc51885e46b036e72aa57d60eb28113",
+  "testBlob": "9c135bf150dc9e59e4cf7ac2150e1ddfdbf4b4c6",
+  "priorRun": 48893040208,
+  "failedRun": 48894131137,
+  "scope": "AGENT0613_LEARN_ORIGINAL_ARCHIVE_REAL_LOCAL_TASK_DIAGNOSTIC_ONLY",
+  "publish": false,
+  "productAccepted": false,
+  "independentAccepted": false,
+  "prepared_sha": "73b5ec2486b9d2e04a1235dc4656d7d99def7000"
+}
