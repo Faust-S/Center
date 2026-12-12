@@ -1,4 +1,4 @@
-name: T4 Agent 0.6.13 integrated Core and UI qualification
+name: T4 final Agent 0.6.13 source integration qualification
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
@@ -7,7 +7,7 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: t4-agent-discovery-real-model
+  group: t4-agent0613-final-source-regression
   cancel-in-progress: false
 jobs:
   live:
