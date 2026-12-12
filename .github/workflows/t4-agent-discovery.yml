@@ -1,4 +1,4 @@
-name: T4 final Agent 0.6.13 source integration qualification
+name: T4 exact bilingual 24-batch UI correction qualification
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
@@ -7,7 +7,7 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: t4-agent0613-final-source-regression
+  group: t4-agent0613-bilingual-ui-correction
   cancel-in-progress: false
 jobs:
   live:
@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: [SOURCE, UI]
+        case: [UI]
     runs-on: ${{ matrix.case == 'SOURCE' && 'ubuntu-24.04' || 'windows-2022' }}
     timeout-minutes: 50
     steps:
