@@ -1,0 +1,296 @@
+name: Agent 0.6.13 exact PowerPoint companion reproduction and encrypted preservation
+on:
+  push:
+    branches: ['ci/once/agent0613-office-component-preservation/**']
+    paths: ['.github/ci-requests/agent0613-office-component-preservation.json']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: agent0613-office-component-preservation
+  cancel-in-progress: false
+jobs:
+  office:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: windows-2022
+    timeout-minutes: 35
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    steps:
+      - name: Exact Windows Git checkout
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 3
+          persist-credentials: false
+          path: request
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.405'
+      - name: Admit exact request before private access
+        run: python -B request/.ci/agent0613-office-component-preservation/run.py --admit
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: 'f5fc8dffeac5e5347d518df3a3c94eb96700be0b'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+          show-progress: false
+          path: private-agent
+      - uses: actions/checkout@v4
+        with:
+          repository: sbroenne/mcp-server-powerpoint
+          ref: '336d827060dd217f27d6e750606329d141f39415'
+          persist-credentials: false
+          path: original-powerpoint
+      - name: Verify exact original Agent and public donor inputs
+        run: python -B request/.ci/agent0613-office-component-preservation/run.py --inputs
+      - name: Original qualification dependencies
+        working-directory: private-agent
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          python -m pip install -r requirements-ci.txt *> (Join-Path $env:RUNNER_TEMP 'ppt-borrowed-dependencies.log')
+          if($LASTEXITCODE -ne 0){throw 'OFFICE_DEPENDENCIES_FAILED'}
+      - name: Prepare exact reversible candidate and compile
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if ((git -C private-agent rev-parse HEAD) -ne 'f5fc8dffeac5e5347d518df3a3c94eb96700be0b') { throw 'AGENT_PIN_MISMATCH' }
+          if ((git -C private-agent rev-parse 'HEAD^{tree}') -ne '0f8f8b745ea26af9d68f7603846b27095634f11f') { throw 'AGENT_TREE_MISMATCH' }
+          if ((git -C original-powerpoint rev-parse HEAD) -ne '336d827060dd217f27d6e750606329d141f39415') { throw 'OFFICE_PIN_MISMATCH' }
+          python private-agent/tools/prepare_agent0610_powerpoint_attach.py original-powerpoint --reviewed-edit
+          if ($LASTEXITCODE -ne 0 -or @(git -C original-powerpoint diff --name-only).Count -ne 6) { throw 'PATCH_SCOPE_MISMATCH' }
+          Push-Location original-powerpoint
+          $sdkPinPath=(Resolve-Path 'global.json').Path
+          $sdkOriginal=[System.IO.File]::ReadAllBytes($sdkPinPath)
+          $propsPinPath=(Resolve-Path 'Directory.Packages.props').Path
+          $propsOriginal=[System.IO.File]::ReadAllBytes($propsPinPath)
+          $ownerChanges=@(git diff --name-only)
+          $propsBlob='e40e6b3da426eeeabea2590e62e10a376af80438'
+          $sdkBlob='c75ccaa37e4f6b1a4251abc393b1f21e57944165'
+          # Upstream .gitattributes specifies CRLF on checkout. Compare Git blobs
+          # through the path's clean filter; independently witness the raw bytes.
+          $propsRawHash=(git hash-object --no-filters Directory.Packages.props).Trim()
+          $sdkRawHash=(git hash-object --no-filters global.json).Trim()
+          if((git rev-parse 'HEAD^{tree}') -cne 'dda6517282371c820cae2fdfeb1ff433237434d2' -or
+             (git rev-parse 'HEAD:Directory.Packages.props') -cne $propsBlob -or
+             (git rev-parse ':Directory.Packages.props') -cne $propsBlob -or
+             (git hash-object --path=Directory.Packages.props Directory.Packages.props) -cne $propsBlob -or
+             (git rev-parse 'HEAD:global.json') -cne $sdkBlob -or
+             (git rev-parse ':global.json') -cne $sdkBlob -or
+             (git hash-object --path=global.json global.json) -cne $sdkBlob -or
+             @(git diff --cached --name-only).Count -ne 0 -or
+             $ownerChanges.Count -ne 6 -or
+             $ownerChanges -contains 'Directory.Packages.props' -or
+             $ownerChanges -contains 'global.json'){throw 'OFFICE_SECURITY_ORIGINAL_PIN'}
+          Write-Host POWERPOINT_SECURITY_CHECKOUT_PIN=PASS
+          try {
+            # Exact verified public-source pin from Center 48812997019.
+            # Reuse the original central package owner; never suppress NU1902.
+            $pinScript=Join-Path $env:GITHUB_WORKSPACE 'request/.ci/agent0612-powerpoint-security/probe.py'
+            python -B -c 'import runpy; from pathlib import Path; import sys; p=Path("Directory.Packages.props"); ns=runpy.run_path(sys.argv[1]); p.write_bytes(ns["patch_props"](p.read_bytes()))' $pinScript
+            if($LASTEXITCODE -ne 0){throw 'OFFICE_SECURITY_PIN_FAILED'}
+
+            [System.IO.File]::WriteAllText($sdkPinPath,'{"sdk":{"version":"10.0.405","rollForward":"disable"}}')
+            if ((& dotnet --version).Trim() -cne '10.0.405') { throw 'POWERPOINT_EXACT_SDK_REQUIRED' }
+            $log=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-publish.log'
+            dotnet publish src/PowerPointMcp.McpServer/PowerPointMcp.McpServer.csproj --configuration Release --runtime win-x64 --self-contained true '-p:PublishSingleFile=true' '-p:IncludeNativeLibrariesForSelfExtract=true' '-p:PublishReadyToRun=false' '-p:PublishTrimmed=false' '-p:Version=0.3.4' '-p:AssemblyVersion=0.3.4.0' '-p:FileVersion=0.3.4.0' '-p:PowerPointMcpSkipCleanup=true' '-p:RuntimeFrameworkVersion=10.0.16' '-p:TargetLatestRuntimePatch=false' '-p:NuGetAudit=true' '-p:NuGetAuditMode=all' '-p:NuGetAuditLevel=low' --output ./candidate-publish *> $log
+            if ($LASTEXITCODE -ne 0) {
+              [regex]::Matches((Get-Content -Raw $log),'(?i)\b(CS|CA|IDE|SYSLIB|NU|MSB|NETSDK|IL|AD)[0-9]+\b') | ForEach-Object {$_.Value} | Sort-Object -Unique
+              throw 'STANDALONE_PUBLISH_FAILED'
+            }
+            $assets=Get-Content -LiteralPath 'src/PowerPointMcp.McpServer/obj/project.assets.json' -Raw | ConvertFrom-Json
+            $resolved=@($assets.libraries.PSObject.Properties.Name | Where-Object {$_ -match '^System[.]Net[.]Http[.]WinHttpHandler/'})
+            if($resolved.Count -ne 1 -or $resolved[0] -cne 'System.Net.Http.WinHttpHandler/10.0.16'){throw 'OFFICE_SECURITY_RESOLUTION_MISMATCH'}
+            if([regex]::IsMatch((Get-Content -Raw $log),'(?i)\bNU190[1-4]\b')){throw 'OFFICE_SECURITY_AUDIT_FAILED'}
+            Write-Host POWERPOINT_SECURITY_DEPENDENCY=System.Net.Http.WinHttpHandler:10.0.16
+            Write-Host POWERPOINT_SECURITY_AUDIT=PASS
+            $exe='candidate-publish/Sbroenne.PowerPointMcp.McpServer.exe'
+            if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'STANDALONE_EXECUTABLE_MISSING' }
+            $out=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-standalone'
+            New-Item -ItemType Directory -Path $out | Out-Null
+            Copy-Item -LiteralPath $exe -Destination (Join-Path $out 'mcp-powerpoint.exe')
+            Copy-Item -LiteralPath 'LICENSE','README.md' -Destination $out
+          } finally {
+            [System.IO.File]::WriteAllBytes($propsPinPath,$propsOriginal)
+            [System.IO.File]::WriteAllBytes($sdkPinPath,$sdkOriginal)
+            if((git hash-object --no-filters Directory.Packages.props) -cne $propsRawHash -or
+               (git hash-object --no-filters global.json) -cne $sdkRawHash -or
+               (git hash-object --path=Directory.Packages.props Directory.Packages.props) -cne $propsBlob -or
+               (git hash-object --path=global.json global.json) -cne $sdkBlob -or
+               (git rev-parse ':Directory.Packages.props') -cne $propsBlob -or
+               (git rev-parse ':global.json') -cne $sdkBlob -or
+               @(git diff --cached --name-only).Count -ne 0 -or
+               (Compare-Object $ownerChanges @(git diff --name-only))){throw 'OFFICE_SECURITY_PIN_RESTORE_FAILED'}
+            Write-Host POWERPOINT_SECURITY_BYTE_RESTORE=PASS
+            Pop-Location
+          }
+          Write-Host POWERPOINT_SECURITY_SOURCE_RESTORED=PASS
+          Write-Host POWERPOINT_STANDALONE_PUBLISH=PASS
+      - name: Actual server with the existing Agent MCP transport
+        working-directory: private-agent
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $env:IWXA_POWERPOINT_ATTACH_CANDIDATE=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-standalone/mcp-powerpoint.exe'
+          $env:IWXA_POWERPOINT_ATTACH_EDIT_CANDIDATE='1'
+          Remove-Item Env:IWXA_POWERPOINT_ATTACH_REAL_COM -ErrorAction SilentlyContinue
+          $log=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-tests.log'
+          python -m pytest -q -s tests/test_agent0610_powerpoint_attach_candidate.py --tb=short *> $log
+          $rc=$LASTEXITCODE
+          # Output only fixed markers, test identifiers and numerical summary;
+          # private source and exception bodies remain on the ephemeral runner.
+          $raw=Get-Content $log -Raw
+          [regex]::Matches($raw,'POWERPOINT_BORROWED_[A-Z_0-9]+=(?:PASS|[0-9]+)') | ForEach-Object { Write-Host $_.Value }
+          [regex]::Matches($raw,'(?m)(?:[0-9]+ (?:passed|failed|skipped|errors?)(?:, )?)+ in [0-9.]+s') | ForEach-Object { Write-Host $_.Value }
+          Write-Host LIVE_POWERPOINT_COM=NOT_RUN
+          if ($rc -ne 0) { throw 'BORROWED_TESTS_FAILED' }
+      - name: Measure exact reconstruction from original release
+        working-directory: private-agent
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $candidate=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-standalone/mcp-powerpoint.exe'
+          $log=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-delta.log'
+          $bundle=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-edit.zip'
+          if((Get-Item -LiteralPath $candidate).Length -ne 200928423 -or (Get-FileHash -LiteralPath $candidate -Algorithm SHA256).Hash.ToLowerInvariant() -cne '3af83b63440d7213f8f3409168812ab8abc06cdcd7ff564984c2afac601654dc'){throw 'SECURITY_SERVICED_CANDIDATE_IDENTITY'}
+          python -m tools.measure_agent0610_powerpoint_delta $candidate --reviewed-edit --bundle $bundle *> $log
+          $rc=$LASTEXITCODE
+          Get-Content $log | Where-Object { $_ -match '^POWERPOINT_[A-Z_0-9]+=(PASS|YES|NO|[0-9.]+|[0-9a-f]{64})$' }
+          if ($rc -ne 0) {
+            [regex]::Matches((Get-Content -Raw $log),'(?i)WinError [0-9]+|powerpoint_delta_[a-z_]+|professional_powerpoint_[a-z_]+|AssertionError|MemoryError|TimeoutError') | ForEach-Object {$_.Value} | Sort-Object -Unique
+            throw 'DELTA_MEASUREMENT_FAILED'
+          }
+          $raw=@(Get-Content -LiteralPath $log)
+          if($raw -cnotcontains 'POWERPOINT_DELTA_BUDGET_BYTES=4325376' -or $raw -cnotcontains 'POWERPOINT_DELTA_FEASIBLE=YES' -or $raw -cnotcontains 'POWERPOINT_DELTA_ROUNDTRIP=PASS' -or -not (Test-Path -LiteralPath $bundle -PathType Leaf)){throw 'SERVICED_DELTA_WITNESS_MISSING'}
+          Write-Host SERVICED_DELTA_ADMISSION=PASS
+      - name: Existing compact Agent package and U01 install
+        working-directory: private-agent
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $env:IWXA_POWERPOINT_BORROWED_BUNDLE=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-edit.zip'
+          $env:IWXA_POWERPOINT_ATTACH_CANDIDATE=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-standalone/mcp-powerpoint.exe'
+          $log=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-install.log'
+          python -m pytest -q -s tests/test_agent0610_powerpoint_borrowed_bundle.py --tb=short *> $log
+          $rc=$LASTEXITCODE
+          $raw=Get-Content $log -Raw
+          [regex]::Matches($raw,'POWERPOINT_BUNDLE_[A-Z_0-9]+=PASS') | ForEach-Object { Write-Host $_.Value }
+          [regex]::Matches($raw,'POWERPOINT_U01_STEP=(?:CATALOG|COLD_RECHECK|REMOVE_PLAN|REMOVE|RESTORE_PLAN|RESTORE|RESTORED_RECHECK|RESTORED_IDENTITY):(?:PASS|READY|BLOCKED|RECHECKED_INSTALLED|RECHECKED_NOT_DETECTED|INSTALL_RECHECK_INCONCLUSIVE|REMOVED_RETAINED|RESTORED_RECHECK_REQUIRED|REMOVE_NOT_PERFORMED|RESTORE_NOT_PERFORMED|LOCAL_MAINTENANCE_INCONCLUSIVE|INSTALLED_DETECTED|STARTED|OTHER)\b|POWERPOINT_U01_MOVE_(?:ATTEMPTS|LOCKS)=(?:REMOVE|RESTORE):[0-9]{1,2}\b|POWERPOINT_U01_MOVE_FAILURE=(?:REMOVE|RESTORE):(?:WINERROR_[0-9]{1,5}|SOURCE_CHANGED|OSERROR|VALUEERROR)\b|POWERPOINT_U01_(?:REPORT|PROBE)_FAILURE=(?:OSError|PermissionError|FileNotFoundError|ValueError|RuntimeError|TypeError|KeyError)\b|POWERPOINT_U01_LOCAL_MOVE_FAILED=(?:REMOVE|RESTORE)\b') | ForEach-Object { Write-Host $_.Value }
+          [regex]::Matches($raw,'(?m)(?:[0-9]+ (?:passed|failed|skipped|errors?)(?:, )?)+ in [0-9.]+s') | ForEach-Object { Write-Host $_.Value }
+          if ($rc -ne 0) { throw 'POWERPOINT_EDIT_BUNDLE_INSTALL_FAILED' }
+      - name: Verify exact compact bundle and encrypt only the qualified bytes
+        shell: pwsh
+        working-directory: private-agent
+        run: |
+          $ErrorActionPreference='Stop'
+          $bundle=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-edit.zip'
+          $sha=(Get-FileHash -LiteralPath $bundle -Algorithm SHA256).Hash.ToLowerInvariant()
+          $size=(Get-Item -LiteralPath $bundle).Length
+          $log=Join-Path $env:RUNNER_TEMP 'ppt-borrowed-delta.log'
+          $raw=@(Get-Content -LiteralPath $log)
+          if($raw -cnotcontains 'POWERPOINT_DELTA_BYTES=4252293' -or $raw -cnotcontains 'POWERPOINT_DELTA_BLOCKS=12' -or $raw -cnotcontains 'POWERPOINT_BUNDLE_BYTES=4255848' -or $raw -cnotcontains ('POWERPOINT_BUNDLE_SHA256='+$sha) -or $size -ne 4255848){throw 'OFFICE_EXACT_DELTA_IDENTITY'}
+          python -B -c 'import sys; from pathlib import Path; from runtime.powerpoint_borrowed_bundle import inspect_bundle,EDIT_PATCH_BLOB,SERVICED_EDIT_SHA,SERVICED_EDIT_BYTES; p=inspect_bundle(Path(sys.argv[1]),sys.argv[2]); assert p["patch_blob"]==EDIT_PATCH_BLOB and p["target_sha256"]==SERVICED_EDIT_SHA and p["target_bytes"]==SERVICED_EDIT_BYTES and len(p["blocks"])==12' $bundle $sha
+          if($LASTEXITCODE -ne 0){throw 'OFFICE_BUNDLE_READBACK'}
+          $public=[Convert]::FromBase64String((Get-Content -Raw -LiteralPath (Join-Path $env:GITHUB_WORKSPACE 'request/.ci/agent0613-office-component-preservation/recipient.b64')).Trim())
+          if([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($public)).ToLowerInvariant() -cne '6a3d92a1aefe4d8d84298bcfe8fed1f434734810dc68af85d27df69e5c0b027f'){throw 'OFFICE_RECIPIENT_PIN'}
+          $out=Join-Path $env:RUNNER_TEMP 'agent0613-office-component-preservation'
+          New-Item -ItemType Directory -Path $out | Out-Null
+          $rsa=[Security.Cryptography.RSA]::Create()
+          $key=[Security.Cryptography.RandomNumberGenerator]::GetBytes(32)
+          $plain=$null
+          try{
+            $read=0
+            $rsa.ImportSubjectPublicKeyInfo($public,[ref]$read)
+            if($read -ne $public.Length -or $rsa.KeySize -ne 3072){throw 'OFFICE_RECIPIENT_KEY'}
+            $wrapped=$rsa.Encrypt($key,[Security.Cryptography.RSAEncryptionPadding]::OaepSHA256)
+            $nonce=[Security.Cryptography.RandomNumberGenerator]::GetBytes(12)
+            $plain=[IO.File]::ReadAllBytes($bundle)
+            if($plain.Length -ne $size -or [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($plain)).ToLowerInvariant() -cne $sha){throw 'OFFICE_PLAINTEXT_CHANGED'}
+            $cipher=[byte[]]::new($plain.Length)
+            $tag=[byte[]]::new(16)
+            $aadText='IWXA Agent 0.6.13 Office component;request='+$env:GITHUB_SHA+';bundle_sha256='+$sha
+            $aad=[Text.Encoding]::ASCII.GetBytes($aadText)
+            $aes=[Security.Cryptography.AesGcm]::new($key,16)
+            try{$aes.Encrypt($nonce,$plain,$cipher,$tag,$aad)}finally{$aes.Dispose()}
+            $sealed=Join-Path $out 'office.sealed'
+            $stream=[IO.File]::Open($sealed,[IO.FileMode]::CreateNew)
+            try{foreach($part in @($wrapped,$nonce,$tag,$cipher)){$stream.Write($part,0,$part.Length)}}finally{$stream.Dispose()}
+            $sealedSha=(Get-FileHash -LiteralPath $sealed -Algorithm SHA256).Hash.ToLowerInvariant()
+            if((Get-Item -LiteralPath $sealed).Length -ne ($size+412)){throw 'OFFICE_SEALED_SIZE'}
+            $receipt=[ordered]@{schema='IWXA_AGENT0613_OFFICE_SEALED_V1';agent='f5fc8dffeac5e5347d518df3a3c94eb96700be0b';request=$env:GITHUB_SHA;recipientSpkiSha256='6a3d92a1aefe4d8d84298bcfe8fed1f434734810dc68af85d27df69e5c0b027f';targetSha256='3af83b63440d7213f8f3409168812ab8abc06cdcd7ff564984c2afac601654dc';targetBytes=200928423;bundleSha256=$sha;bundleBytes=$size;sealedSha256=$sealedSha;deltaBytes=4252293;deltaBlocks=12;securityAudit='PASS';runtime='10.0.16';aad=$aadText;privateT3Checkout=$false;productionWriteActivation=$false;productAccepted=$false;livePowerPointCOM='NOT_RUN'}
+            $receipt | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Join-Path $out 'receipt.json') -Encoding utf8
+            Write-Host OFFICE_EXACT_BUNDLE_READBACK=PASS
+            Write-Host OFFICE_ENCRYPTED_COMPONENT=PASS
+          }finally{
+            [Array]::Clear($key,0,$key.Length)
+            if($null -ne $plain){[Array]::Clear($plain,0,$plain.Length)}
+            $rsa.Dispose()
+          }
+      - name: Remove all private plaintext and build logs
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          foreach($p in @('private-agent','original-powerpoint',(Join-Path $env:RUNNER_TEMP 'ppt-borrowed-standalone'),(Join-Path $env:RUNNER_TEMP 'ppt-borrowed-edit.zip'))){
+            if(Test-Path -LiteralPath $p){Remove-Item -LiteralPath $p -Recurse -Force}
+            if(Test-Path -LiteralPath $p){throw 'OFFICE_PRIVATE_CLEANUP'}
+          }
+          Get-ChildItem $env:RUNNER_TEMP -Filter 'ppt-borrowed-*.log' | Remove-Item -Force
+          Write-Host PRIVATE_CLEANUP=PASS
+          Write-Host PRIVATE_T3_CHECKOUT=false
+          Write-Host PRODUCT_ACCEPTED=false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agent0613-office-component-preservation-encrypted
+          path: |
+            ${{ runner.temp }}/agent0613-office-component-preservation/office.sealed
+            ${{ runner.temp }}/agent0613-office-component-preservation/receipt.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+      - name: Remove transient ciphertext
+        if: always()
+        shell: pwsh
+        run: |
+          $p=Join-Path $env:RUNNER_TEMP 'agent0613-office-component-preservation'
+          if(Test-Path -LiteralPath $p){Remove-Item -LiteralPath $p -Force -Recurse}
+  ciphertext-transport:
+    needs: office
+    if: needs.office.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 3
+          persist-credentials: false
+          path: request
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: agent0613-office-component-preservation-encrypted
+          path: ${{ runner.temp }}/encrypted-input
+      - name: Preserve only encrypted component in isolated transport ref
+        env:
+          TRANSPORT_TOKEN: ${{ github.token }}
+        run: python -B request/.ci/agent0613-office-component-preservation/run.py --transport
+      - name: Cleanup transient ciphertext
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/encrypted-input"
