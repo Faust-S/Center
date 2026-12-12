@@ -1,0 +1,75 @@
+name: Agent 0.6.13 remaining Linux OCR and private coordinator preflight
+on:
+  push:
+    branches: ['ci/once/agent0613-final-source-gate/**']
+    paths: ['.github/ci-requests/agent0613-final-source-gate.json']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: agent0613-final-source-gate
+  cancel-in-progress: false
+jobs:
+  full:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        include:
+          - { group: ocr, os: ubuntu-24.04 }
+          - { group: coordinator, os: windows-2022 }
+    env:
+      QUALIFICATION_GROUP: ${{ matrix.group }}
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      IWXA_EXCEL_MCP_NATIVE_INSTALL: '0'
+      IWXA_WORD_MCP_NATIVE_INSTALL: '0'
+      IWXA_POWERPOINT_ATTACH_REAL_COM: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Admit exact one-time request and confirmed 0.6.13 source, P02 and browser qualification
+        shell: pwsh
+        env:
+          QUALIFICATION_READ_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $event=Get-Content -LiteralPath $env:GITHUB_EVENT_PATH -Raw|ConvertFrom-Json
+          $head=(& git rev-parse HEAD).Trim()
+          $parent=(& git rev-parse HEAD^).Trim()
+          $ref='refs/heads/ci/once/agent0613-final-source-gate/'+$parent
+          if($env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:GITHUB_REPOSITORY -cne 'Faust-S/Center' -or $env:GITHUB_EVENT_NAME -cne 'push' -or $env:GITHUB_REF -cne $ref -or $event.ref -cne $ref -or $event.before -cne $parent -or $event.after -cne $head -or $head -cne $env:GITHUB_SHA -or $event.created -ne $false -or $event.deleted -ne $false -or $event.forced -ne $false){throw 'FULL_REGRESSION_REQUEST_SCOPE'}
+          if(((& git diff-tree --no-commit-id --name-status -r $parent $head)-join "`n") -cne "A`t.github/ci-requests/agent0613-final-source-gate.json"){throw 'FULL_REGRESSION_REQUEST_CHANGE'}
+          $q=Get-Content -LiteralPath '.github/ci-requests/agent0613-final-source-gate.json' -Raw|ConvertFrom-Json
+          if($q.prepared_sha -cne $parent -or $q.agent -cne '7127b06c2c46ef4fa158d8ddbbf5184f5a243bd9' -or $q.agentTree -cne '7c1c356e2079e25c5a8947b93a003630c22749d7' -or $q.coordinatorBlob -cne '6a44a1933aece16b1e34715e5b49b6c88509cfea' -or $q.fullRun -ne 48990638967 -or $q.fullRequest -cne '561d8d65222de0b7d99e402eeeab309252e42abe' -or $q.correctionRun -ne 48994323760 -or $q.correctionRequest -cne '5e05b5e86bef81df01d06063c889e3ce1fe22b46' -or $q.correctedAgent -cne 'c03e176be3b169eb4fbd9545098291dd56ca4cb9' -or $q.scope -cne 'AGENT0613_REMAINING_OCR_AND_LOCAL_COORDINATOR_PREFLIGHT_ONLY' -or $q.publish -ne $false -or $q.productAccepted -ne $false -or $q.independentAccepted -ne $false){throw 'FINAL_SOURCE_REQUEST_PIN'}
+          $headers=@{Authorization=('Bearer '+$env:QUALIFICATION_READ_TOKEN);Accept='application/vnd.github+json'}
+          foreach($row in @(
+            @{id=48990638967;sha='561d8d65222de0b7d99e402eeeab309252e42abe';path='.github/workflows/agent0613-windows-regression.yml';conclusion='failure';count=13;passes=10},
+            @{id=48994323760;sha='5e05b5e86bef81df01d06063c889e3ce1fe22b46';path='.github/workflows/agent0613-windows-correction.yml';conclusion='success';count=3;passes=3}
+          )){
+            $r=Invoke-RestMethod -Uri ('https://api.github.com/repos/Faust-S/Center/actions/runs/'+$row.id) -Headers $headers
+            if($r.id -ne $row.id -or $r.head_sha -cne $row.sha -or $r.path -cne $row.path -or $r.status -cne 'completed' -or $r.conclusion -cne $row.conclusion -or $r.run_attempt -ne 1 -or $r.repository.full_name -cne 'Faust-S/Center'){throw 'PRIOR_WINDOWS_RUN_NOT_ADMITTED'}
+            $jobs=Invoke-RestMethod -Uri ('https://api.github.com/repos/Faust-S/Center/actions/runs/'+$row.id+'/jobs?per_page=100') -Headers $headers
+            if($jobs.total_count -ne $row.count -or @($jobs.jobs|Where-Object {$_.conclusion -ceq 'success'}).Count -ne $row.passes -or @($jobs.jobs|Where-Object {$_.status -cne 'completed'}).Count -ne 0){throw 'PRIOR_WINDOWS_GROUPS_NOT_ADMITTED'}
+            $expected=@('full (core-04, windows-2022)','full (core-07, windows-2022)','full (desktop, windows-2022)')
+            $actual=if($row.id -eq 48990638967){@($jobs.jobs|Where-Object {$_.conclusion -ceq 'failure'}|ForEach-Object {$_.name}|Sort-Object)}else{@($jobs.jobs|ForEach-Object {$_.name}|Sort-Object)}
+            if(($actual -join '|') -cne ($expected -join '|')){throw 'PRIOR_WINDOWS_GROUP_IDENTITY'}
+          }
+          Write-Host ACCUMULATED_WINDOWS_13_GROUPS=PASS
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+          Write-Host PRIOR_QUALIFICATION=PASS
+          Write-Host PRIOR_WINDOWS_REGRESSION=PASS
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Exact original regression without private source or artifact publication
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python .ci/agent0613-final-source-gate/qualify.py
