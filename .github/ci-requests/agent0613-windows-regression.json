@@ -1,0 +1,16 @@
+{
+  "agent": "77c4428ded17fe283aab05b8ee1d14cbbd0d6ba5",
+  "agentTree": "0240f1c6def1e9b44536dbe8ece22ec7d8abe367",
+  "source_run": 48884594033,
+  "source_commit": "df984f50ab3a9bab8871b69027d0fca3000cd20c",
+  "p02_run": 48949297694,
+  "p02_commit": "0c688a97e2f107a22d7be0c977cea4507ce9940c",
+  "browser_run": 48951860900,
+  "browser_commit": "bfe471309b2497b4d58e5f774a7e7980d9c99aca",
+  "scope": "AGENT0613_ACCUMULATED_WINDOWS_REGRESSION_ONLY",
+  "ocrLinux": "NOT_RUN_THIS_WINDOWS_GATE",
+  "publish": false,
+  "productAccepted": false,
+  "independentAccepted": false,
+  "prepared_sha": "065df40b7b13d10377b2fe5dcd36c109fcd35902"
+}
