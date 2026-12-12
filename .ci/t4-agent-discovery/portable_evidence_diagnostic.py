@@ -1,65 +1,68 @@
-"""Structured synthetic-test diagnostics, no arbitrary exception text or paths."""
-import sys,unittest,tempfile
+"""Synthetic Windows file identity diagnostic; no native evidence, no raw values."""
+import sys,unittest,os
+from collections import deque
 from pathlib import Path
+from unittest.mock import patch
 folder=Path(sys.argv[1]).resolve(strict=True)
 sys.path.insert(0,str(folder))
-import test_native_engineering_evidence as tests
 import native_engineering_evidence as checker
+import test_native_engineering_evidence as tests
 
-NAMES=["test_exact_receipts_read_only","test_wrong_fields_and_exact_types","test_absent_input","test_invalid_json","test_hash_and_expected_identity","test_marker_must_be_complete_line","test_rollback_identity_and_scope","test_package_identity_and_owner_flags","test_manifest_inventory","test_marker_order_and_uniqueness","test_bounds","test_symlink_refused","test_changed_earlier_file_at_final_recheck"]
-SAFE_TYPES={"AssertionError","FileNotFoundError","PermissionError","OSError","ValueError","TypeError","UnicodeError","Rejected"}
-SAFE_CODES={"path_not_canonical","reparse_path","input_changed","lifecycle_markers_invalid","file_invalid","wrong_file_type","path_outside_output"}
-CHECKER=Path(checker.__file__).resolve()
-TEST=Path(tests.__file__).resolve()
-class Result(unittest.TestResult):
-    def __init__(self,name):
-        super().__init__()
-        self.name=name
-        self.details=set()
-    def report(self,err):
-        typ,value,tb=err
-        kind=typ.__name__ if typ.__name__ in SAFE_TYPES else "OTHER"
-        code=str(value) if type(value) is checker.Rejected and str(value) in SAFE_CODES else "OTHER"
-        errno=getattr(value,"errno",None)
-        winerror=getattr(value,"winerror",None)
-        errno=errno if type(errno) is int and abs(errno)<100000 else -1
-        winerror=winerror if type(winerror) is int and abs(winerror)<100000 else -1
-        coords={}
-        while tb:
-            path=Path(tb.tb_frame.f_code.co_filename).resolve()
-            if path==CHECKER:coords["CHECKER"]=tb.tb_lineno
-            if path==TEST:coords["TEST"]=tb.tb_lineno
-            tb=tb.tb_next
-        if not coords:coords={"NONE":0}
-        for label,line in coords.items():
-            self.details.add((kind,label,line,code,errno,winerror))
-    def addError(self,test,err):
-        self.report(err);super().addError(test,err)
-    def addFailure(self,test,err):
-        self.report(err);super().addFailure(test,err)
-    def addSubTest(self,test,subtest,err):
-        if err:self.report(err)
-        super().addSubTest(test,subtest,err)
-    def addSkip(self,test,reason):
-        self.details.add(("SKIP_SYMLINK" if reason=="symlink creation unavailable" else "SKIP_OTHER","NONE",0,"OTHER",-1,-1))
-        super().addSkip(test,reason)
-
+roles={getattr(tests,k):k for k in ("AGG","NATIVE","RUNTIME","ROLLBACK","MANIFEST","UI","LOG","SETUP")}
+orig_stamp=checker.stamp
+orig_need=checker.need
+recent=deque(maxlen=2)
+traces=0
+reopens=0
+def mask(a,b):
+    if type(a) is not tuple or type(b) is not tuple or len(a)!=5 or len(b)!=5:return "NA"
+    return "".join("1" if x!=y else "0" for x,y in zip(a,b))
+def stamp(info):
+    result=orig_stamp(info)
+    recent.append(result)
+    return result
+def need(ok,code):
+    global traces,reopens
+    if not ok and code=="input_changed":
+        frame=sys._getframe(1)
+        local=frame.f_locals
+        role=roles.get(local.get("rel"),"UNKNOWN")
+        site="OTHER";left=right=None
+        if frame.f_code.co_name=="read_checked":
+            if frame.f_lineno==56:site="LENGTH"
+            elif frame.f_lineno==57:site="READ_HANDLE"
+            elif frame.f_lineno==58:site="READ_PATH"
+            if site in ("READ_HANDLE","READ_PATH") and len(recent)==2:
+                left,right=recent
+        elif frame.f_code.co_name=="verify" and frame.f_lineno==191:
+            site="FINAL_PATH"
+            left=local.get("identity")
+            right=recent[-1] if recent else None
+        reopened=None
+        if role!="UNKNOWN":
+            try:
+                p=local["root"]/local["rel"]
+                with p.open("rb") as f:
+                    reopened=orig_stamp(os.fstat(f.fileno()))
+                reopens+=1
+            except OSError:pass
+        print("STAMP",site,role,mask(left,right),mask(left,reopened),mask(right,reopened),flush=True)
+        traces+=1
+    return orig_need(ok,code)
 def main():
-    if set(unittest.defaultTestLoader.getTestCaseNames(tests.EvidenceTests))!=set(NAMES):return 2
-    with tempfile.TemporaryDirectory() as temp:
-        root=Path(temp)/"output"
-        tests.fixture(root)
-        raw=checker.text((root/tests.LOG).read_bytes())
-        print("FIXTURE_CRCRLF="+str(raw.count(chr(13)+chr(13)+chr(10))),flush=True)
-        print("FIXTURE_CRLF="+str(raw.count(chr(13)+chr(10))),flush=True)
-    good=True
-    for name in NAMES:
-        result=Result(name)
-        unittest.TestSuite([tests.EvidenceTests(name)]).run(result)
-        state="ERROR" if result.errors else "FAIL" if result.failures else "SKIP" if result.skipped else "UNEXPECTED" if result.expectedFailures or result.unexpectedSuccesses or result.testsRun!=1 else "PASS"
-        print("METHOD",name,state,flush=True)
-        for detail in sorted(result.details):
-            print("DETAIL",name,*detail,flush=True)
-        good=good and state=="PASS"
-    return 0 if good else 1
+    if os.name!="nt":return 2
+    cases=0
+    names=("test_absent_input","test_marker_order_and_uniqueness","test_bounds")
+    with patch.object(checker,"stamp",stamp),patch.object(checker,"need",need):
+        for n in range(1,6):
+            for name in names:
+                recent.clear()
+                result=unittest.TestResult()
+                unittest.TestSuite([tests.EvidenceTests(name)]).run(result)
+                state="ERROR" if result.errors else "FAIL" if result.failures else "SKIP" if result.skipped else "PASS"
+                print("TRACE_CASE",name,state,n,flush=True)
+                cases+=1
+    for name,value in (("CASES",cases),("REOPENS",reopens),("TRACES",traces)):
+        print("TRACE_SUMMARY",name,value,flush=True)
+    return 0 if cases==15 else 1
 if __name__=="__main__":sys.exit(main())

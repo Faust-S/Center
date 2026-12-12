@@ -1,4 +1,4 @@
-name: T4 corrected Windows portable structured diagnosis
+name: T4 Windows synthetic file identity diagnostic
 on:
   push:
     branches: ['ci/once/t4-agent-discovery/**']
@@ -32,13 +32,13 @@ jobs:
             $a=Invoke-RestMethod -Uri ('https://api.github.com/repos/Faust-S/Center/actions/runs/'+$p.id) -Headers $headers
             if($a.repository.full_name -cne 'Faust-S/Center' -or $a.head_sha -cne $p.sha -or $a.run_attempt -ne 1 -or $a.path -cne $p.path -or $a.status -cne 'completed' -or $a.conclusion -cne 'success'){throw 'PRIOR_FULL_OR_PACKAGE_NOT_ADMITTED'}
           }
-          $b=Invoke-RestMethod -Uri 'https://api.github.com/repos/Faust-S/Center/actions/runs/49025053501' -Headers $headers
-          if($b.repository.full_name -cne 'Faust-S/Center' -or $b.head_sha -cne 'ff3d69a9cfbea5af9535b3a337b2f7296c6fab53' -or $b.run_attempt -ne 1 -or $b.status -cne 'completed' -or $b.conclusion -cne 'failure'){throw 'PRIOR_WINDOWS_BLOCKER_NOT_ADMITTED'}
+          $b=Invoke-RestMethod -Uri 'https://api.github.com/repos/Faust-S/Center/actions/runs/49025770044' -Headers $headers
+          if($b.repository.full_name -cne 'Faust-S/Center' -or $b.head_sha -cne 'e821172c448da9f1717051a0050453a4a630ec61' -or $b.run_attempt -ne 1 -or $b.status -cne 'completed' -or $b.conclusion -cne 'failure'){throw 'PRIOR_WINDOWS_BLOCKER_NOT_ADMITTED'}
           Write-Host PRIOR_FULL_AND_PACKAGE=PASS
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Check exact portable observer and evidence tests without native installation
+      - name: Diagnose exact synthetic file stamp comparisons without changing production checker
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
         run: python .ci/t4-agent-discovery/qualify.py
