@@ -1,0 +1,26 @@
+{
+  "schema": "iwxa.ci.once/1",
+  "profile": "EXACT_AGENT0613_NATIVE_OWNER_TRACKED_BYTES_SOURCE_ONLY",
+  "agent": "d64580ac778eb7add8c1636d4be52453cf109e45",
+  "agentTree": "34054b0d29263bc7dd7e2e01a35a24ef159ac2dd",
+  "agentParent": "a00f290df626f8e39ba9e2bb435c4a0704823036",
+  "blobs": {
+    "tests/test_agent0613_native_owner_exact_bytes.py": "a6a61d2962ec101fbc2c29c5333752dcb74cdafd",
+    "qualification/agent0613/protected-lifecycle-graph-checkpoint.json": "ad3fba722c367c56df4191c3cf5d93232983d975"
+  },
+  "tests": {
+    "test_agent0613_native_owner_exact_bytes.py": 7,
+    "test_agent06_t3_setup_payload.py": 7,
+    "test_agent0613_protected_prebind_package.py": 3,
+    "test_t3_kernel_candidate.py": 11
+  },
+  "privateT3Checkout": false,
+  "privateSigner": false,
+  "productionActivation": false,
+  "publish": false,
+  "productAccepted": false,
+  "installedQualification": false,
+  "productionGuardBlob": "772cd65ef8ff7308dcf451b7600d565fdd3379b5",
+  "diagnosticRun": 49032428185,
+  "preparedSha": "989b4493dbac2f5d659baf2dd8d57a6b3ac591ef"
+}
