@@ -1,0 +1,113 @@
+name: Agent 0.6.13 exact protected read-only One Dist pair
+on:
+  push:
+    branches: ['ci/once/agent0613-protected-prebind/**']
+    paths: ['.github/ci-requests/agent0613-protected-prebind.json']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: agent0613-protected-prebind
+  cancel-in-progress: false
+jobs:
+  pair:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 3
+          persist-credentials: false
+          path: request
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Admit exact request before private access
+        run: python -B request/.ci/agent0613-protected-prebind/run.py --admit
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/knowledge
+          ref: '6738d084abba976d957b91a791e4ba25af076130'
+          fetch-depth: 2
+          persist-credentials: false
+          path: first
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/knowledge
+          ref: '6738d084abba976d957b91a791e4ba25af076130'
+          fetch-depth: 2
+          persist-credentials: false
+          path: second
+      - name: Original public 0.4.4 portable artifact bytes
+        env:
+          PUBLIC_ARTIFACT_READ_TOKEN: ${{ github.token }}
+        run: python -B request/.ci/agent0613-protected-prebind/run.py --platform
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: 'ee719bfb37954d53b79f2fbccb895f194339264d'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+          show-progress: false
+          fetch-depth: 1
+          path: private-agent
+      - name: Original protected input, independent builds, runtime refusals and exact byte observation
+        run: python -B request/.ci/agent0613-protected-prebind/run.py --build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agent0613-protected-prebind-encrypted
+          path: ${{ runner.temp }}/agent0613-protected-prebind.cms
+          if-no-files-found: error
+          retention-days: 3
+      - name: Cleanup private inputs and outputs
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf private-agent first second "$RUNNER_TEMP/agent0613-protected-prebind"
+          rm -f "$RUNNER_TEMP/agent0613-protected-prebind.cms"
+          test ! -e private-agent && test ! -e "$RUNNER_TEMP/agent0613-protected-prebind"
+          echo PRIVATE_CLEANUP=PASS
+          echo PRIVATE_SIGNER_USED=false
+          echo PROTECTED_WRITE_ACTIVATION=false
+          echo D4=NOT_ACCEPTED
+          echo INSTALLED_QUALIFICATION=NOT_RUN
+          echo PRODUCT_ACCEPTED=false
+  ciphertext-transport:
+    needs: pair
+    if: needs.pair.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 3
+          path: request
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: agent0613-protected-prebind-encrypted
+          path: ${{ runner.temp }}/encrypted-input
+      - name: Preserve only ciphertext chunks in temporary public transport ref
+        env:
+          TRANSPORT_TOKEN: ${{ github.token }}
+        run: python -B request/.ci/agent0613-protected-prebind/run.py --transport
+      - name: Cleanup transport input
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/encrypted-input"
