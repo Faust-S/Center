@@ -1,0 +1,18 @@
+{
+  "t4": "4e357737ded78b53aded081e29da42dc02b83477",
+  "t4Tree": "859b11c61804552399648aa13eb3b2930ae2ce56",
+  "agent": "2db78881362d6a71a1eb94b4a7293f08661387c2",
+  "agentTree": "756e5d4d01da23497cada7d627a9946d1b29af15",
+  "files": {
+    "native_t4_readback.py": "499d3a56e4070044e894c7f1d3b6b848cb6a2804",
+    "test_native_t4_readback.py": "7795bfd49c988859f1af39099d04e409f33c80f7",
+    "native_engineering_evidence.py": "caccd341eebe4740cc7441430051264fd775adee",
+    "test_native_engineering_evidence.py": "186068ced7c93cd035fe2a495e163223b503e0e4"
+  },
+  "priorFullRun": 49018738913,
+  "priorPackageRun": 49023117089,
+  "scope": "T4_NATIVE_REPIN_HANDLE_IDENTITY_PORTABLE_ONLY",
+  "installed_accepted": false,
+  "priorRepinRun": 49025945499,
+  "prepared_sha": "be5b1d09d8e13e86f2a7ec5157e34423d8516556"
+}
