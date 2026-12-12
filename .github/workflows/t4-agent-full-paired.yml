@@ -1,4 +1,4 @@
-name: T4 full exact same-runner comparison and mandatory performance gate
+name: T4 causal schema full exact same-runner comparison
 on:
   push:
     branches: ['ci/once/t4-agent-full-paired/**']
@@ -20,16 +20,16 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 2
           persist-credentials: false
-      - name: Admit successful paired diagnosis and exact final integrated source regression
+      - name: Admit completed paired diagnosis and exact causal source regression
         shell: pwsh
         env:
           QUALIFICATION_READ_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference='Stop'
           $headers=@{Authorization=('Bearer '+$env:QUALIFICATION_READ_TOKEN);Accept='application/vnd.github+json'}
-          $a=Invoke-RestMethod -Uri 'https://api.github.com/repos/Faust-S/Center/actions/runs/48999499797' -Headers $headers
-          $b=Invoke-RestMethod -Uri 'https://api.github.com/repos/Faust-S/Center/actions/runs/48997915811' -Headers $headers
-          if($a.repository.full_name -cne 'Faust-S/Center' -or $a.head_sha -cne 'c5cb305ceb8a4a7ae987d6dc379b025b45e9f3e1' -or $a.run_attempt -ne 1 -or $a.path -cne '.github/workflows/t4-agent-paired-diagnostic.yml' -or $a.conclusion -cne 'success' -or $b.repository.full_name -cne 'Faust-S/Center' -or $b.head_sha -cne 'e8d75908d82925781f3546485a9e284bfd848c02' -or $b.run_attempt -ne 1 -or $b.path -cne '.github/workflows/t4-agent-discovery.yml' -or $b.conclusion -cne 'success'){throw 'PRIOR_PAIRED_AND_SOURCE_NOT_ADMITTED'}
+          $a=Invoke-RestMethod -Uri 'https://api.github.com/repos/Faust-S/Center/actions/runs/49014465301' -Headers $headers
+          $b=Invoke-RestMethod -Uri 'https://api.github.com/repos/Faust-S/Center/actions/runs/49016131758' -Headers $headers
+          if($a.repository.full_name -cne 'Faust-S/Center' -or $a.head_sha -cne '9b46af7468d5509e4dfba676bd65228369cfb8eb' -or $a.run_attempt -ne 1 -or $a.path -cne '.github/workflows/t4-agent-paired-diagnostic.yml' -or $a.conclusion -cne 'success' -or $b.repository.full_name -cne 'Faust-S/Center' -or $b.head_sha -cne 'feabc1e9adc6d087b193e8507e2133b45926b16c' -or $b.run_attempt -ne 1 -or $b.path -cne '.github/workflows/t4-agent-discovery.yml' -or $b.conclusion -cne 'success'){throw 'PRIOR_PAIRED_AND_SOURCE_NOT_ADMITTED'}
           Write-Host PRIOR_PAIRED_AND_SOURCE=PASS
       - uses: actions/setup-python@v5
         with:
@@ -37,7 +37,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
-      - name: Execute both complete original benchmark routes sequentially
+      - name: Execute baseline then causal candidate with the unchanged full benchmark
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
         run: python .ci/t4-agent-full-paired/qualify.py

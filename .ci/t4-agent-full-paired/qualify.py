@@ -3,7 +3,7 @@ import base64,json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"source\":\"dd9aeb268ead5562fb547f6c9e704d08d31201f2\",\"sourceTree\":\"373150ae10a0a4414e3fe7324697b5562b97ea00\",\"integrated\":\"de9dd7e51ebb5952a8c0d5a5c5e6e17304e28429\",\"integratedTree\":\"6bed36c524fd6801dfb298cb6d68a74d5d595b8f\",\"product\":\"6efcfb235575ef47c8aa12d39bdd38f4f7d977b1\",\"productTree\":\"631264d3c8f2eaad8fd73b095862d4d5a223f87d\",\"t4\":\"e1af2d98109fee97d454e8f6bdc6e41b718b0337\",\"t4Tree\":\"a6e04fcabf4f4ce2586551b267ee13c7a4d1f58f\",\"benchmarkBlob\":\"d7e1215fc9fb322aa04977d191adae0013c575fa\",\"pairedDiagnosticRun\":48999499797,\"finalSourceRun\":48997915811,\"scope\":\"T4_FULL_SAME_RUNNER_UNCHANGED_17_24_58_AND_1800_GATE\",\"installed_accepted\":false}")
+P=json.loads("{\"source\":\"a03f3dcc009eeb31e54d396873e0f5f68c8dbca5\",\"sourceTree\":\"3ab4e9b4572ccfea6cd2a70f3c71444179c75086\",\"sourceProduct\":\"8e5fa8dc03b83863d66e0307976334c79a216abf\",\"sourceProductTree\":\"f77f5530ed98b2ca380eff913c49aba70b9d71c4\",\"integrated\":\"d984d28621d80db640de2b7d2bd443b7b7b66549\",\"integratedTree\":\"4a282d20c7265810e5fede4763e729668fe37d26\",\"product\":\"2db78881362d6a71a1eb94b4a7293f08661387c2\",\"productTree\":\"756e5d4d01da23497cada7d627a9946d1b29af15\",\"t4\":\"e1af2d98109fee97d454e8f6bdc6e41b718b0337\",\"t4Tree\":\"a6e04fcabf4f4ce2586551b267ee13c7a4d1f58f\",\"benchmarkBlob\":\"d7e1215fc9fb322aa04977d191adae0013c575fa\",\"pairedDiagnosticRun\":49014465301,\"finalSourceRun\":49016131758,\"scope\":\"T4_CAUSAL_SCHEMA_FULL_SAME_RUNNER_UNCHANGED_17_24_58_AND_1800_GATE\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-full-paired.json"
 PREFIX="refs/heads/ci/once/t4-agent-full-paired/"
 def git(*args):
@@ -56,19 +56,46 @@ def exact_file(q,rel,expected):
 def tracked(q):
     code,out=q.run("CLEAN_TREE",["git","status","--porcelain","--untracked-files=all"],report=False)
     return code==0 and not out.strip()
-def compare_product(q,token):
+def compare_product(q,token,product,tree):
     # Exact product-parent admission; never rewrite its regression test.
     auth=dict(q.env)
     auth.update({"GIT_CONFIG_COUNT":"1","GIT_CONFIG_KEY_0":"http.https://github.com/.extraheader",
         "GIT_CONFIG_VALUE_0":"Authorization: Basic "+base64.b64encode(("x-access-token:"+token).encode()).decode()})
     code,_=q.run("FETCH_PRODUCT_PARENT",["git","fetch","--no-tags","--depth","1",
-        "https://github.com/Faust-S/iwxa-personal-agent.git",P["product"]],env=auth,timeout=300,report=False)
+        "https://github.com/Faust-S/iwxa-personal-agent.git",product],env=auth,timeout=300,report=False)
     del auth
     if code:return False
-    c1,b1=q.run("PRODUCT_TREE",["git","rev-parse",P["product"]+"^{tree}"],report=False)
+    c1,b1=q.run("PRODUCT_TREE",["git","rev-parse",product+"^{tree}"],report=False)
     c2,b2=q.run("PRODUCT_PARENT",["git","cat-file","-p","HEAD"],report=False)
-    c3,b3=q.run("PRODUCT_DIFF",["git","diff","--name-status",P["product"],"HEAD"],report=False)
-    return c1==c2==c3==0 and b1.strip()==P["productTree"] and ("parent "+P["product"]) in b2.splitlines() and b3.strip()=="M\t"+BLOB_PATH
+    c3,b3=q.run("PRODUCT_DIFF",["git","diff","--name-status",product,"HEAD"],report=False)
+    return c1==c2==c3==0 and b1.strip()==tree and [l for l in b2.splitlines() if l.startswith("parent ")]==["parent "+product] and b3.strip()=="M\t"+BLOB_PATH
+PAIR_DELTA={
+    "runtime/personal_agent.py":("4081889ff9f33aa0a514e9023f00d1674516923f","b4dcbd22688ea829f15f4a7acdbe716479daa180"),
+    "tests/test_t4_readback_packets.py":("d690078ff514eaab096c473f4f0cfa976f929113","26c743716f1f0e0565041c9f613d75c6c311f414"),
+}
+SHARED={
+    "requirements-ci.txt":"02fb6d155c55fac9433ab00f074a2307dc393b58",
+    "schemas/causal-binding.schema.json":"d1bd1c808b9e20e0ad9462982e195d9ca6330fa6",
+    "schemas/typed-ref.schema.json":"cc2f4b34dc73081496b988769b81010c4eadea5b",
+}
+def tree_entries(q):
+    code,out=q.run("PAIR_FULL_TREE",["git","ls-tree","-r","--full-tree","HEAD"],report=False)
+    if code:return None
+    entries={}
+    for line in out.splitlines():
+        meta,sep,path=line.partition("\t")
+        if not sep or path in entries:return None
+        entries[path]=meta
+    return entries
+def check_pair(qa,qb):
+    a,b=tree_entries(qa),tree_entries(qb)
+    if a is None or b is None or len(a)!=4072 or len(b)!=4072:return False
+    changes={k for k in a.keys()|b.keys() if a.get(k)!=b.get(k)}
+    if changes!=set(PAIR_DELTA):return False
+    for path,(old,new) in PAIR_DELTA.items():
+        if (a.get(path)!="100644 blob "+old or b.get(path)!="100644 blob "+new
+                or not exact_file(qa,path,old) or not exact_file(qb,path,new)):return False
+    return all(exact_file(q,path,sha) for q in (qa,qb) for path,sha in SHARED.items())
 def check(q,t4,label):
     good=exact_file(q,BLOB_PATH,P["benchmarkBlob"]) and tracked(q)
     for name,sha in ORIGINALS.items():
@@ -121,10 +148,16 @@ def run(root,token):
     qb_root=root/"integrated-side";qb_root.mkdir()
     qa=Qualification(qa_root);qb=Qualification(qb_root)
     if not qa.checkout(token,P["source"],P["sourceTree"],status_prefix="BASELINE_"):return False
-    if not qb.checkout(token,P["integrated"],P["integratedTree"],status_prefix="INTEGRATED_"):return False
-    if not compare_product(qb,token):
-        status("INTEGRATED_PRODUCT_PARENT_ONLY_TEST_CHANGE","FAIL");return False
-    status("INTEGRATED_PRODUCT_PARENT_ONLY_TEST_CHANGE","PASS")
+    if not qb.checkout(token,P["integrated"],P["integratedTree"],status_prefix="CAUSAL_"):return False
+    for q,label,product,tree in (
+            (qa,"BASELINE",P["sourceProduct"],P["sourceProductTree"]),
+            (qb,"CAUSAL",P["product"],P["productTree"])):
+        ok=compare_product(q,token,product,tree)
+        status(label+"_PRODUCT_PARENT_ONLY_TEST_CHANGE","PASS" if ok else "FAIL")
+        if not ok:return False
+    pair_ok=check_pair(qa,qb)
+    status("CAUSAL_EXACT_TWO_PATH_DELTA","PASS" if pair_ok else "FAIL")
+    if not pair_ok:return False
     t4=checkout_t4(qa,token);token=""
     if t4 is None:return False
     for name,count in (("research-synthesis.test.mjs",75),("research-readiness.test.mjs",149)):
@@ -132,17 +165,20 @@ def run(root,token):
         ok=code==0 and bool(re.search(r"assertions: "+str(count)+r" PASS",out))
         status("T4_ORIGINAL_NODE_"+str(count),"PASS" if ok else "FAIL")
         if not ok:return False
-    if not check(qa,t4,"BASELINE") or not check(qb,t4,"INTEGRATED"):return False
+    if not check(qa,t4,"BASELINE") or not check(qb,t4,"CAUSAL"):return False
     # A single shared environment. Preserve original test and runtime bytes.
     py=qb.venv("pairedqa",["requirements-ci.txt"])
     if py is None:return False
     baseline=trial(qa,py,"BASELINE")
-    integrated=trial(qb,py,"INTEGRATED")
-    paired=baseline[0] and integrated[0]
+    integrated=trial(qb,py,"CAUSAL")
+    final_pair=check_pair(qa,qb) and tracked(qa) and tracked(qb)
+    status("CAUSAL_FINAL_EXACT_TREE","PASS" if final_pair else "FAIL")
+    paired=baseline[0] and integrated[0] and final_pair
     status("T4_FULL_PAIRED_FUNCTIONAL","PASS" if paired else "FAIL")
     if paired and baseline[2]>0:
         status("T4_FULL_PAIRED_DELTA_SECONDS",round(integrated[2]-baseline[2],3))
         status("T4_FULL_PAIRED_DELTA_PERCENT",round((integrated[2]/baseline[2]-1)*100,3))
+    status("T4_CAUSAL_ABSOLUTE_PERFORMANCE_GATE","PASS" if paired and integrated[1] else "FAIL")
     status("T4_COMPARATIVE_PERFORMANCE_GATE","PASS" if paired and integrated[1] else "FAIL")
     return paired and integrated[1]
 def main():
@@ -159,6 +195,6 @@ def main():
             clean=cleanup_private(root);status("PRIVATE_CLEANUP","PASS" if clean else "FAIL");good=good and clean
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
     status("LIVE_PROVIDER_CALLS","NOT_RUN")
-    status("T4_FULL_PAIRED_QUALIFICATION","PASS" if good else "FAIL")
+    status("T4_CAUSAL_FULL_PAIRED_QUALIFICATION","PASS" if good else "FAIL")
     return 0 if good else 1
 if __name__=="__main__":sys.exit(main())
