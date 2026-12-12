@@ -1,0 +1,122 @@
+"""Qualify exact tracked-byte admission using synthetic Git owners only. No private T3 access or product assembly."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import zipfile
+import base64
+import urllib.request
+import xml.etree.ElementTree as ET
+
+PIN = json.loads(r'''{"schema":"iwxa.ci.once/1","profile":"EXACT_AGENT0613_NATIVE_OWNER_TRACKED_BYTES_SOURCE_ONLY","agent":"cab27ef30269ea6e98a22c85d2e58fa6b4d25461","agentTree":"97f4a14aa2a253c7e21b800652561d74dea128f8","agentParent":"2f527e78d07af9c9525b2be3ff9411d01dc4549e","blobs":{"tools/t3_one_core_payload.py":"772cd65ef8ff7308dcf451b7600d565fdd3379b5","tests/test_agent0613_native_owner_exact_bytes.py":"2b5581fdec106a91aa482196d6e5a40129faa54e"},"tests":{"test_agent0613_native_owner_exact_bytes.py":7,"test_agent06_t3_setup_payload.py":7,"test_agent0613_protected_prebind_package.py":3,"test_t3_kernel_candidate.py":11},"privateT3Checkout":false,"privateSigner":false,"productionActivation":false,"publish":false,"productAccepted":false,"installedQualification":false}''')
+BASE = "fc410914efb7641a768733ec366efbe416ddf3d2"
+PREFIX = "refs/heads/ci/once/agent067-protected-history/"
+REQ = ".github/ci-requests/agent0613-exact-native-owner-payload.json"
+WF = ".github/workflows/agent0613-exact-native-owner-payload.yml"
+SCRIPT = ".ci/agent0613-exact-native-owner-payload/run.py"
+WORK = Path(os.environ["GITHUB_WORKSPACE"])
+REQUEST = WORK / "request"
+OUT = Path(os.environ["RUNNER_TEMP"]) / "agent0613-exact-native-owner-payload"
+INPUTS = "qualification/agent0613/original-inputs"
+ARCHIVE = INPUTS + "/iwxa-kernel-k036-protected-history-20261204-candidate.3.zip"
+
+def need(ok, code):
+    if not ok:
+        raise ValueError(code)
+
+def sha(raw):
+    return hashlib.sha256(raw).hexdigest()
+
+def read(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+def write(path, obj):
+    with path.open("x", encoding="utf-8") as stream:
+        json.dump(obj, stream, indent=2)
+        stream.write("\n")
+
+def git(root, *args):
+    return subprocess.check_output(["git", "-C", str(root), *args],
+        stderr=subprocess.DEVNULL, encoding="utf-8", timeout=30).strip()
+
+def admit():
+    env = os.environ
+    ref = env["GITHUB_REF"]
+    parent = ref[len(PREFIX):]
+    head = git(REQUEST, "rev-parse", "HEAD")
+    event = read(Path(env["GITHUB_EVENT_PATH"]))
+    need(env.get("GITHUB_ACTIONS") == "true" and env.get("RUNNER_ENVIRONMENT") == "github-hosted"
+        and env.get("GITHUB_REPOSITORY") == "Faust-S/Center" and env.get("GITHUB_EVENT_NAME") == "push"
+        and env.get("GITHUB_RUN_ATTEMPT") == "1" and sys.version_info[:2] == (3,12)
+        and ref.startswith(PREFIX) and bool(re.fullmatch("[a-f0-9]{40}", parent))
+        and event.get("before") == parent and event.get("after") == head == env["GITHUB_SHA"]
+        and event.get("ref") == ref and all(event.get(k) is False for k in ("created","deleted","forced"))
+        and git(REQUEST,"rev-list","--parents","-n","1","HEAD") == head+" "+parent
+        and git(REQUEST,"rev-parse",parent+"^") == BASE
+        and set(git(REQUEST,"diff-tree","--no-commit-id","--name-status","-r",parent).splitlines())
+            == {"A\t"+WF,"A\t"+SCRIPT}
+        and git(REQUEST,"diff-tree","--no-commit-id","--name-status","-r",parent,head) == "A\t"+REQ
+        and not git(REQUEST,"status","--porcelain","--untracked-files=all")
+        and read(REQUEST/REQ) == dict(PIN,preparedSha=parent), "ADMISSION_REFUSED")
+    print("ADMISSION=PASS", flush=True)
+
+def exact(root, commit, tree):
+    need(git(root,"rev-parse","HEAD")==commit and git(root,"rev-parse","HEAD^{tree}")==tree
+        and not git(root,"status","--porcelain","--untracked-files=all"), "EXACT_CHECKOUT_REQUIRED")
+
+def run(args, cwd, name, timeout=360, allow_fail=False):
+    with (OUT/(name+".log")).open("xb") as log:
+        proc = subprocess.run([str(a) for a in args], cwd=cwd, stdout=log,
+            stderr=subprocess.STDOUT, check=False, timeout=timeout,
+            env={k:v for k,v in os.environ.items() if k.lower()!="psmodulepath"} if str(args[0]).lower().endswith("powershell.exe") else None)
+    if not allow_fail:
+        need(proc.returncode==0, name+"_FAILED")
+    return proc.returncode
+
+
+
+
+def verify():
+    admit()
+    need(os.name=="nt","WINDOWS_REQUIRED")
+    OUT.mkdir(mode=0o700)
+    agent=WORK/"private-agent"
+    exact(agent,PIN["agent"],PIN["agentTree"])
+    need(git(agent,"rev-parse","HEAD^")==PIN["agentParent"]
+        and set(git(agent,"diff-tree","--no-commit-id","--name-only","-r","HEAD").splitlines())==set(PIN["blobs"])
+        and all(git(agent,"rev-parse","HEAD:"+k)==v for k,v in PIN["blobs"].items()),"EXACT_CHANGED_FILES")
+    counts={}
+    for pattern,count in PIN["tests"].items():
+        label="TEST_"+pattern[:-3].upper()
+        run([sys.executable,"-B","-m","unittest","discover","-s","tests","-p",pattern],agent,label)
+        raw=(OUT/(label+".log")).read_text(encoding="utf-8",errors="replace")
+        values=re.findall(r"(?m)^Ran ([1-9][0-9]*) tests? in ",raw)
+        need(values==[str(count)] and re.search(r"(?m)^OK\s*$",raw),"UNIT_TEST_INVENTORY")
+        counts[pattern]=count
+        print(label+"=PASS:"+str(count),flush=True)
+    exact(agent,PIN["agent"],PIN["agentTree"])
+    record={"schema":"IWXA_AGENT0613_NATIVE_OWNER_EXACT_BYTES_V1","status":"PASS_SOURCE_ADMISSION_ONLY",
+        "agent":PIN["agent"],"agentTree":PIN["agentTree"],"blobs":PIN["blobs"],"tests":counts,
+        "fixture":"DISPOSABLE_SYNTHETIC_GIT_OWNER_NOT_ORIGINAL_T3",
+        "checks":{"allOriginalProfileSelections":5,"ignoredSourceRefused":True,
+            "nonPayloadIgnoredFileExcluded":True,"rootPackageMetadataMutationRefused":True,
+            "assumeUnchangedMutationRefused":True,"checkoutFilterMutationRefused":True,"skipWorktreeMissingFileRefused":True},
+        "originalNativeOwnerPayloadQualification":"NOT_RUN","privateT3Checkout":False,"privateSignerUsed":False,
+        "productionWriteActivation":False,"stageDPassed":False,"installedQualification":"NOT_RUN",
+        "productAccepted":False,"publicationAuthorized":False}
+    data=json.dumps(record,sort_keys=True,separators=(",",":"))
+    print("NORMALIZED_NATIVE_OWNER_BYTES_SHA256="+sha(data.encode()),flush=True)
+    print("NORMALIZED_NATIVE_OWNER_BYTES="+data,flush=True)
+
+if __name__=="__main__":
+    try:
+        {"--admit":admit,"--verify":verify}[sys.argv[1]]()
+    except Exception as error:
+        code=str(error)
+        print("QUALIFICATION_FAILURE="+(code if re.fullmatch("[A-Z_0-9]{1,100}",code) else type(error).__name__),flush=True)
+        sys.exit(1)
