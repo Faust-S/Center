@@ -1,0 +1,10 @@
+{
+  "agent": "eaea1fe70b13fb229a76cfe20d5500e20e3cf073",
+  "agentTree": "83d7e8dd92fd44f2265c1eb76f3806a458972609",
+  "payloadBlob": "5bf4d6e00e5335adf24bd2aa085b5ea908bd3ba5",
+  "testBlob": "e1c5b9a618b1599f01b9d80c004032b3374c1eb7",
+  "scope": "AGENT0613_EXACT_PACKAGE_ADMISSION_SOURCE_ONLY",
+  "publish": false,
+  "productAccepted": false,
+  "prepared_sha": "c613b5cd97a45695b2dffea083372b2f23db320b"
+}
