@@ -1,0 +1,43 @@
+name: T4 same-runner paired Core performance diagnostic
+on:
+  push:
+    branches: ['ci/once/t4-agent-paired-diagnostic/**']
+    paths: ['.github/ci-requests/t4-agent-paired-diagnostic.json']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: t4-agent-paired-diagnostic
+  cancel-in-progress: false
+jobs:
+  paired:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Admit exact prior comparable success and failure
+        shell: pwsh
+        env:
+          QUALIFICATION_READ_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $headers=@{Authorization=('Bearer '+$env:QUALIFICATION_READ_TOKEN);Accept='application/vnd.github+json'}
+          $a=Invoke-RestMethod -Uri 'https://api.github.com/repos/Faust-S/Center/actions/runs/48949250864' -Headers $headers
+          $b=Invoke-RestMethod -Uri 'https://api.github.com/repos/Faust-S/Center/actions/runs/48994128073' -Headers $headers
+          if($a.repository.full_name -cne 'Faust-S/Center' -or $a.head_sha -cne '008552d1fdb7b52dbfe851c6ffcbb4a42e80b2da' -or $a.run_attempt -ne 1 -or $a.path -cne '.github/workflows/t4-agent-discovery.yml' -or $a.conclusion -cne 'success' -or $b.repository.full_name -cne 'Faust-S/Center' -or $b.head_sha -cne 'ffa419d725a45001a07159cb1f6a814f2c439e15' -or $b.run_attempt -ne 1 -or $b.path -cne '.github/workflows/t4-agent-discovery.yml' -or $b.conclusion -cne 'failure'){throw 'PRIOR_COMPARISON_NOT_ADMITTED'}
+          Write-Host PRIOR_COMPARISONS=PASS
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run bounded same-runner ABBA comparison in disposable checkouts
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python .ci/t4-agent-paired-diagnostic/qualify.py
