@@ -3,7 +3,7 @@ import base64,json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P=json.loads("{\"agent\":\"2217fbadea96019e127fcf252e11227ef06a1d02\",\"agentTree\":\"ed286cb047d6debe8fb9f4f5ee8ce79500dc1560\",\"t4\":\"e1af2d98109fee97d454e8f6bdc6e41b718b0337\",\"t4Tree\":\"a6e04fcabf4f4ce2586551b267ee13c7a4d1f58f\",\"scope\":\"T4_BOUNDED_EXACT_ARTIFACT_SCHEMA_REPLAY_CORE_REGRESSION\",\"installed_accepted\":false}")
+P=json.loads("{\"agent\":\"2badac40517491a2ddb0af19073dd030c8d8655d\",\"agentTree\":\"ce90b4a5ae3cd1dbcbd5384f6ebdb318b4f060ad\",\"t4\":\"e1af2d98109fee97d454e8f6bdc6e41b718b0337\",\"t4Tree\":\"a6e04fcabf4f4ce2586551b267ee13c7a4d1f58f\",\"scope\":\"T4_AGENT0613_INTEGRATED_CORE_UI_AND_TARGET_BOUNDARIES\",\"installed_accepted\":false}")
 REQUEST=".github/ci-requests/t4-agent-discovery.json"
 PREFIX="refs/heads/ci/once/t4-agent-discovery/"
 def git(*args):
@@ -29,7 +29,7 @@ def qualify_ui(q):
         status("T4_UI_TOOLCHAIN","BLOCKED");return False
     desktop=q.src/"desktop"
     if q.run("T4_UI_NPM_CI",[node,npmcli,"ci","--ignore-scripts","--no-audit","--no-fund"],cwd=desktop,timeout=900)[0]:return False
-    tests=["tests/research-followup-control.test.mjs","tests/combined-research-control.test.mjs","tests/web-research-entry.test.mjs","tests/tools-read-execution-route.test.mjs","tests/task-composer-workspace.test.mjs","tests/browser-pane-model.test.mjs"]
+    tests=["tests/research-followup-control.test.mjs","tests/combined-research-control.test.mjs","tests/web-research-entry.test.mjs","tests/tools-read-execution-route.test.mjs","tests/task-composer-workspace.test.mjs","tests/browser-pane-model.test.mjs","tests/research-quantity-control.test.mjs","tests/t2-domain-composer-readback.test.mjs","tests/workbench-workspace-refresh.test.mjs","tests/workspace-navigation-integration.test.mjs","tests/workspace-navigation.test.mjs","tests/preview-dock-model.test.mjs"]
     code,out=q.run("T4_UI_NODE",[node,"--test","--test-reporter=tap",*tests],cwd=desktop,timeout=240)
     counts={}
     for key in ("tests","pass","fail","skipped","cancelled","todo"):
@@ -109,7 +109,7 @@ def qualify_source(q,token):
     # rerun the complete previously accepted short/large Core and transport
     # regression on the optimized runtime. Do not repeat the long 17/24 test.
     code,blob=q.run("T4_INTEGRITY_TEST_BLOB",["git","rev-parse","HEAD:tests/test_t4_quantities_tool.py"],report=False)
-    same=code==0 and blob.strip()=="bc4447e7efeeb5fc02b71707d9a2c1b16a637886"
+    same=code==0 and blob.strip()=="38f098b8e9cba0db2ade3e9b7b6535033936bc68"
     status("T4_INTEGRITY_TEST_BLOB_MATCH","PASS" if same else "FAIL")
     if not same:return False
     integrity=timed_tests("T4_REPLAY_CORE_INTEGRITY",["tests/test_t4_quantities_tool.py::test_replay_cache_rejects_changed_saved_core_material"],1,300)
@@ -118,10 +118,18 @@ def qualify_source(q,token):
     discovery=timed_tests("T4_DISCOVERY_REGRESSION",["tests/test_freeserp_agent_preview.py","tests/test_crossref_agent_tool_runtime.py"],47,180)
     core_schema=timed_tests("CORE_TASK_SCHEMA_REGRESSION",["tests/test_agent069_task_schema_memo.py"],10,180)
     core_audit=timed_tests("CORE_AUDIT_SCOPE_REGRESSION",["tests/test_agent069_audit_scope.py"],18,180)
+    target=timed_tests("AGENT0613_TARGET_BOUNDARIES",["tests/test_agent0612_t4_isolation.py","tests/test_agent0612_optional_program_boundaries.py","tests/test_runtime_release_manifest_authority.py","tests/test_flint_direct_workbook.py","tests/test_flint_chart_workbook.py","tests/test_t2_domain_exchange_v1.py","tests/test_t2_domain_atomic_workspace.py"],None,600)
+    import xml.etree.ElementTree as ET
+    try:
+        cases=list(ET.parse(q.logs/"AGENT0613_TARGET_BOUNDARIES.xml").iter("testcase"))
+        target=target and bool(cases) and not any(c.find("skipped") is not None or c.find("failure") is not None or c.find("error") is not None for c in cases)
+    except (OSError,ET.ParseError):
+        target=False
+    status("AGENT0613_TARGET_BOUNDARIES_COMPLETE","PASS" if target else "FAIL")
     status("T4_EXTENDED_CORE","NOT_RUN")
     status("INSTALLED_WINDOWS_GUI","NOT_RUN")
     status("LIVE_PROVIDER_CALLS","NOT_RUN")
-    return syntax and js and integrity and addressed and product and discovery and core_schema and core_audit
+    return syntax and js and integrity and addressed and product and discovery and core_schema and core_audit and target
 
 def run(q,token):
     case=os.environ["T4_PRODUCT_CASE"]
