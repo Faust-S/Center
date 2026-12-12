@@ -1,0 +1,32 @@
+name: Agent 0.6.13 protected 0.4.4 package admission source checks
+on:
+  push:
+    branches: ['ci/once/agent0613-protected-package-admission/**']
+    paths: ['.github/ci-requests/agent0613-protected-package-admission.json']
+permissions:
+  contents: read
+concurrency:
+  group: agent0613-protected-package-admission
+  cancel-in-progress: false
+jobs:
+  qualify:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Admit exact request before private source access
+        run: python .ci/agent0613-protected-package-admission/qualify.py --admit-only
+      - name: Original Agent package admission and identity tests
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          PYTHONUTF8: '1'
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python .ci/agent0613-protected-package-admission/qualify.py
