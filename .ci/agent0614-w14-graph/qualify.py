@@ -10,8 +10,8 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 PIN = {
-    "agent": "766a93fd4282a86917dffb5b48a876f0c5c4abc3",
-    "agentTree": "42abbb1835b9f0e2fbb76d635a1ce42d529cd858",
+    "agent": "561be40e9fe057f98cf0978c54a4c9987338f5ec",
+    "agentTree": "10af0d12208cfa4dca062f424dd3099f4623b4c8",
     "scope": "AGENT0614_W14_GRAPH_SOURCE_ONLY",
     "publish": False,
     "productAccepted": False,
@@ -67,7 +67,7 @@ def groups(files):
     if (len(catalogue), len(set(catalogue)), len(history), len(continuation), len(rest)) != (47, 47, 1, 1, 45):
         raise ValueError("CATALOGUE_SCOPE")
     return [("HISTORY_PERSISTENT", history, 1), ("CONTINUATION_CYCLE", continuation, 2),
-            ("GRAPH_REGRESSION", rest, None)]
+            ("GRAPH_REGRESSION", rest, 821)]
 
 
 def strict_count(report, expected):
