@@ -1,0 +1,83 @@
+name: Agent 0.6.13 preserved joined native journal and protected Kernel recovery
+on:
+  push:
+    branches: ['ci/once/agent067-protected-history/**']
+    paths: ['.github/ci-requests/agent0613-preserved-native-recovery.json']
+permissions:
+  contents: read
+concurrency:
+  group: agent0613-preserved-native-recovery
+  cancel-in-progress: false
+jobs:
+  physical-recovery:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: windows-2022
+    timeout-minutes: 45
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      CI: 'true'
+    steps:
+      - name: Exact Git checkout bytes
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 3
+          persist-credentials: false
+          path: request
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Admit exact one-time request before private access
+        run: python -B request/.ci/agent0613-preserved-native-recovery/run.py --admit
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/knowledge
+          ref: 'eb99da49e0b653cc6c457eba1af479d3c397638d'
+          persist-credentials: false
+          path: core
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: 'e928f2019dead68e5466ac863d88b97578ea4683'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+          show-progress: false
+          sparse-checkout: qualification/agent0613
+          path: private-agent
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: 'ee719bfb37954d53b79f2fbccb895f194339264d'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+          show-progress: false
+          path: agent-source
+      - name: Original physical WebView2 and native journal three-phase recovery
+        run: python -B request/.ci/agent0613-preserved-native-recovery/run.py --qualify
+      - name: Cleanup private source and physical fixture
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach($p in @('private-agent','agent-source','core',(Join-Path $env:RUNNER_TEMP 'agent0613-preserved-native-recovery'))){
+            if(Test-Path -LiteralPath $p){Remove-Item -LiteralPath $p -Recurse -Force}
+            if(Test-Path -LiteralPath $p){throw 'PRIVATE_CLEANUP_FAILED'}
+          }
+          Write-Host PRIVATE_CLEANUP=PASS
+          Write-Host PRIVATE_SIGNER_USED=false
+          Write-Host PROTECTED_WRITE_ACTIVATION=false
+          Write-Host D4=NOT_ACCEPTED
+          Write-Host INSTALLED_QUALIFICATION=NOT_RUN
+          Write-Host PRODUCT_ACCEPTED=false
