@@ -1,0 +1,25 @@
+{
+  "schema": "iwxa.ci.once/1",
+  "profile": "EXACT_AGENT0613_PRESERVED_CANDIDATE_SETUP_ADMISSION",
+  "agent": "403db7f095b9b4089f447b1a80ab324ee3ace424",
+  "agentTree": "f1cc2a14e82bff9f2698fc6df0d9251a1ae8a894",
+  "agentParent": "9d4d034b33dced09c75047638221ed814f665e10",
+  "core": "eb99da49e0b653cc6c457eba1af479d3c397638d",
+  "coreTree": "ffa57657197620701c7eac0ee141aba7a5682384",
+  "setup": "029c43c203cb2198e5ede8d482a3ffcdd9256c33",
+  "setupTree": "b41aa615f660acf319efe764197b9fa9197a266d",
+  "blobs": {
+    "tools/build_setup_core_windows_candidate.ps1": "2c5b9c5593ab8811e7b9a41bcf44c2eca384e1b4",
+    "qualification/agent0613/prepare-preserved-candidate-dist.py": "69aed1e9266e5ea2451feca7a461a6ee41fb21e7"
+  },
+  "productionGuardBlob": "772cd65ef8ff7308dcf451b7600d565fdd3379b5",
+  "candidate": "iwxa-kernel-k036-protected-history-20261204-candidate.3",
+  "originalReceiptNormalization": "5695795fe9810e03bd041b55d61b84c923d98bc0d6f5e1d33882f49676e29b1b",
+  "privateT3Checkout": false,
+  "privateSigner": false,
+  "productionActivation": false,
+  "publish": false,
+  "productAccepted": false,
+  "installedQualification": false,
+  "preparedSha": "6605b43126126c1b8f4f0b3a23d97cbb3952de11"
+}
