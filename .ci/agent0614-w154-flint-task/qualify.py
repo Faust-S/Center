@@ -11,7 +11,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 PIN = {
-    "agent": "e36644f588109c459f0eb890eb570668ba5c7c8d",
+    "agent": "cf6501ba1fe520e679846ec2a769e72501b93c7a",
     "agentTree": "cf4c4abe6d7549818726285af9f63817fb4321cb",
     "scope": "AGENT0614_W154_FLINT_TASK_SOURCE_ONLY",
     "publish": False,
@@ -155,9 +155,34 @@ def desktop_check(q):
     if counts is not None:
         for k, v in counts.items():
             status("EXCHANGE_NODE_" + k.upper(), v)
-    ok = node_accepted(code, True, counts) and counts["tests"] == 419
+    ok = node_accepted(code, True, counts) and counts["tests"] == 421
     status("EXCHANGE_NODE_EXACT", "PASS" if ok else "FAIL")
     if not ok:
+        # Publish only TAP ordinal, case name hash and pinned source coordinates.
+        # Never publish private test names, messages, raw paths or source.
+        from failure_coordinates import coordinate
+        active = False
+        emitted = 0
+        for line in out.splitlines():
+            case = re.fullmatch(r"not ok ([0-9]{1,8}) - (.{1,4096})", line)
+            if case:
+                active = True
+                if emitted < 64:
+                    status("EXCHANGE_NODE_FAILED_ORDINAL", case[1])
+                    status("EXCHANGE_NODE_FAILED_CASE_SHA256", hashlib.sha256(case[2].encode("utf-8")).hexdigest())
+                    emitted += 1
+                continue
+            if re.match(r"^(?:ok |not ok |# Subtest:)", line):
+                active = False
+            if active and emitted < 64:
+                match = re.fullmatch(r"\s*location: ['\"]?(.+?):([0-9]{1,8}):([0-9]{1,8})['\"]?\s*", line)
+                if not match:
+                    match = re.fullmatch(r"\s*at .*?\((.+?):([0-9]{1,8}):([0-9]{1,8})\)\s*", line)
+                if match:
+                    value = coordinate(match[1], match[2], match[3], q.src, q.coordinates, cwd="desktop")
+                    if value:
+                        status("EXCHANGE_NODE_FAILED_COORDINATE", value)
+                        emitted += 1
         q.diagnostics("EXCHANGE_NODE", out)
     return types and ok
 
