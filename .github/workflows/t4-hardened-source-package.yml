@@ -1,0 +1,42 @@
+name: T4 hardened exact source-only package payload qualification
+on:
+  push:
+    branches: ['ci/once/t4-hardened-source-package/**']
+    paths: ['.github/ci-requests/t4-hardened-source-package.json']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: t4-hardened-source-payload
+  cancel-in-progress: false
+jobs:
+  source-package:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Admit exact hardened functional and owner regression and previous package witness
+        shell: pwsh
+        env:
+          QUALIFICATION_READ_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $headers=@{Authorization=('Bearer '+$env:QUALIFICATION_READ_TOKEN);Accept='application/vnd.github+json'}
+          $runs=@(@{id=49112238575;sha='098c523a27ebaf272a26cc02a8c0a4c309efc4e8';path='.github/workflows/t4-hardened-functional-regression.yml'},@{id=49109049308;sha='3ef08ced7cfdc96c69160ce31004967242d002e7';path='.github/workflows/t4-native-owner-integrity-regression.yml'},@{id=49023117089;sha='35fe091df3d7a02708f6118eac791ff0bb394934';path='.github/workflows/t4-agent-discovery.yml'})
+          foreach($p in $runs){
+            $r=Invoke-RestMethod -Uri ('https://api.github.com/repos/Faust-S/Center/actions/runs/'+$p.id) -Headers $headers
+            if($r.repository.full_name -cne 'Faust-S/Center' -or $r.head_sha -cne $p.sha -or $r.path -cne $p.path -or $r.run_attempt -ne 1 -or $r.status -cne 'completed' -or $r.conclusion -cne 'success'){throw 'PRIOR_QUALIFICATION_NOT_ADMITTED'}
+          }
+          Write-Host PRIOR_QUALIFICATIONS=PASS
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build and inspect private source-only ZIP, no native build or upload
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python .ci/t4-hardened-source-package/qualify.py
