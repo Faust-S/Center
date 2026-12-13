@@ -11,8 +11,8 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 PIN = {
-    "agent": "d5065b16398fd329407e1ba20a6b6d724bfedb37",
-    "agentTree": "dad757d321a3318a8bbf84f15b46701d84870d88",
+    "agent": "1d92e56427c1e608a6e672820ee7dbd35a80c245",
+    "agentTree": "266e242f9748f49a9d5360d3c7af05d541b5fbee",
     "scope": "AGENT0614_W154_FLINT_TASK_SOURCE_ONLY",
     "publish": False,
     "productAccepted": False,
@@ -44,7 +44,7 @@ PYTHON_GROUPS = [
     ("W153_GRAPHICS_MODEL_READBACK", ["tests/test_w153_graphics_model_resources.py"], 40),
     ("W154_PACKAGE_MATERIAL", ["tests/test_w154_working_package_material.py"], 26),
     ("W154_OPERATION_PREVIEW", ["tests/test_w154_package_operation_preview.py"], 55),
-    ("W155_MODELING_PREVIEW", ["tests/test_w155_package_modeling_preview.py"], 128),
+    ("W155_MODELING_PREVIEW", ["tests/test_w155_package_modeling_preview.py"], 134),
     ("RUST4PM_CONFORMANCE_OWNER", ["tests/test_agent065_modeling_conformance.py"], 10),
     ("P03_REGRESSION", ["tests/test_p03_iwxa_exchange.py",
         "tests/test_p03_real_core_session.py", "tests/test_meta_harness_acp_exchange.py"], 44),
