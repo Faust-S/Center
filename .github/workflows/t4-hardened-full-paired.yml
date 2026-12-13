@@ -1,0 +1,45 @@
+name: T4 hardened ordinary full exact same-runner comparison
+on:
+  push:
+    branches: ['ci/once/t4-hardened-full-paired/**']
+    paths: ['.github/ci-requests/t4-hardened-full-paired.json']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: t4-hardened-full-paired
+  cancel-in-progress: false
+jobs:
+  paired:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 130
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Admit exact previous full benchmark and hardened owner regression
+        shell: pwsh
+        env:
+          QUALIFICATION_READ_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $headers=@{Authorization=('Bearer '+$env:QUALIFICATION_READ_TOKEN);Accept='application/vnd.github+json'}
+          $runs=@(@{id=49018738913;sha='d8b8e600a15ccca1febdd392a9bc81156b0fe565';path='.github/workflows/t4-agent-full-paired.yml'},@{id=49109049308;sha='3ef08ced7cfdc96c69160ce31004967242d002e7';path='.github/workflows/t4-native-owner-integrity-regression.yml'})
+          foreach($p in $runs){
+            $r=Invoke-RestMethod -Uri ('https://api.github.com/repos/Faust-S/Center/actions/runs/'+$p.id) -Headers $headers
+            if($r.repository.full_name -cne 'Faust-S/Center' -or $r.head_sha -cne $p.sha -or $r.path -cne $p.path -or $r.run_attempt -ne 1 -or $r.status -cne 'completed' -or $r.conclusion -cne 'success'){throw 'PRIOR_QUALIFICATION_NOT_ADMITTED'}
+          }
+          Write-Host PRIOR_QUALIFICATIONS=PASS
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Execute baseline then hardened candidate with the unchanged full benchmark
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python .ci/t4-hardened-full-paired/qualify.py
