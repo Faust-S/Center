@@ -1,0 +1,20 @@
+{
+  "agent": "2db78881362d6a71a1eb94b4a7293f08661387c2",
+  "agentTree": "756e5d4d01da23497cada7d627a9946d1b29af15",
+  "priorSourceRun": 49016131758,
+  "priorPackageRun": 49023117089,
+  "priorFullRun": 49018738913,
+  "pins": {
+    "runtime/personal_agent.py": "b4dcbd22688ea829f15f4a7acdbe716479daa180",
+    "runtime/daily_driver_engine.py": "6086463de0b4bc6c13c25a1dcd2c34ba79e41aaa",
+    "runtime/powerpoint_borrowed_bundle.py": "48ee502d5d3bd88cd6586bd98789a30811966f49",
+    "tests/test_agent0612_integration_boundaries.py": "dc78e7a2bfbb93c2504faa744e4ecf4f3b439490",
+    "tests/test_agent0612_runtime_boundaries.py": "f6da7b860c921e8471d73595459bbda80ae9bf35",
+    "tests/test_agent0612_t3_shutdown.py": "ebad1134466fc9867d314b3ae13f9bde3d667f74",
+    "tests/test_agent06_t3_setup_payload.py": "5ee1ddd3ef44c2091b113207ffde74b90ef8cadf",
+    "tests/test_agent0610_powerpoint_borrowed_bundle.py": "4c8d1a6efe74966ae1a328d728f1db890808c4cb"
+  },
+  "scope": "T4_EXACT_ORDINARY_CANDIDATE_ADJACENT_OWNER_BOUNDARIES_SOURCE_ONLY",
+  "installed_accepted": false,
+  "prepared_sha": "92eafb1f2d2cf22e377b83853a092d27bc83e63a"
+}
