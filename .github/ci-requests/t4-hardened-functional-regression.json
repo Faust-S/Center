@@ -1,0 +1,19 @@
+{
+  "agent": "84aa9823a624cc7fd42eec0bae289d1516c3f344",
+  "agentTree": "3aca1fe0f57eda4fa593aa83ffca0b56113f190d",
+  "parent": "2db78881362d6a71a1eb94b4a7293f08661387c2",
+  "coreBlob": "b4dcbd22688ea829f15f4a7acdbe716479daa180",
+  "testBlob": "26c743716f1f0e0565041c9f613d75c6c311f414",
+  "guardBlob": "3528cdea62b6d07dabf34146e22bfd6c4de17676",
+  "ownerTestBlob": "a6a61d2962ec101fbc2c29c5333752dcb74cdafd",
+  "t4": "e1af2d98109fee97d454e8f6bdc6e41b718b0337",
+  "t4Tree": "a6e04fcabf4f4ce2586551b267ee13c7a4d1f58f",
+  "priorRuns": [
+    49016131758,
+    49017100889,
+    49109049308
+  ],
+  "scope": "T4_HARDENED_EXACT_ORIGINAL_SOURCE_AND_UI_REGRESSION_445_224_185",
+  "installed_accepted": false,
+  "prepared_sha": "d44723aba96fa954033d7c3f6202135ac946e4f4"
+}
