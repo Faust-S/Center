@@ -11,8 +11,8 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 PIN = {
-    "agent": "e715e864f8cad5dbd2c189c089e87b31ee3bbd37",
-    "agentTree": "6cd7a7e72294e64c531d6748d947b228db65212b",
+    "agent": "89a8930b9b8b518fb1ad51ea2c6b342ce935fe54",
+    "agentTree": "38287869d19c39c6b9d919a9a39c261eb9cc2eca",
     "scope": "AGENT0614_W154_FLINT_TASK_SOURCE_ONLY",
     "publish": False,
     "productAccepted": False,
@@ -43,7 +43,7 @@ PYTHON_GROUPS = [
     ("W153_GRAPHICS_ENGINE_READBACK", ["tests/test_w153_graphics_engine_resources.py"], 24),
     ("W153_GRAPHICS_MODEL_READBACK", ["tests/test_w153_graphics_model_resources.py"], 40),
     ("W154_PACKAGE_MATERIAL", ["tests/test_w154_working_package_material.py"], 26),
-    ("W154_OPERATION_PREVIEW", ["tests/test_w154_package_operation_preview.py"], 52),
+    ("W154_OPERATION_PREVIEW", ["tests/test_w154_package_operation_preview.py"], 53),
     ("P03_REGRESSION", ["tests/test_p03_iwxa_exchange.py",
         "tests/test_p03_real_core_session.py", "tests/test_meta_harness_acp_exchange.py"], 44),
     ("P02_REGRESSION", ["tests/test_t2_domain_exchange_v1.py",
@@ -156,7 +156,7 @@ def desktop_check(q):
     if counts is not None:
         for k, v in counts.items():
             status("EXCHANGE_NODE_" + k.upper(), v)
-    ok = node_accepted(code, True, counts) and counts["tests"] == 429
+    ok = node_accepted(code, True, counts) and counts["tests"] == 431
     status("EXCHANGE_NODE_EXACT", "PASS" if ok else "FAIL")
     if not ok:
         # Publish only TAP ordinal, case name hash and pinned source coordinates.
