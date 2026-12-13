@@ -11,8 +11,8 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 PIN = {
-    "agent": "ca031099243fdc0971b695599b2f45ab52cbe9e9",
-    "agentTree": "8f108bca7d85d5252bc31eb9132c54085c3cacfb",
+    "agent": "e8923b358301c14e4ce6ed160476ef6439a827eb",
+    "agentTree": "7986cdc3934005b090f62bbb227a30c03626aba7",
     "scope": "AGENT0614_W154_FLINT_TASK_SOURCE_ONLY",
     "publish": False,
     "productAccepted": False,
