@@ -11,8 +11,8 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 PIN = {
-    "agent": "cf6501ba1fe520e679846ec2a769e72501b93c7a",
-    "agentTree": "cf4c4abe6d7549818726285af9f63817fb4321cb",
+    "agent": "e715e864f8cad5dbd2c189c089e87b31ee3bbd37",
+    "agentTree": "6cd7a7e72294e64c531d6748d947b228db65212b",
     "scope": "AGENT0614_W154_FLINT_TASK_SOURCE_ONLY",
     "publish": False,
     "productAccepted": False,
@@ -43,7 +43,7 @@ PYTHON_GROUPS = [
     ("W153_GRAPHICS_ENGINE_READBACK", ["tests/test_w153_graphics_engine_resources.py"], 24),
     ("W153_GRAPHICS_MODEL_READBACK", ["tests/test_w153_graphics_model_resources.py"], 40),
     ("W154_PACKAGE_MATERIAL", ["tests/test_w154_working_package_material.py"], 26),
-    ("W154_OPERATION_PREVIEW", ["tests/test_w154_package_operation_preview.py"], 51),
+    ("W154_OPERATION_PREVIEW", ["tests/test_w154_package_operation_preview.py"], 52),
     ("P03_REGRESSION", ["tests/test_p03_iwxa_exchange.py",
         "tests/test_p03_real_core_session.py", "tests/test_meta_harness_acp_exchange.py"], 44),
     ("P02_REGRESSION", ["tests/test_t2_domain_exchange_v1.py",
@@ -58,7 +58,8 @@ NODE_FILES = ["tests/iwxa-working-package-preview.test.mjs",
     "tests/meta-harness-exchange-readback.test.mjs",
     "tests/t2-domain-composer-readback.test.mjs",
     "tests/interaction-response-deadline.test.mjs",
-    "tests/working-package-material-editor.test.mjs"]
+    "tests/working-package-material-editor.test.mjs",
+    "tests/public-program-result-readback.test.mjs"]
 DESKTOP_PINS = {"package.json": "6c439cead5d858bc0d4b36a1b2ece30c54aa48fa",
     "package-lock.json": "d0e4dea73a1f20cb8a5f7a707fc52eee71ab0aaf"}
 
@@ -97,7 +98,7 @@ def admit():
 def groups(files):
     catalogue = [p for _, paths, _ in PYTHON_GROUPS for p in paths]
     catalogue += ["desktop/" + p for p in NODE_FILES]
-    if len(catalogue) != 36 or len(set(catalogue)) != 36 or any(files.count(p) != 1 for p in catalogue):
+    if len(catalogue) != 37 or len(set(catalogue)) != 37 or any(files.count(p) != 1 for p in catalogue):
         raise ValueError("CATALOGUE_SCOPE")
     return PYTHON_GROUPS
 
@@ -155,7 +156,7 @@ def desktop_check(q):
     if counts is not None:
         for k, v in counts.items():
             status("EXCHANGE_NODE_" + k.upper(), v)
-    ok = node_accepted(code, True, counts) and counts["tests"] == 421
+    ok = node_accepted(code, True, counts) and counts["tests"] == 429
     status("EXCHANGE_NODE_EXACT", "PASS" if ok else "FAIL")
     if not ok:
         # Publish only TAP ordinal, case name hash and pinned source coordinates.
