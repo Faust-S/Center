@@ -16,6 +16,7 @@ import subprocess
 import sys
 import threading
 import time
+from weakref import WeakKeyDictionary
 
 SCHEMA_LABELS = ["typed-ref.schema.json","causal-binding.schema.json","agent-task.schema.json","task-state.schema.json","skill-descriptor.schema.json","source-manifest.schema.json","context-projection.schema.json","run-bundle.schema.json","agent-result.schema.json","action-candidate.schema.json","review-decision.schema.json","accepted-operator-artifact.schema.json","context-growth-proposal.schema.json","checkpoint.schema.json","automation-job.schema.json","other"]
 AUTOMATION_ROUTES = ["task_readback_list","other_list","interactive_task_detail","interactive_other","interactive_submission","management_analysis_jobs","approved_action_for_plan","control_read","recovery","claim_scan","write","mutation_read","load_other","other"]
@@ -34,6 +35,13 @@ class SchemaObserver:
         self.task_detail = ContextVar("diagnostic_automation_task_detail", default=False)
         self.task_readback = ContextVar("diagnostic_automation_task_readback", default=False)
         self.route_wrappers = []
+        # Diagnostic-only identity observations, never read by the product.
+        # One weak key per live original memo scope, no path or payload retained.
+        self.list_scope_seen = WeakKeyDictionary()
+        # attempts, verified, rejected, first, repeat, untracked (bounded)
+        self.list_identity_counts = [0]*6
+        self.max_list_scopes = 128
+        self.max_list_identities = 2048
         self.local = threading.local()
         self.lock = threading.RLock()
         self.original = core.validate
@@ -42,6 +50,40 @@ class SchemaObserver:
 
     def scope(self):
         return "memo" if self.core._READBACK_RECORD_SCHEMA_CHECKS.get() is not None else "no_memo"
+
+    def observe_verified_list_job(self, fn):
+        @wraps(fn)
+        def observed(*args, **kwargs):
+            memo = self.core._READBACK_RECORD_SCHEMA_CHECKS.get()
+            if self.automation_origin.get() != "task_readback_list" or memo is None:
+                return fn(*args, **kwargs)
+            with self.lock:
+                self.list_identity_counts[0] += 1
+            try:
+                result = fn(*args, **kwargs)
+            except BaseException:
+                with self.lock:
+                    self.list_identity_counts[2] += 1
+                raise
+            # Original owner has validated schema and recomputed job_digest.
+            # This is equality of verified record identities, not proof of
+            # exact raw file bytes or availability in the actual memo budget.
+            digest = result["job_digest"]
+            with self.lock:
+                self.list_identity_counts[1] += 1
+                seen = self.list_scope_seen.get(memo)
+                if seen is None and len(self.list_scope_seen) < self.max_list_scopes:
+                    seen = set()
+                    self.list_scope_seen[memo] = seen
+                if seen is not None and digest in seen:
+                    self.list_identity_counts[4] += 1
+                elif seen is not None and len(seen) < self.max_list_identities:
+                    seen.add(digest)
+                    self.list_identity_counts[3] += 1
+                else:
+                    self.list_identity_counts[5] += 1
+            return result
+        return observed
 
     def install_routes(self, engine, automation):
         def add(owner, attr, wrapped):
@@ -96,6 +138,7 @@ class SchemaObserver:
             fixed[attr] = "mutation_read"
         for attr, route in fixed.items():
             add(owner, attr, route_wrapper(route))
+        add(owner, "_verify", self.observe_verified_list_job)
 
     def install(self):
         observer = self
@@ -199,6 +242,32 @@ class SchemaObserver:
                     self.task_detail.reset(token)
             path = owner._path(jid)
             original = path.read_bytes()
+            # Distinct original memo scope must not inherit identity counts.
+            with self.core.reuse_readback_record_schema_checks():
+                token = self.task_readback.set(True)
+                try:
+                    assert owner.list(500) == [job]
+                    path.write_text(json.dumps(dict(job,payload={"diagnostic":"changed"})),encoding="utf-8")
+                    try:
+                        owner.list(500)
+                    except ValueError as exc:
+                        assert str(exc) == "automation_job_digest_mismatch"
+                    else:
+                        raise AssertionError("bad list digest accepted")
+                    path.write_bytes(original)
+                    assert owner.list(500) == [job]
+                finally:
+                    self.task_readback.reset(token)
+            # Bounded observation falls back to untracked without changing result.
+            self.max_list_identities = 0
+            with self.core.reuse_readback_record_schema_checks():
+                token = self.task_readback.set(True)
+                try:
+                    assert owner.list(500) == [job]
+                finally:
+                    self.task_readback.reset(token)
+            self.max_list_identities = 2048
+            assert self.list_identity_counts == [6,5,1,2,2,1]
             changed = dict(job, payload={"diagnostic":"changed"})
             path.write_text(json.dumps(changed),encoding="utf-8")
             try:
@@ -222,7 +291,7 @@ class SchemaObserver:
                     "load_other:no_memo":[1,0,1,0,0,0],
                     "control_read:no_memo":[3,1,3,1,0,0],
                     "interactive_other:no_memo":[1,0,1,0,0,0],
-                    "task_readback_list:memo":[2,0,2,0,0,0],
+                    "task_readback_list:memo":[6,0,6,0,0,0],
                     "interactive_task_detail:memo":[1,0,1,0,0,0],
                     "recovery:no_memo":[1,0,1,0,0,0],
                     "claim_scan:no_memo":[1,0,1,0,0,0]}
@@ -341,11 +410,12 @@ def main():
         for owner,attr,original in reversed(originals):
             setattr(owner,attr,original)
         with lock:
-            record={"schema":"IWXA_T4_AUTOMATION_SCHEMA_ATTRIBUTION_V1","pytest_exit":rc,
+            record={"schema":"IWXA_T4_AUTOMATION_SCHEMA_ATTRIBUTION_V2","pytest_exit":rc,
                     "boundaries":counts,"cache_decisions":cache_decisions,
                     "schema_observations":observer.rows,
                     "automation_paths":observer.automation_paths,
-                    "automation_route_calls":observer.automation_route_calls}
+                    "automation_route_calls":observer.automation_route_calls,
+                    "automation_list_identity_counts":observer.list_identity_counts}
             with output.open("x",encoding="utf-8") as stream:
                 json.dump(record,stream,sort_keys=True,separators=(",",":"))
     return rc

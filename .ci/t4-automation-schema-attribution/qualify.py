@@ -3,7 +3,7 @@ import base64,json,os,re,subprocess,sys,tempfile,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"agent065-modeling"))
 from qualify import Qualification,cleanup_private,status
-P={"source":"5966f973f44a8d4eee63c8226555c8f2cab2a352","sourceTree":"4778e9289d06cce5194c40e1d3db0af6411debd2","sourceProduct":"84aa9823a624cc7fd42eec0bae289d1516c3f344","sourceProductTree":"3aca1fe0f57eda4fa593aa83ffca0b56113f190d","integrated":"50e402e74fd773de052c182fa78a0425d5b368cd","integratedTree":"e6a48351b3fb118e0f33c12bef3091db213e1774","product":"9a2b169cfde1bf567a4578e5da339835ab39f80d","productTree":"ff5b4685fd3b555d14965823ad6c87ec64aa5171","t4":"e1af2d98109fee97d454e8f6bdc6e41b718b0337","t4Tree":"a6e04fcabf4f4ce2586551b267ee13c7a4d1f58f","benchmarkBlob":"d7e1215fc9fb322aa04977d191adae0013c575fa","previousFullRun":49018738913,"ownerIntegrityRun":49109049308,"scope":"T4_AUTOMATION_SCHEMA_ATTRIBUTION_DIAGNOSTIC_ONLY","installed_accepted":False,"failedPerformanceRun":49110981534,"originalFunctionalRun":49112238575,"sourcePackageRun":49113269450,"profileIntervalCpuMs":None,"profileTimeoutSeconds":1800,"performanceQualification":False,"selector":"tests/test_t4_quantities_tool.py::test_original_tool_receipts_to_t4_calculation_and_result[False]","boundaryLabels":["core.validate","core.require_ref","core._read_schema_record","core._verify_state_chain","core.verify_bundle_dir","core.causal_digest","core.safe_source","core.sha_file","core._audit_preflight","core.TaskStateSchemaMemo.read","core._BoundedRecordSchemaChecks.read","core._BoundedRecordSchemaChecks.check_causal","core._PackedAuditObservation.restore","core.AuditPreflightMemo._pack","host.task_detail","bridge._chain","bridge.prepare_for_result","quantity._invoke_packet","quantity._readback_key","quantity.node_launch"],"schemaLabels":["typed-ref.schema.json","causal-binding.schema.json","agent-task.schema.json","task-state.schema.json","skill-descriptor.schema.json","source-manifest.schema.json","context-projection.schema.json","run-bundle.schema.json","agent-result.schema.json","action-candidate.schema.json","review-decision.schema.json","accepted-operator-artifact.schema.json","context-growth-proposal.schema.json","checkpoint.schema.json","automation-job.schema.json","other"],"synthesisPriorRun":49121126549,"projectionShortPairRun":49131065642,"attributionPriorRun":49130555974,"automationRoutes":["task_readback_list","other_list","interactive_task_detail","interactive_other","interactive_submission","management_analysis_jobs","approved_action_for_plan","control_read","recovery","claim_scan","write","mutation_read","load_other","other"]}
+P={"source":"5966f973f44a8d4eee63c8226555c8f2cab2a352","sourceTree":"4778e9289d06cce5194c40e1d3db0af6411debd2","sourceProduct":"84aa9823a624cc7fd42eec0bae289d1516c3f344","sourceProductTree":"3aca1fe0f57eda4fa593aa83ffca0b56113f190d","integrated":"50e402e74fd773de052c182fa78a0425d5b368cd","integratedTree":"e6a48351b3fb118e0f33c12bef3091db213e1774","product":"9a2b169cfde1bf567a4578e5da339835ab39f80d","productTree":"ff5b4685fd3b555d14965823ad6c87ec64aa5171","t4":"e1af2d98109fee97d454e8f6bdc6e41b718b0337","t4Tree":"a6e04fcabf4f4ce2586551b267ee13c7a4d1f58f","benchmarkBlob":"d7e1215fc9fb322aa04977d191adae0013c575fa","previousFullRun":49018738913,"ownerIntegrityRun":49109049308,"scope":"T4_AUTOMATION_SCHEMA_ATTRIBUTION_DIAGNOSTIC_ONLY","installed_accepted":False,"failedPerformanceRun":49110981534,"originalFunctionalRun":49112238575,"sourcePackageRun":49113269450,"profileIntervalCpuMs":None,"profileTimeoutSeconds":1800,"performanceQualification":False,"selector":"tests/test_t4_quantities_tool.py::test_original_tool_receipts_to_t4_calculation_and_result[False]","boundaryLabels":["core.validate","core.require_ref","core._read_schema_record","core._verify_state_chain","core.verify_bundle_dir","core.causal_digest","core.safe_source","core.sha_file","core._audit_preflight","core.TaskStateSchemaMemo.read","core._BoundedRecordSchemaChecks.read","core._BoundedRecordSchemaChecks.check_causal","core._PackedAuditObservation.restore","core.AuditPreflightMemo._pack","host.task_detail","bridge._chain","bridge.prepare_for_result","quantity._invoke_packet","quantity._readback_key","quantity.node_launch"],"schemaLabels":["typed-ref.schema.json","causal-binding.schema.json","agent-task.schema.json","task-state.schema.json","skill-descriptor.schema.json","source-manifest.schema.json","context-projection.schema.json","run-bundle.schema.json","agent-result.schema.json","action-candidate.schema.json","review-decision.schema.json","accepted-operator-artifact.schema.json","context-growth-proposal.schema.json","checkpoint.schema.json","automation-job.schema.json","other"],"synthesisPriorRun":49121126549,"projectionShortPairRun":49131065642,"attributionPriorRun":49130555974,"automationRoutes":["task_readback_list","other_list","interactive_task_detail","interactive_other","interactive_submission","management_analysis_jobs","approved_action_for_plan","control_read","recovery","claim_scan","write","mutation_read","load_other","other"],"identityObservation":"BOUNDED_VERIFIED_JOB_DIGEST_REPEAT_WITHIN_ORIGINAL_MEMO_SCOPE_NOT_RAW_BYTE_HIT","identityCounterFields":["attempted","verified","rejected","first","repeat","untracked"],"identityMaxScopes":128,"identityMaxPerScope":2048}
 REQUEST=".github/ci-requests/t4-automation-schema-attribution.json"
 PREFIX="refs/heads/ci/once/t4-automation-schema-attribution/"
 def git(*args):
@@ -138,7 +138,8 @@ def trial(q,py,label):
         self_ok=(self_rc==0 and test["pytest_exit"]==0
                  and test["schema_observations"]["typed-ref.schema.json"][:6]==[4,1,3,1,1,0]
                  and test["schema_observations"]["agent-task.schema.json"][:6]==[1,1,1,1,0,0]
-                 and test["automation_paths"]["task_readback_list:memo"][:6]==[2,0,2,0,0,0]
+                 and test["automation_paths"]["task_readback_list:memo"][:6]==[6,0,6,0,0,0]
+                 and test["automation_list_identity_counts"]==[6,5,1,2,2,1]
                  and test["automation_paths"]["control_read:no_memo"][:6]==[3,1,3,1,0,0]
                  and test["automation_paths"]["claim_scan:no_memo"][:6]==[1,0,1,0,0,0])
     except (OSError,ValueError,KeyError,TypeError):self_ok=False
@@ -164,7 +165,7 @@ def trial(q,py,label):
         raw=summary.read_bytes()
         if len(raw)>65536:return False
         row=json.loads(raw)
-        if (row["schema"]!="IWXA_T4_AUTOMATION_SCHEMA_ATTRIBUTION_V1" or row["pytest_exit"]!=0
+        if (row["schema"]!="IWXA_T4_AUTOMATION_SCHEMA_ATTRIBUTION_V2" or row["pytest_exit"]!=0
                 or set(row["boundaries"])!=set(P["boundaryLabels"])):return False
         for name,counters in row["boundaries"].items():
             if (not isinstance(counters,list) or len(counters)!=6
@@ -202,10 +203,18 @@ def trial(q,py,label):
                     or type(calls[key]) is not int or not 0<=calls[key]<=10**9):return False
         if [sum(c[i] for c in routes.values()) for i in range(8)]!=schemas["automation-job.schema.json"]:return False
         if schemas["automation-job.schema.json"][2]==0:return False
+        identity=row["automation_list_identity_counts"]
+        if (not isinstance(identity,list) or len(identity)!=6
+                or any(type(n) is not int or not 0<=n<=10**9 for n in identity)
+                or identity[0]!=identity[1]+identity[2]
+                or identity[1]!=sum(identity[3:])
+                or identity[0]!=routes["task_readback_list:memo"][0]):return False
     except (OSError,ValueError,TypeError,KeyError):return False
     for key in sorted(routes):
         status("AUTOMATION_PATH",key+":"+":".join(map(str,routes[key])))
         status("AUTOMATION_ROUTE_CALLS",key+":"+str(calls[key]))
+    status("AUTOMATION_LIST_VERIFIED_IDENTITY_COUNTS",":".join(map(str,identity)))
+    status("AUTOMATION_LIST_IDENTITY_INTERPRETATION","DIGEST_REPEAT_NOT_RAW_BYTE_CACHE_HIT")
     status("AUTOMATION_ATTRIBUTION_RECONCILIATION","PASS")
     for name in P["schemaLabels"]:
         status("SCHEMA_COUNTS",name+":"+":".join(map(str,schemas[name])))
