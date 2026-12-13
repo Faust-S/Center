@@ -1,0 +1,100 @@
+name: T4 exact ordinary native owner byte-admission comparison v2
+on:
+  push:
+    branches: ['ci/once/t4-native-owner-byte-comparison-v2/**']
+    paths: ['.github/ci-requests/t4-native-owner-byte-comparison-v2.json']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: t4-native-owner-byte-comparison-v2
+  cancel-in-progress: false
+jobs:
+  regression:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: windows-2022
+    timeout-minutes: 15
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Preserve exact Git bytes
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 3
+          persist-credentials: false
+          path: request
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Admit exact request before private access
+        run: python -B request/.ci/t4-native-owner-byte-comparison-v2/run.py --admit
+      - name: Verify both prior qualifications before private source access
+        shell: pwsh
+        env:
+          QUALIFICATION_READ_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $headers=@{Authorization=('Bearer '+$env:QUALIFICATION_READ_TOKEN);Accept='application/vnd.github+json'}
+          $runs=@(@{id=49032580629;sha='9873da2e016e77206f8a1eb736beb2e588306805';path='.github/workflows/agent0613-exact-native-owner-payload-crlf.yml'},@{id=49105049720;sha='9ccfd991248e22aac92518fe9619f18ccfb8a6bb';path='.github/workflows/t4-native-desktop-unit-tests.yml'})
+          foreach($p in $runs){
+            $r=Invoke-RestMethod -Uri ('https://api.github.com/repos/Faust-S/Center/actions/runs/'+$p.id) -Headers $headers
+            if($r.repository.full_name -cne 'Faust-S/Center' -or $r.head_sha -cne $p.sha -or $r.path -cne $p.path -or $r.run_attempt -ne 1 -or $r.status -cne 'completed' -or $r.conclusion -cne 'success'){throw 'PRIOR_QUALIFICATION_NOT_ADMITTED'}
+          }
+          Write-Host PRIOR_QUALIFICATIONS=PASS
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: '2db78881362d6a71a1eb94b4a7293f08661387c2'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+          show-progress: false
+          fetch-depth: 1
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /runtime/__init__.py
+            /runtime/t3_candidate_identity.py
+            /tools/k03_public_sources.py
+            /tools/t3_kernel_candidate.py
+            /tools/t3_one_core_payload.py
+          path: selected-agent
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: 'd64580ac778eb7add8c1636d4be52453cf109e45'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+          show-progress: false
+          fetch-depth: 1
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /runtime/__init__.py
+            /runtime/t3_candidate_identity.py
+            /tools/k03_public_sources.py
+            /tools/t3_kernel_candidate.py
+            /tools/t3_one_core_payload.py
+            /tests/test_agent0613_native_owner_exact_bytes.py
+          path: reference-agent
+      - name: Execute unchanged original synthetic test suite on both source revisions
+        run: python -B request/.ci/t4-native-owner-byte-comparison-v2/run.py --verify
+      - name: Remove private source and diagnostic logs
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          foreach($p in @('selected-agent','reference-agent',(Join-Path $env:RUNNER_TEMP 't4-native-owner-byte-comparison-v2'))){
+            if(Test-Path -LiteralPath $p){Remove-Item -LiteralPath $p -Force -Recurse}
+            if(Test-Path -LiteralPath $p){throw 'PRIVATE_CLEANUP_FAILED'}
+          }
+          Write-Host PRIVATE_CLEANUP=PASS
+          Write-Host PRIVATE_T3_CHECKOUT=false
+          Write-Host PRIVATE_SIGNER_USED=false
+          Write-Host PROTECTED_WRITE_ACTIVATION=false
+          Write-Host INSTALLED_QUALIFICATION=NOT_RUN
+          Write-Host D4=NOT_ACCEPTED
+          Write-Host PRODUCT_ACCEPTED=false
