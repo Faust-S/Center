@@ -1,0 +1,80 @@
+name: T4 hardened original functional and UI regression
+on:
+  push:
+    branches: ['ci/once/t4-hardened-functional-regression/**']
+    paths: ['.github/ci-requests/t4-hardened-functional-regression.json']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: t4-hardened-functional-regression
+  cancel-in-progress: false
+jobs:
+  source:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Admit exact previous source and UI qualifications plus hardened owner regression
+        shell: pwsh
+        env:
+          QUALIFICATION_READ_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $headers=@{Authorization=('Bearer '+$env:QUALIFICATION_READ_TOKEN);Accept='application/vnd.github+json'}
+          $runs=@(@{id=49016131758;sha='feabc1e9adc6d087b193e8507e2133b45926b16c';path='.github/workflows/t4-agent-discovery.yml'},@{id=49017100889;sha='f75483faf97c2803b45a4b7d287dc41da22cef68';path='.github/workflows/t4-agent-discovery.yml'},@{id=49109049308;sha='3ef08ced7cfdc96c69160ce31004967242d002e7';path='.github/workflows/t4-native-owner-integrity-regression.yml'})
+          foreach($p in $runs){
+            $r=Invoke-RestMethod -Uri ('https://api.github.com/repos/Faust-S/Center/actions/runs/'+$p.id) -Headers $headers
+            if($r.repository.full_name -cne 'Faust-S/Center' -or $r.head_sha -cne $p.sha -or $r.path -cne $p.path -or $r.run_attempt -ne 1 -or $r.status -cne 'completed' -or $r.conclusion -cne 'success'){throw 'PRIOR_QUALIFICATION_NOT_ADMITTED'}
+          }
+          Write-Host PRIOR_QUALIFICATIONS=PASS
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Qualify exact hardened candidate with original source tests
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          T4_PRODUCT_CASE: SOURCE
+        run: python .ci/t4-hardened-functional-regression/source.py
+  ui:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Admit exact previous source and UI qualifications plus hardened owner regression
+        shell: pwsh
+        env:
+          QUALIFICATION_READ_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $headers=@{Authorization=('Bearer '+$env:QUALIFICATION_READ_TOKEN);Accept='application/vnd.github+json'}
+          $runs=@(@{id=49016131758;sha='feabc1e9adc6d087b193e8507e2133b45926b16c';path='.github/workflows/t4-agent-discovery.yml'},@{id=49017100889;sha='f75483faf97c2803b45a4b7d287dc41da22cef68';path='.github/workflows/t4-agent-discovery.yml'},@{id=49109049308;sha='3ef08ced7cfdc96c69160ce31004967242d002e7';path='.github/workflows/t4-native-owner-integrity-regression.yml'})
+          foreach($p in $runs){
+            $r=Invoke-RestMethod -Uri ('https://api.github.com/repos/Faust-S/Center/actions/runs/'+$p.id) -Headers $headers
+            if($r.repository.full_name -cne 'Faust-S/Center' -or $r.head_sha -cne $p.sha -or $r.path -cne $p.path -or $r.run_attempt -ne 1 -or $r.status -cne 'completed' -or $r.conclusion -cne 'success'){throw 'PRIOR_QUALIFICATION_NOT_ADMITTED'}
+          }
+          Write-Host PRIOR_QUALIFICATIONS=PASS
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Qualify exact candidate UI source tests and Core-only build
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          T4_PRODUCT_CASE: UI
+        run: python .ci/t4-hardened-functional-regression/ui.py
