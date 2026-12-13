@@ -1,0 +1,23 @@
+{
+  "schema": "iwxa.ci.once/1",
+  "profile": "AGENT0613_ORIGINAL_NATIVE_DESKTOP_COMPONENT_COMPILE_ONLY",
+  "agent": "403db7f095b9b4089f447b1a80ab324ee3ace424",
+  "agentTree": "f1cc2a14e82bff9f2698fc6df0d9251a1ae8a894",
+  "desktopTree": "25e063900a23adf987c584e1b5dd3a2c4021e32d",
+  "originalPhaseBlob": "07dfd9330807ecb47fb3a247ec570a6cca163fac",
+  "publicSourcePrepBlob": "7e597da3ab418a564b056662dfbeaa22495c5786",
+  "candidate": "iwxa-kernel-k036-protected-history-20261204-candidate.3",
+  "node": "22.16.0",
+  "rust": "1.100.1",
+  "sourceQualificationRun": 49038523430,
+  "privateT3Checkout": false,
+  "privateSigner": false,
+  "packageBuild": false,
+  "installerBuild": false,
+  "productionActivation": false,
+  "installedQualification": false,
+  "publish": false,
+  "productAccepted": false,
+  "privateBinaryUpload": false,
+  "preparedSha": "a3c50ef33a0c9818906231d307226b86d73c8f75"
+}
