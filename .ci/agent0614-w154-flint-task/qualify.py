@@ -11,8 +11,8 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 PIN = {
-    "agent": "3c909927f0488f709147fa913a0701bc8dab03c4",
-    "agentTree": "4428d30e4391f587107c8d805bbd8b0e2e511ad4",
+    "agent": "ee8e196084b094c6770be2e1c78e6e43bf5f2d6e",
+    "agentTree": "14b5b8659a329eb8595bc27f72f12e2fd962d007",
     "scope": "AGENT0614_W154_FLINT_TASK_SOURCE_ONLY",
     "publish": False,
     "productAccepted": False,
@@ -44,6 +44,7 @@ PYTHON_GROUPS = [
     ("W153_GRAPHICS_MODEL_READBACK", ["tests/test_w153_graphics_model_resources.py"], 40),
     ("W154_PACKAGE_MATERIAL", ["tests/test_w154_working_package_material.py"], 26),
     ("W154_OPERATION_PREVIEW", ["tests/test_w154_package_operation_preview.py"], 55),
+    ("W155_MODELING_PREVIEW", ["tests/test_w155_package_modeling_preview.py"], 24),
     ("P03_REGRESSION", ["tests/test_p03_iwxa_exchange.py",
         "tests/test_p03_real_core_session.py", "tests/test_meta_harness_acp_exchange.py"], 44),
     ("P02_REGRESSION", ["tests/test_t2_domain_exchange_v1.py",
@@ -98,7 +99,7 @@ def admit():
 def groups(files):
     catalogue = [p for _, paths, _ in PYTHON_GROUPS for p in paths]
     catalogue += ["desktop/" + p for p in NODE_FILES]
-    if len(catalogue) != 37 or len(set(catalogue)) != 37 or any(files.count(p) != 1 for p in catalogue):
+    if len(catalogue) != 38 or len(set(catalogue)) != 38 or any(files.count(p) != 1 for p in catalogue):
         raise ValueError("CATALOGUE_SCOPE")
     return PYTHON_GROUPS
 
