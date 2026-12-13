@@ -11,8 +11,8 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 PIN = {
-    "agent": "9888ed0df24cb84438e17a246e4a4bfd55398978",
-    "agentTree": "fa4db2759bf7b68abfc127ded0b80067ee01a6f1",
+    "agent": "cadfeddbde09ec7d9503ff8317669092b22bc563",
+    "agentTree": "77e3dbcca45a6607c17848bd53fbcdf924e4ac1b",
     "scope": "AGENT0614_W154_FLINT_TASK_SOURCE_ONLY",
     "publish": False,
     "productAccepted": False,
@@ -155,7 +155,7 @@ def desktop_check(q):
     if counts is not None:
         for k, v in counts.items():
             status("EXCHANGE_NODE_" + k.upper(), v)
-    ok = node_accepted(code, True, counts) and counts["tests"] == 412
+    ok = node_accepted(code, True, counts) and counts["tests"] == 419
     status("EXCHANGE_NODE_EXACT", "PASS" if ok else "FAIL")
     if not ok:
         q.diagnostics("EXCHANGE_NODE", out)
