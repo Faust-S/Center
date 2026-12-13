@@ -11,8 +11,8 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 PIN = {
-    "agent": "bab9c0dcfed4dc63c962e560bc9155d7544a1c29",
-    "agentTree": "b81cb37cb01df14622645c883aef6e69a4451fa8",
+    "agent": "87e9abb4cd8f3e6947a7795a7054d858fad18198",
+    "agentTree": "1eb8a3c8a9e98265c938518579f6811dc1f4f425",
     "scope": "AGENT0614_W154_FLINT_TASK_SOURCE_ONLY",
     "publish": False,
     "productAccepted": False,
@@ -157,7 +157,7 @@ def desktop_check(q):
     if counts is not None:
         for k, v in counts.items():
             status("EXCHANGE_NODE_" + k.upper(), v)
-    ok = node_accepted(code, True, counts) and counts["tests"] == 444
+    ok = node_accepted(code, True, counts) and counts["tests"] == 448
     status("EXCHANGE_NODE_EXACT", "PASS" if ok else "FAIL")
     if not ok:
         # Publish only TAP ordinal, case name hash and pinned source coordinates.
