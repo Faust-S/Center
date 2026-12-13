@@ -1,0 +1,48 @@
+name: T4 projection schema reuse ordinary full exact same-runner comparison
+on:
+  push:
+    branches: ['ci/once/t4-projection-full-paired/**']
+    paths: ['.github/ci-requests/t4-projection-full-paired.json']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: t4-projection-full-paired
+  cancel-in-progress: false
+jobs:
+  paired:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 130
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Admit exact original full witness, owner regression, failed hardened gate and successful projection short pair
+        shell: pwsh
+        env:
+          QUALIFICATION_READ_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $headers=@{Authorization=('Bearer '+$env:QUALIFICATION_READ_TOKEN);Accept='application/vnd.github+json'}
+          $runs=@(@{id=49018738913;sha='d8b8e600a15ccca1febdd392a9bc81156b0fe565';path='.github/workflows/t4-agent-full-paired.yml'},@{id=49109049308;sha='3ef08ced7cfdc96c69160ce31004967242d002e7';path='.github/workflows/t4-native-owner-integrity-regression.yml'},@{id=49131065642;sha='689b707571d07cd7beb3ea020fc118a801fdc563';path='.github/workflows/t4-projection-schema-short-pair.yml'})
+          foreach($p in $runs){
+            $r=Invoke-RestMethod -Uri ('https://api.github.com/repos/Faust-S/Center/actions/runs/'+$p.id) -Headers $headers
+            if($r.repository.full_name -cne 'Faust-S/Center' -or $r.head_sha -cne $p.sha -or $r.path -cne $p.path -or $r.run_attempt -ne 1 -or $r.status -cne 'completed' -or $r.conclusion -cne 'success'){throw 'PRIOR_QUALIFICATION_NOT_ADMITTED'}
+          }
+          $failed=Invoke-RestMethod -Uri 'https://api.github.com/repos/Faust-S/Center/actions/runs/49110981534' -Headers $headers
+          if($failed.repository.full_name -cne 'Faust-S/Center' -or $failed.head_sha -cne '7915fb3f2711f633a9550f1d177edef8cf766970' -or $failed.path -cne '.github/workflows/t4-hardened-full-paired.yml' -or $failed.run_attempt -ne 1 -or $failed.status -cne 'completed' -or $failed.conclusion -cne 'failure'){throw 'PRIOR_FAILED_GATE_NOT_ADMITTED'}
+          Write-Host PRIOR_FAILED_GATE_RETAINED=PASS
+          Write-Host PRIOR_QUALIFICATIONS=PASS
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Execute hardened parent then projection candidate with the unchanged full benchmark
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python .ci/t4-projection-full-paired/qualify.py
