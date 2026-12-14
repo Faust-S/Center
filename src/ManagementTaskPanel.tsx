@@ -3,7 +3,7 @@ import {prepareManagementResultFollowup,recheckManagementResultFollowup,manageme
 type ResultFollowup=NonNullable<ReturnType<typeof prepareManagementResultFollowup>>;
 type AnalysisSource=ReturnType<typeof prepareManagementAnalysisFollowup>;
 import {useEffect,useRef,useState} from 'react';
-import {projectManagementTaskTargets,managementRequestedRecipient,readManagementTaskTargetSelection,readManagementTaskTargetPage,type TaskTarget} from './management-task-targets.mjs';
+import {projectManagementTaskTargets,managementRequestedRecipient,isManagementTaskCapacityHold,readManagementTaskTargetSelection,readManagementTaskTargetPage,type TaskTarget} from './management-task-targets.mjs';
 import {departmentRecipientLabel} from './management-department-context.mjs';
 import ManagementDocumentPanel from './ManagementDocumentPanel';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
@@ -24,8 +24,10 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
  const [inventory,setInventory]=useState<any>(null);
  const active=useRef(true),started=useRef(false);
  const h=view.holder;
+ const [capacityBlocked,setCapacityBlocked]=useState(false);
  const [targetQuery,setTargetQuery]=useState<{offset:number;expectedRosterDigest:string}|null>(null);
  const currentTargets=projectManagementTaskTargets(view,targets,targets?.requestedRecipientId?followup?.row.executorId??null:null,targetQuery);
+ const catalogFull=capacityBlocked||currentTargets?.issueCapacityAvailable===false;
  const personLabel=(personId:string)=>departmentRecipientLabel(currentTargets?.departments,personId);
  useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
  useEffect(()=>{onDraftChange(mode==='NEW'&&!!task.trim()&&!receipt);return()=>onDraftChange(false);},[mode,task,receipt,onDraftChange]);
@@ -69,6 +71,7 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
    const requested=executor??(reset?null:requestedRecipient);
    const {source,page}=selection;
    setTargets(source);
+   if(page.issueCapacityAvailable!==null)setCapacityBlocked(!page.issueCapacityAvailable);
    const chosen=managementRequestedRecipient(page,requested);
    setRecipient(chosen);
    if(requested&&!chosen)setNotice(page.truncated?
@@ -90,6 +93,7 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
        read:input=>command('d3ManagementTaskTargets',input),isCurrent:()=>active.current});
      if(!result)return;
      setTargets(result.source);
+     if(result.page.issueCapacityAvailable!==null)setCapacityBlocked(!result.page.issueCapacityAvailable);
      setTargetQuery(result.changed?null:{offset,expectedRosterDigest});
      if(result.changed)setNotice('Список получателей изменился. Открыта первая страница. Выберите исполнителя заново.');
    });
@@ -105,7 +109,7 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
  const issue=()=>void run(async()=>{
    const page=currentTargets;
    const selected=page?.rows.find(r=>r.recipientId===recipient);
-   if(!selected||!task.trim()||!taskId||attempted||!!recoveryTaskId||managementRequestedRecipient(page,followup?.row.executorId??requestedRecipient)!==recipient)return;
+   if(!selected||!task.trim()||!taskId||attempted||catalogFull||!!recoveryTaskId||managementRequestedRecipient(page,followup?.row.executorId??requestedRecipient)!==recipient)return;
    setNotice('');
    if(followup&&recipient!==followup.row.executorId)return;
    const signedTask=followup?managementResultFollowupTaskText(task,followup,recipient,taskId):analysis?managementFollowupTaskText(task,analysis):task;
@@ -124,6 +128,9 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
      grantId:selected.grantId,expectedRegistryDigest:targets.registryDigest,confirmed:true});
    if(!active.current)return;
    if(result.status==='CANCELLED'){onRememberTaskId('');setAttempted(false);setNotice('Подписание отменено.');return;}
+   if(isManagementTaskCapacityHold(result,taskId)){
+     onRememberTaskId('');setAttempted(false);setCapacityBlocked(true);return;
+   }
    if(result.found!==true||result.taskId!==taskId||result.recipientId!==recipient||
       result.grantId!==selected.grantId||result.originalReadback!==true)throw Error('CEN_MANAGEMENT_TASK_READBACK_REQUIRED');
    onRememberTaskId('');setReceipt(result);setNotice('Поручение подписано и сохранено в исходном каталоге. Передача получателю ещё не подтверждена.');
@@ -230,7 +237,8 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
            <textarea value={task} maxLength={10000-(followup?managementResultFollowupReference(followup).length:analysis?managementAnalysisReference(analysis).length:0)} rows={6} disabled={busy||attempted}
              placeholder="Опишите работу и критерии результата" onChange={e=>setTask(e.target.value)}/></label>
          <p className="muted" style={{overflowWrap:'anywhere'}}>Идентификатор: {taskId}</p>
-         <button className="primary" type="button" disabled={busy||attempted||!!recoveryTaskId||!recipient||!task.trim()||!currentTargets||managementRequestedRecipient(currentTargets,followup?.row.executorId??requestedRecipient)!==recipient}
+         {catalogFull&&<p role="status">В профиле достигнут лимит: 256 сохранённых поручений. Новое поручение не подписано. Текст остался в редакторе, его можно скопировать. За помощью обратитесь к администратору организации.</p>}
+         <button className="primary" type="button" disabled={busy||attempted||catalogFull||!!recoveryTaskId||!recipient||!task.trim()||!currentTargets||managementRequestedRecipient(currentTargets,followup?.row.executorId??requestedRecipient)!==recipient}
            onClick={issue}>Подписать поручение</button>
        </>}
        {mode==='READ'&&<div className="form-grid"><label>Идентификатор поручения

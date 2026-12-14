@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {managementTargetBinding,projectManagementTaskTargets,readManagementTaskTargets,managementRequestedRecipient,readManagementTaskTargetSelection,readManagementTaskTargetPage} from '../src/management-task-targets.mjs';
+import {managementTargetBinding,projectManagementTaskTargets,readManagementTaskTargets,managementRequestedRecipient,readManagementTaskTargetSelection,readManagementTaskTargetPage,isManagementTaskCapacityHold} from '../src/management-task-targets.mjs';
 const fixture=()=>{
  const holder={organizationId:'org:one',workspaceId:'workspace:one',personId:'person:head',contextId:'context:one',contextEpoch:2,originalReadback:true,independentHolder:true,holderProofVerified:true,groupStates:{issue:'SIGNED_ACTIVE'},grants:[{kind:'management-task-assign',grantId:'grant:assign'}]};
  const view={status:'D3_HOLDER_READY',taskAvailable:true,holder};
@@ -117,4 +117,21 @@ test('a changed roster restarts at the first page with fresh evidence',async()=>
  const x=await readManagementTaskTargetPage({view:f.view,read,offset:256,rosterDigest});
  assert.equal(x.changed,true);assert.equal(x.page.offset,0);assert.equal(x.page.rosterDigest,newDigest);
  assert.deepEqual(calls,[{offset:256,expectedRosterDigest:rosterDigest},{}]);
+});
+
+test('an old owner, an available catalog and a full catalog stay distinct',()=>{
+ const f=fixture();
+ assert.equal(projectManagementTaskTargets(f.view,f.source).issueCapacityAvailable,null);
+ for(const value of [true,false])
+   assert.equal(projectManagementTaskTargets(f.view,{...f.source,issueCapacityAvailable:value}).issueCapacityAvailable,value);
+ assert.equal(projectManagementTaskTargets(f.view,{...f.source,issueCapacityAvailable:'true'}),null);
+});
+test('release the recovery marker only for a definite no-write capacity reply',()=>{
+ const taskId='task:new';
+ const reply={status:'TASK_CAPACITY_HOLD',taskId,found:false,originalReadback:true,taskSigned:false,
+    taskDelivered:false,issueCapacityAvailable:false};
+ assert.equal(isManagementTaskCapacityHold(reply,taskId),true);
+ for(const patch of [{taskId:'task:other'},{taskSigned:true},{originalReadback:false},{packageSha256:'a'.repeat(64)},
+   {issueCapacityAvailable:true},{status:'ORIGINAL_SIGNED_CARRIER_WITHOUT_INVENTORY_HOLD'}])
+   assert.equal(isManagementTaskCapacityHold({...reply,...patch},taskId),false);
 });

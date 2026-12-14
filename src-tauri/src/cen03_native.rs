@@ -2088,6 +2088,7 @@ fn management_task_result(reply:&Value,binding:&Value,operation:&str,input:&Valu
     if operation=="d3ManagementTaskTargets"{
         let rows=r["rows"].as_array().ok_or_else(invalid)?;
         let total=management_queue_count(&r["total"]).ok_or_else(invalid)?;
+        if r.get("issueCapacityAvailable").is_some_and(|value|!value.is_boolean()){return Err(invalid());}
         let requested=input.get("recipientId");
         let offset=input.get("offset").and_then(management_queue_count).unwrap_or(0);
         if offset>0{
@@ -2163,6 +2164,12 @@ fn management_task_result(reply:&Value,binding:&Value,operation:&str,input:&Valu
         return Ok(r.clone());
     }
     if r["taskId"]!=input["taskId"]{return Err(invalid());}
+    if r["status"]=="TASK_CAPACITY_HOLD"{
+        if operation!="d3ManagementTaskIssue"||r["found"]!=false||r["originalReadback"]!=true||
+           r["taskSigned"]!=false||r["issueCapacityAvailable"]!=false||
+           !r.as_object().is_some_and(|m|m.len()==12){return Err(invalid());}
+        return Ok(r.clone());
+    }
     if r["found"]==false{
         if operation!="d3ManagementTaskReadback"||
            !matches!(r["status"].as_str(),Some("ORIGINAL_SIGNED_CARRIER_WITHOUT_INVENTORY_HOLD"|"NOT_IN_ORIGINAL_TASK_INVENTORY"))||

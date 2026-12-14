@@ -5,7 +5,7 @@ const fields=['organizationId','workspaceId','actorId','contextId','contextEpoch
 const same=(a,b)=>fields.every(k=>a?.[k]===b?.[k]);
 /** @typedef {{recipientId:string,enrollmentId:string,grantId:string,assignmentGrantId:string,expiresAt:string}} TaskTarget */
 /** @typedef {{organizationId:string,workspaceId:string,actorId:string,contextId:string,contextEpoch:number}} Binding */
-/** @typedef {{binding:Binding,registryDigest:string,total:number,truncated:boolean,offset:number,nextOffset:number|null,rosterDigest:string|null,exactRecipientLookup:boolean,rows:TaskTarget[],departments:import('./management-department-context.mjs').DepartmentView|null}} TargetPage */
+/** @typedef {{binding:Binding,registryDigest:string,total:number,truncated:boolean,offset:number,nextOffset:number|null,rosterDigest:string|null,issueCapacityAvailable:boolean|null,exactRecipientLookup:boolean,rows:TaskTarget[],departments:import('./management-department-context.mjs').DepartmentView|null}} TargetPage */
 /** @param {any} view @returns {Binding|null} */
 export function managementTargetBinding(view){
  const h=view?.holder;
@@ -20,7 +20,7 @@ export function projectManagementTaskTargets(view,source,requestedRecipientId=nu
  if(!binding||!same(source,binding)||source.schema!=='IWXA_T3_MANAGEMENT_TASK_TARGETS/1'||
    source.originalReadback!==true||source.taskSigned!==false||source.taskDelivered!==false||!hash(source.registryDigest)||
    !Number.isSafeInteger(source.total)||source.total<0||source.truncated!==(source.total>256)||
-   !Array.isArray(source.rows))return null;
+   !Array.isArray(source.rows)||Object.hasOwn(source,'issueCapacityAvailable')&&typeof source.issueCapacityAvailable!=='boolean')return null;
  const offset=query?.offset??0;
  const rosterDigest=hash(source.rosterDigest)?source.rosterDigest:null;
  const nextOffset=offset+source.rows.length<source.total?offset+source.rows.length:null;
@@ -48,7 +48,7 @@ export function projectManagementTaskTargets(view,source,requestedRecipientId=nu
    people.add(r.recipientId);enrollments.add(r.enrollmentId);grants.add(r.grantId);
    rows.push({recipientId:r.recipientId,enrollmentId:r.enrollmentId,grantId:r.grantId,assignmentGrantId:r.assignmentGrantId,expiresAt:r.expiresAt});
  }
- return {binding,registryDigest:source.registryDigest,total:source.total,truncated:source.truncated,offset,nextOffset:rosterDigest?nextOffset:null,rosterDigest,exactRecipientLookup:source.exactRecipientLookup===true,rows,
+ return {binding,registryDigest:source.registryDigest,total:source.total,truncated:source.truncated,offset,nextOffset:rosterDigest?nextOffset:null,rosterDigest,issueCapacityAvailable:source.issueCapacityAvailable??null,exactRecipientLookup:source.exactRecipientLookup===true,rows,
    departments:projectDepartmentInvitation({source,binding,assignmentGrantId:assignment[0].grantId,rows})};
 }
 /** Read only through the existing serialized native command; no new permission. @param {{view:any,invoke:(command:string,args:Record<string,unknown>)=>Promise<any>,isCurrent?:()=>boolean}} args */
@@ -109,4 +109,12 @@ export async function readManagementTaskTargetPage({view,read,offset,rosterDiges
  const page=projectManagementTaskTargets(view,source,null,changed?null:query);
  if(!page)throw Error('CEN_MANAGEMENT_TARGETS_REQUIRED');
  return {source,page,changed};
+}
+
+/** A typed pre-write refusal can release the exact recovery marker. @param {any} result @param {string} taskId */
+export function isManagementTaskCapacityHold(result,taskId){
+ return /^task:[A-Za-z0-9-]{1,100}$/.test(taskId)&&result?.status==='TASK_CAPACITY_HOLD'&&
+   result.taskId===taskId&&result.found===false&&result.originalReadback===true&&
+   result.taskSigned===false&&result.taskDelivered===false&&result.issueCapacityAvailable===false&&
+   !Object.hasOwn(result,'packageSha256');
 }
