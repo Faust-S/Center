@@ -1,4 +1,4 @@
-name: Mobile 0.5.4-dev.3 Android qualification with Maven Central mirror
+name: Mobile 0.5.4 installed Android usability
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -15,11 +15,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
-      PRIVATE_PIN: 'cbda870e59d6ae83630036827d9d2890622655e9'
-      PRIVATE_TREE: '362dccf37a7944865290c279a717c216dd11d9d0'
+      PRIVATE_PIN: 'e544e568b5f5d6b2d2f8c7b1b2469067b2c3adb7'
+      PRIVATE_TREE: '2fa0341ae313340a3a96aa7a6fc8a383bde26b5b'
       T3_PIN: '683fcede8ca8882c70ed2e4d95ae9a11a98e2edf'
       T3_TREE: '5ac2508e8a4b36bade3cfc4110ae44e31570051b'
-      IWXA_CATALOG_TEXT_ONLY: 'light,qwenmini,qwensmall,balanced,qwenmedium,qwentwo'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,32 +37,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: actions/download-artifact@v4
-        with:
-          name: rpds-py-2026.5.1-android-arm64_v8a
-          github-token: ${{ github.token }}
-          run-id: 46125511834
-          path: ${{ runner.temp }}/iwxa-python-wheels/arm64
-      - uses: actions/download-artifact@v4
-        with:
-          name: rpds-py-2026.5.1-android-x86_64
-          github-token: ${{ github.token }}
-          run-id: 46125511834
-          path: ${{ runner.temp }}/iwxa-python-wheels/x86_64
-      - name: Verify public native wheels and obtain exact pure Python wheels
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP/iwxa-python-wheels"
-          printf '%s\n' 'd54f05ee20ca1af882d8324c57ad3175b94df13ca9108c028b0ee3706b70cbb0  arm64/rpds_py-2026.5.1-cp313-cp313-android_24_arm64_v8a.whl' '0a4a4b2d306773a2343acb0c3954b22291f7f88fb25ab08385c9ac5b6b6760ac  x86_64/rpds_py-2026.5.1-cp313-cp313-android_24_x86_64.whl' | sha256sum -c -
-          python -m pip download --no-deps --only-binary=:all: --dest pure 'attrs==26.1.0' 'jsonschema==4.26.0' 'jsonschema-specifications==2025.9.1' 'pypdf==6.21.4' 'referencing==0.37.0'
-          command -v kotlinc
-          command -v cmake
-          echo PUBLIC_WHEELHOUSE=PASS
       - name: Verify bounded public Gradle rate-limit retry policy
         run: python3 .ci/agent-mobile-android/test_gradle_retry.py
       - name: Verify variable exact T3 asset inventory
         run: python3 .ci/agent-mobile-android/test_apk_t3_inventory.py
-      - name: Qualify Android regression and graphics persistence through full reinstall
+      - name: Verify usability in the installed Android app
         env:
           IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
-        run: python3 .ci/agent-mobile-android/qualify-model-catalog-installed.py
+        run: python3 .ci/agent-mobile-android/qualify-usability-installed.py
