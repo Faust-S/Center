@@ -150,8 +150,11 @@ def main():
                 proc.wait(timeout=20)
     def main_window(proc):
         need(proc.poll() is None, 'GUI_EXITED')
+        # The original unified layout replaces the constructor caption.
+        # Match the verified fixture identity and both original locales.
+        titles = (name + ' - Install and maintain', name + ' - Установка и обслуживание')
         windows = [w for w in Desktop(backend='uia').windows(process=proc.pid)
-                   if w.window_text() == 'IWXA Setup' and w.is_visible()]
+                   if w.window_text() in titles and w.is_visible()]
         return windows[0] if len(windows)==1 else None
     def button(proc, labels):
         def find():
@@ -161,7 +164,22 @@ def main():
             options = [b for b in window.descendants(control_type='Button')
                        if b.window_text() in labels and b.is_visible() and b.is_enabled()]
             return options[0] if len(options)==1 else None
-        return wait_for(find, 'GUI_BUTTON_' + labels[0])
+        try:
+            return wait_for(find, 'GUI_BUTTON_' + labels[0])
+        except RuntimeError:
+            print('GUI_PROCESS_EXIT=' + str(proc.poll()), flush=True)
+            for backend in ('win32', 'uia'):
+                try:
+                    for w in Desktop(backend=backend).windows(process=proc.pid):
+                        print('GUI_WINDOW_DIAGNOSTIC', backend, repr(w.window_text()),
+                              w.is_visible(), flush=True)
+                        if backend == 'uia':
+                            for b in w.descendants(control_type='Button'):
+                                print('GUI_BUTTON_DIAGNOSTIC', repr(b.window_text()),
+                                      b.is_visible(), b.is_enabled(), flush=True)
+                except Exception as error:
+                    print('GUI_DIAGNOSTIC_ERROR', backend, type(error).__name__, flush=True)
+            raise
     def click(proc, labels):
         b = button(proc, labels)
         b.click_input()
@@ -189,6 +207,8 @@ def main():
         need(len(choices) == 1, 'CONFIRM_DIALOG_BUTTON_MISSING')
         choices[0].click_input()
         wait_for(lambda: dialog() is None, 'CONFIRM_DIALOG_NOT_CLOSED')
+    plan('UPGRADE_CANDIDATE_NOT_ACTIVATED', '0.6.13')
+    print('PUBLIC_FIXTURE_INITIAL_UPGRADE_PLAN=PASS', flush=True)
     proc = gui()
     try:
         click(proc, update)
@@ -199,7 +219,13 @@ def main():
         pending(proc)
         print('GUI_CONFIRM_CANCEL_PRESERVES_BACKUP=PASS', flush=True)
     finally:
-        close(proc)
+        active_error = sys.exc_info()[0] is not None
+        try:
+            close(proc)
+        except Exception as error:
+            if not active_error:
+                raise
+            print('GUI_CLEANUP_ERROR', type(error).__name__, str(error), flush=True)
     proc = gui()
     try:
         pending(proc)
@@ -229,7 +255,13 @@ def main():
         preserved()
         print('GUI_CONFIRM_FINALIZED=PASS', flush=True)
     finally:
-        close(proc)
+        active_error = sys.exc_info()[0] is not None
+        try:
+            close(proc)
+        except Exception as error:
+            if not active_error:
+                raise
+            print('GUI_CLEANUP_ERROR', type(error).__name__, str(error), flush=True)
     need(cli(new, '--uninstall-file').get('status') == 'UNINSTALLED_USER_DATA_PRESERVED', 'UNINSTALL')
     need(not registered() and not program.exists() and not shortcut.exists(), 'UNINSTALL_READBACK')
     preserved(False)
