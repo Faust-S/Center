@@ -41,9 +41,12 @@ def exact_dict(value, expected):
 
 def valid_pin(pin):
     return (type(pin) is dict and type(pin.get("recipient_spki_sha256")) is str
+            and type(pin.get("recipient_spki_base64")) is str
             and SHA256.fullmatch(pin["recipient_spki_sha256"]) is not None
+            and recipient_valid(pin["recipient_spki_base64"], pin["recipient_spki_sha256"])
             and exact_dict(pin, {**BASE, **FLAGS,
-                                 "recipient_spki_sha256": pin["recipient_spki_sha256"]}))
+                                 "recipient_spki_sha256": pin["recipient_spki_sha256"],
+                                 "recipient_spki_base64": pin["recipient_spki_base64"]}))
 
 
 def event_valid(env, event, parent, head, request, pin):
@@ -78,7 +81,8 @@ def recipient_valid(public, digest):
     try:
         key = base64.b64decode(public, validate=True)
         # The original encryption step independently requires a real RSA3072 SPKI.
-        return (len(key) == 422 and hashlib.sha256(key).hexdigest() == digest)
+        return (len(key) == 422 and base64.b64encode(key).decode("ascii") == public
+                and hashlib.sha256(key).hexdigest() == digest)
     except (ValueError, TypeError):
         return False
 
@@ -107,9 +111,11 @@ def main():
     run = api("actions/runs/" + str(BASE["sourceRun"]), token)
     page = api("actions/runs/" + str(BASE["sourceRun"]) + "/attempts/1/jobs?per_page=100", token)
     require(page.get("total_count") == len(GROUPS) and prior_valid(run, page["jobs"]))
-    require(recipient_valid(os.environ.get("RECIPIENT_SPKI_BASE64", ""), PIN["recipient_spki_sha256"]))
+    require(recipient_valid(PIN["recipient_spki_base64"], PIN["recipient_spki_sha256"]))
+    # Public SPKI is bound to the immutable request, not a mutable repository variable.
     with Path(os.environ["GITHUB_ENV"]).open("a", encoding="utf-8") as output:
         output.write("IWXA_NATIVE_RECIPIENT_SHA256=" + PIN["recipient_spki_sha256"] + "\n")
+        output.write("IWXA_NATIVE_RECIPIENT_SPKI_BASE64=" + PIN["recipient_spki_base64"] + "\n")
     print("NATIVE_OWNER_ADMISSION=PASS")
     print("PRIOR_FULL_REGRESSION=PASS:14")
     return 0
@@ -146,7 +152,9 @@ class Tests(unittest.TestCase):
     def test_exact_request(self):
         parent, head = "a"*40, "b"*40
         ref = PREFIX + parent
-        pin = {**BASE, **FLAGS, "recipient_spki_sha256": "c"*64}
+        raw = b"x"*422
+        pin = {**BASE, **FLAGS, "recipient_spki_sha256": hashlib.sha256(raw).hexdigest(),
+               "recipient_spki_base64": base64.b64encode(raw).decode("ascii")}
         env = dict(GITHUB_RUN_ATTEMPT="1", GITHUB_REPOSITORY="Faust-S/Center",
                    RUNNER_ENVIRONMENT="github-hosted", GITHUB_EVENT_NAME="push",
                    GITHUB_WORKFLOW_REF="Faust-S/Center/"+WORKFLOW+"@"+ref,
@@ -161,6 +169,16 @@ class Tests(unittest.TestCase):
             self.assertFalse(event_valid(env,dict(event,**{key:True}),parent,head,request,pin))
         self.assertFalse(event_valid(env,event,parent,head,dict(request,publish=0),pin))
         self.assertFalse(event_valid(env,event,parent,head,dict(request,agent="d"*40),pin))
+
+    def test_recipient_pin_requires_exact_public_bytes(self):
+        raw = b"x"*422
+        pin = {**BASE, **FLAGS, "recipient_spki_sha256": hashlib.sha256(raw).hexdigest(),
+               "recipient_spki_base64": base64.b64encode(raw).decode("ascii")}
+        self.assertTrue(valid_pin(pin))
+        self.assertFalse(valid_pin(dict(pin, recipient_spki_sha256="0"*64)))
+        self.assertFalse(valid_pin(dict(pin, recipient_spki_base64=base64.b64encode(b"y"*422).decode("ascii"))))
+        self.assertFalse(valid_pin(dict(pin, recipient_spki_base64=pin["recipient_spki_base64"]+"\n")))
+        self.assertFalse(valid_pin({k:v for k,v in pin.items() if k!="recipient_spki_base64"}))
 
     def test_recipient(self):
         raw = b"x"*422
