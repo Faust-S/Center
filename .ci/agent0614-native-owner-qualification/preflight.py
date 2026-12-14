@@ -32,6 +32,15 @@ data = yaml.load(workflow.read_text(encoding="utf-8"), Loader=Strict)
 assert data["permissions"] == {"contents": "read", "actions": "read"}
 assert data["on"]["push"]["branches"] == ["ci/once/agent0614-native-owner-qualification/**"]
 assert data["on"]["push"]["paths"] == [".github/ci-requests/agent0614-native-owner-qualification.json"]
+# Both workflows must reject private or foreign repositories before runner allocation.
+public_center_guard = "github.repository == 'Faust-S/Center' && github.event.repository.full_name == 'Faust-S/Center' && toJSON(github.event.repository.private) == 'false'"
+assert data["jobs"]["installed"]["if"] == public_center_guard + " && " + "github.event.created == false && github.event.deleted == false && github.event.forced == false"
+preflight_workflow = root / ".github/workflows/agent0614-native-public-preflight.yml"
+preflight_data = yaml.load(preflight_workflow.read_text(encoding="utf-8"), Loader=Strict)
+assert preflight_data["permissions"] == {"contents": "read"}
+assert preflight_data["jobs"]["public-preflight"]["if"] == public_center_guard
+assert preflight_data["on"]["push"]["branches"] == ["prep/agent0614-native-owner-preflight-20261214"]
+print("PUBLIC_CENTER_ONLY_JOB_GUARDS=PASS")
 steps = data["jobs"]["installed"]["steps"]
 assert len(steps) == 20
 assert [step.get("name", step.get("uses")) for step in steps].count("Remove temporary sealed files") == 1

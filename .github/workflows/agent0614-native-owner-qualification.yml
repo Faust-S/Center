@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   installed:
-    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    if: github.repository == 'Faust-S/Center' && github.event.repository.full_name == 'Faust-S/Center' && toJSON(github.event.repository.private) == 'false' && github.event.created == false && github.event.deleted == false && github.event.forced == false
     runs-on: windows-2022
     timeout-minutes: 280
     env:

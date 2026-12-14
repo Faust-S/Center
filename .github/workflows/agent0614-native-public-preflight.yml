@@ -6,6 +6,7 @@ permissions:
   contents: read
 jobs:
   public-preflight:
+    if: github.repository == 'Faust-S/Center' && github.event.repository.full_name == 'Faust-S/Center' && toJSON(github.event.repository.private) == 'false'
     runs-on: windows-2022
     timeout-minutes: 12
     env:
