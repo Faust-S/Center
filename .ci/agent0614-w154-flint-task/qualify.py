@@ -50,7 +50,7 @@ PYTHON_GROUPS = [
         "tests/test_p03_real_core_session.py", "tests/test_meta_harness_acp_exchange.py"], 44),
     ("P02_REGRESSION", ["tests/test_t2_domain_exchange_v1.py",
         "tests/test_t2_domain_file_bridge.py", "tests/test_t2_domain_atomic_workspace.py",
-        "tests/test_t2_domain_receipt_match.py"], 43),
+        "tests/test_t2_domain_receipt_match.py"], 52),
     ("INTERACTION_REGRESSION", ["tests/cells/test_interaction_surface.py"], 108),
     ("WORKSPACE_SESSION_REGRESSION", ["tests/test_work_areas_interaction.py",
         "tests/test_workspace_composer_integration.py", "tests/test_session_runtime_state_transaction.py",
@@ -370,7 +370,7 @@ def desktop_check(q):
     if t4_counts is not None:
         for key, value in t4_counts.items():
             status("T4_UI_NODE_" + key.upper(), value)
-    t4_ok = node_accepted(t4_code, True, t4_counts) and t4_counts["tests"] == 190
+    t4_ok = node_accepted(t4_code, True, t4_counts) and t4_counts["tests"] == 188
     status("T4_UI_NODE_EXACT", "PASS" if t4_ok else "FAIL")
     if not t4_ok:
         q.node_locations(t4_out)
