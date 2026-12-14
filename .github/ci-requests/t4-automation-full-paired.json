@@ -1,0 +1,23 @@
+{
+  "source": "50e402e74fd773de052c182fa78a0425d5b368cd",
+  "sourceTree": "e6a48351b3fb118e0f33c12bef3091db213e1774",
+  "sourceProduct": "9a2b169cfde1bf567a4578e5da339835ab39f80d",
+  "sourceProductTree": "ff5b4685fd3b555d14965823ad6c87ec64aa5171",
+  "integrated": "fbd5f8b422ae842fb7d0253e7b5a7c85fedbe7fa",
+  "integratedTree": "2bf5e0e6a1b18584ec6222a145f84a2706e4c339",
+  "product": "480dd59f535f0be5a4c04b49624e84d6c037ffb7",
+  "productTree": "148de7789a442a39b6f99c9257e6daa41f222f6b",
+  "t4": "e1af2d98109fee97d454e8f6bdc6e41b718b0337",
+  "t4Tree": "a6e04fcabf4f4ce2586551b267ee13c7a4d1f58f",
+  "benchmarkBlob": "d7e1215fc9fb322aa04977d191adae0013c575fa",
+  "previousFullRun": 49018738913,
+  "ownerIntegrityRun": 49109049308,
+  "scope": "T4_AUTOMATION_FULL_SAME_RUNNER_UNCHANGED_17_24_58_AND_1800_GATE",
+  "installed_accepted": false,
+  "failedHardenedFullRun": 49110981534,
+  "projectionShortPairRun": 49131065642,
+  "projectionFullFailedRun": 49140360819,
+  "automationDiagnosticRun": 49155215997,
+  "automationShortPairRun": 49159439929,
+  "prepared_sha": "a8c4db201cc4bd10c8cfefbfd921b81843fe658e"
+}
