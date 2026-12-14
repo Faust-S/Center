@@ -48,6 +48,281 @@ jobs:
           QUALIFICATION_READ_TOKEN: ${{ github.token }}
           RECIPIENT_SPKI_BASE64: ${{ vars.IWXA_AGENT0614_RECIPIENT_SPKI_BASE64 }}
         run: python .ci/agent0614-native-owner-qualification/admit.py
+      - name: Validate actual RSA3072 public recipient before private access
+        shell: pwsh
+        env:
+          RECIPIENT_SPKI_BASE64: ${{ vars.IWXA_AGENT0614_RECIPIENT_SPKI_BASE64 }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $public=[Convert]::FromBase64String($env:RECIPIENT_SPKI_BASE64)
+          if($env:IWXA_NATIVE_RECIPIENT_SHA256 -cnotmatch '^[a-f0-9]{64}
+          ref: 'db620cdce65b647c0d4588800d48dab628243a11'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-agent
+          persist-credentials: false
+          show-progress: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/Center
+          ref: '029c43c203cb2198e5ede8d482a3ffcdd9256c33'
+          path: setup-owner
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/knowledge
+          ref: '7e8a0e76172fba63f8079390da5b52897be06116'
+          path: knowledge-owner
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/Atlas
+          ref: '6fa3389e1f3cac3fe23eaac851c25a0367aed7e3'
+          path: atlas-owner
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/T3
+          ref: '98755b1214e6b0cf4ca775370c62805a505b60c7'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: native-owner
+          persist-credentials: false
+          show-progress: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22.16.0'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: '1.100.1'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.405
+      - name: Build and install original Personal Agent Setup
+        id: build
+        shell: pwsh
+        env:
+          IWXA_AGENT06_QUALIFICATION_SCOPE: PERSONAL_RELEASE
+          QUALIFICATION_GROUP: engineering-installed
+        run: |
+          $ErrorActionPreference='Stop'
+          $root=$env:GITHUB_WORKSPACE
+          $agent=Join-Path $root 'private-agent'
+          $owner=Join-Path $root 'setup-owner'
+          $knowledge=Join-Path $root 'knowledge-owner'
+          $core=Join-Path $knowledge 'packages/t3-core'
+          $atlas=Join-Path $root 'atlas-owner'
+          $native=Join-Path $root 'native-owner'
+          $base=Join-Path $env:RUNNER_TEMP 'iwxa0614-setup'
+          $out=Join-Path $base 'native'
+          $qa=Join-Path $base 'qa'
+          New-Item -ItemType Directory -Path $base | Out-Null
+          $log=Join-Path $base 'private-preparation.log'
+          foreach($row in @(
+            @{root=$agent;commit='db620cdce65b647c0d4588800d48dab628243a11';tree='388e87737035d349ad45f55ec9dd6c9511f7ed6c'},
+            @{root=$owner;commit='029c43c203cb2198e5ede8d482a3ffcdd9256c33';tree='b41aa615f660acf319efe764197b9fa9197a266d'},
+            @{root=$knowledge;commit='7e8a0e76172fba63f8079390da5b52897be06116';tree='7abcb779001742afdc370e6eb6f6c29c64c7df17'},
+            @{root=$atlas;commit='6fa3389e1f3cac3fe23eaac851c25a0367aed7e3';tree='749fb5b07d5f5c73c9d0b4e120e3bf7131fb12e1'},
+            @{root=$native;commit='98755b1214e6b0cf4ca775370c62805a505b60c7';tree='d33299f7c7b84d1a208863402286921e38dfdccc'}
+          )){
+            if((git -C $row.root rev-parse HEAD) -cne $row.commit -or (git -C $row.root rev-parse 'HEAD^{tree}') -cne $row.tree -or @(git -C $row.root status --porcelain --untracked-files=all).Count -ne 0){throw 'NATIVE_SOURCE_PIN_OR_CLEANLINESS'}
+          }
+          Push-Location $agent
+          try {
+            python -B qualification/agent0613/restore-protected-prebinding.py qualification/agent0613/original-inputs/protected-prebinding/parts.json (Join-Path $base 'pair') *> $log
+            if($LASTEXITCODE -ne 0){throw 'PRESERVED_PLATFORM_RESTORE_FAILED'}
+            python -B qualification/agent0613/restore-preserved-office.py qualification/agent0613/original-inputs/powerpoint-borrowed/parts.json (Join-Path $base 'powerpoint-borrowed.zip') *> $log
+            if($LASTEXITCODE -ne 0){throw 'PRESERVED_OFFICE_RESTORE_FAILED'}
+            $platform=Join-Path $base 'pair/platform-inputs.zip'
+            $bundle=Join-Path $base 'powerpoint-borrowed.zip'
+            if((Get-FileHash -LiteralPath $platform -Algorithm SHA256).Hash.ToLowerInvariant() -cne '9cc30f526d0ac4dd217a22fa9d5f735c1ff2a2bfbc7a0d97b869e3e64a83b0eb' -or (Get-FileHash -LiteralPath $bundle -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'c52af03d62f8b1dc471c4c9022d2e8b100586752ae19c82d0d99b42d7c827fe3'){throw 'PRESERVED_INPUT_IDENTITY'}
+            Write-Host ORIGINAL_PLATFORM_AND_OFFICE_RESTORED=PASS
+            python -m venv $qa *> $log
+            if($LASTEXITCODE -ne 0){throw 'NATIVE_QA_VENV_FAILED'}
+            $py=Join-Path $qa 'Scripts/python.exe'
+            & $py -m pip install -r requirements-ci.txt -r qualification/modeling-preparation/requirements.txt pywinauto==0.6.9 ortools==9.14.6206 *> $log
+            if($LASTEXITCODE -ne 0){throw 'NATIVE_QA_DEPENDENCIES_FAILED'}
+            $env:PATH=(Join-Path $qa 'Scripts')+';'+$env:PATH
+            $env:IWXA_AGENT065_MODELING_PYTHON=$py
+            $env:IWXA_AGENT0610_EXPECT_POWERPOINT_EDIT_BUNDLE_SHA256='c52af03d62f8b1dc471c4c9022d2e8b100586752ae19c82d0d99b42d7c827fe3'
+            Remove-Item Env:CARGO_TARGET_DIR,Env:PSModulePath -ErrorAction SilentlyContinue
+            $ps=Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
+            $nativeLog=Join-Path $base 'native-result.json'
+            $nativeErr=Join-Path $base 'native-error.log'
+            Write-Host ORIGINAL_SETUP_BUILD_AND_INSTALLED_WITNESS=STARTED
+            # Same original native owner as 0.6.12. Public T3 0.4.4 and
+            # accepted stable Kernel; no protected candidate activation.
+            & $ps -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $agent 'tools/build_setup_core_windows_candidate.ps1') -CenterRoot $owner -CenterCommit '029c43c203cb2198e5ede8d482a3ffcdd9256c33' -ReleaseCacheRoot (Join-Path $base 'cache') -OutputRoot $out -PublicT3CoreRoot $core -PublicT3PlatformInputs $platform -OriginalT3OwnerRoot $native -PublicAtlasRoot $atlas -PowerPointBorrowedBundle $bundle -PowerPointBorrowedSha256 'c52af03d62f8b1dc471c4c9022d2e8b100586752ae19c82d0d99b42d7c827fe3' -RequireOriginalT3 > $nativeLog 2> $nativeErr
+            $rc=$LASTEXITCODE
+            if($rc -ne 0){
+              # Preserve only bounded errors from the existing package diagnostics.
+              $raw=Get-Content -LiteralPath $nativeErr -Raw -ErrorAction SilentlyContinue
+              foreach($diag in @('logs/package/package-gate-failure.json','logs/package/package-a.log')){
+                $p=Join-Path $out $diag
+                if(Test-Path -LiteralPath $p -PathType Leaf){
+                  $raw=[string]$raw+"`n"+(Get-Content -LiteralPath $p -Raw -ErrorAction SilentlyContinue)
+                }
+              }
+              [regex]::Matches([string]$raw,'(?:agent06_original_t3_|agent06_t3_|private_setup_|original_t3_|original_stable_|original_employee_|original_protected_|native_candidate_|phase1_package_|powerpoint_borrowed_|atlas_planning_|desktop_native_)[a-z0-9_]{1,120}')|ForEach-Object {$_.Value}|Sort-Object -Unique|ForEach-Object {Write-Host ('BOUNDED_REASON='+$_)}
+              throw 'ORIGINAL_SETUP_BUILD_OR_INSTALLED_WITNESS_FAILED'
+            }
+            $result=Get-Content -LiteralPath $nativeLog -Raw|ConvertFrom-Json
+            $exe=Join-Path $out 'IWXA-Private-SetupCore-Candidate.exe'
+            if(!(Test-Path -LiteralPath $exe -PathType Leaf) -or $result.setup_sha256 -cne (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()){throw 'NATIVE_SETUP_EXE_IDENTITY'}
+            if($result.status -cne 'PRIVATE_NATIVE_WINDOW_CORE_REPAIR_UNINSTALL_PASS' -or $result.version -cne '0.6.14' -or $result.source_commit -cne 'db620cdce65b647c0d4588800d48dab628243a11' -or $result.source_tree -cne '388e87737035d349ad45f55ec9dd6c9511f7ed6c' -or $result.installed_runtime_launch_accepted -ne $true -or $result.native_clean_install_and_repair_accepted -ne $true -or $result.native_same_version_repair_rollback_accepted -ne $true -or $result.native_gui_window_accepted -ne $true -or $result.installed_native_modeling_verified -ne $true -or $result.installed_native_modeling_cold_readback_verified -ne $true -or $result.installed_native_modeling_gui_verified -ne $true -or $result.installed_native_modeling_live_verified -ne $true){throw 'NATIVE_SETUP_QUALIFICATION_RECEIPT'}
+            $proof=Get-Content -LiteralPath (Join-Path $out 'temporary-installed-fixture/installed-witness.json') -Raw -Encoding UTF8|ConvertFrom-Json
+            if($proof.status -cne 'PASS' -or $proof.installed_powerpoint_edit_bundle_verified -ne $true -or $proof.installed_real_qwen_native_gui_submit_review_verified -ne $true){throw 'INSTALLED_OFFICE_OR_MODEL_WITNESS'}
+            Write-Host ORIGINAL_SETUP_INSTALLED_ENGINEERING=PASS
+          } finally {Pop-Location}
+      - name: Retain exact built installer encrypted (not product delivery)
+        if: always() && steps.admit.outcome == 'success'
+        id: seal
+        shell: pwsh
+        env:
+          RECIPIENT_SPKI_BASE64: ${{ vars.IWXA_AGENT0614_RECIPIENT_SPKI_BASE64 }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $base=Join-Path $env:RUNNER_TEMP 'iwxa0614-setup'
+          $root=Join-Path $base 'native'
+          $exe=Join-Path $root 'IWXA-Private-SetupCore-Candidate.exe'
+          $receiptPath=Join-Path $root 'logs/private-setup-core-build.json'
+          if(!(Test-Path -LiteralPath $exe -PathType Leaf) -or !(Test-Path -LiteralPath $receiptPath -PathType Leaf)){
+            Write-Host FINAL_SETUP_NOT_BUILT
+            exit 0
+          }
+          $receipt=Get-Content -LiteralPath $receiptPath -Raw|ConvertFrom-Json
+          $sha=(Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          $size=(Get-Item -LiteralPath $exe).Length
+          if($receipt.status -cne 'BUILT_UNQUALIFIED' -or $receipt.private_source_commit -cne 'db620cdce65b647c0d4588800d48dab628243a11' -or $receipt.private_source_tree -cne '388e87737035d349ad45f55ec9dd6c9511f7ed6c' -or $receipt.version -cne '0.6.14' -or $receipt.setup_sha256 -cne $sha -or $size -le 0 -or $size -gt 268435456){throw 'OWNER_DELIVERY_SETUP_IDENTITY'}
+          $manifest=Get-Content -LiteralPath (Join-Path $root 'build/package/bootstrap/package-manifest.json') -Raw -Encoding UTF8|ConvertFrom-Json
+          if($manifest.t3_original_one_dist_included -ne $true -or $manifest.t3_original_signer_included -ne $true -or $manifest.atlas_planning_original_included -ne $true -or $manifest.powerpoint_borrowed_bundle_included -ne $true){throw 'OWNER_DELIVERY_COMPONENT_IDENTITY'}
+          $nativeEngineering='NOT_PASSED'
+          if('${{ steps.build.outcome }}' -eq 'success'){ $nativeEngineering='PASS' }
+          # A complete build is retained encrypted even if its installed
+          # witness failed. The receipt must distinguish it from a qualified EXE.
+          $resultPath=Join-Path $base 'native-result.json'
+          if(Test-Path -LiteralPath $resultPath){
+            try {
+              $result=Get-Content -LiteralPath $resultPath -Raw|ConvertFrom-Json
+              if('${{ steps.build.outcome }}' -ceq 'success' -and $result.status -ceq 'PRIVATE_NATIVE_WINDOW_CORE_REPAIR_UNINSTALL_PASS' -and $result.setup_sha256 -ceq $sha -and $result.source_commit -ceq 'db620cdce65b647c0d4588800d48dab628243a11'){
+                $proof=Get-Content -LiteralPath (Join-Path $root 'temporary-installed-fixture/installed-witness.json') -Raw -Encoding UTF8|ConvertFrom-Json
+                if($proof.status -ceq 'PASS' -and $proof.installed_powerpoint_edit_bundle_verified -eq $true -and $proof.installed_real_qwen_native_gui_submit_review_verified -eq $true){$nativeEngineering='PASS'}
+              }
+            }catch{}
+          }
+          $public=[Convert]::FromBase64String($env:RECIPIENT_SPKI_BASE64)
+          if($env:IWXA_NATIVE_RECIPIENT_SHA256 -cnotmatch '^[a-f0-9]{64}$' -or [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($public)).ToLowerInvariant() -cne $env:IWXA_NATIVE_RECIPIENT_SHA256){throw 'OWNER_DELIVERY_RECIPIENT_IDENTITY'}
+          $delivery=Join-Path $env:RUNNER_TEMP 'iwxa0614-owner-delivery'
+          if(Test-Path -LiteralPath $delivery){throw 'OWNER_DELIVERY_DIRECTORY_EXISTS'}
+          New-Item -ItemType Directory -Path $delivery|Out-Null
+          $rsa=[Security.Cryptography.RSA]::Create()
+          $key=[Security.Cryptography.RandomNumberGenerator]::GetBytes(32)
+          $plain=$null
+          try{
+            $read=0
+            $rsa.ImportSubjectPublicKeyInfo($public,[ref]$read)
+            if($read -ne $public.Length -or $rsa.KeySize -ne 3072){throw 'OWNER_DELIVERY_PUBLIC_KEY'}
+            $wrapped=$rsa.Encrypt($key,[Security.Cryptography.RSAEncryptionPadding]::OaepSHA256)
+            if($wrapped.Length -ne 384){throw 'OWNER_DELIVERY_WRAPPED_KEY_SIZE'}
+            $nonce=[Security.Cryptography.RandomNumberGenerator]::GetBytes(12)
+            $plain=[IO.File]::ReadAllBytes($exe)
+            if($plain.Length -ne $size -or $plain[0] -ne 77 -or $plain[1] -ne 90 -or [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($plain)).ToLowerInvariant() -cne $sha){throw 'OWNER_DELIVERY_PLAINTEXT_CHANGED'}
+            $cipher=[byte[]]::new($plain.Length)
+            $tag=[byte[]]::new(16)
+            $aad=[Text.Encoding]::ASCII.GetBytes('IWXA Personal Agent 0.6.14;source=db620cdce65b647c0d4588800d48dab628243a11;setup_sha256='+$sha)
+            $aes=[Security.Cryptography.AesGcm]::new($key,16)
+            try{$aes.Encrypt($nonce,$plain,$cipher,$tag,$aad)}finally{$aes.Dispose()}
+            $sealed=Join-Path $delivery 'iwxa0614-delivery.sealed'
+            $stream=[IO.File]::Open($sealed,[IO.FileMode]::CreateNew)
+            try{foreach($part in @($wrapped,$nonce,$tag,$cipher)){$stream.Write($part,0,$part.Length)}}finally{$stream.Dispose()}
+            if((Get-Item -LiteralPath $sealed).Length -ne ($size+412)){throw 'OWNER_DELIVERY_SEALED_SIZE'}
+            $sealedSha=(Get-FileHash -LiteralPath $sealed -Algorithm SHA256).Hash.ToLowerInvariant()
+            [ordered]@{
+              schema='IWXA_AGENT0614_OWNER_SEALED/1'
+              version='0.6.14'
+              source_commit='db620cdce65b647c0d4588800d48dab628243a11'
+              source_tree='388e87737035d349ad45f55ec9dd6c9511f7ed6c'
+              native_run=[long]$env:GITHUB_RUN_ID
+              recipient_spki_sha256=$env:IWXA_NATIVE_RECIPIENT_SHA256
+              setup_sha256=$sha
+              setup_bytes=$size
+              sealed_sha256=$sealedSha
+              native_engineering=$nativeEngineering
+              source_regression_run=49323942893
+              exact_historical_upgrade='NOT_RUN'
+              setup_gui_upgrade='NOT_RUN'
+              final_delivery='NOT_RUN'
+              public_t3_version='0.4.4'
+              kernel_artifact='iwxa-kernel-k036-security-20261204-qualified.1'
+              private_native_owner_included=$true
+              protected_write_activation=$false
+              productAccepted=$false
+              independentAccepted=$false
+            }|ConvertTo-Json -Depth 3|Set-Content -LiteralPath (Join-Path $delivery 'delivery-receipt.json') -Encoding utf8
+            Write-Host ('DELIVERY_SETUP_SHA256='+$sha)
+            Write-Host ('DELIVERY_SEALED_SHA256='+$sealedSha)
+            Write-Host ('INSTALLED_ENGINEERING='+$nativeEngineering)
+            Write-Host OWNER_DELIVERY_ENCRYPTION=PASS
+            'sealed=true'|Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          }finally{
+            [Array]::Clear($key,0,$key.Length)
+            if($null -ne $plain){[Array]::Clear($plain,0,$plain.Length)}
+            $rsa.Dispose()
+          }
+      - name: Remove private source and plaintext build outputs
+        if: always()
+        id: cleanup
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          foreach($p in @('private-agent','setup-owner','knowledge-owner','atlas-owner','native-owner','delivery-owner',(Join-Path $env:RUNNER_TEMP 'iwxa0614-setup'))){
+            if(Test-Path -LiteralPath $p){Remove-Item -LiteralPath $p -Force -Recurse}
+            if(Test-Path -LiteralPath $p){throw 'PRIVATE_CLEANUP_FAILED'}
+          }
+          Write-Host PRIVATE_CLEANUP=PASS
+      - name: Admit ciphertext only
+        id: admit_cipher
+        if: always() && steps.seal.outputs.sealed == 'true' && steps.cleanup.outcome == 'success'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $root=Join-Path $env:RUNNER_TEMP 'iwxa0614-owner-delivery'
+          $entries=@(Get-ChildItem -LiteralPath $root -Force)
+          if($entries.Count -ne 2 -or @($entries|Where-Object {$_.PSIsContainer -or $_.Name -cnotin @('iwxa0614-delivery.sealed','delivery-receipt.json') -or ($_.Attributes -band [IO.FileAttributes]::ReparsePoint)}).Count -ne 0){throw 'OWNER_DELIVERY_UPLOAD_SCOPE'}
+          $m=Get-Content -LiteralPath (Join-Path $root 'delivery-receipt.json') -Raw|ConvertFrom-Json
+          if($m.schema -cne 'IWXA_AGENT0614_OWNER_SEALED/1' -or $m.recipient_spki_sha256 -cne $env:IWXA_NATIVE_RECIPIENT_SHA256 -or $m.source_commit -cne 'db620cdce65b647c0d4588800d48dab628243a11' -or $m.productAccepted -ne $false -or $m.private_native_owner_included -ne $true -or $m.protected_write_activation -ne $false -or (Get-FileHash -LiteralPath (Join-Path $root 'iwxa0614-delivery.sealed') -Algorithm SHA256).Hash.ToLowerInvariant() -cne $m.sealed_sha256){throw 'OWNER_DELIVERY_UPLOAD_IDENTITY'}
+          Write-Host OWNER_DELIVERY_CIPHERTEXT_ONLY=PASS
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.seal.outputs.sealed == 'true' && steps.cleanup.outcome == 'success' && steps.admit_cipher.outcome == 'success'
+        with:
+          name: IWXA-Agent-0.6.14-owner-encrypted
+          path: |
+            ${{ runner.temp }}/iwxa0614-owner-delivery/iwxa0614-delivery.sealed
+            ${{ runner.temp }}/iwxa0614-owner-delivery/delivery-receipt.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 90
+      - name: Remove temporary sealed files
+        if: always()
+        shell: pwsh
+        run: |
+          $root=Join-Path $env:RUNNER_TEMP 'iwxa0614-owner-delivery'
+          if(Test-Path -LiteralPath $root){Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction Stop}
+          Write-Host OWNER_DELIVERY_CLEANUP=PASS
+          Write-Host PRIVATE_T3_CHECKOUT=true
+          Write-Host PROTECTED_WRITE_ACTIVATION=false
+          Write-Host EXACT_HISTORICAL_UPGRADE=NOT_RUN
+          Write-Host SETUP_GUI_UPGRADE=NOT_RUN
+          Write-Host FINAL_DELIVERY=NOT_RUN
+          Write-Host PRODUCT_ACCEPTED=false
+ -or [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($public)).ToLowerInvariant() -cne $env:IWXA_NATIVE_RECIPIENT_SHA256){throw 'OWNER_DELIVERY_RECIPIENT_IDENTITY'}
+          $rsa=[Security.Cryptography.RSA]::Create()
+          try{
+            $read=0
+            $rsa.ImportSubjectPublicKeyInfo($public,[ref]$read)
+            if($read -ne $public.Length -or $rsa.KeySize -ne 3072){throw 'OWNER_DELIVERY_PUBLIC_KEY'}
+          }finally{$rsa.Dispose()}
+          Write-Host OWNER_RECIPIENT_PUBLIC_KEY=PASS
       - uses: actions/checkout@v4
         with:
           repository: Faust-S/iwxa-personal-agent
