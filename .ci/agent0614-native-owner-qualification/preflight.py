@@ -34,6 +34,9 @@ assert data["on"]["push"]["branches"] == ["ci/once/agent0614-native-owner-qualif
 assert data["on"]["push"]["paths"] == [".github/ci-requests/agent0614-native-owner-qualification.json"]
 steps = data["jobs"]["installed"]["steps"]
 assert len(steps) == 20
+assert [step.get("name", step.get("uses")) for step in steps].count("Remove temporary sealed files") == 1
+assert [step.get("name") for step in steps].count("Remove private source and plaintext build outputs") == 1
+assert [step.get("name") for step in steps].count("Admit ciphertext only") == 1
 ids = [step["id"] for step in steps if "id" in step]
 assert len(ids) == len(set(ids))
 by_id = {step["id"]: step for step in steps if "id" in step}
