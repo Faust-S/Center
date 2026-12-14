@@ -2046,6 +2046,7 @@ fn management_task_id(v:&Value)->bool{
 }
 fn management_task_input(operation:&str,input:&Value)->bool{
     let fields:&[&str]=match operation{
+        "d3ManagementTaskTargets" if input.get("offset").is_some()=>&["offset","expectedRosterDigest"],
         "d3ManagementTaskTargets" if input.get("recipientId").is_some()=>&["recipientId"],
         "d3ManagementTaskTargets"=>&[],
         "d3ManagementTaskInventory"=>&["offset","expectedCatalogDigest"],
@@ -2056,6 +2057,10 @@ fn management_task_input(operation:&str,input:&Value)->bool{
     };
     if !input.as_object().is_some_and(|m|m.len()==fields.len()&&fields.iter().all(|k|m.contains_key(*k))){return false;}
     if operation=="d3ManagementTaskTargets"{
+        if input.get("offset").is_some(){
+            return management_queue_count(&input["offset"]).is_some_and(|n|n>0&&n%256==0)&&
+              validate_hex(input["expectedRosterDigest"].as_str());
+        }
         return input.get("recipientId").is_none()||
           input["recipientId"].as_str().is_some_and(t3::valid_identifier);
     }
@@ -2084,6 +2089,26 @@ fn management_task_result(reply:&Value,binding:&Value,operation:&str,input:&Valu
         let rows=r["rows"].as_array().ok_or_else(invalid)?;
         let total=management_queue_count(&r["total"]).ok_or_else(invalid)?;
         let requested=input.get("recipientId");
+        let offset=input.get("offset").and_then(management_queue_count).unwrap_or(0);
+        if offset>0{
+            if !validate_hex(r["rosterDigest"].as_str())||r["offset"]!=input["offset"]||
+               r.get("requestedRecipientId").is_some(){return Err(invalid());}
+            if r["status"]=="SOURCE_CHANGED"{
+                if r["schema"]!="IWXA_T3_MANAGEMENT_TASK_TARGETS/1"||r["originalReadback"]!=true||
+                   r["taskSigned"]!=false||!validate_hex(r["registryDigest"].as_str())||
+                   total!=0||!rows.is_empty()||r["truncated"]!=false||!r.get("nextOffset").is_some_and(Value::is_null){
+                    return Err(invalid());
+                }
+                return Ok(r.clone());
+            }
+            let end=offset+(rows.len() as u64);
+            if r["status"]!="CURRENT_LOCAL_READBACK"||r["rosterDigest"]!=input["expectedRosterDigest"]||
+               offset>=total||r.get("nextOffset")!=Some(&(if end<total{json!(end)}else{Value::Null})){
+                return Err(invalid());
+            }
+        }else if r.get("offset").is_some()||r.get("nextOffset").is_some()||r.get("status").is_some(){
+            return Err(invalid());
+        }
         if let Some(recipient)=requested{
             if r["exactRecipientLookup"]!=true||r.get("requestedRecipientId")!=Some(recipient)||
                total>1||rows.iter().any(|row|&row["recipientId"]!=recipient){
@@ -2093,7 +2118,7 @@ fn management_task_result(reply:&Value,binding:&Value,operation:&str,input:&Valu
         let mut seen=std::collections::HashSet::new();
         if r["schema"]!="IWXA_T3_MANAGEMENT_TASK_TARGETS/1"||r["originalReadback"]!=true||
            r["taskSigned"]!=false||!validate_hex(r["registryDigest"].as_str())||
-           rows.len() as u64!=total.min(256)||r["truncated"]!=json!(total>256)||
+           rows.len() as u64!=total.saturating_sub(offset).min(256)||r["truncated"]!=json!(total>256)||
            !rows.iter().all(|row|{
                row.as_object().is_some_and(|m|m.len()==5)&&
                ["recipientId","enrollmentId","grantId","assignmentGrantId"].iter().all(|k|row[*k].as_str().is_some_and(t3::valid_identifier))&&

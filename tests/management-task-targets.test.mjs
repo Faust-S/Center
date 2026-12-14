@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {managementTargetBinding,projectManagementTaskTargets,readManagementTaskTargets,managementRequestedRecipient,readManagementTaskTargetSelection} from '../src/management-task-targets.mjs';
+import {managementTargetBinding,projectManagementTaskTargets,readManagementTaskTargets,managementRequestedRecipient,readManagementTaskTargetSelection,readManagementTaskTargetPage} from '../src/management-task-targets.mjs';
 const fixture=()=>{
  const holder={organizationId:'org:one',workspaceId:'workspace:one',personId:'person:head',contextId:'context:one',contextEpoch:2,originalReadback:true,independentHolder:true,holderProofVerified:true,groupStates:{issue:'SIGNED_ACTIVE'},grants:[{kind:'management-task-assign',grantId:'grant:assign'}]};
  const view={status:'D3_HOLDER_READY',taskAvailable:true,holder};
@@ -84,4 +84,37 @@ test('follow-up resolves executor 257 only through the original exact lookup',as
    read:async input=>input.recipientId?{...exact,total:0,rows:[]}:{...list,exactRecipientLookup:true}});
  assert.equal(blank.page.truncated,false);assert.deepEqual(blank.page.rows,[]);
  assert.equal(projectManagementTaskTargets(f.view,exact),null);
+});
+
+test('roster pagination sees recipients 257–513 and keeps a stable listing snapshot',async()=>{
+ const f=fixture(),rosterDigest='d'.repeat(64),rows=Array.from({length:513},(_,i)=>f.row(i+1));
+ const first={...f.source,rosterDigest,rows:rows.slice(0,256),total:513,truncated:true};
+ assert.equal(projectManagementTaskTargets(f.view,first).nextOffset,256);
+ const read=async({offset,expectedRosterDigest})=>{
+   assert.equal(expectedRosterDigest,rosterDigest);
+   return {...first,offset,status:'CURRENT_LOCAL_READBACK',rows:rows.slice(offset,offset+256),
+     nextOffset:offset+256<rows.length?offset+256:null};
+ };
+ const second=await readManagementTaskTargetPage({view:f.view,read,offset:256,rosterDigest});
+ assert.equal(second.page.rows[0].recipientId,'person:257');
+ assert.equal(second.page.nextOffset,512);
+ const last=await readManagementTaskTargetPage({view:f.view,read,offset:512,rosterDigest});
+ assert.equal(last.page.rows[0].recipientId,'person:513');assert.equal(last.page.nextOffset,null);
+ assert.equal(projectManagementTaskTargets(f.view,last.source),null);
+ for(const edit of [{rosterDigest:'c'.repeat(64)},{offset:768},{nextOffset:768},{contextEpoch:3}]){
+   await assert.rejects(readManagementTaskTargetPage({view:f.view,offset:512,rosterDigest,
+     read:async q=>({...await read(q),...edit})}),/TARGETS_REQUIRED/);
+ }
+});
+test('a changed roster restarts at the first page with fresh evidence',async()=>{
+ const f=fixture(),rosterDigest='d'.repeat(64),newDigest='e'.repeat(64);
+ const calls=[];
+ const read=async query=>{
+   calls.push(query);
+   return query.offset?{...f.source,rosterDigest:newDigest,rows:[],total:0,truncated:false,
+     offset:256,status:'SOURCE_CHANGED',nextOffset:null}:{...f.source,rosterDigest:newDigest};
+ };
+ const x=await readManagementTaskTargetPage({view:f.view,read,offset:256,rosterDigest});
+ assert.equal(x.changed,true);assert.equal(x.page.offset,0);assert.equal(x.page.rosterDigest,newDigest);
+ assert.deepEqual(calls,[{offset:256,expectedRosterDigest:rosterDigest},{}]);
 });

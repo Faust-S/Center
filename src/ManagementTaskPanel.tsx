@@ -3,7 +3,7 @@ import {prepareManagementResultFollowup,recheckManagementResultFollowup,manageme
 type ResultFollowup=NonNullable<ReturnType<typeof prepareManagementResultFollowup>>;
 type AnalysisSource=ReturnType<typeof prepareManagementAnalysisFollowup>;
 import {useEffect,useRef,useState} from 'react';
-import {projectManagementTaskTargets,managementRequestedRecipient,readManagementTaskTargetSelection,type TaskTarget} from './management-task-targets.mjs';
+import {projectManagementTaskTargets,managementRequestedRecipient,readManagementTaskTargetSelection,readManagementTaskTargetPage,type TaskTarget} from './management-task-targets.mjs';
 import {departmentRecipientLabel} from './management-department-context.mjs';
 import ManagementDocumentPanel from './ManagementDocumentPanel';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
@@ -24,7 +24,8 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
  const [inventory,setInventory]=useState<any>(null);
  const active=useRef(true),started=useRef(false);
  const h=view.holder;
- const currentTargets=projectManagementTaskTargets(view,targets,targets?.requestedRecipientId?followup?.row.executorId??null:null);
+ const [targetQuery,setTargetQuery]=useState<{offset:number;expectedRosterDigest:string}|null>(null);
+ const currentTargets=projectManagementTaskTargets(view,targets,targets?.requestedRecipientId?followup?.row.executorId??null:null,targetQuery);
  const personLabel=(personId:string)=>departmentRecipientLabel(currentTargets?.departments,personId);
  useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
  useEffect(()=>{onDraftChange(mode==='NEW'&&!!task.trim()&&!receipt);return()=>onDraftChange(false);},[mode,task,receipt,onDraftChange]);
@@ -58,13 +59,14 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
  useEffect(()=>{
    if(mode==='LIST'&&!initialTaskRead&&view.taskInventoryAvailable===true&&!busy&&!started.current){started.current=true;refreshInventory();}
  },[mode,initialTaskRead,view.taskInventoryAvailable,busy]);
- const loadTargets=()=>void run(async()=>{
-   setTargets(null);setRecipient('');setNotice('');
+ const loadTargets=(reset=false)=>void run(async()=>{
+   if(reset){setRequestedRecipient(null);setRecipientSearch('');}
+   setTargetQuery(null);setTargets(null);setRecipient('');setNotice('');
    const executor=followup?.row.executorId;
    const selection=await readManagementTaskTargetSelection({view,executor,
      read:input=>command('d3ManagementTaskTargets',input),isCurrent:()=>active.current});
    if(!selection)return;
-   const requested=executor??requestedRecipient;
+   const requested=executor??(reset?null:requestedRecipient);
    const {source,page}=selection;
    setTargets(source);
    const chosen=managementRequestedRecipient(page,requested);
@@ -77,9 +79,24 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
  useEffect(()=>{
    if(mode==='NEW'&&taskId&&!attempted&&!busy&&view.taskAvailable===true&&startedTargets.current!==taskId){startedTargets.current=taskId;loadTargets();}
  },[mode,taskId,attempted,busy,view.taskAvailable]);
+ const loadTargetPage=(offset:number)=>{
+   if(offset===0){loadTargets(true);return;}
+   void run(async()=>{
+     if(!currentTargets?.rosterDigest||followup||attempted)return;
+     const expectedRosterDigest=currentTargets.rosterDigest;
+     setTargets(null);setTargetQuery(null);setRecipient('');setRequestedRecipient(null);
+     setRecipientSearch('');setNotice('');
+     const result=await readManagementTaskTargetPage({view,offset,rosterDigest:expectedRosterDigest,
+       read:input=>command('d3ManagementTaskTargets',input),isCurrent:()=>active.current});
+     if(!result)return;
+     setTargets(result.source);
+     setTargetQuery(result.changed?null:{offset,expectedRosterDigest});
+     if(result.changed)setNotice('Список получателей изменился. Открыта первая страница. Выберите исполнителя заново.');
+   });
+ };
  const newTask=()=>{
    if(mode==='NEW'&&task.trim()&&!receipt&&!window.confirm('Начать другое поручение без сохранения введённого текста?'))return;
-   setRequestedRecipient(null);setTargets(null);setRecipientSearch('');
+   setRequestedRecipient(null);setTargets(null);setTargetQuery(null);setRecipientSearch('');
    // Explicitly start a different task. Never generate a replacement
    // automatically following an unconfirmed original write.
    const id='task:'+crypto.randomUUID();setTaskId(id);setTask('');setAnalysis(null);setFollowup(null);setRecipient('');onClearInitialAnalysis();
@@ -150,7 +167,7 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
    <div className="v8-dashboard-heading"><div><div className="v8-eyebrow">РАСПРЕДЕЛЕНИЕ РАБОТЫ</div><h1>Поручения</h1>
      <p>{h.organizationName} · {h.personName}</p></div>
      <div className="v8-dashboard-actions"><button type="button" className="secondary" disabled={busy||!view.taskAvailable}
-       onClick={loadTargets}>Прочитать получателей</button></div></div>
+       onClick={()=>loadTargets()}>Прочитать получателей</button></div></div>
    {!view.taskAvailable?<div className="card padded">Не подтверждено действующее право назначения поручений.</div>:<>
      <section className="card padded">
        <div className="actions"><button className="primary" disabled={busy} onClick={newTask}>Новое поручение</button>
@@ -193,13 +210,21 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
            {recoveryTaskId&&recoveryTaskId!==taskId&&<button className="secondary" type="button" disabled={busy||attempted}
              onClick={()=>read(recoveryTaskId)}>Прочитать предыдущее поручение</button>}
          </div>}
-         {currentTargets&&!followup&&<label>Поиск по получателям<input type="search" value={recipientSearch} disabled={busy||attempted} onChange={e=>setRecipientSearch(e.target.value)} /></label>}
+         {currentTargets&&!followup&&<label>{currentTargets.rosterDigest&&currentTargets.truncated?'Поиск на странице':'Поиск по получателям'}<input type="search" value={recipientSearch} disabled={busy||attempted} onChange={e=>setRecipientSearch(e.target.value)} /></label>}
           <div className="form-grid"><label>Исполнитель <select value={recipient} disabled={busy||attempted||!currentTargets||!!followup}
            onChange={e=>{const row=currentTargets?.rows.find(r=>r.recipientId===e.target.value);setRecipient(row?.recipientId??'');setRequestedRecipient(row??null);}}>
            <option value="">Выберите получателя</option>{currentTargets?.rows.filter(r=>r.recipientId===recipient||[r.recipientId,personLabel(r.recipientId)].some(value=>value.toLowerCase().includes(recipientSearch.trim().toLowerCase()))).map(r=><option value={r.recipientId} key={r.recipientId}>{personLabel(r.recipientId)}</option>)}
          </select></label></div>
          {!currentTargets&&<p className="muted">Сначала прочитайте список разрешённых получателей.</p>}
-         {currentTargets?.truncated&&<p role="status">Показано {currentTargets.rows.length} из {currentTargets.total} получателей. Остальные пока недоступны в этом списке.</p>}
+         {currentTargets?.truncated&&!followup&&(currentTargets.rosterDigest?
+           <div className="actions" aria-label="Страницы списка получателей">
+             <button type="button" className="secondary" disabled={busy||attempted||currentTargets.offset===0}
+               onClick={()=>loadTargetPage(Math.max(0,currentTargets.offset-256))}>Предыдущие получатели</button>
+             <span role="status">{currentTargets.offset+1}–{currentTargets.offset+currentTargets.rows.length} из {currentTargets.total}</span>
+             <button type="button" className="secondary" disabled={busy||attempted||currentTargets.nextOffset===null}
+               onClick={()=>{if(currentTargets.nextOffset!==null)loadTargetPage(currentTargets.nextOffset);}}>Следующие получатели</button>
+           </div>:
+           <p role="status">Показано {currentTargets.rows.length} из {currentTargets.total} получателей. Для следующих страниц обновите T3.</p>)}
          {currentTargets&&currentTargets.rows.length===0&&<p className="muted">Нет подтверждённых прав передачи. Обратитесь к администратору организации за отдельным правом.</p>}
          <label>Необходимый результат
            <textarea value={task} maxLength={10000-(followup?managementResultFollowupReference(followup).length:analysis?managementAnalysisReference(analysis).length:0)} rows={6} disabled={busy||attempted}
