@@ -11,8 +11,8 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 PIN = {
-    "agent": "fa23c1e22df46f494b943a965485b1119c9be3b4",
-    "agentTree": "9d6701f99012e9f6198fc7bef3596eb7b2eccd85",
+    "agent": "f60e9bb181f1edc922ccf34e50d10a5392f3a851",
+    "agentTree": "d4a2347f4dfd1483fb1c6d6554bd9acc0745eaf7",
     "scope": "AGENT0614_W154_FLINT_TASK_SOURCE_ONLY",
     "publish": False,
     "productAccepted": False,
@@ -56,6 +56,7 @@ PYTHON_GROUPS = [
         "tests/test_workspace_composer_integration.py", "tests/test_session_runtime_state_transaction.py",
         "tests/test_session_runtime_long_paths.py", "tests/test_state_bundle_journal.py"], 137),
     ("W16_ATLAS_REGRESSION", ["tests/test_workspace_context_bridge.py"], 15),
+    ("W16_PROMPT_REGRESSION", ["tests/test_prompt_assembly_bounded_source_reads.py"], 12),
 ]
 NODE_FILES = ["tests/iwxa-working-package-preview.test.mjs",
     "tests/meta-harness-exchange-readback.test.mjs",
@@ -101,7 +102,7 @@ def admit():
 def groups(files):
     catalogue = [p for _, paths, _ in PYTHON_GROUPS for p in paths]
     catalogue += ["desktop/" + p for p in NODE_FILES]
-    if len(catalogue) != 40 or len(set(catalogue)) != 40 or any(files.count(p) != 1 for p in catalogue):
+    if len(catalogue) != 41 or len(set(catalogue)) != 41 or any(files.count(p) != 1 for p in catalogue):
         raise ValueError("CATALOGUE_SCOPE")
     return PYTHON_GROUPS
 
@@ -207,6 +208,43 @@ def atlas_portfolio_evidence(report):
     return True
 
 
+def prompt_source_evidence(report):
+    # Fixed numeric evidence from the synthetic prompt-read workload only.
+    bounds = {
+        "budget_chars": (70000, 70000), "source_chars": (70000, 70000),
+        "source_files": (10, 10), "opened_sources": (2, 2),
+        "corpus_bytes": (9441280, 9441280), "read_bytes": (70000, 524287),
+        "bytes": (70000, 200000), "assemble_ns": (1, 10**13),
+    }
+    allowed = {"w16_prompt_" + key: (key, low, high)
+               for key, (low, high) in bounds.items()}
+    witnesses = []
+    for case in ET.parse(report).iter("testcase"):
+        props = [p for p in case.findall("./properties/property")
+                 if p.get("name", "").startswith("w16_prompt_")]
+        if props:
+            if any(case.find(tag) is not None for tag in ("failure", "error", "skipped")):
+                return False
+            witnesses.append(props)
+    if len(witnesses) != 1:
+        return False
+    observed = {}
+    for prop in witnesses[0]:
+        name, value = prop.get("name", ""), prop.get("value", "")
+        if name not in allowed or name in observed or not re.fullmatch(r"[0-9]{1,14}", value):
+            return False
+        key, low, high = allowed[name]
+        number = int(value)
+        if not low <= number <= high:
+            return False
+        observed[name] = number
+    if set(observed) != set(allowed):
+        return False
+    for name, (key, _, _) in allowed.items():
+        status("W16_PROMPT_" + key.upper(), observed[name])
+    return True
+
+
 def desktop_check(q):
     from report_evidence import node_counts, node_accepted
     desktop = q.src / "desktop"
@@ -308,6 +346,13 @@ def run(q, token):
                 except (OSError, ET.ParseError, ValueError):
                     measured = False
                 status("W16_ATLAS_METRICS", "PASS" if measured else "FAIL")
+                ok = ok and measured
+            if label == "W16_PROMPT_REGRESSION":
+                try:
+                    measured = passed and exact and prompt_source_evidence(q.logs / (label + ".xml"))
+                except (OSError, ET.ParseError, ValueError):
+                    measured = False
+                status("W16_PROMPT_METRICS", "PASS" if measured else "FAIL")
                 ok = ok and measured
     desktop_ok = desktop_check(q)
     return ok and desktop_ok
