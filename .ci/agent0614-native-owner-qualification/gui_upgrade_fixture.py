@@ -169,7 +169,10 @@ def main():
                        if w.class_name()=='#32770' and w.window_text() in ('Confirm upgrade','Подтверждение обновления')]
             return matches[0] if len(matches)==1 else None
         d = wait_for(dialog, 'CONFIRM_DIALOG_MISSING')
-        d.child_window(control_id=control, class_name='Button').wrapper_object().click_input()
+        choices = [b for b in d.children() if b.class_name() == 'Button' and b.control_id() == control
+                   and b.is_visible() and b.is_enabled()]
+        need(len(choices) == 1, 'CONFIRM_DIALOG_BUTTON_MISSING')
+        choices[0].click_input()
         wait_for(lambda: dialog() is None, 'CONFIRM_DIALOG_NOT_CLOSED')
     proc = gui()
     try:
