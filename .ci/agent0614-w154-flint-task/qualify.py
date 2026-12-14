@@ -11,8 +11,8 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 PIN = {
-    "agent": "7ea759eda546c60aa35f1fec9d09617585c8edba",
-    "agentTree": "7d889ca5373f45af1df1ebcdff1a967c82625568",
+    "agent": "c8222e5a7c743fbaa6674783b8432e5984ced998",
+    "agentTree": "d0b1b8e9893eae632f7b0a3d2acfbfe8014013cc",
     "scope": "AGENT0614_W154_FLINT_TASK_SOURCE_ONLY",
     "publish": False,
     "productAccepted": False,
@@ -54,7 +54,7 @@ PYTHON_GROUPS = [
     ("INTERACTION_REGRESSION", ["tests/cells/test_interaction_surface.py"], 108),
     ("WORKSPACE_SESSION_REGRESSION", ["tests/test_work_areas_interaction.py",
         "tests/test_workspace_composer_integration.py", "tests/test_session_runtime_state_transaction.py",
-        "tests/test_session_runtime_long_paths.py", "tests/test_state_bundle_journal.py"], 133),
+        "tests/test_session_runtime_long_paths.py", "tests/test_state_bundle_journal.py"], 137),
 ]
 NODE_FILES = ["tests/iwxa-working-package-preview.test.mjs",
     "tests/meta-harness-exchange-readback.test.mjs",
