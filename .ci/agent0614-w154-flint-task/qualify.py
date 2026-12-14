@@ -11,8 +11,8 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 PIN = {
-    "agent": "e8923b358301c14e4ce6ed160476ef6439a827eb",
-    "agentTree": "7986cdc3934005b090f62bbb227a30c03626aba7",
+    "agent": "7ea759eda546c60aa35f1fec9d09617585c8edba",
+    "agentTree": "7d889ca5373f45af1df1ebcdff1a967c82625568",
     "scope": "AGENT0614_W154_FLINT_TASK_SOURCE_ONLY",
     "publish": False,
     "productAccepted": False,
@@ -54,7 +54,7 @@ PYTHON_GROUPS = [
     ("INTERACTION_REGRESSION", ["tests/cells/test_interaction_surface.py"], 108),
     ("WORKSPACE_SESSION_REGRESSION", ["tests/test_work_areas_interaction.py",
         "tests/test_workspace_composer_integration.py", "tests/test_session_runtime_state_transaction.py",
-        "tests/test_session_runtime_long_paths.py", "tests/test_state_bundle_journal.py"], 132),
+        "tests/test_session_runtime_long_paths.py", "tests/test_state_bundle_journal.py"], 133),
 ]
 NODE_FILES = ["tests/iwxa-working-package-preview.test.mjs",
     "tests/meta-harness-exchange-readback.test.mjs",
@@ -122,6 +122,48 @@ def desktop_identity(desktop):
         and value["resolved"].startswith("https://registry.npmjs.org/")
         and isinstance(value.get("integrity"), str) and value["integrity"])
         for key, value in lock["packages"].items())
+
+
+
+# Fixed numeric evidence only, from the synthetic source workload. Never
+# print XML, test identities, paths, messages, or arbitrary property names.
+def scaled_workspace_evidence(report):
+    pages = ("first_page", "warm_first_page", "second_page", "last_page",
+             "no_match", "other_area", "restart_first_page")
+    bounds = {key: (1, 10**13) for key in
+              ("session_reopen_ns", "cold_catalog_ns", "area_switch_ns")}
+    for page, count in zip(pages, (25, 25, 25, 10, 50, 5, 25)):
+        bounds[page + "_ns"] = (1, 10**13)
+        bounds[page + "_task_reads"] = (count, count)
+        bounds[page + "_result_file_bytes"] = (1, 10**7)
+        bounds[page + "_response_bytes"] = (1, 16000)
+    allowed = {"w16_source_" + key: (key, low, high)
+               for key, (low, high) in bounds.items()}
+    observed = {}
+    witnesses = []
+    for case in ET.parse(report).iter("testcase"):
+        props = [p for p in case.findall("./properties/property")
+                 if p.get("name", "").startswith("w16_source_")]
+        if props:
+            if any(case.find(tag) is not None for tag in ("failure", "error", "skipped")):
+                return False
+            witnesses.append(props)
+    if len(witnesses) != 1:
+        return False
+    for prop in witnesses[0]:
+        name, value = prop.get("name", ""), prop.get("value", "")
+        if name not in allowed or name in observed or not re.fullmatch(r"[0-9]{1,14}", value):
+            return False
+        key, low, high = allowed[name]
+        number = int(value)
+        if not low <= number <= high:
+            return False
+        observed[name] = number
+    if set(observed) != set(allowed):
+        return False
+    for name, (key, _, _) in allowed.items():
+        status("W16_SOURCE_" + key.upper(), observed[name])
+    return True
 
 
 def desktop_check(q):
@@ -212,6 +254,13 @@ def run(q, token):
                 exact = False
             status(label + "_ALL_PASS", "PASS" if exact else "FAIL")
             ok = ok and passed and exact
+            if label == "WORKSPACE_SESSION_REGRESSION":
+                try:
+                    measured = passed and exact and scaled_workspace_evidence(q.logs / (label + ".xml"))
+                except (OSError, ET.ParseError, ValueError):
+                    measured = False
+                status("W16_SOURCE_METRICS", "PASS" if measured else "FAIL")
+                ok = ok and measured
     desktop_ok = desktop_check(q)
     return ok and desktop_ok
 
