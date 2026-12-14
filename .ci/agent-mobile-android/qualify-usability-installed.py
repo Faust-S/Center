@@ -399,7 +399,7 @@ def main():
                             "ru.iwxa.agent.mobile.InstalledRouteTest#installedMobileUsability",
                             "-e","iwxaExpectCutout","true" if has_cutout else "false",
                             "ru.iwxa.agent.mobile.test/androidx.test.runner.AndroidJUnitRunner"],timeout=850)
-                stages=set(re.findall(rb"(?m)^INSTRUMENTATION_STATUS: iwxa_route_stage=(UX_[A-Z0-9_]+)\r?$",result.stdout))
+                stages=re.findall(rb"(?m)^INSTRUMENTATION_STATUS: iwxa_route_stage=(UX_[A-Z0-9_]+)\r?$",result.stdout)
                 allowed_ux={b"UX_HOME",b"UX_FILES_OPEN",b"UX_FILES_PORTRAIT",b"UX_LANDSCAPE",
                             b"UX_FILES_LANDSCAPE_REOPEN",b"UX_FILES_LANDSCAPE",b"UX_PORTRAIT_RETURN",
                             b"UX_COMPACT_CHAT",b"UX_COMPACT_READY",b"UX_IME_INPUT",b"UX_IME_DRAFT",
@@ -407,8 +407,14 @@ def main():
                             b"UX_HISTORY_RESTORE",b"UX_PLUS_OPEN",b"UX_NESTED_OPEN",b"UX_NESTED_FOCUS",
                             b"UX_NESTED_TAB",b"UX_NESTED_RESTORE",b"UX_PLUS_BACK_OPEN",b"UX_MODE_BACK_OPEN",
                             b"UX_MODE_BACK_RESTORE"}
-                for name in sorted(stages & allowed_ux):
-                    status("ANDROID_UX_STAGE_REACHED",name.decode("ascii"))
+                for name in stages:
+                    if name in allowed_ux:status("ANDROID_UX_STAGE_REACHED",name.decode("ascii"))
+                expected_failures=allowed_ux | {b"UX_IME_OPEN",b"UX_IME_CLOSED",b"UX_IME_BACK",
+                    b"UX_HISTORY_BACK",b"UX_PORTRAIT",b"UX_NESTED_CLOSE",b"UX_NESTED_SUMMARY_FOCUS",
+                    b"UX_MODE_ANDROID_BACK"}
+                for kind,name in re.findall(rb"(?m)^(?:INSTRUMENTATION_STATUS: stack=)?java\.lang\.AssertionError: (?:(INSTALLED_ROUTE_TIMEOUT|SAFE_WINDOW):)?(UX_[A-Z0-9_]+)(?:[: \r]|$)",result.stdout):
+                    if name in expected_failures:
+                        status("ANDROID_UX_ASSERTION",(kind+b":" if kind else b"").decode("ascii")+name.decode("ascii"))
                 passed=result.returncode==0 and all(re.search(pattern,result.stdout) for pattern in (
                     rb"(?m)^INSTRUMENTATION_STATUS: iwxa_mobile_usability=PASS\r?$",
                     rb"(?m)^OK \(1 test\)\r?$",
