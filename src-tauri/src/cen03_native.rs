@@ -2046,6 +2046,7 @@ fn management_task_id(v:&Value)->bool{
 }
 fn management_task_input(operation:&str,input:&Value)->bool{
     let fields:&[&str]=match operation{
+        "d3ManagementTaskTargets" if input.get("recipientId").is_some()=>&["recipientId"],
         "d3ManagementTaskTargets"=>&[],
         "d3ManagementTaskInventory"=>&["offset","expectedCatalogDigest"],
         "d3ManagementTaskReadback"=>&["taskId"],
@@ -2054,7 +2055,10 @@ fn management_task_input(operation:&str,input:&Value)->bool{
         _=>return false
     };
     if !input.as_object().is_some_and(|m|m.len()==fields.len()&&fields.iter().all(|k|m.contains_key(*k))){return false;}
-    if operation=="d3ManagementTaskTargets"{return true;}
+    if operation=="d3ManagementTaskTargets"{
+        return input.get("recipientId").is_none()||
+          input["recipientId"].as_str().is_some_and(t3::valid_identifier);
+    }
     if operation=="d3ManagementTaskInventory"{
         return management_queue_count(&input["offset"]).is_some()&&
           (input["expectedCatalogDigest"].is_null()||validate_hex(input["expectedCatalogDigest"].as_str()));
@@ -2079,6 +2083,13 @@ fn management_task_result(reply:&Value,binding:&Value,operation:&str,input:&Valu
     if operation=="d3ManagementTaskTargets"{
         let rows=r["rows"].as_array().ok_or_else(invalid)?;
         let total=management_queue_count(&r["total"]).ok_or_else(invalid)?;
+        let requested=input.get("recipientId");
+        if let Some(recipient)=requested{
+            if r["exactRecipientLookup"]!=true||r.get("requestedRecipientId")!=Some(recipient)||
+               total>1||rows.iter().any(|row|&row["recipientId"]!=recipient){
+                return Err(invalid());
+            }
+        }else if r.get("requestedRecipientId").is_some(){return Err(invalid());}
         let mut seen=std::collections::HashSet::new();
         if r["schema"]!="IWXA_T3_MANAGEMENT_TASK_TARGETS/1"||r["originalReadback"]!=true||
            r["taskSigned"]!=false||!validate_hex(r["registryDigest"].as_str())||

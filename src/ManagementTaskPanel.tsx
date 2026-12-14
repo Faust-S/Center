@@ -3,7 +3,7 @@ import {prepareManagementResultFollowup,recheckManagementResultFollowup,manageme
 type ResultFollowup=NonNullable<ReturnType<typeof prepareManagementResultFollowup>>;
 type AnalysisSource=ReturnType<typeof prepareManagementAnalysisFollowup>;
 import {useEffect,useRef,useState} from 'react';
-import {projectManagementTaskTargets,managementRequestedRecipient,type TaskTarget} from './management-task-targets.mjs';
+import {projectManagementTaskTargets,managementRequestedRecipient,readManagementTaskTargetSelection,type TaskTarget} from './management-task-targets.mjs';
 import {departmentRecipientLabel} from './management-department-context.mjs';
 import ManagementDocumentPanel from './ManagementDocumentPanel';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
@@ -24,7 +24,7 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
  const [inventory,setInventory]=useState<any>(null);
  const active=useRef(true),started=useRef(false);
  const h=view.holder;
- const currentTargets=projectManagementTaskTargets(view,targets);
+ const currentTargets=projectManagementTaskTargets(view,targets,targets?.requestedRecipientId?followup?.row.executorId??null:null);
  const personLabel=(personId:string)=>departmentRecipientLabel(currentTargets?.departments,personId);
  useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
  useEffect(()=>{onDraftChange(mode==='NEW'&&!!task.trim()&&!receipt);return()=>onDraftChange(false);},[mode,task,receipt,onDraftChange]);
@@ -60,12 +60,13 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
  },[mode,initialTaskRead,view.taskInventoryAvailable,busy]);
  const loadTargets=()=>void run(async()=>{
    setTargets(null);setRecipient('');setNotice('');
-   const result=await command('d3ManagementTaskTargets',{});
-   if(!active.current)return;
-   const page=projectManagementTaskTargets(view,result);
-   if(!page)throw Error('CEN_MANAGEMENT_TARGETS_REQUIRED');
-   setTargets(result);
-   const requested=followup?.row.executorId??requestedRecipient;
+   const executor=followup?.row.executorId;
+   const selection=await readManagementTaskTargetSelection({view,executor,
+     read:input=>command('d3ManagementTaskTargets',input),isCurrent:()=>active.current});
+   if(!selection)return;
+   const requested=executor??requestedRecipient;
+   const {source,page}=selection;
+   setTargets(source);
    const chosen=managementRequestedRecipient(page,requested);
    setRecipient(chosen);
    if(requested&&!chosen)setNotice(page.truncated?
@@ -85,7 +86,7 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
    setAttempted(false);setReceipt(null);setMode('NEW');setNotice('');
  };
  const issue=()=>void run(async()=>{
-   const page=projectManagementTaskTargets(view,targets);
+   const page=currentTargets;
    const selected=page?.rows.find(r=>r.recipientId===recipient);
    if(!selected||!task.trim()||!taskId||attempted||!!recoveryTaskId||managementRequestedRecipient(page,followup?.row.executorId??requestedRecipient)!==recipient)return;
    setNotice('');

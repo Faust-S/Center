@@ -5,7 +5,7 @@ const fields=['organizationId','workspaceId','actorId','contextId','contextEpoch
 const same=(a,b)=>fields.every(k=>a?.[k]===b?.[k]);
 /** @typedef {{recipientId:string,enrollmentId:string,grantId:string,assignmentGrantId:string,expiresAt:string}} TaskTarget */
 /** @typedef {{organizationId:string,workspaceId:string,actorId:string,contextId:string,contextEpoch:number}} Binding */
-/** @typedef {{binding:Binding,registryDigest:string,total:number,truncated:boolean,rows:TaskTarget[],departments:import('./management-department-context.mjs').DepartmentView|null}} TargetPage */
+/** @typedef {{binding:Binding,registryDigest:string,total:number,truncated:boolean,exactRecipientLookup:boolean,rows:TaskTarget[],departments:import('./management-department-context.mjs').DepartmentView|null}} TargetPage */
 /** @param {any} view @returns {Binding|null} */
 export function managementTargetBinding(view){
  const h=view?.holder;
@@ -14,13 +14,17 @@ export function managementTargetBinding(view){
     ![h.organizationId,h.workspaceId,h.personId,h.contextId].every(id)||!Number.isSafeInteger(h.contextEpoch)||h.contextEpoch<1)return null;
  return {organizationId:h.organizationId,workspaceId:h.workspaceId,actorId:h.personId,contextId:h.contextId,contextEpoch:h.contextEpoch};
 }
-/** @param {any} view @param {any} source @returns {TargetPage|null} */
-export function projectManagementTaskTargets(view,source){
+/** @param {any} view @param {any} source @param {string|null} [requestedRecipientId] @returns {TargetPage|null} */
+export function projectManagementTaskTargets(view,source,requestedRecipientId=null){
  const binding=managementTargetBinding(view);
  if(!binding||!same(source,binding)||source.schema!=='IWXA_T3_MANAGEMENT_TASK_TARGETS/1'||
    source.originalReadback!==true||source.taskSigned!==false||source.taskDelivered!==false||!hash(source.registryDigest)||
    !Number.isSafeInteger(source.total)||source.total<0||source.truncated!==(source.total>256)||
    !Array.isArray(source.rows)||source.rows.length!==Math.min(256,source.total))return null;
+ if(requestedRecipientId===null?Object.hasOwn(source,'requestedRecipientId'):
+    !id(requestedRecipientId)||source.exactRecipientLookup!==true||
+    source.requestedRecipientId!==requestedRecipientId||source.total>1||
+    source.rows.some(r=>r?.recipientId!==requestedRecipientId))return null;
  const assignment=Array.isArray(view.holder.grants)?view.holder.grants.filter(g=>g?.kind==='management-task-assign'):[];
  if(!Array.isArray(assignment)||assignment.length!==1||!id(assignment[0].grantId))return null;
  const people=new Set(),enrollments=new Set(),grants=new Set();
@@ -35,7 +39,7 @@ export function projectManagementTaskTargets(view,source){
    people.add(r.recipientId);enrollments.add(r.enrollmentId);grants.add(r.grantId);
    rows.push({recipientId:r.recipientId,enrollmentId:r.enrollmentId,grantId:r.grantId,assignmentGrantId:r.assignmentGrantId,expiresAt:r.expiresAt});
  }
- return {binding,registryDigest:source.registryDigest,total:source.total,truncated:source.truncated,rows,
+ return {binding,registryDigest:source.registryDigest,total:source.total,truncated:source.truncated,exactRecipientLookup:source.exactRecipientLookup===true,rows,
    departments:projectDepartmentInvitation({source,binding,assignmentGrantId:assignment[0].grantId,rows})};
 }
 /** Read only through the existing serialized native command; no new permission. @param {{view:any,invoke:(command:string,args:Record<string,unknown>)=>Promise<any>,isCurrent?:()=>boolean}} args */
@@ -54,4 +58,21 @@ export function managementRequestedRecipient(page,requested){
    page.rows.find(r=>r.recipientId===requested.recipientId&&r.enrollmentId===requested.enrollmentId&&
      r.grantId===requested.grantId&&r.assignmentGrantId===requested.assignmentGrantId);
  return row?.recipientId??'';
+}
+
+/** Read a bounded roster, then request only the verified original executor when needed.
+ * @param {{view:any,read:(input:Record<string,unknown>)=>Promise<any>,executor?:string,isCurrent?:()=>boolean}} args */
+export async function readManagementTaskTargetSelection({view,read,executor,isCurrent=()=>true}){
+ if(!isCurrent())return null;
+ let source=await read({});
+ if(!isCurrent())return null;
+ let page=projectManagementTaskTargets(view,source);
+ if(!page)throw Error('CEN_MANAGEMENT_TARGETS_REQUIRED');
+ if(executor&&page.truncated&&page.exactRecipientLookup&&!managementRequestedRecipient(page,executor)){
+   source=await read({recipientId:executor});
+   if(!isCurrent())return null;
+   page=projectManagementTaskTargets(view,source,executor);
+   if(!page)throw Error('CEN_MANAGEMENT_TARGETS_REQUIRED');
+ }
+ return {source,page};
 }

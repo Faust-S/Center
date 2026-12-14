@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {managementTargetBinding,projectManagementTaskTargets,readManagementTaskTargets,managementRequestedRecipient} from '../src/management-task-targets.mjs';
+import {managementTargetBinding,projectManagementTaskTargets,readManagementTaskTargets,managementRequestedRecipient,readManagementTaskTargetSelection} from '../src/management-task-targets.mjs';
 const fixture=()=>{
  const holder={organizationId:'org:one',workspaceId:'workspace:one',personId:'person:head',contextId:'context:one',contextEpoch:2,originalReadback:true,independentHolder:true,holderProofVerified:true,groupStates:{issue:'SIGNED_ACTIVE'},grants:[{kind:'management-task-assign',grantId:'grant:assign'}]};
  const view={status:'D3_HOLDER_READY',taskAvailable:true,holder};
@@ -59,4 +59,29 @@ test('same identity with renewed expiry or unrelated registry change does not fo
  assert.equal(managementRequestedRecipient(projectManagementTaskTargets(f.view,f.source),before),'person:1');
  assert.equal(managementRequestedRecipient(projectManagementTaskTargets(f.view,f.source),null),'');
  assert.equal(managementRequestedRecipient(null,before),'');
+});
+
+test('follow-up resolves executor 257 only through the original exact lookup',async()=>{
+ const f=fixture(),executor=f.row(257);
+ const list={...f.source,total:257,rows:Array.from({length:256},(_,i)=>f.row(i+1)),truncated:true};
+ const exact={...f.source,registryDigest:'b'.repeat(64),exactRecipientLookup:true,
+   requestedRecipientId:executor.recipientId,total:1,rows:[executor]};
+ const calls=[];
+ const read=async input=>{calls.push(input);return input.recipientId?exact:{...list,exactRecipientLookup:true};};
+ const found=await readManagementTaskTargetSelection({view:f.view,read,executor:executor.recipientId});
+ assert.equal(managementRequestedRecipient(found.page,executor.recipientId),executor.recipientId);
+ assert.equal(found.page.registryDigest,exact.registryDigest);
+ assert.deepEqual(calls,[{},{recipientId:executor.recipientId}]);
+ let oldCalls=0;
+ const old=await readManagementTaskTargetSelection({view:f.view,executor:executor.recipientId,read:async()=>{oldCalls++;return list;}});
+ assert.equal(oldCalls,1);assert.equal(old.page.truncated,true);
+ assert.equal(managementRequestedRecipient(old.page,executor.recipientId),'');
+ for(const patch of [{requestedRecipientId:'person:other'},{contextEpoch:3},{rows:[f.row(1)]},{exactRecipientLookup:false}]){
+   await assert.rejects(readManagementTaskTargetSelection({view:f.view,executor:executor.recipientId,
+     read:async input=>input.recipientId?{...exact,...patch}:{...list,exactRecipientLookup:true}}),/TARGETS_REQUIRED/);
+ }
+ const blank=await readManagementTaskTargetSelection({view:f.view,executor:executor.recipientId,
+   read:async input=>input.recipientId?{...exact,total:0,rows:[]}:{...list,exactRecipientLookup:true}});
+ assert.equal(blank.page.truncated,false);assert.deepEqual(blank.page.rows,[]);
+ assert.equal(projectManagementTaskTargets(f.view,exact),null);
 });
