@@ -3,7 +3,7 @@ import ManagementReceiptWorkspace from './ManagementReceiptWorkspace';
 import {prepareManagementResultFollowup,managementResultChainAvailable,readManagementResultChain} from './management-result-followup.mjs';
 import {managementResultRejectionReason,managementResultDecisionProgress,managementResultInboxLabel,presentManagementResultDocument,readManagementResultPage} from './management-result-document.mjs';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
-type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean;onConnectApplication:()=>void;onConnectProvision:()=>void;initialResultHash?:string;initialReceive?:boolean;onConsumeInitialReceive?:()=>void;onResultFollowup?:(source:NonNullable<ReturnType<typeof prepareManagementResultFollowup>>)=>void};
+type Props={onDraftChange:(dirty:boolean)=>void;confirmedApplications:Map<string,any>;receiptUncertain:boolean;onReceiptUncertain:(uncertain:boolean)=>void;view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean;onConnectApplication:()=>void;onConnectProvision:()=>void;initialResultHash?:string;initialReceive?:boolean;onConsumeInitialReceive?:()=>void;onResultFollowup?:(source:NonNullable<ReturnType<typeof prepareManagementResultFollowup>>)=>void};
 const labels:Record<string,string>={PENDING:'Ожидает решения',ACCEPTED:'Принят',REJECTED:'Отклонён',HOLD:'Требует уточнения'};
 function AcceptedResultDocument({document}:{document:NonNullable<ReturnType<typeof presentManagementResultDocument>>}){
  return <div className="v8-result-document" data-testid="management-readable-result">
@@ -29,7 +29,7 @@ function AcceptedResultDocument({document}:{document:NonNullable<ReturnType<type
      <pre className="v8-result-source">{document.originalText}</pre></details>
  </div>;
 }
-export default function ManagementResultPanel({view,invoke,run,busy,onConnectApplication,onConnectProvision,initialResultHash='',initialReceive=false,onConsumeInitialReceive,onResultFollowup}:Props){
+export default function ManagementResultPanel({view,invoke,run,busy,onDraftChange,confirmedApplications,receiptUncertain,onReceiptUncertain,onConnectApplication,onConnectProvision,initialResultHash='',initialReceive=false,onConsumeInitialReceive,onResultFollowup}:Props){
  const [inbox,setInbox]=useState<any>(null),[selected,setSelected]=useState<any>(null);
  const [resultPages,setResultPages]=useState<ReturnType<typeof readManagementResultPage>>(null);
  const [notice,setNotice]=useState(''),[reason,setReason]=useState(''),[rejecting,setRejecting]=useState(false);
@@ -40,6 +40,7 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
  const currentReview=useRef({view,selected});currentReview.current={view,selected};
  const active=useRef(true),started=useRef(false);
  const h=view.holder;
+ useEffect(()=>{onDraftChange(!!reason.trim());return()=>onDraftChange(false);},[reason,onDraftChange]);
  useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
  const binding={organizationId:h.organizationId,workspaceId:h.workspaceId,actorId:h.personId,
    contextId:h.contextId,contextEpoch:h.contextEpoch};
@@ -72,18 +73,23 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
      throw Error('CEN_MANAGEMENT_RESULT_INBOX_REQUIRED');
    setInbox(result);
  };
+ const applicationKey=(row:any)=>JSON.stringify([...Object.values(binding),row.packageSha256,row.acceptanceId,row.resultRevisionId]);
  const show=(result:any)=>{
    if(result.schema!=='IWXA_T3_MANAGEMENT_RESULT_REVIEW/1'||result.signatureVerified!==true||
       result.organizationRecipient!==true)throw Error('CEN_MANAGEMENT_RESULT_REVIEW_REQUIRED');
    setResultPages(previous=>readManagementResultPage(previous,result));
-   setSelected(result);setChain(null);setApplication(null);setApplyAttempted(false);
+   setSelected(result);setChain(null);
+   setApplication(result.decisionState==='ACCEPTED'&&view.applicationAvailable===true?confirmedApplications.get(applicationKey(result))??null:null);
+   setApplyAttempted(false);
    setExportedDecision((previous:any)=>previous&&['organizationId','workspaceId','actorId','contextId','contextEpoch','packageSha256','acceptanceId','resultRevisionId','decisionState'].every(k=>previous[k]===result[k])?previous:null);
  };
  const open=()=>void run(async()=>{
-   setNotice('');setRejecting(false);setReason('');
+   if(reason.trim()&&!window.confirm('Если новый результат будет получен, несохранённая причина отклонения будет потеряна. Продолжить?'))return;
+   setNotice('');
    const result=await command('d3ManagementResultReceive',{});
    if(!active.current)return;
-   if(result.status==='CANCELLED'){await loadInbox();return;}
+   if(result.status==='CANCELLED'){setNotice('Выбор файла отменён.');return;}
+   setRejecting(false);setReason('');
    if(result.status==='SOURCE_HOLD'){
      setSelected(null);setResultPages(null);setExportedDecision(null);setAttempted(false);await loadInbox();
      setNotice('Не удалось подтвердить выбранный результат. Проверьте, что он относится к вашему поручению и получены актуальные корпоративные полномочия. Сеанс сохранён.');return;
@@ -92,7 +98,9 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
    setNotice('Результат получен. Приёмка выполняется отдельно.');
  });
  const read=(packageSha256:string,offset=0)=>void run(async()=>{
-   setNotice('');setRejecting(false);setReason('');
+   const changing=selected?.packageSha256!==packageSha256;
+   if(changing&&reason.trim()&&!window.confirm('Открыть другой результат без сохранения причины отклонения?'))return;
+   setNotice('');
    const result=await command('d3ManagementResultReadback',{packageSha256,offset});
    if(!active.current)return;
    if(result.status==='SOURCE_HOLD'){
@@ -100,6 +108,7 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
      setNotice('Исходные сведения результата не подтверждены. Обновите полномочия или выберите другой результат.');return;
    }
    if(result.packageSha256!==packageSha256||result.offset!==offset)throw Error('CEN_MANAGEMENT_RESULT_REVIEW_REQUIRED');
+   if(changing){setRejecting(false);setReason('');}
    show(result);setAttempted(false);
  });
  const refresh=(offset=0)=>void run(async()=>{setInbox(null);await loadInbox(offset);});
@@ -148,6 +157,8 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
  const applicationSelection=()=>selected?.decisionState==='ACCEPTED'&&selected.acceptanceId?
    {packageSha256:selected.packageSha256,acceptanceId:selected.acceptanceId,resultRevisionId:selected.resultRevisionId}:null;
  const showApplication=(result:any)=>{
+   if(result.status==='KERNEL_CONFIRMED')confirmedApplications.set(applicationKey(result),result);
+   else if(result.status!=='CANCELLED')confirmedApplications.delete(applicationKey(result));
    setApplication(result);
    const messages:Record<string,string>={
      SOURCE_READY:'Исходный результат и ваши полномочия подтверждены. Применение ещё не выполнено.',
@@ -196,7 +207,7 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
    const result=await readManagementResultChain({view,review:reviewed,invoke,isCurrent:current});
    if(current())setChain(result);
  });
- const back=()=>{setSelected(null);setChain(null);setResultPages(null);setExportedDecision(null);setAttempted(false);setApplication(null);setApplyAttempted(false);setNotice('');setReason('');setRejecting(false);if(!inbox)refresh();};
+ const back=()=>{if(reason.trim()&&!window.confirm('Закрыть результат без сохранения причины отклонения?'))return;setSelected(null);setChain(null);setResultPages(null);setExportedDecision(null);setAttempted(false);setApplication(null);setApplyAttempted(false);setNotice('');setReason('');setRejecting(false);if(!inbox)refresh();};
  const readable=presentManagementResultDocument(resultPages);
  const followup=prepareManagementResultFollowup(view,selected);
  const chainAvailable=managementResultChainAvailable(view,selected);
@@ -270,7 +281,7 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
        {selected.decisionState==='ACCEPTED'&&<div className="nested-form" data-testid="management-result-application">
          <h3>Применение результата</h3>
          <p>Приёмка и применение выполняются отдельно. Сохраняется служебная запись в исходной рабочей системе, а не изменение плана или рабочих документов.</p>
-         {application?.status==='KERNEL_CONFIRMED'?<p className="status neutral">Запись применения подтверждена</p>:<>
+         {application?.status==='KERNEL_CONFIRMED'?<p className="status neutral">Запись применения подтверждена в этом сеансе</p>:<>
            {h.groupStates?.apply!=='SIGNED_ACTIVE'?<p className="muted">Нет действующего права применения.</p>:<>
              {!view.applicationAvailable&&<div className="actions">
                <p className="muted">Подключите рабочую систему для применения. Отдельное право просмотра рабочих документов не требуется.</p>
@@ -287,7 +298,7 @@ export default function ManagementResultPanel({view,invoke,run,busy,onConnectApp
            </>}
          </>}
          {h.groupStates?.provision==='SIGNED_ACTIVE'&&<ManagementReceiptWorkspace view={view} invoke={invoke}
-           run={run} busy={busy} onConnect={onConnectProvision}/>}
+           run={run} busy={busy} onConnect={onConnectProvision} uncertain={receiptUncertain} onUncertain={onReceiptUncertain}/>}
          {application?.status==='KERNEL_CONFIRMED'&&<details><summary>Подтверждение исходной записи</summary>
            <p style={{overflowWrap:'anywhere'}}>Объект: {application.objectId}<br/>Событие: {application.eventId}</p>
          </details>}

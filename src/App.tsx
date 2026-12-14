@@ -142,6 +142,11 @@ export default function App() {
   const [signedWorkspaceOrg,setSignedWorkspaceOrg] = useState<string|null>(null);
   const [signedWorkspaceVisible,setSignedWorkspaceVisible] = useState(false);
   const checkedNativeChildFor=useRef<string|null>(null);
+  const managementStructureEditing=useRef(false);
+  const reportStructureEditing=React.useCallback((editing:boolean)=>{managementStructureEditing.current=editing;},[]);
+  const switchingOrganization=useRef(false);
+  const openingSignedWorkspace=useRef(false);
+  const [organizationSwitchBusy,setOrganizationSwitchBusy]=useState(false);
   // Native WebView close releases its ORIGINAL signed D3 owner. Refresh the
   // existing corporate panel so APPLY cannot remain shown from a stale
   // Kernel binding; the authoritative capabilities are read from T3 again.
@@ -305,7 +310,7 @@ export default function App() {
   // exactly which signed organization owns it and whether it is hidden.
   // Recover this ONE child without reopening any signer or browser Kernel.
   useEffect(()=>{
-    if(!nativeHost||nativeRestoring||!holderChecked||holderScreen)return;
+    if(!nativeHost||nativeRestoring||!holderChecked||holderScreen||switchingOrganization.current)return;
     if(!org){
       // Without a restored organization a previously signed child must not
       // cover the empty startup screen under an unknown corporate scope.
@@ -314,12 +319,11 @@ export default function App() {
       return;
     }
     if(checkedNativeChildFor.current===org.id)return;
-    checkedNativeChildFor.current=org.id;
     let active=true;
     void nativeInvoke('center_corporate_signed_workspace_status',{
       organizationId:org.id
     }).then(async info=>{
-      if(!active||info?.schema!=='IWXA_CEN_D3_SIGNED_WORKSPACE_UI/1')return;
+      if(!active||switchingOrganization.current||info?.schema!=='IWXA_CEN_D3_SIGNED_WORKSPACE_UI/1')return;
       if(info.foreignOrOrphaned===true){
         // Cross-organization/orphaned native child cannot be recovered into
         // the currently selected actor's React Review or Kernel.
@@ -334,6 +338,7 @@ export default function App() {
         setPage('results');
         setSignedWorkspaceGeneration(n=>n+1);
       }
+      if(active)checkedNativeChildFor.current=org.id;
     }).catch(()=>{
       if(active)setError('Не удалось проверить открытый подписанный T3. Завершите его сеанс перед продолжением.');
     });
@@ -360,9 +365,11 @@ export default function App() {
     return ()=>{active=false};
   },[signedWorkspaceOrg,page,state.activeOrganizationId,nativeHost,holderScreen]);
   const openSignedWorkspace=async(organizationId:string)=>{
-    if(!nativeHost||!mayOpenSignedWorkspaceOnPage(
+    if(!nativeHost||switchingOrganization.current||openingSignedWorkspace.current||!mayOpenSignedWorkspaceOnPage(
       page,state.activeOrganizationId,organizationId,signedWorkspaceOrg))
       throw Error('CEN_D3_ORIGINAL_WORKSPACE_CONTEXT_CHANGED');
+    openingSignedWorkspace.current=true;
+    try{
     if(signedWorkspaceOrg===organizationId){
       // The previously opened trusted T2 Kernel remains alive when its
       // native child is hidden so the manager can perform Human APPLY.
@@ -372,6 +379,7 @@ export default function App() {
     }
     setSignedWorkspaceOrg(organizationId);
     setSignedWorkspaceVisible(true);
+    }finally{openingSignedWorkspace.current=false;}
   };
   const hideSignedWorkspace=async()=>{
     await nativeInvoke('center_corporate_hide_signed_workspace');
@@ -635,8 +643,24 @@ export default function App() {
       setMessage('');
     }
   };
-  const selectOrg = (organizationId: string) => {
+  const selectOrg = async (organizationId: string) => {
+    if(organizationId===state.activeOrganizationId||switchingOrganization.current||openingSignedWorkspace.current)return;
     if (editor) {setError('Сохраните или закройте открытый редактор поручения перед сменой организации.'); return;}
+    if(managementStructureEditing.current&&!window.confirm('Несохранённые изменения структуры будут потеряны. Сменить организацию?'))return;
+    if(nativeHost){
+      switchingOrganization.current=true;setOrganizationSwitchBusy(true);
+      const revision=revisionRef.current;
+      try{
+        const current=await nativeInvoke('center_corporate_signed_workspace_status',{organizationId:state.activeOrganizationId});
+        if(current?.schema!=='IWXA_CEN_D3_SIGNED_WORKSPACE_UI/1')throw Error('CEN_D3_SIGNED_WORKSPACE_STATE_REQUIRED');
+        if(signedWorkspaceOrg||current.open===true||current.foreignOrOrphaned===true)await closeSignedWorkspace();
+      }
+      catch{setError('Не удалось закрыть подписанную Workspace T3. Организация не изменена.');return;}
+      finally{switchingOrganization.current=false;setOrganizationSwitchBusy(false);}
+      if(revisionRef.current!==revision||activeOrganizationRef.current!==state.activeOrganizationId){
+        setError('Данные изменились во время закрытия Workspace. Выберите организацию снова.');return;
+      }
+    }
     if(command({type:'SELECT_ORGANIZATION',organizationId})){
       setManagerOriginal(null);setFocusedEmployeeContact(null);setAtlasResultFocus(null);setAtlasResultReturn(null);
       setInspectorPreviews([]);setActivePreviewKey('');setInspectorTab('context');
@@ -843,7 +867,7 @@ export default function App() {
       <div className="sidebar-bottom">
         <div className="organization-select">
           <label htmlFor="active-organization">Текущая организация</label>
-          <select id="active-organization" aria-label="Организация" value={state.activeOrganizationId??''} onChange={e=>selectOrg(e.target.value)}>
+          <select id="active-organization" aria-label="Организация" value={state.activeOrganizationId??''} disabled={organizationSwitchBusy} onChange={e=>void selectOrg(e.target.value)}>
             {!org&&<option value="">Организация не выбрана</option>}
             {state.organizations.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
@@ -966,7 +990,7 @@ export default function App() {
 
       {org && page==='people' && <>
         <ManagementStructurePanel key={org.id+'|'+(managementUnitFocus?.organizationId===org.id?managementUnitFocus.unitId+'|'+managementUnitFocus.request:'')} organization={org} command={command}
-          focusUnitId={managementUnitFocus?.organizationId===org.id?managementUnitFocus.unitId:null}
+          onEditingChange={reportStructureEditing} focusUnitId={managementUnitFocus?.organizationId===org.id?managementUnitFocus.unitId:null}
           onOpenPerson={id=>{const person=org.participants.find(p=>p.id===id);if(person)openInspectorPreview('person',person.id,person.name);}}/>
         <section className="card v8-people-structure">
           <div className="section-head"><h2>Структура компании</h2><span className="status neutral">Рабочие области · роли · ответственность</span></div>

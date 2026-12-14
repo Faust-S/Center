@@ -143,7 +143,7 @@ export default function Cen04CorporateIntakePanel({organizationId,participants,i
      });
      if(!/^[1-9][0-9]*$/.test(corporateBytes))throw Error('CEN04_CORPORATE_BYTES_REQUIRED');
    }catch(e){setCorporateFailure('Проверьте SHA-256 и размер файла из Publisher: '+error(e));return;}
-   actionRef.current=true;setBusy(true);setCorporateFile(null);
+   actionRef.current=true;setBusy(true);
    setCorporateMessage('');setCorporateFailure('');
    try{
      const value=await invoke('center_cen04_corporate_verify_carrier',{
@@ -156,7 +156,7 @@ export default function Cen04CorporateIntakePanel({organizationId,participants,i
      setCorporateMessage('Байты выбранного файла совпали с введёнными SHA-256 '+
        'и размером из Publisher. Подпись и права пока не проверены T3.');
    }catch(e){
-     if(sameOrg())setCorporateFailure('Контрольная сумма файла не совпала либо файл недоступен: '+error(e));
+     if(sameOrg()){setCorporateFile(null);setCorporateFailure('Контрольная сумма файла не совпала либо файл недоступен: '+error(e));}
    }finally{actionRef.current=false;setBusy(false);}
  }
  // First use installs a PUBLIC corporate issuer fingerprint, never rights.
@@ -225,7 +225,6 @@ export default function Cen04CorporateIntakePanel({organizationId,participants,i
    }catch(e){setCorporateFailure('Сверьте SHA-256 и размер из Publisher: '+error(e));return;}
    actionRef.current=true;setBusy(true);
    setCorporateFailure('');setCorporateMessage('');
-   setCorporateLatest(null);setCorporateFile(null);
    try{
      // The original T3 Host reopens and checks the SAME physical file bytes
      // in one receive action. Earlier transport-only comparison is ignored.
@@ -234,6 +233,7 @@ export default function Cen04CorporateIntakePanel({organizationId,participants,i
      });
      if(!sameOrg())return;
      if(result===null){setCorporateMessage('Получение корпоративного файла отменено.');return;}
+     setCorporateLatest(null);setCorporateFile(null);
      const saved=inspectCorporateReceived(result,organizationId,expectedSha256);
      setCorporateLatest(saved);
      const handoffMatched=!handoff||matchesCorporateDeliveryReceipt(saved,handoff);
@@ -264,6 +264,7 @@ export default function Cen04CorporateIntakePanel({organizationId,participants,i
      // The native write may have committed before an IPC error or lost ACK.
      // A matching signed pair recovered from Store is not evidence that the
      // newly chosen physical carrier was itself successfully verified.
+     setCorporateLatest(null);setCorporateFile(null);
      setCorporateFailure('Результат получения файла не подтверждён: '+error(e));
      setCorporateRead(null);
      try{

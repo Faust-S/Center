@@ -36,7 +36,7 @@ export default function CorporateDocumentAuthority({organizationId,sourceGenerat
      if(!current())return;
      if(value?.status==='CANCELLED'){
        setPolicy(previousPolicy);
-       if(kind==='ISSUE'){setPreview(previousPreview);setTtl(previousTtl);}
+       if(kind==='SELECT'||kind==='ISSUE'){setPreview(previousPreview);setTtl(previousTtl);}
        setNotice('Действие отменено.');return;
      }
      if(kind==='POLICY'||kind==='ENABLE'){

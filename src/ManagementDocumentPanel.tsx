@@ -19,10 +19,11 @@ export default function ManagementDocumentPanel({receipt,binding,invoke,run,busy
    setCatalog(r);
  });
  const receive=()=>void run(async()=>{
-   setNotice('');setCatalog(null);setPage(null);setHistory([]);
+   setNotice('');
    const r=await command('d3ManagementDocumentReceive',{});
    if(!active.current)return;
    if(r?.status==='CANCELLED'){setNotice('Выбор файла отменён.');return;}
+   setCatalog(null);setPage(null);setHistory([]);
    const p=verifyDocumentPage(r,binding,selection,0,null);
    if(p.state==='SOURCE_HOLD'){setNotice('Документ не подтверждён. Проверьте поручение, получателя и актуальность подписанного приглашения.');return;}
    setPage(p);setNotice('Документ получен и прочитан из исходного Exchange. Это не приёмка результата.');

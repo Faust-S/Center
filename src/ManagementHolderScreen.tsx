@@ -5,7 +5,7 @@ import ManagementResultPanel from './ManagementResultPanel';
 import ManagementReceiptWorkspace from './ManagementReceiptWorkspace';
 import ManagementTaskPanel from './ManagementTaskPanel';
 import ManagementWorkQueue from './ManagementWorkQueue';
-import {useEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useRef,useState} from 'react';
 import type {TaskTarget} from './management-task-targets.mjs';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
 type Props={invoke:Invoke;brandMark:string;initial:any;onExit:()=>void};
@@ -33,6 +33,11 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
  const [initialResultHash,setInitialResultHash]=useState('');
  const [initialResultReceive,setInitialResultReceive]=useState(false);
  const [initialFollowup,setInitialFollowup]=useState<{scopeKey:string;source:ResultFollowup}|null>(null);
+ const [receiptUncertainByScope,setReceiptUncertainByScope]=useState<Record<string,boolean>>({});
+ const confirmedApplications=useRef(new Map<string,any>());
+ const draftDirty=useRef(false);
+ const reportDraft=useCallback((dirty:boolean)=>{draftDirty.current=dirty;},[]);
+ const canLeave=()=>!draftDirty.current||window.confirm('Несохранённый текст будет потерян. Продолжить?');
  const [connectionGeneration,setConnectionGeneration]=useState(0);
  const locked=useRef(false),live=useRef(true);
  useEffect(()=>{
@@ -46,12 +51,25 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
  const run=async(action:()=>Promise<void>)=>{
    if(locked.current)return;
    locked.current=true;setBusy(true);setError('');
-   try{await action();}catch{
+   try{await action();}catch(error){
+     // Only the local file preflight error is recoverable here, and only
+     // after the original native owner confirms the exact same holder.
+     const code=error instanceof Error?error.message:String(error);
+     if(['CEN_D3_IWXA_SOURCE_INVALID','CEN_D3_FILE_UNREADABLE','CEN_D3_CARRIER_INVALID'].includes(code)){
+       try{
+         const fresh=await invoke('center_management_holder_state');
+         if(view?.holder&&['organizationId','workspaceId','personId','contextId','contextEpoch'].every(k=>fresh?.holder?.[k]===view.holder[k])){
+           accept(fresh);
+           setError('Не удалось открыть выбранный файл .iwxa. Проверьте, что файл доступен, не пуст и не превышает допустимый размер.');
+           return;
+         }
+       }catch{/* Fall through to reconnect when the original holder is not confirmed. */}
+     }
      // Native errors can close the original host. Never continue displaying
      // the previous rights as if the holder were still connected.
      await invoke('center_management_holder_close').catch(()=>{});
      if(live.current){
-       setView(null);setShown(false);
+       confirmedApplications.current.clear();setView(null);setShown(false);
        setError('Не удалось подтвердить корпоративный сеанс. Если выполнялось применение результата, после повторного входа проверьте сохранённую запись, не применяйте результат повторно. Если Agent использует подключение, завершите его сеанс. При истёкших правах получите обновлённое приглашение.');
      }
    }finally{locked.current=false;if(live.current)setBusy(false);}
@@ -67,7 +85,7 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
  const connect=async(receiveInvitation:boolean)=>{
    const value=await invoke('center_management_holder_open',{receiveInvitation});
    if(value?.status==='CANCELLED')return;
-   accept(value);setInitialRecipient(null);setConnectionGeneration(n=>n+1);setInitialTaskRead(null);setInitialNewTask(false);setInitialAnalysis(null);setInitialFollowup(null);setInitialResultHash('');setInitialResultReceive(false);setSection('work');
+   accept(value);confirmedApplications.current.clear();setInitialRecipient(null);setConnectionGeneration(n=>n+1);setInitialTaskRead(null);setInitialNewTask(false);setInitialAnalysis(null);setInitialFollowup(null);setInitialResultHash('');setInitialResultReceive(false);setSection('work');
  };
  const read=async()=>{
    const value=await invoke('center_management_holder_state');
@@ -80,17 +98,21 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
    // than treating a created WebView as proof of a connected Kernel.
    for(let i=0;i<12&&live.current;i++){
      const value=await read();
-     if(value?.[kind==='taskScoped'?'taskScopedQueueAvailable':kind+'Available']===true||value?.[kind+'ConnectAvailable']!==true)break;
+     if(value?.[kind==='taskScoped'?'taskScopedQueueAvailable':kind+'Available']===true)return;
+     if(value?.[kind+'ConnectAvailable']!==true){setError('Рабочая система не подтвердила подключение. Обновите доступ и проверьте действующие права.');return;}
      await new Promise(resolve=>setTimeout(resolve,400));
    }
+   if(live.current)setError('Подключение ещё не подтверждено. Обновите доступ перед повторной попыткой.');
  });
  const connectApplication=()=>connectService('application');
  const connectProvision=()=>connectService('provision');
  const h=view?.holder;
  const scope=h?JSON.stringify([h.organizationId,h.workspaceId,h.personId]):'';
  const recoveryTaskId=recoveryByScope[scope]??'';
- const rememberTaskId=(id:string)=>{setInitialRecipient(null);setInitialAnalysis(null);setInitialFollowup(null);setInitialNewTask(false);setRecoveryByScope(previous=>({...previous,[scope]:id}));};
+ const rememberTaskId=(id:string)=>{setRecoveryByScope(previous=>({...previous,[scope]:id}));};
  const sectionKey=h?JSON.stringify([scope,h.contextId,h.contextEpoch,connectionGeneration]):'';
+ const receiptUncertain=receiptUncertainByScope[sectionKey]===true;
+ const reportReceiptUncertain=(uncertain:boolean)=>setReceiptUncertainByScope(old=>({...old,[sectionKey]:uncertain}));
  const openTasks=(newTask=false)=>{setInitialRecipient(null);setInitialTaskRead(null);setInitialAnalysis(null);setInitialFollowup(null);setInitialNewTask(newTask);setSection('tasks');};
  const openRecipient=(target:TaskTarget)=>{
    if(recoveryTaskId||!view?.taskAvailable||!target.recipientId)return;
@@ -122,28 +144,32 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
      <strong className="v8-title">IWXA Admin Center</strong>
      <div className="v8-headspacer"/>
      <button type="button" className="v8-topicon" title="Завершить сеанс" aria-label="Завершить сеанс"
-       disabled={busy} onClick={()=>void run(async()=>{await invoke('center_management_holder_close');onExit();})}>×</button>
+       disabled={busy} onClick={()=>void run(async()=>{if(!canLeave())return;await invoke('center_management_holder_close');onExit();})}>×</button>
    </header>
    <aside className="v8-rail v8-unified-nav" aria-label="Рабочее место руководителя">
      <nav className="v8-rail-links" aria-label="Основные разделы">
        <button type="button" className={!shown&&section==='work'?'active':''} aria-label="Рабочий стол"
          disabled={busy||!h} onClick={()=>void run(async()=>{
-           if(shown){await invoke('center_corporate_hide_signed_workspace');setShown(false);}
+           if(!shown&&!canLeave())return;
+            if(shown){await invoke('center_corporate_hide_signed_workspace');setShown(false);}
            setSection('work');await read();
          })}><span aria-hidden="true">▤</span><span className="v8-rail-label">Рабочий стол</span></button>
        {view?.taskAvailable===true&&<button type="button" className={!shown&&section==='tasks'?'active':''} aria-label="Поручения"
          disabled={busy} onClick={()=>void run(async()=>{
-           if(shown){await invoke('center_corporate_hide_signed_workspace');setShown(false);}
+           if(!shown&&!canLeave())return;
+            if(shown){await invoke('center_corporate_hide_signed_workspace');setShown(false);}
            openTasks();await read();
          })}><span aria-hidden="true">☷</span><span className="v8-rail-label">Поручения</span></button>}
        {view?.resultAvailable===true&&<button type="button" className={!shown&&section==='results'?'active':''} aria-label="Результаты"
          disabled={busy} onClick={()=>void run(async()=>{
-           if(shown){await invoke('center_corporate_hide_signed_workspace');setShown(false);}
+           if(!shown&&!canLeave())return;
+            if(shown){await invoke('center_corporate_hide_signed_workspace');setShown(false);}
            openResults();await read();
          })}><span aria-hidden="true">✓</span><span className="v8-rail-label">Результаты</span></button>}
        <button type="button" className={!shown&&section==='access'?'active':''} aria-label="Мой доступ"
          disabled={busy} onClick={()=>void run(async()=>{
-           if(shown){await invoke('center_corporate_hide_signed_workspace');setShown(false);}
+           if(!shown&&!canLeave())return;
+            if(shown){await invoke('center_corporate_hide_signed_workspace');setShown(false);}
            setSection('access');if(view)await read();
          })}><span aria-hidden="true">◉</span><span className="v8-rail-label">Мой доступ</span></button>
        <button type="button" className={shown?'active':''} aria-label="Рабочая область"
@@ -153,7 +179,7 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
      </nav>
      <div className="v8-rail-space"/>
      <button type="button" className="v8-rail-profile" disabled={busy} aria-label="Выйти из рабочего места"
-       onClick={()=>void run(async()=>{await invoke('center_management_holder_close');onExit();})}>
+       onClick={()=>void run(async()=>{if(!canLeave())return;await invoke('center_management_holder_close');onExit();})}>
        <img className="v8-profile-mark" src={brandMark} alt=""/>
        <span className="v8-rail-label">Завершить сеанс</span>
      </button>
@@ -165,7 +191,7 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
        {shown?<button type="button" className="secondary" disabled={busy}
          onClick={()=>void run(async()=>{await invoke('center_corporate_hide_signed_workspace');setShown(false);setSection('work');await read();})}>К рабочему столу</button>:
          <button type="button" className="secondary" disabled={busy} onClick={()=>void run(async()=>{
-           await invoke('center_management_holder_close');onExit();
+           if(!canLeave())return;await invoke('center_management_holder_close');onExit();
          })}>Завершить сеанс</button>}
      </header>
      {error&&<div className="notice error" role="alert">{error}</div>}
@@ -197,10 +223,12 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
        </section>}
        {!shown&&section==='results'&&<ManagementResultPanel key={sectionKey}
          view={view} invoke={invoke} run={run} busy={busy} initialResultHash={initialResultHash} initialReceive={initialResultReceive}
-         onConsumeInitialReceive={()=>setInitialResultReceive(false)}
+         onDraftChange={reportDraft} receiptUncertain={receiptUncertain} onReceiptUncertain={reportReceiptUncertain}
+          confirmedApplications={confirmedApplications.current}
+          onConsumeInitialReceive={()=>setInitialResultReceive(false)}
          onConnectApplication={connectApplication} onConnectProvision={connectProvision} onResultFollowup={openResultFollowup}/>}
        {!shown&&section==='tasks'&&<ManagementTaskPanel key={sectionKey}
-         view={view} invoke={invoke} run={run} busy={busy} recoveryTaskId={recoveryTaskId}
+         view={view} invoke={invoke} run={run} busy={busy} recoveryTaskId={recoveryTaskId} onDraftChange={reportDraft}
          initialRecipient={initialRecipient?.scopeKey===sectionKey?initialRecipient.target:null} initialNewTask={initialNewTask} initialTaskRead={initialTaskRead?.scopeKey===sectionKey?initialTaskRead.taskId:''} initialAnalysis={initialAnalysis?.scopeKey===sectionKey?initialAnalysis.source:null}
          initialResultFollowup={initialFollowup?.scopeKey===sectionKey?initialFollowup.source:null}
          onRememberTaskId={rememberTaskId} onOpenOriginalResult={openResults} onClearInitialAnalysis={()=>{setInitialRecipient(null);setInitialAnalysis(null);setInitialFollowup(null);}}/>}
@@ -238,7 +266,7 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
                (view.applicationAvailable===true?'Отдельное применение принятых результатов и проверка исходной записи':h.groupStates?.apply==='SIGNED_ACTIVE'?'Подключите рабочую систему для применения и проверьте право приёмки':'Необходимо отдельное подписанное право применения')}</small></div>
            <span className="status neutral">{states[h.groupStates?.[group.id]]??'Не подтверждено'}</span>
          </div>)}
-         <ManagementReceiptWorkspace view={view} invoke={invoke} run={run} busy={busy} onConnect={connectProvision}/>
+         <ManagementReceiptWorkspace view={view} invoke={invoke} run={run} busy={busy} onConnect={connectProvision} uncertain={receiptUncertain} onUncertain={reportReceiptUncertain}/>
          <p className="muted">Для назначения требуется отдельное право передачи конкретному исполнителю. Приёмка отделена от применения результата. Применение требует отдельного подтверждения и подключённой рабочей области.</p>
        </section>
        </>}

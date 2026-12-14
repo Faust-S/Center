@@ -62,13 +62,13 @@ export default function Cen04LicensePanel({organizationId,organizationName,organ
             caps.productionActivation!==false)
            throw Error('CEN04_T3_INTAKE_CAPABILITIES_INVALID');
          if(!live)return;
-         setReady(true);
          // A stale historical record does NOT take away the ability to
          // import a fresh signed status via the independently trusted T3 Host.
          try{
            const result=await invoke('center_cen04_t3_read',{organizationId});
            if(live)setVerified(checkedView(result));
          }catch(e){if(live)setFailure(readFailure(e));}
+         finally{if(live)setReady(true);}
        }catch(e){
          if(!live)return;
          setReady(false);

@@ -1,9 +1,8 @@
 import {useEffect,useRef,useState} from 'react';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
-type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean;onConnect:()=>void};
-export default function ManagementReceiptWorkspace({view,invoke,run,busy,onConnect}:Props){
+type Props={view:any;invoke:Invoke;run:(action:()=>Promise<void>)=>Promise<void>;busy:boolean;onConnect:()=>void;uncertain:boolean;onUncertain:(uncertain:boolean)=>void};
+export default function ManagementReceiptWorkspace({view,invoke,run,busy,onConnect,uncertain,onUncertain}:Props){
  const [receipt,setReceipt]=useState<any>(null);
- const [uncertain,setUncertain]=useState(false);
  const active=useRef(true),h=view.holder;
  useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
  const available=view.provisionAvailable===true&&h.groupStates?.provision==='SIGNED_ACTIVE';
@@ -27,7 +26,8 @@ export default function ManagementReceiptWorkspace({view,invoke,run,busy,onConne
          (r.status==='OUTCOME_UNKNOWN'&&!r.createDispatched):
          !['READY','NOT_CREATED'].includes(r.status)||r.createDispatched))
      throw Error('CEN_MANAGEMENT_PROVISION_READBACK_REQUIRED');
-   if(r.status==='OUTCOME_UNKNOWN')setUncertain(true);
+   if(r.status==='OUTCOME_UNKNOWN')onUncertain(true);
+   else if(r.status==='READY')onUncertain(false);
    setReceipt(r);
  });
  if(h.groupStates?.provision!=='SIGNED_ACTIVE')return null;

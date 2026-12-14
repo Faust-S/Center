@@ -9,7 +9,7 @@ export type ManagementAppointment={id:string;participantId:string;role:Managemen
  scope:{kind:ScopeKind;ids:string[]};requestedActions:string[]};
 export type ManagementPlan={units:ManagementUnit[];appointments:ManagementAppointment[]};
 type Org={id:string;participants:Item[];workspaces:Item[];managementPlan?:ManagementPlan};
-type Props={organization:Org;command:(value:unknown)=>boolean;onOpenPerson:(id:string)=>void;focusUnitId?:string|null};
+type Props={organization:Org;command:(value:unknown)=>boolean;onOpenPerson:(id:string)=>void;focusUnitId?:string|null;onEditingChange?:(editing:boolean)=>void};
 const unitBlank=():ManagementUnit=>({id:'',name:'',parentId:null,participantIds:[],workspaceIds:[]});
 const appointmentBlank=():ManagementAppointment=>({id:'',participantId:'',role:'DEPARTMENT_HEAD',
  title:MANAGEMENT_ROLES.DEPARTMENT_HEAD,scope:{kind:'DEPARTMENT',ids:[]},
@@ -22,7 +22,7 @@ function Checklist({label,items,selected,onChange}:{label:string;items:Item[];se
     <span>{item.name}</span></label>):<p className="muted">Сначала добавьте соответствующие записи.</p>}
  </fieldset>;
 }
-export default function ManagementStructurePanel({organization,command,onOpenPerson,focusUnitId=null}:Props){
+export default function ManagementStructurePanel({organization,command,onOpenPerson,focusUnitId=null,onEditingChange}:Props){
  const plan=organization.managementPlan??{units:[],appointments:[]};
  const [unit,setUnit]=useState<ManagementUnit|null>(null);
  const [appointment,setAppointment]=useState<ManagementAppointment|null>(null);
@@ -30,6 +30,7 @@ export default function ManagementStructurePanel({organization,command,onOpenPer
    const found=organization.managementPlan?.units.find(row=>row.id===focusUnitId);
    if(found){setAppointment(null);setUnit({...found,participantIds:[...found.participantIds],workspaceIds:[...found.workspaceIds]});}
  },[organization.id,focusUnitId]);
+ useEffect(()=>{onEditingChange?.(unit!==null||appointment!==null);return()=>onEditingChange?.(false);},[unit,appointment,onEditingChange]);
  const send=(value:Record<string,unknown>)=>command({...value,organizationId:organization.id});
  const names=(ids:string[],items:Item[])=>ids.map(id=>items.find(x=>x.id===id)?.name??id).join(', ');
  const scopeName=(ap:ManagementAppointment)=>ap.scope.kind==='ORGANIZATION'?'Вся организация':
