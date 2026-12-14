@@ -408,6 +408,10 @@ def main():
                                 b"UX_HISTORY_DRAFT_RESTORED",b"UX_HISTORY_BACKGROUND_READY",b"UX_HISTORY_OPENER_FOCUSED",b"UX_PLUS_OPEN",b"UX_NESTED_OPEN",b"UX_NESTED_FOCUS",
                             b"UX_NESTED_TAB",b"UX_NESTED_RESTORE",b"UX_PLUS_BACK_OPEN",b"UX_MODE_BACK_OPEN",
                             b"UX_MODE_BACK_RESTORE"}
+                allowed_ux |= {b"UX_HISTORY_VISIBLE_CLOSE",b"UX_HISTORY_VISIBLE_CLOSE_RESTORE",
+                               b"UX_HISTORY_BACK_OPEN",b"UX_HISTORY_BACK_CLOSE_FOCUSED",b"UX_HISTORY_BACK_IME_HIDDEN",
+                               b"UX_HISTORY_SEARCH_OPEN",b"UX_HISTORY_SEARCH_TAP",b"UX_HISTORY_SEARCH_IME_VISIBLE",
+                               b"UX_HISTORY_SEARCH_SECOND_BACK",b"UX_HISTORY_SEARCH_DISMISSED"}
                 for name in stages:
                     if name in allowed_ux:status("ANDROID_UX_STAGE_REACHED",name.decode("ascii"))
                 expected_failures=allowed_ux | {b"UX_IME_OPEN",b"UX_IME_CLOSED",b"UX_IME_BACK",
