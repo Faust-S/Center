@@ -14,8 +14,9 @@ WORKFLOW = ".github/workflows/agent0614-native-owner-qualification.yml"
 REQUEST = ".github/ci-requests/agent0614-native-owner-qualification.json"
 PREFIX = "refs/heads/ci/once/agent0614-native-owner-qualification/"
 BASE = json.loads(r'''{"agent":"db620cdce65b647c0d4588800d48dab628243a11","agentTree":"388e87737035d349ad45f55ec9dd6c9511f7ed6c","sourceRun":49323942893,"sourceRequest":"d692dfb43f50935018cafb7da09bd850ef976358","setup":"029c43c203cb2198e5ede8d482a3ffcdd9256c33","setupTree":"b41aa615f660acf319efe764197b9fa9197a266d","knowledge":"7e8a0e76172fba63f8079390da5b52897be06116","knowledgeTree":"7abcb779001742afdc370e6eb6f6c29c64c7df17","atlas":"6fa3389e1f3cac3fe23eaac851c25a0367aed7e3","atlasTree":"749fb5b07d5f5c73c9d0b4e120e3bf7131fb12e1","native":"98755b1214e6b0cf4ca775370c62805a505b60c7","nativeTree":"d33299f7c7b84d1a208863402286921e38dfdccc","platformSha":"9cc30f526d0ac4dd217a22fa9d5f735c1ff2a2bfbc7a0d97b869e3e64a83b0eb","officeSha":"c52af03d62f8b1dc471c4c9022d2e8b100586752ae19c82d0d99b42d7c827fe3","kernelArtifact":"iwxa-kernel-k036-security-20261204-qualified.1","version":"0.6.14"}''')
-# Keep closed until full source PASS, confirmed recipient and durable retention.
-PIN = None
+# Exact 0.6.14 recipient verified by private custody readback and RSA challenge.
+# Public SPKI only; no private key or storage reference in this repository.
+PIN = json.loads(r'''{"agent":"db620cdce65b647c0d4588800d48dab628243a11","agentTree":"388e87737035d349ad45f55ec9dd6c9511f7ed6c","sourceRun":49323942893,"sourceRequest":"d692dfb43f50935018cafb7da09bd850ef976358","setup":"029c43c203cb2198e5ede8d482a3ffcdd9256c33","setupTree":"b41aa615f660acf319efe764197b9fa9197a266d","knowledge":"7e8a0e76172fba63f8079390da5b52897be06116","knowledgeTree":"7abcb779001742afdc370e6eb6f6c29c64c7df17","atlas":"6fa3389e1f3cac3fe23eaac851c25a0367aed7e3","atlasTree":"749fb5b07d5f5c73c9d0b4e120e3bf7131fb12e1","native":"98755b1214e6b0cf4ca775370c62805a505b60c7","nativeTree":"d33299f7c7b84d1a208863402286921e38dfdccc","platformSha":"9cc30f526d0ac4dd217a22fa9d5f735c1ff2a2bfbc7a0d97b869e3e64a83b0eb","officeSha":"c52af03d62f8b1dc471c4c9022d2e8b100586752ae19c82d0d99b42d7c827fe3","kernelArtifact":"iwxa-kernel-k036-security-20261204-qualified.1","version":"0.6.14","schema":"iwxa.ci.once/1","scope":"AGENT0614_ORIGINAL_NATIVE_OWNER_ENGINEERING_ONLY","privateT3Checkout":true,"protectedWriteActivation":false,"publish":false,"productAccepted":false,"independentAccepted":false,"encryptedRetention":true,"recipientConfirmed":true,"retentionConfirmed":true,"recipient_spki_sha256":"ad689ff0615bf86d361331f028f8097caae6c827068797653446044b99de31ac","recipient_spki_base64":"MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAnJfwJF8yLBhBCVQVvHZxfNfuBrZ5Yj63Jp+vun/du0wFUU6EU/cyX0GoP2xWq9LJP8FPrarVIpaPB+EMojA5sclbwisRgjDCdKOJby9j/ZiuOgKBJ2FBOy1C3kWDRDGzpLtrZnImz2W3pCBYAEBSicdSGYE7W6/p1SDlp2YOF2+bZzghjbbWIsts+shpX7eUfV3oQo5kEPWGinj6Rdv8QfMrnDzs97/GnbEPp9HNLUX1+auLonvl3ZiwhWeLF8BNi+WjhyfEFVT5YQmNe8hklFJcCMyu3FTtMvISbSYcMQZYo2XyJoh/JYy+aO41MdJXW3/O7Yb4y6G+s1XLAEiFk7mQ8S0ICE29xyDO762/skqSHwOhuGfWcYlX+pRNyM9eQ0WqGg0Akc74gcvDbeXEkzK8vVnMQyg32tLO8n41uhOWWUWNBa+++9BjGh4ph+lA3QGF7YM5b2Fh4Clu0XX8JX4sW7/pZeNHPRHFq+n4Ebp7gdUlQs/EhgsbIuXTwD35AgMBAAE="}''')
 FLAGS = {"schema": "iwxa.ci.once/1",
          "scope": "AGENT0614_ORIGINAL_NATIVE_OWNER_ENGINEERING_ONLY",
          "privateT3Checkout": True, "protectedWriteActivation": False,
@@ -130,6 +131,13 @@ class Tests(unittest.TestCase):
         jobs = [dict(name=n, status="completed", conclusion="success", run_id=BASE["sourceRun"],
                      head_sha=BASE["sourceRequest"], run_attempt=1) for n in sorted(GROUPS)]
         return run, jobs
+
+    def test_appointed_public_recipient(self):
+        self.assertTrue(valid_pin(PIN))
+        self.assertEqual(PIN["recipient_spki_sha256"], "ad689ff0615bf86d361331f028f8097caae6c827068797653446044b99de31ac")
+        self.assertFalse(PIN["protectedWriteActivation"])
+        self.assertFalse(PIN["publish"])
+        self.assertFalse(PIN["productAccepted"])
 
     def test_exact_prior(self):
         run, jobs = self.fixtures()
