@@ -48,6 +48,7 @@ jobs:
           QUALIFICATION_READ_TOKEN: ${{ github.token }}
         run: python .ci/agent0614-native-owner-qualification/admit.py
       - name: Validate actual RSA3072 public recipient before private access
+        id: recipient
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
@@ -87,6 +88,7 @@ jobs:
           path: atlas-owner
           persist-credentials: false
       - uses: actions/checkout@v4
+        id: private_t3
         with:
           repository: Faust-S/T3
           ref: '98755b1214e6b0cf4ca775370c62805a505b60c7'
@@ -182,7 +184,7 @@ jobs:
             Write-Host ORIGINAL_SETUP_INSTALLED_ENGINEERING=PASS
           } finally {Pop-Location}
       - name: Retain exact built installer encrypted (not product delivery)
-        if: always() && steps.admit.outcome == 'success'
+        if: always() && steps.admit.outcome == 'success' && steps.recipient.outcome == 'success'
         id: seal
         shell: pwsh
         run: |
@@ -202,11 +204,10 @@ jobs:
           $manifest=Get-Content -LiteralPath (Join-Path $root 'build/package/bootstrap/package-manifest.json') -Raw -Encoding UTF8|ConvertFrom-Json
           if($manifest.t3_original_one_dist_included -ne $true -or $manifest.t3_original_signer_included -ne $true -or $manifest.atlas_planning_original_included -ne $true -or $manifest.powerpoint_borrowed_bundle_included -ne $true){throw 'OWNER_DELIVERY_COMPONENT_IDENTITY'}
           $nativeEngineering='NOT_PASSED'
-          if('${{ steps.build.outcome }}' -eq 'success'){ $nativeEngineering='PASS' }
           # A complete build is retained encrypted even if its installed
           # witness failed. The receipt must distinguish it from a qualified EXE.
           $resultPath=Join-Path $base 'native-result.json'
-          if(Test-Path -LiteralPath $resultPath){
+          if(Test-Path -LiteralPath $resultPath -PathType Leaf){
             try {
               $result=Get-Content -LiteralPath $resultPath -Raw|ConvertFrom-Json
               if('${{ steps.build.outcome }}' -ceq 'success' -and $result.status -ceq 'PRIVATE_NATIVE_WINDOW_CORE_REPAIR_UNINSTALL_PASS' -and $result.setup_sha256 -ceq $sha -and $result.source_commit -ceq 'db620cdce65b647c0d4588800d48dab628243a11'){
@@ -215,8 +216,114 @@ jobs:
               }
             }catch{}
           }
+          if('${{ steps.build.outcome }}' -ceq 'success' -and $nativeEngineering -cne 'PASS'){throw 'OWNER_DELIVERY_INSTALLED_WITNESS_READBACK'}
           $public=[Convert]::FromBase64String($env:IWXA_NATIVE_RECIPIENT_SPKI_BASE64)
-          if($env:IWXA_NATIVE_RECIPIENT_SHA256 -cnotmatch '^[a-f0-9]{64}$' -or [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($public)).ToLowerInvariant() -cne $env:IWXA_NATIVE_RECIPIENT_SHA256){throw 'OWNER_DELIVERY_RECIPIENT_IDENTITY'}
+          if($env:IWXA_NATIVE_RECIPIENT_SHA256 -cnotmatch '^[a-f0-9]{64}Join-Path $env:RUNNER_TEMP 'iwxa0614-owner-delivery'
+          if(Test-Path -LiteralPath $delivery){throw 'OWNER_DELIVERY_DIRECTORY_EXISTS'}
+          New-Item -ItemType Directory -Path $delivery|Out-Null
+          $rsa=[Security.Cryptography.RSA]::Create()
+          $key=[Security.Cryptography.RandomNumberGenerator]::GetBytes(32)
+          $plain=$null
+          try{
+            $read=0
+            $rsa.ImportSubjectPublicKeyInfo($public,[ref]$read)
+            if($read -ne $public.Length -or $rsa.KeySize -ne 3072){throw 'OWNER_DELIVERY_PUBLIC_KEY'}
+            $wrapped=$rsa.Encrypt($key,[Security.Cryptography.RSAEncryptionPadding]::OaepSHA256)
+            if($wrapped.Length -ne 384){throw 'OWNER_DELIVERY_WRAPPED_KEY_SIZE'}
+            $nonce=[Security.Cryptography.RandomNumberGenerator]::GetBytes(12)
+            $plain=[IO.File]::ReadAllBytes($exe)
+            if($plain.Length -ne $size -or $plain[0] -ne 77 -or $plain[1] -ne 90 -or [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($plain)).ToLowerInvariant() -cne $sha){throw 'OWNER_DELIVERY_PLAINTEXT_CHANGED'}
+            $cipher=[byte[]]::new($plain.Length)
+            $tag=[byte[]]::new(16)
+            $aad=[Text.Encoding]::ASCII.GetBytes('IWXA Personal Agent 0.6.14;source=db620cdce65b647c0d4588800d48dab628243a11;setup_sha256='+$sha)
+            $aes=[Security.Cryptography.AesGcm]::new($key,16)
+            try{$aes.Encrypt($nonce,$plain,$cipher,$tag,$aad)}finally{$aes.Dispose()}
+            $sealed=Join-Path $delivery 'iwxa0614-delivery.sealed'
+            $stream=[IO.File]::Open($sealed,[IO.FileMode]::CreateNew)
+            try{foreach($part in @($wrapped,$nonce,$tag,$cipher)){$stream.Write($part,0,$part.Length)}}finally{$stream.Dispose()}
+            if((Get-Item -LiteralPath $sealed).Length -ne ($size+412)){throw 'OWNER_DELIVERY_SEALED_SIZE'}
+            $sealedSha=(Get-FileHash -LiteralPath $sealed -Algorithm SHA256).Hash.ToLowerInvariant()
+            [ordered]@{
+              schema='IWXA_AGENT0614_OWNER_SEALED/1'
+              version='0.6.14'
+              source_commit='db620cdce65b647c0d4588800d48dab628243a11'
+              source_tree='388e87737035d349ad45f55ec9dd6c9511f7ed6c'
+              native_run=[long]$env:GITHUB_RUN_ID
+              recipient_spki_sha256=$env:IWXA_NATIVE_RECIPIENT_SHA256
+              setup_sha256=$sha
+              setup_bytes=$size
+              sealed_sha256=$sealedSha
+              native_engineering=$nativeEngineering
+              source_regression_run=49323942893
+              exact_historical_upgrade='NOT_RUN'
+              setup_gui_upgrade='NOT_RUN'
+              final_delivery='NOT_RUN'
+              public_t3_version='0.4.4'
+              kernel_artifact='iwxa-kernel-k036-security-20261204-qualified.1'
+              private_native_owner_included=$true
+              protected_write_activation=$false
+              productAccepted=$false
+              independentAccepted=$false
+            }|ConvertTo-Json -Depth 3|Set-Content -LiteralPath (Join-Path $delivery 'delivery-receipt.json') -Encoding utf8
+            Write-Host ('DELIVERY_SETUP_SHA256='+$sha)
+            Write-Host ('DELIVERY_SEALED_SHA256='+$sealedSha)
+            Write-Host ('INSTALLED_ENGINEERING='+$nativeEngineering)
+            Write-Host OWNER_DELIVERY_ENCRYPTION=PASS
+            'sealed=true'|Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          }finally{
+            [Array]::Clear($key,0,$key.Length)
+            if($null -ne $plain){[Array]::Clear($plain,0,$plain.Length)}
+            $rsa.Dispose()
+          }
+      - name: Remove private source and plaintext build outputs
+        if: always()
+        id: cleanup
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          foreach($p in @('private-agent','setup-owner','knowledge-owner','atlas-owner','native-owner','delivery-owner',(Join-Path $env:RUNNER_TEMP 'iwxa0614-setup'))){
+            if(Test-Path -LiteralPath $p){Remove-Item -LiteralPath $p -Force -Recurse}
+            if(Test-Path -LiteralPath $p){throw 'PRIVATE_CLEANUP_FAILED'}
+          }
+          Write-Host PRIVATE_CLEANUP=PASS
+      - name: Admit ciphertext only
+        id: admit_cipher
+        if: always() && steps.seal.outputs.sealed == 'true' && steps.cleanup.outcome == 'success'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $root=Join-Path $env:RUNNER_TEMP 'iwxa0614-owner-delivery'
+          $entries=@(Get-ChildItem -LiteralPath $root -Force)
+          if($entries.Count -ne 2 -or @($entries|Where-Object {$_.PSIsContainer -or $_.Name -cnotin @('iwxa0614-delivery.sealed','delivery-receipt.json') -or ($_.Attributes -band [IO.FileAttributes]::ReparsePoint)}).Count -ne 0){throw 'OWNER_DELIVERY_UPLOAD_SCOPE'}
+          $m=Get-Content -LiteralPath (Join-Path $root 'delivery-receipt.json') -Raw|ConvertFrom-Json
+          if($m.schema -cne 'IWXA_AGENT0614_OWNER_SEALED/1' -or $m.recipient_spki_sha256 -cne $env:IWXA_NATIVE_RECIPIENT_SHA256 -or $m.source_commit -cne 'db620cdce65b647c0d4588800d48dab628243a11' -or $m.productAccepted -ne $false -or $m.private_native_owner_included -ne $true -or $m.protected_write_activation -ne $false -or (Get-FileHash -LiteralPath (Join-Path $root 'iwxa0614-delivery.sealed') -Algorithm SHA256).Hash.ToLowerInvariant() -cne $m.sealed_sha256){throw 'OWNER_DELIVERY_UPLOAD_IDENTITY'}
+          Write-Host OWNER_DELIVERY_CIPHERTEXT_ONLY=PASS
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.seal.outputs.sealed == 'true' && steps.cleanup.outcome == 'success' && steps.admit_cipher.outcome == 'success'
+        with:
+          name: IWXA-Agent-0.6.14-owner-encrypted
+          path: |
+            ${{ runner.temp }}/iwxa0614-owner-delivery/iwxa0614-delivery.sealed
+            ${{ runner.temp }}/iwxa0614-owner-delivery/delivery-receipt.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 90
+      - name: Remove temporary sealed files
+        if: always()
+        shell: pwsh
+        run: |
+          $root=Join-Path $env:RUNNER_TEMP 'iwxa0614-owner-delivery'
+          if(Test-Path -LiteralPath $root){Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction Stop}
+          Write-Host OWNER_DELIVERY_CLEANUP=PASS
+          $privateCheckout='false'
+          if('${{ steps.private_t3.outcome }}' -ceq 'success'){ $privateCheckout='true' }
+          Write-Host ('PRIVATE_T3_CHECKOUT='+$privateCheckout)
+          Write-Host PROTECTED_WRITE_ACTIVATION=false
+          Write-Host EXACT_HISTORICAL_UPGRADE=NOT_RUN
+          Write-Host SETUP_GUI_UPGRADE=NOT_RUN
+          Write-Host FINAL_DELIVERY=NOT_RUN
+          Write-Host PRODUCT_ACCEPTED=false
+ -or [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($public)).ToLowerInvariant() -cne $env:IWXA_NATIVE_RECIPIENT_SHA256){throw 'OWNER_DELIVERY_RECIPIENT_IDENTITY'}
           $delivery=Join-Path $env:RUNNER_TEMP 'iwxa0614-owner-delivery'
           if(Test-Path -LiteralPath $delivery){throw 'OWNER_DELIVERY_DIRECTORY_EXISTS'}
           New-Item -ItemType Directory -Path $delivery|Out-Null
@@ -314,7 +421,9 @@ jobs:
           $root=Join-Path $env:RUNNER_TEMP 'iwxa0614-owner-delivery'
           if(Test-Path -LiteralPath $root){Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction Stop}
           Write-Host OWNER_DELIVERY_CLEANUP=PASS
-          Write-Host PRIVATE_T3_CHECKOUT=true
+          $privateCheckout='false'
+          if('${{ steps.private_t3.outcome }}' -ceq 'success'){ $privateCheckout='true' }
+          Write-Host ('PRIVATE_T3_CHECKOUT='+$privateCheckout)
           Write-Host PROTECTED_WRITE_ACTIVATION=false
           Write-Host EXACT_HISTORICAL_UPGRADE=NOT_RUN
           Write-Host SETUP_GUI_UPGRADE=NOT_RUN
