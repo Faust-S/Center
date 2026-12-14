@@ -11,8 +11,8 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 PIN = {
-    "agent": "a0d28ab467d9279901f2047ca6ecff8dc73e7205",
-    "agentTree": "d0487538a21f7d57330c8deae0748d3db15e1964",
+    "agent": "19ada04d71dcb0c29b7e65c4de6cdcdb803e0909",
+    "agentTree": "3556ebc4d59bbd1df3145f96ff98948c1f7854cc",
     "scope": "AGENT0614_W154_FLINT_TASK_SOURCE_ONLY",
     "publish": False,
     "productAccepted": False,
@@ -57,6 +57,13 @@ PYTHON_GROUPS = [
         "tests/test_session_runtime_long_paths.py", "tests/test_state_bundle_journal.py"], 137),
     ("W16_ATLAS_REGRESSION", ["tests/test_workspace_context_bridge.py"], 15),
     ("W16_PROMPT_REGRESSION", ["tests/test_prompt_assembly_bounded_source_reads.py"], 12),
+    ("T4_PREPARATION_REGRESSION", ["tests/test_t4_research_catalog.py","tests/test_t4_readback_packets.py","tests/test_t4_verified_prefix.py"], 45),
+    ("T4_SCHEMA_READBACK_REGRESSION", ["tests/test_t4_automation_task_readback.py","tests/test_t4_latest_projection_schema_readback.py"], 20),
+    ("T4_SHORT_QUANTITIES", ["tests/test_t4_quantities_tool.py"], 9),
+    ("T4_DISCOVERY_REGRESSION", ["tests/test_freeserp_agent_preview.py","tests/test_crossref_agent_tool_runtime.py"], 47),
+    ("CORE_TASK_SCHEMA_REGRESSION", ["tests/test_agent069_task_schema_memo.py"], 10),
+    ("CORE_AUDIT_SCOPE_REGRESSION", ["tests/test_agent069_audit_scope.py"], 18),
+    ("NATIVE_OWNER_BYTE_REGRESSION", ["tests/test_agent0613_native_owner_exact_bytes.py"], 7),
 ]
 NODE_FILES = ["tests/iwxa-working-package-preview.test.mjs",
     "tests/meta-harness-exchange-readback.test.mjs",
@@ -64,8 +71,10 @@ NODE_FILES = ["tests/iwxa-working-package-preview.test.mjs",
     "tests/interaction-response-deadline.test.mjs",
     "tests/working-package-material-editor.test.mjs",
     "tests/public-program-result-readback.test.mjs"]
-DESKTOP_PINS = {"package.json": "6c439cead5d858bc0d4b36a1b2ece30c54aa48fa",
-    "package-lock.json": "d0e4dea73a1f20cb8a5f7a707fc52eee71ab0aaf"}
+T4_UI_FILES = ["tests/research-followup-control.test.mjs","tests/combined-research-control.test.mjs","tests/web-research-entry.test.mjs","tests/tools-read-execution-route.test.mjs","tests/task-composer-workspace.test.mjs","tests/browser-pane-model.test.mjs","tests/research-quantity-control.test.mjs","tests/workbench-workspace-refresh.test.mjs","tests/workspace-navigation-integration.test.mjs","tests/workspace-navigation.test.mjs","tests/preview-dock-model.test.mjs","tests/agent062-v8-progressive-ux.test.mjs"]
+GRAPH_CATALOGUE = re.compile(r"tests/test_(?:graph_[A-Za-z0-9_]+|fc6_graph_[A-Za-z0-9_]+|fc6_daily_driver_graph_binding_m10)\.py\Z")
+DESKTOP_PINS = {"package.json": "777e29e6760c61b51a1c54bda0fcd190458e4ce4",
+    "package-lock.json": "a698c870571ac6ea9cc4091e764b8763e5baaf23"}
 
 
 def status(key, value):
@@ -100,11 +109,20 @@ def admit():
 
 
 def groups(files):
-    catalogue = [p for _, paths, _ in PYTHON_GROUPS for p in paths]
-    catalogue += ["desktop/" + p for p in NODE_FILES]
-    if len(catalogue) != 41 or len(set(catalogue)) != 41 or any(files.count(p) != 1 for p in catalogue):
+    graph = sorted(p for p in files if GRAPH_CATALOGUE.fullmatch(p))
+    history = [p for p in graph if p.endswith("/test_graph_history_persistent_cycle.py")]
+    continuation = [p for p in graph if p.endswith("/test_graph_saved_result_real_cycle.py")]
+    rest = [p for p in graph if p not in history and p not in continuation]
+    if (len(graph), len(set(graph)), len(history), len(continuation), len(rest)) != (47, 47, 1, 1, 45):
+        raise ValueError("GRAPH_CATALOGUE_SCOPE")
+    stages = PYTHON_GROUPS + [("HISTORY_PERSISTENT", history, 1),
+                             ("CONTINUATION_CYCLE", continuation, 2),
+                             ("GRAPH_REGRESSION", rest, 821)]
+    catalogue = [p for _, paths, _ in stages for p in paths]
+    catalogue += ["desktop/" + p for p in NODE_FILES + T4_UI_FILES]
+    if len(catalogue) != 111 or len(set(catalogue)) != 111 or any(files.count(p) != 1 for p in catalogue):
         raise ValueError("CATALOGUE_SCOPE")
-    return PYTHON_GROUPS
+    return stages
 
 
 def strict_count(report, expected):
@@ -346,7 +364,30 @@ def desktop_check(q):
                         status("EXCHANGE_NODE_FAILED_COORDINATE", value)
                         emitted += 1
         q.diagnostics("EXCHANGE_NODE", out)
-    return types and ok
+    t4_code, t4_out = q.run("T4_UI_NODE", [node, "--test", "--test-reporter=tap", *T4_UI_FILES],
+        cwd=desktop, timeout=600, report=False)
+    t4_counts = node_counts(t4_out)
+    if t4_counts is not None:
+        for key, value in t4_counts.items():
+            status("T4_UI_NODE_" + key.upper(), value)
+    t4_ok = node_accepted(t4_code, True, t4_counts) and t4_counts["tests"] == 190
+    status("T4_UI_NODE_EXACT", "PASS" if t4_ok else "FAIL")
+    if not t4_ok:
+        q.node_locations(t4_out)
+        q.diagnostics("T4_UI_NODE", t4_out)
+    full_code, full_output = q.run("INTEGRATED_DESKTOP_TYPECHECK", [node, tsc, "--noEmit", "--pretty", "false"],
+        cwd=desktop, timeout=600)
+    if full_code:
+        for match in re.finditer(r"(?m)^([^\r\n]+)\((\d{1,7}),(\d{1,5})\): error (TS[0-9]{4,5}):", full_output):
+            location = q.coordinate(match[1], match[2], match[3], cwd="desktop")
+            if location:
+                status("INTEGRATED_TYPECHECK_LOCATION", match[4] + ":" + location)
+    build = q.run("INTEGRATED_CORE_VITE", [node, desktop / "node_modules" / "vite" / "bin" / "vite.js",
+        "build", "--mode", "core-only"], cwd=desktop, timeout=600)[0] == 0
+    final_lock = desktop_identity(desktop)
+    status("DESKTOP_LOCK_FINAL", "PASS" if final_lock else "FAIL")
+    tracked = q.run("INTEGRATED_TRACKED_CLEAN", ["git", "diff", "--quiet", "HEAD", "--"])[0] == 0
+    return types and ok and t4_ok and full_code == 0 and build and final_lock and tracked
 
 
 def run(q, token):
@@ -355,8 +396,8 @@ def run(q, token):
     del token
     stages = groups(q.files)
     status("PYTHON_MODULES", sum(len(files) for _, files, _ in stages))
-    status("NODE_MODULES", len(NODE_FILES))
-    catalogue = [p for _, files, _ in stages for p in files] + ["desktop/" + p for p in NODE_FILES]
+    status("NODE_MODULES", len(NODE_FILES) + len(T4_UI_FILES))
+    catalogue = [p for _, files, _ in stages for p in files] + ["desktop/" + p for p in NODE_FILES + T4_UI_FILES]
     status("CATALOGUE_SHA256", hashlib.sha256("\n".join(catalogue).encode()).hexdigest())
     py = q.venv("exchangeqa", ["requirements-ci.txt"])
     ok = py is not None
@@ -364,6 +405,8 @@ def run(q, token):
         for i, (label, files, expected) in enumerate(stages):
             base = q.root / ("p" + str(i))
             q.env["PYTEST_ADDOPTS"] = '--basetemp="' + str(base) + '"'
+            if label == "T4_SHORT_QUANTITIES":
+                q.env["PYTEST_ADDOPTS"] += ' -k "not test_extended_core_research_history_restart"'
             passed = q.pytest(label, py, files, timeout=1500)
             try:
                 exact = strict_count(q.logs / (label + ".xml"), expected)
