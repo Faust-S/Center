@@ -11,8 +11,8 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 PIN = {
-    "agent": "f60e9bb181f1edc922ccf34e50d10a5392f3a851",
-    "agentTree": "d4a2347f4dfd1483fb1c6d6554bd9acc0745eaf7",
+    "agent": "a0d28ab467d9279901f2047ca6ecff8dc73e7205",
+    "agentTree": "d0487538a21f7d57330c8deae0748d3db15e1964",
     "scope": "AGENT0614_W154_FLINT_TASK_SOURCE_ONLY",
     "publish": False,
     "productAccepted": False,
@@ -42,7 +42,7 @@ PYTHON_GROUPS = [
     ("W153_VERSION_API_READBACK", ["tests/test_w153_modeling_version_resources.py"], 100),
     ("W153_GRAPHICS_ENGINE_READBACK", ["tests/test_w153_graphics_engine_resources.py"], 24),
     ("W153_GRAPHICS_MODEL_READBACK", ["tests/test_w153_graphics_model_resources.py"], 40),
-    ("W154_PACKAGE_MATERIAL", ["tests/test_w154_working_package_material.py"], 26),
+    ("W154_PACKAGE_MATERIAL", ["tests/test_w154_working_package_material.py"], 27),
     ("W154_OPERATION_PREVIEW", ["tests/test_w154_package_operation_preview.py"], 55),
     ("W155_MODELING_PREVIEW", ["tests/test_w155_package_modeling_preview.py"], 136),
     ("RUST4PM_CONFORMANCE_OWNER", ["tests/test_agent065_modeling_conformance.py"], 10),
@@ -245,6 +245,44 @@ def prompt_source_evidence(report):
     return True
 
 
+def retained_history_evidence(report):
+    # Only fixed numeric properties of the synthetic history witness.
+    bounds = {
+        "revisions": (50, 50), "archive_bytes": (1, 50 * 32 * 1024**2),
+        "catalog_ns": (1, 10**13), "catalog_bytes": (1, 256000),
+        "catalog_owner_reads": (0, 0), "read_all_ns": (1, 10**13),
+        "read_all_owner_reads": (50, 50), "attest_ns": (1, 10**13),
+        "attest_owner_reads": (2, 2), "selected_material_bytes": (72, 72),
+    }
+    allowed = {"w16_history_" + key: (key, low, high)
+               for key, (low, high) in bounds.items()}
+    witnesses = []
+    for case in ET.parse(report).iter("testcase"):
+        props = [p for p in case.findall("./properties/property")
+                 if p.get("name", "").startswith("w16_history_")]
+        if props:
+            if any(case.find(tag) is not None for tag in ("failure", "error", "skipped")):
+                return False
+            witnesses.append(props)
+    if len(witnesses) != 1:
+        return False
+    observed = {}
+    for prop in witnesses[0]:
+        name, value = prop.get("name", ""), prop.get("value", "")
+        if name not in allowed or name in observed or not re.fullmatch(r"[0-9]{1,14}", value):
+            return False
+        key, low, high = allowed[name]
+        number = int(value)
+        if not low <= number <= high:
+            return False
+        observed[name] = number
+    if set(observed) != set(allowed):
+        return False
+    for name, (key, _, _) in allowed.items():
+        status("W16_HISTORY_" + key.upper(), observed[name])
+    return True
+
+
 def desktop_check(q):
     from report_evidence import node_counts, node_accepted
     desktop = q.src / "desktop"
@@ -333,6 +371,13 @@ def run(q, token):
                 exact = False
             status(label + "_ALL_PASS", "PASS" if exact else "FAIL")
             ok = ok and passed and exact
+            if label == "W154_PACKAGE_MATERIAL":
+                try:
+                    measured = passed and exact and retained_history_evidence(q.logs / (label + ".xml"))
+                except (OSError, ET.ParseError, ValueError):
+                    measured = False
+                status("W16_HISTORY_METRICS", "PASS" if measured else "FAIL")
+                ok = ok and measured
             if label == "WORKSPACE_SESSION_REGRESSION":
                 try:
                     measured = passed and exact and scaled_workspace_evidence(q.logs / (label + ".xml"))
