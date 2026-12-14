@@ -11,8 +11,8 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 PIN = {
-    "agent": "19ada04d71dcb0c29b7e65c4de6cdcdb803e0909",
-    "agentTree": "3556ebc4d59bbd1df3145f96ff98948c1f7854cc",
+    "agent": "0b15ec2a21cbcde7a58419a4ef616701e99b6a7b",
+    "agentTree": "2d02506e23c66a85432bf47e4a6a574b2c611e72",
     "scope": "AGENT0614_W154_FLINT_TASK_SOURCE_ONLY",
     "publish": False,
     "productAccepted": False,
@@ -41,7 +41,7 @@ PYTHON_GROUPS = [
     ("MESA_OWNER_PROBE_REGRESSION", ["tests/test_mesa_live_dependency_probe.py"], 6),
     ("W153_VERSION_API_READBACK", ["tests/test_w153_modeling_version_resources.py"], 100),
     ("W153_GRAPHICS_ENGINE_READBACK", ["tests/test_w153_graphics_engine_resources.py"], 24),
-    ("W153_GRAPHICS_MODEL_READBACK", ["tests/test_w153_graphics_model_resources.py"], 40),
+    ("W153_GRAPHICS_MODEL_READBACK", ["tests/test_w153_graphics_model_resources.py"], 63),
     ("W154_PACKAGE_MATERIAL", ["tests/test_w154_working_package_material.py"], 27),
     ("W154_OPERATION_PREVIEW", ["tests/test_w154_package_operation_preview.py"], 55),
     ("W155_MODELING_PREVIEW", ["tests/test_w155_package_modeling_preview.py"], 136),
@@ -390,10 +390,87 @@ def desktop_check(q):
     return types and ok and t4_ok and full_code == 0 and build and final_lock and tracked
 
 
+DIAGNOSTIC = "qualification/agent0614/test_graphics_weight_stability_diagnostic.py"
+BLOBS = {
+    "tests/test_w153_graphics_model_resources.py": "33b21d486b47203d06ef643677404e30077f0e80",
+    DIAGNOSTIC: "54526b16c26356dd88a726ed0e79c98eac027721",
+    "runtime/graphics_weight_readback.py": "7d344f27850c40952279ffccb78da530df3759c7",
+}
+BOUNDS = {
+    "profile": (1, 4), "sample": (0, 63), "state": (0, 3),
+    "reason": (0, 99), "line": (0, 180), "winerror": (0, 4390),
+    "role": (0, 8), "identity_mask": (0, 31), "same_view_mask": (0, 31),
+}
+REASONS = set(range(14)) | {99}
+WINERRORS = {0, 2, 3, 5, 32, 33, 80, 87, 122, 123, 206, 267, 999, 4390}
+
+
+def diagnostic_evidence(report):
+    cases = list(ET.parse(report).iter("testcase"))
+    if len(cases) != 256:
+        return False
+    seen = set()
+    failed = []
+    histogram = {}
+    stable_ctime_view_differences = 0
+    for case in cases:
+        values = {}
+        for prop in case.findall("./properties/property"):
+            name = prop.get("name", "")
+            if not name.startswith("gfx_diag_"):
+                continue
+            key = name[len("gfx_diag_"):]
+            raw = prop.get("value", "")
+            if key not in BOUNDS or key in values or not re.fullmatch(r"[0-9]{1,4}", raw):
+                return False
+            n = int(raw)
+            low, high = BOUNDS[key]
+            if not low <= n <= high:
+                return False
+            values[key] = n
+        if set(values) != set(BOUNDS) or values["reason"] not in REASONS or values["winerror"] not in WINERRORS:
+            return False
+        pair = (values["profile"], values["sample"])
+        if pair in seen or case.find("skipped") is not None:
+            return False
+        seen.add(pair)
+        bad = case.find("failure") is not None or case.find("error") is not None
+        if not bad:
+            if (values["state"] != 1 or any(values[k] for k in (
+                    "reason", "line", "winerror", "role", "same_view_mask"))
+                    or values["identity_mask"] not in (0, 16)):
+                return False
+            stable_ctime_view_differences += values["identity_mask"] == 16
+        if bad:
+            failed.append(values)
+            key = (values["state"], values["reason"], values["line"], values["winerror"],
+                   values["role"], values["identity_mask"], values["same_view_mask"])
+            histogram[key] = histogram.get(key, 0) + 1
+    if seen != {(p, s) for p in range(1, 5) for s in range(64)}:
+        return False
+    status("GRAPHICS_DIAGNOSTIC_SAMPLES", len(seen))
+    status("GRAPHICS_DIAGNOSTIC_FAILURES", len(failed))
+    status("GRAPHICS_STABLE_CTIME_VIEW_DIFFERENCES", stable_ctime_view_differences)
+    for profile in range(1, 5):
+        status("GRAPHICS_DIAGNOSTIC_PROFILE_" + str(profile) + "_FAIL", sum(
+            v["profile"] == profile for v in failed))
+    for key, n in sorted(histogram.items()):
+        status("GRAPHICS_DIAGNOSTIC_CLASS", ":".join(map(str, (*key, n))))
+    # Bounded individual examples; every outcome contributes to counts/classes.
+    for values in failed[:32]:
+        status("GRAPHICS_DIAGNOSTIC_SAMPLE", ":".join(str(values[k]) for k in BOUNDS))
+    return True
+
+
 def run(q, token):
     if not q.checkout(token, PIN["agent"], PIN["agentTree"]):
         return False
     del token
+    for path, blob in BLOBS.items():
+        if path not in q.files or git("-C", str(q.src), "rev-parse", "HEAD:" + path) != blob:
+            status("GRAPHICS_DIAGNOSTIC_SOURCE_IDENTITY", "FAIL")
+            return False
+    status("GRAPHICS_DIAGNOSTIC_SOURCE_IDENTITY", "PASS")
     stages = groups(q.files)
     status("PYTHON_MODULES", sum(len(files) for _, files, _ in stages))
     status("NODE_MODULES", len(NODE_FILES) + len(T4_UI_FILES))
@@ -442,6 +519,14 @@ def run(q, token):
                     measured = False
                 status("W16_PROMPT_METRICS", "PASS" if measured else "FAIL")
                 ok = ok and measured
+        q.env["PYTEST_ADDOPTS"] = '--basetemp="' + str(q.root / "p-gfx") + '"'
+        repeated = q.pytest("GRAPHICS_STABILITY_DIAGNOSTIC", py, [DIAGNOSTIC], timeout=1200)
+        try:
+            evidence = diagnostic_evidence(q.logs / "GRAPHICS_STABILITY_DIAGNOSTIC.xml")
+        except (OSError, ET.ParseError, ValueError, TypeError):
+            evidence = False
+        status("GRAPHICS_DIAGNOSTIC_EVIDENCE", "PASS" if evidence else "FAIL")
+        ok = ok and repeated and evidence
     desktop_ok = desktop_check(q)
     return ok and desktop_ok
 
