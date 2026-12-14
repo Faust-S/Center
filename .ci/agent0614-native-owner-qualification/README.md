@@ -1,0 +1,7 @@
+# W16.I5.2 native engineering preparation
+
+DRAFT, fail-closed PIN=None. No request, no private checkout, no run. Based on the original successful 0.6.13 workflow, run 49106042372, revision 584dcc2b, blob fe2ea674. Original builder, exact Setup Core / T3 / Atlas / Kernel owners and dependencies, clean installation, repair, same-version rollback and uninstall, genuine model and GUI witnesses preserved. Candidate is immutable db620cdc, not the mutable branch tip.
+
+Public admission checks exact one-time request, successful full regression and all fourteen original job identities, attempt one, confirmed recipient fingerprint and authorized durable encrypted retention route. It contains five synthetic tests; the previous migration wrapper contains five more. No execution claimed. The GitHub API job field shape was verified against the actual source run. Before arming, verify actual RSA3072 SPKI, recipient's ability to decrypt, retention authorization and all activation pins. No previous private key is assumed accessible. Only ciphertext and bounded receipt may leave disposable build directory after private cleanup. A 90-day Actions artifact is intermediate retention, not durable storage or delivered EXE. Never grant the public runner write access to private repositories or expose plaintext.
+
+Native engineering only, no claim of exact historical upgrade or GUI upgrade confirmation. Both remain NOT_RUN; neither is replaced by repair/rollback of the same version. No automatic release or product acceptance.
