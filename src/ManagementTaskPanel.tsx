@@ -68,7 +68,10 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
    const requested=followup?.row.executorId??requestedRecipient;
    const chosen=managementRequestedRecipient(page,requested);
    setRecipient(chosen);
-   if(requested&&!chosen)setNotice('Подключение или право передачи выбранному исполнителю изменилось либо отсутствует. Выберите получателя из нового списка.');
+   if(requested&&!chosen)setNotice(page.truncated?
+     'Исполнитель не найден в прочитанной части списка. Его полномочия пока не проверены.':
+     followup?'В исходном списке не подтверждено право передачи этому исполнителю. Доработку пока нельзя подписать.':
+       'Подключение или право передачи выбранному исполнителю не подтверждено. Выберите получателя из нового списка.');
  });
  useEffect(()=>{
    if(mode==='NEW'&&taskId&&!attempted&&!busy&&view.taskAvailable===true&&startedTargets.current!==taskId){startedTargets.current=taskId;loadTargets();}
@@ -196,9 +199,7 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
          </select></label></div>
          {!currentTargets&&<p className="muted">Сначала прочитайте список разрешённых получателей.</p>}
          {currentTargets?.truncated&&<p role="status">Показано {currentTargets.rows.length} из {currentTargets.total} получателей. Остальные пока недоступны в этом списке.</p>}
-          {followup&&currentTargets&&!recipient&&<p className="muted">Право передачи исходному исполнителю не подтверждено в текущем списке. Доработку нельзя подписать до обновления полномочий.</p>}
          {currentTargets&&currentTargets.rows.length===0&&<p className="muted">Нет подтверждённых прав передачи. Обратитесь к администратору организации за отдельным правом.</p>}
-         {currentTargets?.truncated===true&&<p className="muted">Показаны первые 256 разрешённых получателей.</p>}
          <label>Необходимый результат
            <textarea value={task} maxLength={10000-(followup?managementResultFollowupReference(followup).length:analysis?managementAnalysisReference(analysis).length:0)} rows={6} disabled={busy||attempted}
              placeholder="Опишите работу и критерии результата" onChange={e=>setTask(e.target.value)}/></label>
