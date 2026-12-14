@@ -1,0 +1,83 @@
+name: T4 final exact adjacent and portable regression
+on:
+  push:
+    branches: ['ci/once/t4-final-adjacent-portable/**']
+    paths: ['.github/ci-requests/t4-final-adjacent-portable.json']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: t4-final-adjacent-portable
+  cancel-in-progress: false
+jobs:
+  source:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Admit exact new full benchmark, functional, package and integrity plus historical witnesses
+        shell: pwsh
+        env:
+          QUALIFICATION_READ_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $headers=@{Authorization=('Bearer '+$env:QUALIFICATION_READ_TOKEN);Accept='application/vnd.github+json'}
+          $runs=@(@{id=49250855405;sha='2c8607de76aa4d871c70df86cbed3716fe20ab2e';path='.github/workflows/t4-automation-full-paired.yml'},@{id=49275330513;sha='351ea4bf591f3cd8fc667e112166ae2824845446';path='.github/workflows/t4-final-source-ui-owner.yml'},@{id=49276460687;sha='039973b116108304fdb3982535c85674e09b68ce';path='.github/workflows/t4-final-source-package.yml'},@{id=49113269450;sha='9351009ba052f0f5dc10b7d25fe7451b1b1c54cf';path='.github/workflows/t4-hardened-source-package.yml'},@{id=49109049308;sha='3ef08ced7cfdc96c69160ce31004967242d002e7';path='.github/workflows/t4-native-owner-integrity-regression.yml'},@{id=49093282615;sha='e87f4e4b120d8a4d98e002a34f7177ed71c0e8b1';path='.github/workflows/t4-agent-discovery.yml'},@{id=49026141840;sha='358875cea0c2342b858a0c1bc054669ca2669590';path='.github/workflows/t4-agent-discovery.yml'})
+          foreach($p in $runs){
+            $r=Invoke-RestMethod -Uri ('https://api.github.com/repos/Faust-S/Center/actions/runs/'+$p.id) -Headers $headers
+            if($r.repository.full_name -cne 'Faust-S/Center' -or $r.head_sha -cne $p.sha -or $r.path -cne $p.path -or $r.run_attempt -ne 1 -or $r.status -cne 'completed' -or $r.conclusion -cne 'success'){throw 'PRIOR_QUALIFICATION_NOT_ADMITTED'}
+          }
+          $b=Invoke-RestMethod -Uri 'https://api.github.com/repos/Faust-S/Center/actions/runs/49025945499' -Headers $headers
+          if($b.repository.full_name -cne 'Faust-S/Center' -or $b.head_sha -cne 'dd55a668bcc3cabfa113900f350523b07dc55e67' -or $b.run_attempt -ne 1 -or $b.status -cne 'completed' -or $b.conclusion -cne 'success'){throw 'PRIOR_WINDOWS_STAMP_DIAGNOSTIC_NOT_ADMITTED'}
+          Write-Host PRIOR_QUALIFICATIONS=PASS
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Check original adjacent owner source boundaries without native installation
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python .ci/t4-final-adjacent-portable/adjacent.py
+  portable:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Admit exact new full benchmark, functional, package and integrity plus historical witnesses
+        shell: pwsh
+        env:
+          QUALIFICATION_READ_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $headers=@{Authorization=('Bearer '+$env:QUALIFICATION_READ_TOKEN);Accept='application/vnd.github+json'}
+          $runs=@(@{id=49250855405;sha='2c8607de76aa4d871c70df86cbed3716fe20ab2e';path='.github/workflows/t4-automation-full-paired.yml'},@{id=49275330513;sha='351ea4bf591f3cd8fc667e112166ae2824845446';path='.github/workflows/t4-final-source-ui-owner.yml'},@{id=49276460687;sha='039973b116108304fdb3982535c85674e09b68ce';path='.github/workflows/t4-final-source-package.yml'},@{id=49113269450;sha='9351009ba052f0f5dc10b7d25fe7451b1b1c54cf';path='.github/workflows/t4-hardened-source-package.yml'},@{id=49109049308;sha='3ef08ced7cfdc96c69160ce31004967242d002e7';path='.github/workflows/t4-native-owner-integrity-regression.yml'},@{id=49093282615;sha='e87f4e4b120d8a4d98e002a34f7177ed71c0e8b1';path='.github/workflows/t4-agent-discovery.yml'},@{id=49026141840;sha='358875cea0c2342b858a0c1bc054669ca2669590';path='.github/workflows/t4-agent-discovery.yml'})
+          foreach($p in $runs){
+            $r=Invoke-RestMethod -Uri ('https://api.github.com/repos/Faust-S/Center/actions/runs/'+$p.id) -Headers $headers
+            if($r.repository.full_name -cne 'Faust-S/Center' -or $r.head_sha -cne $p.sha -or $r.path -cne $p.path -or $r.run_attempt -ne 1 -or $r.status -cne 'completed' -or $r.conclusion -cne 'success'){throw 'PRIOR_QUALIFICATION_NOT_ADMITTED'}
+          }
+          $b=Invoke-RestMethod -Uri 'https://api.github.com/repos/Faust-S/Center/actions/runs/49025945499' -Headers $headers
+          if($b.repository.full_name -cne 'Faust-S/Center' -or $b.head_sha -cne 'dd55a668bcc3cabfa113900f350523b07dc55e67' -or $b.run_attempt -ne 1 -or $b.status -cne 'completed' -or $b.conclusion -cne 'success'){throw 'PRIOR_WINDOWS_STAMP_DIAGNOSTIC_NOT_ADMITTED'}
+          Write-Host PRIOR_QUALIFICATIONS=PASS
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check exact portable observer and evidence tests without native installation
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python .ci/t4-final-adjacent-portable/portable.py
