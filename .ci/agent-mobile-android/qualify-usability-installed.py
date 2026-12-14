@@ -386,8 +386,7 @@ def main():
                 status("SAFE_WINDOW_EMULATED_CUTOUT","ENABLED" if has_cutout else "NOT_AVAILABLE")
                 stage("PYTHON_QA_INSTALL_APP",[adb,"install",str(apk)],timeout=180)
                 stage("PYTHON_QA_INSTALL_TEST",[adb,"install",str(testapk)],timeout=180)
-                # Qualify the existing three installed routes and loopback transport against the same build;
-                # other work/image/vision/release paths remain NOT_RUN.
+                # Installed Files and History share the same debug build; no model or release route.
                 # One build, no APK or private checkout upload.
                 for args in (("cmd","connectivity","airplane-mode","enable"),
                              ("svc","wifi","disable"),("svc","data","disable")):
@@ -395,6 +394,12 @@ def main():
                 check(run([adb,"shell","getprop","ro.kernel.qemu"],timeout=30).stdout.strip()==b"1" and
                       run([adb,"emu","avd","name"],timeout=30).stdout.splitlines()[0].strip()==b"iwxa_mobile_ci",
                       "MODEL_ROUTE_DISPOSABLE_TARGET")
+                package_name="ru.iwxa.agent.mobile"
+                installed=run([adb,"shell","dumpsys","package",package_name],timeout=30)
+                check(installed.returncode==0 and
+                      re.search(rb"(?m)^\s*versionName=0\.5\.5-dev\.1\s*$",installed.stdout) and
+                      re.search(rb"(?m)^\s*versionCode=5050001(?:[ \t]|$)",installed.stdout),"ANDROID_UX_INSTALLED_VERSION")
+                status("ANDROID_UX_INSTALLED_VERSION","0.5.5-dev.1")
                 result=run([adb,"shell","am","instrument","-w","-r","-e","class",
                             "ru.iwxa.agent.mobile.InstalledRouteTest#installedFilesUsability",
                             "-e","iwxaExpectCutout","true" if has_cutout else "false",
@@ -416,6 +421,50 @@ def main():
                     rb"(?m)^INSTRUMENTATION_CODE: -1\r?$"))
                 check(passed,"ANDROID_UX_INSTALLED")
                 check(all(name in stages for name in (b"UX_FILE_PICKER",b"UX_FILE_PREVIEW",b"UX_FILE_LANDSCAPE",b"UX_FILE_ATTACHED")),"ANDROID_UX_FILES_EVIDENCE")
+                status("ANDROID_UX_FILES","PASS")
+                # Fresh app state for the second scenario, on the confirmed disposable emulator only.
+                reset=run([adb,"shell","pm","clear",package_name],timeout=30)
+                check(reset.returncode==0 and reset.stdout.strip()==b"Success","ANDROID_UX_RESET_FOR_HISTORY")
+                result=run([adb,"shell","am","instrument","-w","-r","-e","class",
+                            "ru.iwxa.agent.mobile.InstalledRouteTest#installedHistoryBackUsability",
+                            "-e","iwxaExpectCutout","true" if has_cutout else "false",
+                            "ru.iwxa.agent.mobile.test/androidx.test.runner.AndroidJUnitRunner"],timeout=850)
+                allowed_ux={b"UX_HOME",b"UX_FILES_OPEN",b"UX_FILES_PORTRAIT",b"UX_LANDSCAPE",
+                            b"UX_FILES_LANDSCAPE_REOPEN",b"UX_FILES_LANDSCAPE",b"UX_PORTRAIT_RETURN",
+                            b"UX_COMPACT_CHAT",b"UX_COMPACT_READY",b"UX_IME_INPUT",b"UX_IME_DRAFT",
+                            b"UX_IME_DRAFT_RETAINED",b"UX_HISTORY_OPEN",b"UX_HISTORY_FOCUS",b"UX_HISTORY_TAB",
+                            b"UX_HISTORY_STILL_OPEN",b"UX_HISTORY_DISMISSED",b"UX_HISTORY_CHAT_ROUTE",
+                                b"UX_HISTORY_DRAFT_RESTORED",b"UX_HISTORY_BACKGROUND_READY",b"UX_HISTORY_OPENER_FOCUSED",b"UX_PLUS_OPEN",b"UX_NESTED_OPEN",b"UX_NESTED_FOCUS",
+                            b"UX_NESTED_TAB",b"UX_NESTED_RESTORE",b"UX_PLUS_BACK_OPEN",b"UX_MODE_BACK_OPEN",
+                            b"UX_MODE_BACK_RESTORE"}
+                allowed_ux |= {b"UX_HISTORY_VISIBLE_CLOSE",b"UX_HISTORY_VISIBLE_CLOSE_RESTORE",
+                               b"UX_HISTORY_BACK_OPEN",b"UX_HISTORY_BACK_CLOSE_FOCUSED",b"UX_HISTORY_BACK_IME_HIDDEN",
+                               b"UX_HISTORY_SEARCH_OPEN",b"UX_HISTORY_SEARCH_TAP",b"UX_HISTORY_SEARCH_IME_VISIBLE",
+                               b"UX_HISTORY_SEARCH_SECOND_BACK",b"UX_HISTORY_SEARCH_DISMISSED"}
+                expected_back=(b"UX_IME_BACK",b"UX_HISTORY_BACK",b"UX_HISTORY_IME_BACK",
+                               b"UX_HISTORY_SEARCH_SECOND_BACK",b"UX_MODE_ANDROID_BACK")
+                accepted_back=[]
+                for field,name in re.findall(
+                    rb"(?m)^INSTRUMENTATION_STATUS: (iwxa_route_stage|iwxa_native_back_injected)=(UX_[A-Z0-9_]+)\r?$",
+                    result.stdout):
+                    if field==b"iwxa_route_stage" and name in allowed_ux:
+                        status("ANDROID_UX_STAGE_REACHED",name.decode("ascii"))
+                    elif field==b"iwxa_native_back_injected" and name in expected_back:
+                        accepted_back.append(name)
+                        status("ANDROID_UX_BACK_ACCEPTED",name.decode("ascii"))
+                expected_failures=allowed_ux | {b"UX_IME_OPEN",b"UX_IME_CLOSED",b"UX_IME_BACK",
+                    b"UX_HISTORY_BACK",b"UX_HISTORY_IME_BACK",b"UX_HISTORY_IME_CLOSED",b"UX_PORTRAIT",b"UX_NESTED_CLOSE",b"UX_NESTED_SUMMARY_FOCUS",
+                    b"UX_MODE_ANDROID_BACK"}
+                for kind,name in re.findall(rb"(?m)^(?:INSTRUMENTATION_STATUS: stack=)?java\.lang\.AssertionError: (?:(INSTALLED_ROUTE_TIMEOUT|SAFE_WINDOW):)?(UX_[A-Z0-9_]+)(?:[: \r]|$)",result.stdout):
+                    if name in expected_failures:
+                        status("ANDROID_UX_ASSERTION",(kind+b":" if kind else b"").decode("ascii")+name.decode("ascii"))
+                passed=result.returncode==0 and all(re.search(pattern,result.stdout) for pattern in (
+                    rb"(?m)^INSTRUMENTATION_STATUS: iwxa_mobile_usability=PASS\r?$",
+                    rb"(?m)^OK \(1 test\)\r?$",
+                    rb"(?m)^INSTRUMENTATION_CODE: -1\r?$"))
+                check(passed,"ANDROID_UX_HISTORY")
+                check(tuple(accepted_back)==expected_back,"ANDROID_UX_BACK_EVIDENCE")
+                status("ANDROID_UX_HISTORY","PASS")
                 status("ANDROID_UX_INSTALLED","PASS")
                 status("PHYSICAL_ARM64","NOT_RUN")
                 return 0

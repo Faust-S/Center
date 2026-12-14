@@ -1,4 +1,4 @@
-name: Mobile 0.5.4 installed Android Files
+name: Mobile 0.5.5 installed Android usability
 on:
   push:
     branches: ['ci/once/agent-mobile-android/*']
@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
-      PRIVATE_PIN: 'e953a428b87be9196391c4fd9d6f0372100d7c93'
-      PRIVATE_TREE: 'cf3a06cb4c4ad8faf7ab487d21243eed7afaac22'
+      PRIVATE_PIN: 'd76eacdfc58323f6352776d86b636c068858cadd'
+      PRIVATE_TREE: 'f1791f6773631e42fbb4a3f2df93bf123e4a9f5a'
       T3_PIN: '683fcede8ca8882c70ed2e4d95ae9a11a98e2edf'
       T3_TREE: '5ac2508e8a4b36bade3cfc4110ae44e31570051b'
     steps:

@@ -1,9 +1,9 @@
 {
-  "candidate": "e953a428b87be9196391c4fd9d6f0372100d7c93",
-  "tree": "cf3a06cb4c4ad8faf7ab487d21243eed7afaac22",
+  "candidate": "d76eacdfc58323f6352776d86b636c068858cadd",
+  "tree": "f1791f6773631e42fbb4a3f2df93bf123e4a9f5a",
   "original_t3": "683fcede8ca8882c70ed2e4d95ae9a11a98e2edf",
   "original_t3_tree": "5ac2508e8a4b36bade3cfc4110ae44e31570051b",
-  "scope": "MOBILE_0_5_4_INSTALLED_ANDROID_UX",
-  "reason": "VERIFY_ANDROID_FILES_PICKER_AND_DRAFT",
+  "scope": "MOBILE_0_5_5_INSTALLED_ANDROID_UX",
+  "reason": "VERIFY_INSTALLED_VERSION_FILES_AND_HISTORY",
   "physical": "NOT_RUN"
 }
