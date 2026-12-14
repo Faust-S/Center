@@ -399,7 +399,6 @@ def main():
                             "ru.iwxa.agent.mobile.InstalledRouteTest#installedHistoryBackUsability",
                             "-e","iwxaExpectCutout","true" if has_cutout else "false",
                             "ru.iwxa.agent.mobile.test/androidx.test.runner.AndroidJUnitRunner"],timeout=850)
-                stages=re.findall(rb"(?m)^INSTRUMENTATION_STATUS: iwxa_route_stage=(UX_[A-Z0-9_]+)\r?$",result.stdout)
                 allowed_ux={b"UX_HOME",b"UX_FILES_OPEN",b"UX_FILES_PORTRAIT",b"UX_LANDSCAPE",
                             b"UX_FILES_LANDSCAPE_REOPEN",b"UX_FILES_LANDSCAPE",b"UX_PORTRAIT_RETURN",
                             b"UX_COMPACT_CHAT",b"UX_COMPACT_READY",b"UX_IME_INPUT",b"UX_IME_DRAFT",
@@ -412,8 +411,17 @@ def main():
                                b"UX_HISTORY_BACK_OPEN",b"UX_HISTORY_BACK_CLOSE_FOCUSED",b"UX_HISTORY_BACK_IME_HIDDEN",
                                b"UX_HISTORY_SEARCH_OPEN",b"UX_HISTORY_SEARCH_TAP",b"UX_HISTORY_SEARCH_IME_VISIBLE",
                                b"UX_HISTORY_SEARCH_SECOND_BACK",b"UX_HISTORY_SEARCH_DISMISSED"}
-                for name in stages:
-                    if name in allowed_ux:status("ANDROID_UX_STAGE_REACHED",name.decode("ascii"))
+                expected_back=(b"UX_IME_BACK",b"UX_HISTORY_BACK",b"UX_HISTORY_IME_BACK",
+                               b"UX_HISTORY_SEARCH_SECOND_BACK",b"UX_MODE_ANDROID_BACK")
+                accepted_back=[]
+                for field,name in re.findall(
+                    rb"(?m)^INSTRUMENTATION_STATUS: (iwxa_route_stage|iwxa_native_back_injected)=(UX_[A-Z0-9_]+)\r?$",
+                    result.stdout):
+                    if field==b"iwxa_route_stage" and name in allowed_ux:
+                        status("ANDROID_UX_STAGE_REACHED",name.decode("ascii"))
+                    elif field==b"iwxa_native_back_injected" and name in expected_back:
+                        accepted_back.append(name)
+                        status("ANDROID_UX_BACK_ACCEPTED",name.decode("ascii"))
                 expected_failures=allowed_ux | {b"UX_IME_OPEN",b"UX_IME_CLOSED",b"UX_IME_BACK",
                     b"UX_HISTORY_BACK",b"UX_HISTORY_IME_BACK",b"UX_HISTORY_IME_CLOSED",b"UX_PORTRAIT",b"UX_NESTED_CLOSE",b"UX_NESTED_SUMMARY_FOCUS",
                     b"UX_MODE_ANDROID_BACK"}
@@ -425,6 +433,7 @@ def main():
                     rb"(?m)^OK \(1 test\)\r?$",
                     rb"(?m)^INSTRUMENTATION_CODE: -1\r?$"))
                 check(passed,"ANDROID_UX_INSTALLED")
+                check(tuple(accepted_back)==expected_back,"ANDROID_UX_BACK_EVIDENCE")
                 status("ANDROID_UX_INSTALLED","PASS")
                 status("PHYSICAL_ARM64","NOT_RUN")
                 return 0
