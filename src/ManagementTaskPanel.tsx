@@ -114,7 +114,9 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
    if(!active.current)return;
    if(result.taskId!==selectedId)throw Error('CEN_MANAGEMENT_TASK_READBACK_REQUIRED');
    if(result.found===true){if(selectedId===recoveryTaskId)onRememberTaskId('');setReceipt(result);setAttempted(true);setNotice('Исходное подписанное поручение найдено.');}
-   else{setAttempted(true);setNotice(result.status==='ORIGINAL_SIGNED_CARRIER_WITHOUT_INVENTORY_HOLD'?
+   else{
+     if(selectedId===recoveryTaskId&&result.status==='NOT_IN_ORIGINAL_TASK_INVENTORY')onRememberTaskId('');
+     setAttempted(true);setNotice(result.status==='ORIGINAL_SIGNED_CARRIER_WITHOUT_INVENTORY_HOLD'?
      'Найден исходный файл без записи каталога. Не создавайте замену до восстановления.':
      'Поручение с этим идентификатором в исходном каталоге не найдено. Повторная выдача автоматически не выполняется.');}
  });
