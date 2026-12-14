@@ -11,8 +11,8 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 PIN = {
-    "agent": "c8222e5a7c743fbaa6674783b8432e5984ced998",
-    "agentTree": "d0b1b8e9893eae632f7b0a3d2acfbfe8014013cc",
+    "agent": "fa23c1e22df46f494b943a965485b1119c9be3b4",
+    "agentTree": "9d6701f99012e9f6198fc7bef3596eb7b2eccd85",
     "scope": "AGENT0614_W154_FLINT_TASK_SOURCE_ONLY",
     "publish": False,
     "productAccepted": False,
@@ -55,6 +55,7 @@ PYTHON_GROUPS = [
     ("WORKSPACE_SESSION_REGRESSION", ["tests/test_work_areas_interaction.py",
         "tests/test_workspace_composer_integration.py", "tests/test_session_runtime_state_transaction.py",
         "tests/test_session_runtime_long_paths.py", "tests/test_state_bundle_journal.py"], 137),
+    ("W16_ATLAS_REGRESSION", ["tests/test_workspace_context_bridge.py"], 15),
 ]
 NODE_FILES = ["tests/iwxa-working-package-preview.test.mjs",
     "tests/meta-harness-exchange-readback.test.mjs",
@@ -100,7 +101,7 @@ def admit():
 def groups(files):
     catalogue = [p for _, paths, _ in PYTHON_GROUPS for p in paths]
     catalogue += ["desktop/" + p for p in NODE_FILES]
-    if len(catalogue) != 39 or len(set(catalogue)) != 39 or any(files.count(p) != 1 for p in catalogue):
+    if len(catalogue) != 40 or len(set(catalogue)) != 40 or any(files.count(p) != 1 for p in catalogue):
         raise ValueError("CATALOGUE_SCOPE")
     return PYTHON_GROUPS
 
@@ -163,6 +164,46 @@ def scaled_workspace_evidence(report):
         return False
     for name, (key, _, _) in allowed.items():
         status("W16_SOURCE_" + key.upper(), observed[name])
+    return True
+
+
+def atlas_portfolio_evidence(report):
+    # Only fixed numeric evidence from the synthetic portfolio is public.
+    bounds = {
+        "projects": (20, 20), "work_items": (10000, 10000),
+        "archive_bytes": (1, 32 * 1024**2), "preview_rows": (640, 640),
+        "context_bytes": (1, 2048), "blocked_owner_reads": (0, 0),
+        "peak_traced_bytes": (1, 2**31),
+    }
+    for label in ("preview", "search", "select", "observe"):
+        bounds[label + "_ns"] = (1, 10**13)
+        bounds[label + "_response_bytes"] = (1, 200000 if label == "preview" else 16384)
+    allowed = {"w16_atlas_" + key: (key, low, high)
+               for key, (low, high) in bounds.items()}
+    witnesses = []
+    for case in ET.parse(report).iter("testcase"):
+        props = [p for p in case.findall("./properties/property")
+                 if p.get("name", "").startswith("w16_atlas_")]
+        if props:
+            if any(case.find(tag) is not None for tag in ("failure", "error", "skipped")):
+                return False
+            witnesses.append(props)
+    if len(witnesses) != 1:
+        return False
+    observed = {}
+    for prop in witnesses[0]:
+        name, value = prop.get("name", ""), prop.get("value", "")
+        if name not in allowed or name in observed or not re.fullmatch(r"[0-9]{1,14}", value):
+            return False
+        key, low, high = allowed[name]
+        number = int(value)
+        if not low <= number <= high:
+            return False
+        observed[name] = number
+    if set(observed) != set(allowed):
+        return False
+    for name, (key, _, _) in allowed.items():
+        status("W16_ATLAS_" + key.upper(), observed[name])
     return True
 
 
@@ -260,6 +301,13 @@ def run(q, token):
                 except (OSError, ET.ParseError, ValueError):
                     measured = False
                 status("W16_SOURCE_METRICS", "PASS" if measured else "FAIL")
+                ok = ok and measured
+            if label == "W16_ATLAS_REGRESSION":
+                try:
+                    measured = passed and exact and atlas_portfolio_evidence(q.logs / (label + ".xml"))
+                except (OSError, ET.ParseError, ValueError):
+                    measured = False
+                status("W16_ATLAS_METRICS", "PASS" if measured else "FAIL")
                 ok = ok and measured
     desktop_ok = desktop_check(q)
     return ok and desktop_ok
