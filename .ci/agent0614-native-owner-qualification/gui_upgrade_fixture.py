@@ -62,9 +62,13 @@ def main():
             return False
     need(not registered() and not program.exists(), 'EXISTING_INSTALL')
     stub = root / 'stub.exe'
-    subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+    # Do not inherit PowerShell 7 module paths into Windows PowerShell 5.1.
+    native_env = {k:v for k,v in os.environ.items() if k.lower() != 'psmodulepath'}
+    powershell = Path(os.environ['SystemRoot']) / 'System32/WindowsPowerShell/v1.0/powershell.exe'
+    subprocess.run([str(powershell), '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
                     '-File', str(owner / 'installer/windows/build-stub.ps1'), '-Output', str(stub)],
-                   cwd=owner, check=True, timeout=120)
+                   cwd=owner, env=native_env, check=True, timeout=120)
+    print('PUBLIC_NATIVE_STUB=PASS', flush=True)
     csc = Path(os.environ['WINDIR']) / 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
     src = root / 'fixture.cs'
     src.write_text('class Fixture { static int Main(string[] a) { return a.Length==1 && a[0]=="--probe" ? 0 : 1; } }', encoding='ascii')
