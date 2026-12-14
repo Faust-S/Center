@@ -16,9 +16,7 @@ from catalogue import load_catalogue, SIZES
 from retry_scope import read_outcomes
 from report_evidence import skip_report
 
-# Deliberately fail closed until the integrated source has passed and
-# the final product version and private catalogue have been appointed.
-PIN = None
+PIN = json.loads(r'''{"agent":"c8ac908eca0f053f1fd5e599d6f6b2aa18c82482","agentTree":"447985bd307f078981214ad7dd5b5860f6297ee1","subject":"c9a61cc070358f67c05857edcea801852c354dc4","subjectTree":"50b456d779511618d6ca2349128cb873487f038e","catalogueBlob":"b629038e69eac22c848d7ff5ab2411549936023f","routingDigest":"c449d33afa24aeb625a59f0bd2bdedfd7d4a6563190347e888c04f2165bf762a","integrationRun":49299510968,"integrationRequest":"834133f4c72d2845aa734e680a648110a9a72c39","scope":"AGENT0614_COMPLETE_SOURCE_NATIVE_COMPONENT_REGRESSION_ONLY","publish":false,"productAccepted":false,"independentAccepted":false}''')
 REQUEST = ".github/ci-requests/agent0614-full-regression.json"
 PREFIX = "refs/heads/ci/once/agent0614-full-regression/"
 ATLAS = "6fa3389e1f3cac3fe23eaac851c25a0367aed7e3"
