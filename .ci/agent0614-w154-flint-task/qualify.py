@@ -11,8 +11,8 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 PIN = {
-    "agent": "b79ca25aa672c2c5213062e9c03f8875dbb99c85",
-    "agentTree": "641c18c0cb690495d867507a1ea9f9b3d69b9cc9",
+    "agent": "0ea75f23571f72a293b860c646a7420e6c138285",
+    "agentTree": "acf278d2567eea1f24fb02a47ffb67bcb0c10727",
     "scope": "AGENT0614_W16_I2_GRAPHICS_STABILITY_DIAGNOSTIC_ONLY",
     "publish": False,
     "productAccepted": False,
@@ -62,7 +62,7 @@ ORIGINAL = "tests/test_w153_graphics_model_resources.py"
 DIAGNOSTIC = "qualification/agent0614/test_graphics_weight_stability_diagnostic.py"
 BLOBS = {
     ORIGINAL: "6481a525cf39ac1cbbdd9de5292f16e8f0c39441",
-    DIAGNOSTIC: "5e8e5db739e81edfe01793a7d1283cc02e07ac94",
+    DIAGNOSTIC: "b54df4e5f2a2ceeceebe5b4c7b0a89646a0cac5c",
     "runtime/graphics_weight_readback.py": "63fb51e833506c8416ed89e27589212d9f71ddee",
 }
 BOUNDS = {
