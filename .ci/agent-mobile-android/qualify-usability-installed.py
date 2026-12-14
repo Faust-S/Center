@@ -74,6 +74,12 @@ def main():
         def diagnose(label,output):
             # Do not reveal private compiler text, test names, payloads or paths.
             text=output.decode("utf-8","replace")
+            if label=="ANDROID_UX_DEBUG_APK":
+                tasks=set(re.findall(r"(?m)^> Task :app:(compile(?:Debug|DebugAndroidTest)(?:JavaWithJavac|Kotlin)) FAILED\s*$",text))
+                for task in sorted(tasks):status("ANDROID_UX_COMPILE_TASK",task)
+                for name,line in sorted(set(re.findall(
+                    r"\b(InstalledRouteTest\.java|MainActivity\.java|OriginalNativeVisionInstalledTest\.java|LocalModelPlugin\.kt):(?:\()?(\d{1,5})",
+                    text)))[:8]:status("ANDROID_UX_COMPILE_LOCATION",name+":"+line)
             if label=="GRAPHICS_EDIT_SOURCE":
                 for filename,line in sorted(set(re.findall(r"\b(ImageEditInput\.kt|OriginalImageProcess\.kt|ImageGeneration\.kt|ImageEditInputTest\.kt|OriginalImageProcessTest\.kt|ImageGenerationTest\.kt):(\d{1,4})",text)))[:10]:
                     status("GRAPHICS_EDIT_SOURCE_LOCATION",filename+":"+line)
@@ -309,6 +315,14 @@ def main():
             stage("LLAMA_NATIVE_INPUTS",["node","scripts/prepare-llama.mjs","--fetch"],mobile,2400)
             stage("SPEECH_NATIVE_INPUTS",["node","scripts/prepare-speech.mjs","--fetch"],mobile,600)
             stage("ANDROID_NATIVE_INPUTS",["node","scripts/prepare-android.mjs","--native-inputs-only"],mobile,600)
+            # The UX lane has no original Python task runtime. Its separate
+            # vision instrument directly references that optional runtime.
+            # Remove it only from this generated test APK, never the checkout.
+            tests=mobile/"android/app/src/androidTest/java/ru/iwxa/agent/mobile"
+            optional=tests/"OriginalNativeVisionInstalledTest.java"
+            check(optional.is_file() and (tests/"InstalledRouteTest.java").is_file(),"ANDROID_UX_TEST_INVENTORY")
+            optional.unlink()
+            status("OPTIONAL_NATIVE_VISION_TEST","NOT_COMPILED_IN_UX_LANE")
             stage("ANDROID_UX_DEBUG_APK",["bash","./gradlew",":app:assembleDebug",":app:assembleDebugAndroidTest",
                    "--no-daemon","--console=plain"],mobile/"android",3000,rate_limit_retry=True)
             app=mobile/"android/app"
