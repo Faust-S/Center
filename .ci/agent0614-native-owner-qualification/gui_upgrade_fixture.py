@@ -95,7 +95,13 @@ def main():
         result = subprocess.run([str(bundle), command, *map(str, extra), str(receipt)], timeout=120)
         need(result.returncode == 0 and receipt.is_file(), 'NATIVE_CLI_' + command)
         value = json.loads(receipt.read_text(encoding='utf-8-sig'))
-        need(value.get('product') == product, 'CLI_PRODUCT')
+        # Locations are a product-neutral response from the exact bundle.
+        # Verify its full contract below and keep identity checks for all other receipts.
+        if command == '--locations-file':
+            need(set(value) == {'status', 'programRoot', 'dataRoot', 'softwareRoot',
+                               'modelsRoot', 'cacheRoot', 'startWithWindows'}, 'CLI_LOCATIONS_SCHEMA')
+        else:
+            need(value.get('product') == product, 'CLI_PRODUCT_' + command)
         return value
     def plan(state, version):
         value = cli(new, '--upgrade-plan-file')
@@ -116,6 +122,8 @@ def main():
            startWithWindows=False, **{k+'Root':str(v) for k,v in stores.items()})), encoding='utf-8')
     need(cli(old, '--install-locations-file', location).get('status') == 'INSTALLED_NOT_LAUNCHED', 'FIRST_INSTALL')
     installed('0.6.13')
+    old_exe_sha = sha(program / 'fixture.exe')
+    print('PUBLIC_FIXTURE_FIRST_INSTALL_READBACK=PASS', flush=True)
     markers = {}
     for key, folder in stores.items():
         folder.mkdir(exist_ok=True)
@@ -143,7 +151,7 @@ def main():
     def main_window(proc):
         need(proc.poll() is None, 'GUI_EXITED')
         windows = [w for w in Desktop(backend='uia').windows(process=proc.pid)
-                   if name in w.window_text() and w.is_visible()]
+                   if w.window_text() == 'IWXA Setup' and w.is_visible()]
         return windows[0] if len(windows)==1 else None
     def button(proc, labels):
         def find():
@@ -165,6 +173,9 @@ def main():
         button(proc, rollback)
         plan('UPGRADE_PENDING_CONFIRMATION', '0.6.14')
         need(backup.is_dir(), 'PENDING_BACKUP')
+        need((backup / 'version.txt').is_file() and
+             (backup / 'version.txt').read_text(encoding='ascii') == '0.6.13' and
+             sha(backup / 'fixture.exe') == old_exe_sha, 'PENDING_BACKUP_CONTENT')
         installed('0.6.14')
         preserved()
     def answer(proc, control):
