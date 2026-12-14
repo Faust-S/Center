@@ -396,7 +396,7 @@ def main():
                       run([adb,"emu","avd","name"],timeout=30).stdout.splitlines()[0].strip()==b"iwxa_mobile_ci",
                       "MODEL_ROUTE_DISPOSABLE_TARGET")
                 result=run([adb,"shell","am","instrument","-w","-r","-e","class",
-                            "ru.iwxa.agent.mobile.InstalledRouteTest#installedMobileUsability",
+                            "ru.iwxa.agent.mobile.InstalledRouteTest#installedHistoryBackUsability",
                             "-e","iwxaExpectCutout","true" if has_cutout else "false",
                             "ru.iwxa.agent.mobile.test/androidx.test.runner.AndroidJUnitRunner"],timeout=850)
                 stages=re.findall(rb"(?m)^INSTRUMENTATION_STATUS: iwxa_route_stage=(UX_[A-Z0-9_]+)\r?$",result.stdout)
