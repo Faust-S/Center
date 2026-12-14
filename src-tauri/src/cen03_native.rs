@@ -12,6 +12,8 @@ use crate::t3_product_component as t3;
 use crate::t3_age_transport as age;
 
 const MAX_REQUEST:usize=256*1024;
+const MAX_HOST_REPLY:usize=1024*1024;
+const MAX_TASK_CATALOG_COUNT:u64=512;
 // The installed original private T3 IWXA parser has a 32 MiB carrier
 // limit. The public D3 Host supports larger transfers, but this Windows
 // original-owner integration must reject unsupported carriers up front.
@@ -560,7 +562,8 @@ fn supported_state(result:&Value,organization_id:&str,
        (view["snapshot"]["d3EmployeeDocumentAuthorityAvailable"]!=Value::Null&&
         !view["snapshot"]["d3EmployeeDocumentAuthorityAvailable"].is_boolean())||
        !view["snapshot"]["tasks"].is_array()||
-       !view["snapshot"]["totalTasks"].as_u64().is_some_and(|n|n<=256){
+       !view["snapshot"]["totalTasks"].as_u64().is_some_and(|n|n<=MAX_TASK_CATALOG_COUNT&&
+           view["snapshot"]["tasks"].as_array().is_some_and(|rows|rows.len() as u64==n)){
 
         return Err("CEN_D3_SIGNED_SESSION_READBACK_INVALID".into());
     }
@@ -1181,11 +1184,11 @@ impl OriginalOwner{
                 let mut line=Vec::new();
                 // Bounded read prevents a malformed native response from
                 // allocating an unlimited line before the size check.
-                let read=reader.by_ref().take((MAX_REQUEST+1) as u64)
+                let read=reader.by_ref().take((MAX_HOST_REPLY+1) as u64)
                     .read_until(b'\n',&mut line);
                 let result=match read{
                     Ok(0)=>Err("CEN_D3_ORIGINAL_HOST_EOF".to_owned()),
-                    Ok(_) if line.len()>MAX_REQUEST=>
+                    Ok(_) if line.len()>MAX_HOST_REPLY=>
                         Err("CEN_D3_ORIGINAL_HOST_OUTPUT_TOO_LARGE".to_owned()),
                     Ok(_)=>Ok(line),
                     Err(_)=>Err("CEN_D3_ORIGINAL_HOST_READ_FAILED".to_owned()),

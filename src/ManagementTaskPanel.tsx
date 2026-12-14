@@ -237,7 +237,7 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
            <textarea value={task} maxLength={10000-(followup?managementResultFollowupReference(followup).length:analysis?managementAnalysisReference(analysis).length:0)} rows={6} disabled={busy||attempted}
              placeholder="Опишите работу и критерии результата" onChange={e=>setTask(e.target.value)}/></label>
          <p className="muted" style={{overflowWrap:'anywhere'}}>Идентификатор: {taskId}</p>
-         {catalogFull&&<p role="status">В профиле достигнут лимит: 256 сохранённых поручений. Новое поручение не подписано. Текст остался в редакторе, его можно скопировать. За помощью обратитесь к администратору организации.</p>}
+         {catalogFull&&<p role="status">В профиле достигнут лимит сохранённых поручений. Новое поручение не подписано. Текст остался в редакторе, его можно скопировать. За помощью обратитесь к администратору организации.</p>}
          <button className="primary" type="button" disabled={busy||attempted||catalogFull||!!recoveryTaskId||!recipient||!task.trim()||!currentTargets||managementRequestedRecipient(currentTargets,followup?.row.executorId??requestedRecipient)!==recipient}
            onClick={issue}>Подписать поручение</button>
        </>}
