@@ -1,0 +1,15 @@
+{
+  "agent": "db620cdce65b647c0d4588800d48dab628243a11",
+  "agentTree": "388e87737035d349ad45f55ec9dd6c9511f7ed6c",
+  "subject": "3b007e74f374dddee3796f9399a0c353be9ea547",
+  "subjectTree": "b842274acaa6516f4b26b1d5bf9d6a9c03b992dc",
+  "catalogueBlob": "7af1ed0bae97ac12f6127014ca81b620d25362f4",
+  "routingDigest": "c449d33afa24aeb625a59f0bd2bdedfd7d4a6563190347e888c04f2165bf762a",
+  "integrationRun": 49299510968,
+  "integrationRequest": "834133f4c72d2845aa734e680a648110a9a72c39",
+  "scope": "AGENT0614_COMPLETE_SOURCE_NATIVE_COMPONENT_REGRESSION_ONLY",
+  "publish": false,
+  "productAccepted": false,
+  "independentAccepted": false,
+  "prepared_sha": "27d70efd65f59dd950594a1cb0508069569b4c0e"
+}
