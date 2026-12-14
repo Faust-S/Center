@@ -1,0 +1,9 @@
+# Personal Agent 0.6.14 native installed preparation
+
+DRAFT_NOT_ARMED. No workflow request and no private source checkout. Do not activate before the exact full regression succeeds. The original Setup Core builder is version-generic for the ordinary stable profile; the historical protected-prebinding-only 0.6.13 guard remains untouched. Reuse the original owner build and installed witness instead of bypassing the clean install/repair/rollback gates.
+
+The preserved 0.6.13 owner receipt identifies an exact 94,230,528-byte EXE. The corresponding artifact still exists in encrypted form; possession of its decrypted bytes has not been established. This witness refuses a different SHA or size, including an otherwise valid rebuild. If exact bytes cannot be recovered through the existing authorized route, a separately labeled source-rebuild diagnostic may be prepared, never reported as the historical-binary upgrade.
+
+The wrapper reuses the previous 0.6.12 migration witness and the original three Agent helpers, verifies their Git identities, demands exact successful full-regression evidence and an explicit one-time Windows scope, and performs the original cross-version rollback/reupgrade before confirmation. The original owner's intermediate receipt is not the final evidence. The graphical Setup transition from pending confirmation to completion requires separate observation; CLI status is not a GUI witness. Do not collect or publish private logs, keys, plaintext installer or user data. Do not assume a previous encryption recipient is accessible for new delivery.
+
+The five synthetic self-tests are authored but not yet executed. When arming the exact workflow, update the preparation-only assertion to check the appointed activation policy. Until then ARMED=False. No release, no installed acceptance, no private Actions.

@@ -1,0 +1,68 @@
+{
+  "schema": "iwxa.agent0614.native-installed-preparation/1",
+  "status": "DRAFT_NOT_ARMED",
+  "agent": "db620cdce65b647c0d4588800d48dab628243a11",
+  "agentTree": "388e87737035d349ad45f55ec9dd6c9511f7ed6c",
+  "sourceRun": 49323942893,
+  "sourceRequest": "d692dfb43f50935018cafb7da09bd850ef976358",
+  "version": "0.6.14",
+  "prior": {
+    "version": "0.6.13",
+    "source": "403db7f095b9b4089f447b1a80ab324ee3ace424",
+    "tree": "f1cc2a14e82bff9f2698fc6df0d9251a1ae8a894",
+    "run": 49106042372,
+    "artifactId": 16673841676,
+    "artifactKind": "OWNER_ENCRYPTED",
+    "sealedSha256": "0d3bbc5e8d4a8f4fe0b12d1ffc8f907ad8df84af35110b06271bdc2e84ce9d61",
+    "setupSha256": "1b04ea305a666ee8196f810c41b27c35dc3bbadcce92702e572a519e44d76f0b",
+    "setupBytes": 94230528,
+    "plaintextVerified": false
+  },
+  "owners": {
+    "setup": "029c43c203cb2198e5ede8d482a3ffcdd9256c33",
+    "setupTree": "b41aa615f660acf319efe764197b9fa9197a266d",
+    "knowledge": "7e8a0e76172fba63f8079390da5b52897be06116",
+    "knowledgeTree": "7abcb779001742afdc370e6eb6f6c29c64c7df17",
+    "atlas": "6fa3389e1f3cac3fe23eaac851c25a0367aed7e3",
+    "atlasTree": "749fb5b07d5f5c73c9d0b4e120e3bf7131fb12e1",
+    "native": "98755b1214e6b0cf4ca775370c62805a505b60c7",
+    "nativeTree": "d33299f7c7b84d1a208863402286921e38dfdccc",
+    "publicT3": "0.4.4",
+    "kernel": "iwxa-kernel-k036-security-20261204-qualified.1",
+    "platformSha256": "9cc30f526d0ac4dd217a22fa9d5f735c1ff2a2bfbc7a0d97b869e3e64a83b0eb",
+    "officeInputSha256": "c52af03d62f8b1dc471c4c9022d2e8b100586752ae19c82d0d99b42d7c827fe3",
+    "protectedWriteActivation": false
+  },
+  "originalBuilder": {
+    "workflowRevision": "584dcc2b94f0dea93cf25a3a40de7499604b5dd0",
+    "workflowBlob": "fe2ea674df92094a7af0b56b6cab21e3d1e31537",
+    "builderBlob": "2c5b9c5593ab8811e7b9a41bcf44c2eca384e1b4",
+    "packagerBlob": "186af73cb129101a232e5dd3f5beeb2ecf0729d8",
+    "installedWitnessBlob": "05deac53dbc98acd491a72ac6d473d022f185299",
+    "rollbackBlob": "1e0d710395e7151fb2b8bc8980e387277beea1b2"
+  },
+  "gates": [
+    "All 14 groups pass exact source request, zero unexplained failures, report skips separately",
+    "Original owners and preserved input hashes, no protected activation",
+    "Original native build, exact EXE receipt, clean install, cold launch, real local model/GUI/installed modeling, repair, same-version rollback and uninstall",
+    "Exact old installer bytes available and verified (no reconstructed-binary substitution)",
+    "Cross-version upgrade backup retained, four user storage roots and shortcut unchanged, old draft readback in new Core",
+    "Actual rollback to 0.6.13 with cold draft readback, reupgrade to 0.6.14 with cold draft readback",
+    "Confirm upgrade only after successful readbacks; verify old release removed; uninstall retains user data",
+    "Actual graphical Setup confirmation/launch flow must be witnessed separately; CLI evidence alone is not GUI acceptance",
+    "No plaintext private outputs in public CI; authorized encrypted delivery plus durable owner-authorized retention and receipt; product acceptance remains separate"
+  ],
+  "statusOf": {
+    "originalBaseline": "ENCRYPTED_ARTIFACT_EXISTS_PLAINTEXT_NOT_OBSERVED",
+    "newInstaller": "NOT_BUILT",
+    "nativeInstalled": "NOT_RUN",
+    "crossVersionUpgrade": "NOT_RUN",
+    "setupGUIUpgrade": "NOT_RUN",
+    "delivery": "NOT_RUN",
+    "unitTests": "ADDED_NOT_RUN",
+    "request": "NOT_CREATED"
+  },
+  "publish": false,
+  "productAccepted": false,
+  "independentAccepted": false
+}
