@@ -1,0 +1,65 @@
+name: Personal Agent 0.6.15 exact T4 paired benchmark and Desktop source
+on:
+  push:
+    branches: ['ci/once/agent0615-t4-paired/**']
+    paths: ['.github/ci-requests/agent0615-t4-paired.json']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: agent0615-t4-paired
+  cancel-in-progress: false
+jobs:
+  paired:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 130
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Admit exact request and prior qualifications before private access
+        env:
+          QUALIFICATION_READ_TOKEN: ${{ github.token }}
+        run: python -B .ci/agent0615-t4-paired/admission.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Execute full original benchmark on both exact trees
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python -B .ci/agent0615-t4-paired/execute.py paired
+  desktop:
+    if: github.event.created == false && github.event.deleted == false && github.event.forced == false
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - name: Preserve exact Git bytes
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Admit exact request and prior qualifications before private access
+        env:
+          QUALIFICATION_READ_TOKEN: ${{ github.token }}
+        run: python -B .ci/agent0615-t4-paired/admission.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Execute full original Desktop source suites and locked strict build
+        env:
+          IWXA_TEMP_READ_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: python -B .ci/agent0615-t4-paired/execute.py desktop
