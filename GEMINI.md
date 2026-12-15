@@ -1,6 +1,6 @@
-<!-- IWXA_T3_041_ONE_TIME:BEGIN -->
-**Разовое обновление T3 (04.12.2026).** Перед продуктовой разработкой с T3 прочитайте `AGENTS.md`: при первом возобновлении работы применить закреплённый **T3 0.4.1 STABLE** с [точным комплектом владельца](https://github.com/Faust-S/T3/blob/main/README.md). Если переход уже зафиксирован в продукте, не повторять его и не проверять «последнюю версию» при каждой задаче.
-<!-- IWXA_T3_041_ONE_TIME:END -->
+<!-- IWXA_T3_ONE_TIME_POLICY:BEGIN -->
+Правило разового перехода на **T3 0.4.4 STABLE** (11.12.2026) и исключения для точных пинов выпусков и кандидатов: [единая политика Ивиксы](https://github.com/Faust-S/iwxa/blob/knowledge/2026-10-02-system-atlas/knowledge/system/AI_CONTEXT_POLICY_RU.md#разовое-обновление-до-t3-044) и местный `AGENTS.md`.
+<!-- IWXA_T3_ONE_TIME_POLICY:END -->
 
 # IWXA
 
