@@ -25,8 +25,6 @@ const why=(e:unknown)=>{
    return 'Выдача адресного права на поручение не подтверждена. Не выдавайте право повторно: перечитайте исходный DATA-грант.';
  if(/CEN_D3_EMPLOYEE_TASK_DATA_READBACK_HOLD|CEN_D3_EMPLOYEE_TASK_DATA_USE_READBACK/.test(message))
    return 'Адресное право не подтверждено для выбранного сотрудника. Перечитайте исходный DATA-грант.';
- if(/OUTCOME_UNKNOWN|T3_D3_ORIGINAL_DECISION_READBACK_NOT_CONFIRMED/.test(message))
-   return 'Исход операции неизвестен. Не повторяйте ACCEPT, REJECT или Apply. Откройте исходную квитанцию по сохранённому ID и SHA-256 пакета.';
  if(message.includes('CEN_D3_EMPLOYEE_CREDENTIAL_HUMAN_CANCELLED'))
    return 'Подтверждение публичного ключа сотрудника отменено в Windows до записи. Можно проверить или повторно подтвердить его.';
  if(message.includes('CEN_D3_EMPLOYEE_GRANTS_HUMAN_CANCELLED'))
@@ -67,6 +65,10 @@ const why=(e:unknown)=>{
    return 'У этого поручения уже есть подписанный ID. Откройте сохранённую Task или подготовьте новый ID.';
  if(/CEN_D3_ORIGINAL_TASK_WRITE_READBACK_UNKNOWN|T3_D3_OWNER_CONTEXT_CHANGED_OUTCOME_UNKNOWN/.test(message))
    return 'Не удалось подтвердить результат подписания или экспорта. Обновите исходный список Task перед новой операцией, чтобы не создавать дубликат.';
+ if(message.includes('T3_D3_ORIGINAL_DECISION_READBACK_NOT_CONFIRMED'))
+   return 'Решение по результату не подтверждено. Не повторяйте приёмку или отклонение: откройте исходную квитанцию по сохранённому ID и SHA-256 пакета.';
+ if(message.includes('OUTCOME_UNKNOWN'))
+   return 'Исход операции неизвестен. Не повторяйте её, пока не проверите исходную запись.';
  return message;
 };
 export default function CorporatePanel({organization,invoke,onReuse,onPrepare,onSetupWorkspace,onEnsureDraftSaved,onOpenSignedWorkspace,signedWorkspaceGeneration=0,managerOriginal=null,preferredEmployeeContactId=null,preferCorporateSeats=false,signedWorkspaceVisible=false,signedWorkspaceOpen=false,onOpenLicenses,onInspectAtlasResult,atlasResultReturn,onClearAtlasResultReturn}:{organization:Org;invoke:Invoke|null;onReuse:(selection:AppliedResultDraftSelection)=>boolean|void;onPrepare:()=>void;onSetupWorkspace:()=>void;onEnsureDraftSaved:(organizationId:string,workspaceId:string)=>Promise<void>;onOpenSignedWorkspace:(organizationId:string)=>Promise<void>;signedWorkspaceGeneration?:number;managerOriginal?:ManagerOriginalSelection|null;preferredEmployeeContactId?:string|null;preferCorporateSeats?:boolean;signedWorkspaceVisible?:boolean;signedWorkspaceOpen?:boolean;onOpenLicenses?:()=>void;onInspectAtlasResult?:(source:AcceptedAtlasFocus)=>void;atlasResultReturn?:AcceptedAtlasReturn|null;onClearAtlasResultReturn?:()=>void}){

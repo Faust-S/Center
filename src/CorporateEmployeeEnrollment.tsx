@@ -1227,6 +1227,11 @@ export default function CorporateEmployeeEnrollment({session,contacts,preferredC
              setTaskAttempted(false);
            }
            if(capacity)throw Error('Каталог поручений заполнен (512). Новое поручение не подписано. Текст сохранён в редакторе.');
+           if(code==='CEN_D3_EMPLOYEE_TASK_HUMAN_CANCELLED')
+             throw Error('Подписание поручения отменено. Текст сохранён в редакторе.');
+           if(['CEN_D3_ORIGINAL_HOST_OUTCOME_UNKNOWN','T3_D3_OWNER_CONTEXT_CHANGED_OUTCOME_UNKNOWN',
+               'T3_D3_NATIVE_HOST_OPERATION_FAILED'].includes(code))
+             throw Error('Подписание поручения не подтверждено. Не подписывайте его повторно. Сначала нажмите «Перечитать подписанную Task» для сохранённого ID.');
            throw e;
          }
         const confirmed=validateOriginalEmployeeTaskIssueReceipt(result,{

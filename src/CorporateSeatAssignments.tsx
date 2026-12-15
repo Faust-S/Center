@@ -101,7 +101,6 @@ export default function CorporateSeatAssignments({organizationId,workspaceId,act
  const exportUpdate=()=>run('Подписанное обновление сохранено. Получение сотрудником ещё не подтверждено.',async()=>{
   if(locked||!selectedDelivery)throw Error('CEN_D3_CORPORATE_SEAT_DELIVERY_EMPLOYEE_REQUIRED');
   const request=prepareOriginalSeatDelivery(view,deliveryChoice);
-  setDeliveryReceipt('');
   const result=readOriginalSeatDelivery(await execute('d3EmployeeExportInvite',request),request,workspaceId);
   if(!result)return false;
   setDeliveryReceipt('Сотрудник: '+result.employeePersonId+' · статус '+result.statusSequence+
@@ -202,7 +201,7 @@ export default function CorporateSeatAssignments({organizationId,workspaceId,act
     </label>
     <button className="secondary" data-testid="d3-seat-delivery-export" disabled={locked||!selectedDelivery}
       onClick={()=>void exportUpdate()}>Сохранить подписанное обновление .iwxa</button>
-    {deliveryReceipt&&<p role="status" data-testid="d3-seat-delivery-receipt">{deliveryReceipt}</p>}
+    {deliveryReceipt&&<p role="status" data-testid="d3-seat-delivery-receipt">Последнее сохранённое обновление. {deliveryReceipt}</p>}
     <h4>История назначений</h4>
     {view.assignments.length===0?<p className="muted">Назначений нет.</p>:
      <ul data-testid="d3-seat-assignment-history">{view.assignments.map((r:any)=>
