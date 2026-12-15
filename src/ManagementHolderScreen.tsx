@@ -132,6 +132,14 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
    setInitialTaskRead(null);setInitialAnalysis(null);setInitialFollowup({scopeKey:sectionKey,source});setInitialNewTask(true);setSection('tasks');
  };
  const openResults=(hash='',receive=false)=>{setInitialResultHash(hash);setInitialResultReceive(receive);setSection('results');};
+ const openWorkspace=()=>{
+   // Showing the native workspace hides and unmounts the React editor.
+   // Confirm before invoking native code so cancellation leaves it intact.
+   if(shown||!canLeave())return;
+   void run(async()=>{
+     await invoke('center_management_holder_workspace');setShown(true);
+   });
+ };
  const openBusinessIntake=()=>void run(async()=>{
    const current=await read();
    if(current.businessReceiveAvailable!==true)return;
@@ -173,9 +181,7 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
            setSection('access');if(view)await read();
          })}><span aria-hidden="true">◉</span><span className="v8-rail-label">Мой доступ</span></button>
        <button type="button" className={shown?'active':''} aria-label="Рабочая область"
-         disabled={busy||view?.workspaceAvailable!==true} onClick={()=>void run(async()=>{
-           await invoke('center_management_holder_workspace');setShown(true);
-         })}><span aria-hidden="true">▤</span><span className="v8-rail-label">Рабочая область</span></button>
+         disabled={busy||view?.workspaceAvailable!==true} onClick={openWorkspace}><span aria-hidden="true">▤</span><span className="v8-rail-label">Рабочая область</span></button>
      </nav>
      <div className="v8-rail-space"/>
      <button type="button" className="v8-rail-profile" disabled={busy} aria-label="Выйти из рабочего места"
@@ -234,7 +240,7 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
          onRememberTaskId={rememberTaskId} onOpenOriginalResult={openResults} onClearInitialAnalysis={()=>{setInitialRecipient(null);setInitialAnalysis(null);setInitialFollowup(null);}}/>}
        {!shown&&section==='work'&&<ManagementWorkQueue key={sectionKey}
          view={view} invoke={invoke} run={run} busy={busy}
-         onOpenWorkspace={()=>void run(async()=>{await invoke('center_management_holder_workspace');setShown(true);})}
+         onOpenWorkspace={openWorkspace}
          onConnectTaskScope={()=>connectService('taskScoped')}
          onRefreshAccess={()=>void run(read)} onOpenTasks={()=>openTasks()} onOpenTask={openTask} onOpenResults={()=>openResults()}
          onOpenResult={openResults} onOpenAnalysisFollowup={openAnalysisFollowup} onOpenRecipient={recoveryTaskId?undefined:openRecipient}/>}
@@ -246,7 +252,7 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
          <p className="muted">Рабочая область: {h.workspaceId}. Личность подтверждена исходным ключом на момент чтения. Каждая операция проверяет полномочия заново.</p>
          <div className="actions">
            <button type="button" className="primary" disabled={busy||view.workspaceAvailable!==true}
-             onClick={()=>void run(async()=>{await invoke('center_management_holder_workspace');setShown(true);})}>Открыть рабочую область</button>
+             onClick={openWorkspace}>Открыть рабочую область</button>
            <button type="button" className="secondary" disabled={busy}
              onClick={()=>void run(read)}>Обновить доступ</button>
            <button type="button" className="secondary" disabled={busy}
