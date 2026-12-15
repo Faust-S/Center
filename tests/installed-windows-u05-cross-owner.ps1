@@ -79,9 +79,10 @@ function Root {
   if($proc.MainWindowHandle -eq [IntPtr]::Zero){throw 'U05_CENTER_WINDOW_NOT_READY'}
   return [System.Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle)
 }
-function Find-UI([string]$name,[string]$type='Button',[bool]$contains=$false) {
+function Find-UI([string]$name,[string]$type='Button',[bool]$contains=$false,
+    [int]$attempts=75,[bool]$visibleOnly=$false,[bool]$optional=$false) {
   $transientUnavailable=0
-  for($i=0;$i -lt 75;$i++){
+  for($i=0;$i -lt $attempts;$i++){
     $element=Root
     try {
       $items=$element.FindAll([System.Windows.Automation.TreeScope]::Descendants,
@@ -104,13 +105,14 @@ function Find-UI([string]$name,[string]$type='Button',[bool]$contains=$false) {
       try{
         $n=[string]$c.Current.Name
         $kind=$c.Current.ControlType.ProgrammaticName
-        if($kind -ne "ControlType.$type"){continue}
+        if($kind -ne "ControlType.$type" -or ($visibleOnly -and $c.Current.IsOffscreen)){continue}
         if(($contains -and $n.Contains($name)) -or (!$contains -and $n -eq $name)){return $c}
       }catch{}
     }
     Start-Sleep -Milliseconds 300
   }
-  if($transientUnavailable -eq 75){throw "U05_CENTER_UIA_TRANSIENT_UNAVAILABLE $type $name"}
+  if($optional){return $null}
+  if($transientUnavailable -eq $attempts){throw "U05_CENTER_UIA_TRANSIENT_UNAVAILABLE $type $name"}
   throw "U05_CENTER_UI_CONTROL_MISSING $type $name"
 }
 function Find-UI-Text([string]$needle) {
@@ -172,6 +174,53 @@ function Wait-CenterDraftAssignment([string]$draftPath,[string]$title,[string]$m
     Start-Sleep -Milliseconds 250
   }
   throw $missingCode
+}
+
+function Find-VisibleOrganizationPicker {
+  $picker=Find-UI 'Организация' 'ComboBox' $false 4 $true $true
+  if($null -ne $picker){return $picker}
+  $bounds=(Root).Current.BoundingRectangle
+  Write-Host ("U05_CENTER_ORG_PICKER_INITIAL_WINDOW width={0:N0} height={1:N0}" -f $bounds.Width,$bounds.Height)
+  # In compact Center the preview can suppress the full navigation. Close
+  # the visible preview via its own control before toggling the sections.
+  if($null -ne (Find-UI 'Закрыть панель' 'Button' $false 3 $true $true)){
+    Click 'Закрыть панель'
+    $picker=Find-UI 'Организация' 'ComboBox' $false 5 $true $true
+    if($null -ne $picker){return $picker}
+  }
+  Click 'Разделы'
+  return (Find-UI 'Организация' 'ComboBox' $false 35 $true $false)
+}
+function Read-SelectedOrganization([System.Windows.Automation.AutomationElement]$picker) {
+  try {
+    $selection=$picker.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern)
+    $chosen=@($selection.Current.GetSelection())
+    if($chosen.Count -eq 1){return [string]$chosen[0].Current.Name}
+  } catch {}
+  try {
+    $value=$picker.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+    return [string]$value.Current.Value
+  } catch {return ''}
+}
+function Switch-CenterOrganization([string]$movement,[string]$expected) {
+  $picker=Find-VisibleOrganizationPicker
+  if((Read-SelectedOrganization $picker) -eq $expected){throw 'U05_CENTER_ORG_ALREADY_SELECTED'}
+  $picker.SetFocus()
+  Start-Sleep -Milliseconds 150
+  if([U05Window]::GetForegroundWindow() -ne $proc.MainWindowHandle){
+    throw 'U05_CENTER_ORG_SWITCH_NO_FOREGROUND'
+  }
+  [System.Windows.Forms.SendKeys]::SendWait($movement)
+  [System.Windows.Forms.SendKeys]::SendWait('{TAB}')
+  for($i=0;$i -lt 30;$i++){
+    $current=Find-UI 'Организация' 'ComboBox' $false 1 $true $true
+    if($null -ne $current -and (Read-SelectedOrganization $current) -ceq $expected){
+      Write-Host 'U05_CENTER_ORG_SELECTION_READBACK_PASS'
+      return
+    }
+    Start-Sleep -Milliseconds 150
+  }
+  throw 'U05_CENTER_ORG_SELECTION_READBACK_MISSING'
 }
 
 function Read-U04FocusDiagnostic {
@@ -630,11 +679,7 @@ try {
   # The installed Center already has two real organizations from its GUI test.
   # Change only Center's context. The original U04 verified reattach must
   # preserve the external PID without leaking the previous organization's ref.
-  $orgPicker=Find-UI 'Организация' 'ComboBox'
-  $orgPicker.SetFocus()
-  [System.Windows.Forms.SendKeys]::SendWait('{END}')
-  [System.Windows.Forms.SendKeys]::SendWait('{TAB}')
-  Start-Sleep -Milliseconds 400
+  Switch-CenterOrganization '{END}' 'CenterGUISecondOrganization'
   Click 'Планы Atlas'
   Click 'Открыть Atlas Desktop'
   Click $projectTitle $true
@@ -655,11 +700,7 @@ try {
   Write-Host "U04_ORGANIZATION_REATTACH_SAME_PROCESS_PASS atlasPids=$($originalAtlasPids -join ',')"
   Click 'Отсоединить окно'
   [void](Find-UI-Text 'Atlas продолжает работать')
-  $orgPicker=Find-UI 'Организация' 'ComboBox'
-  $orgPicker.SetFocus()
-  [System.Windows.Forms.SendKeys]::SendWait('{HOME}')
-  [System.Windows.Forms.SendKeys]::SendWait('{TAB}')
-  Start-Sleep -Milliseconds 400
+  Switch-CenterOrganization '{HOME}' 'CenterGUIOrganization'
   Click 'Планы Atlas'
   Click 'Открыть Atlas Desktop'
   Click $projectTitle $true
