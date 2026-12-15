@@ -143,6 +143,8 @@ export default function App() {
   const [signedWorkspaceVisible,setSignedWorkspaceVisible] = useState(false);
   const checkedNativeChildFor=useRef<string|null>(null);
   const managementStructureEditing=useRef(false);
+  const holderDraftEditing=useRef(false);
+  const reportHolderEditing=React.useCallback((editing:boolean)=>{holderDraftEditing.current=editing;},[]);
   const reportStructureEditing=React.useCallback((editing:boolean)=>{managementStructureEditing.current=editing;},[]);
   const switchingOrganization=useRef(false);
   const openingSignedWorkspace=useRef(false);
@@ -208,6 +210,7 @@ export default function App() {
   const fileInput = useRef<HTMLInputElement>(null);
   const editorChanged=!!editor&&JSON.stringify(editor)!==editorBaselineRef.current;
   pendingCloseRef.current=dirty||!!editor||saving;
+  const hasUnsavedDrafts=()=>pendingCloseRef.current||managementStructureEditing.current||holderDraftEditing.current;
   useEffect(()=>{
     if(nativeHost){
       let active=true;
@@ -223,7 +226,7 @@ export default function App() {
           }
           closeDialogOpenRef.current=true;
           void (async()=>{
-            if(pendingCloseRef.current||managementStructureEditing.current){
+            if(hasUnsavedDrafts()){
               const {confirm}=await import('@tauri-apps/plugin-dialog');
               if(!await confirm(
                 'Есть несохранённые изменения. Закрыть Admin Center без сохранения?',
@@ -248,7 +251,7 @@ export default function App() {
       return ()=>{active=false;unlisten?.();};
     }
     const beforeUnload=(event:BeforeUnloadEvent)=>{
-      if(!pendingCloseRef.current&&!managementStructureEditing.current)return;
+      if(!hasUnsavedDrafts())return;
       event.preventDefault();
       event.returnValue='';
     };
@@ -789,8 +792,8 @@ export default function App() {
     }catch{setError('Сначала завершите текущий корпоративный сеанс.');}
   };
   if(holderChecked&&holderScreen)return <ManagementHolderScreen invoke={nativeInvoke}
-    brandMark={iwxaBrandMark} initial={holderInitial} onExit={()=>{
-      setHolderInitial(null);setHolderScreen(false);checkedNativeChildFor.current=null;
+    brandMark={iwxaBrandMark} initial={holderInitial} onDraftChange={reportHolderEditing} onExit={()=>{
+      reportHolderEditing(false);setHolderInitial(null);setHolderScreen(false);checkedNativeChildFor.current=null;
       setSignedWorkspaceGeneration(n=>n+1);
     }}/>;
   if(!holderChecked||nativeRestoring)return <div className="app"><main className="main"><div className="card padded" role="status">Открываем сохранённую работу...</div></main></div>;

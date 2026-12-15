@@ -8,7 +8,7 @@ import ManagementWorkQueue from './ManagementWorkQueue';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import type {TaskTarget} from './management-task-targets.mjs';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<any>;
-type Props={invoke:Invoke;brandMark:string;initial:any;onExit:()=>void};
+type Props={invoke:Invoke;brandMark:string;initial:any;onExit:()=>void;onDraftChange:(dirty:boolean)=>void};
 const groups=[
  {id:'observeAssigned',title:'Просмотр порученной работы',available:true},
  {id:'observe',title:'Просмотр работы и деятельности',available:true},
@@ -19,7 +19,7 @@ const groups=[
  {id:'receive',title:'Получение рабочих областей',available:true}
 ];
 const states:Record<string,string>={SIGNED_ACTIVE:'Подписано',NOT_RECEIVED:'Не получено',HOLD:'Требует обновления'};
-export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}:Props){
+export default function ManagementHolderScreen({invoke,brandMark,initial,onExit,onDraftChange}:Props){
  const [view,setView]=useState<any>(initial?.status==='D3_HOLDER_READY'?initial:null);
  const [busy,setBusy]=useState(false),[error,setError]=useState(
    initial?.status==='HOLDER_RECONNECT_REQUIRED'?'Сеанс завершён. Откройте своё корпоративное подключение снова.':'');
@@ -36,7 +36,10 @@ export default function ManagementHolderScreen({invoke,brandMark,initial,onExit}
  const [receiptUncertainByScope,setReceiptUncertainByScope]=useState<Record<string,boolean>>({});
  const confirmedApplications=useRef(new Map<string,any>());
  const draftDirty=useRef(false);
- const reportDraft=useCallback((dirty:boolean)=>{draftDirty.current=dirty;},[]);
+ const reportDraft=useCallback((dirty:boolean)=>{
+   draftDirty.current=dirty;onDraftChange(dirty);
+ },[onDraftChange]);
+ useEffect(()=>()=>onDraftChange(false),[onDraftChange]);
  const canLeave=()=>!draftDirty.current||window.confirm('Несохранённый текст будет потерян. Продолжить?');
  const [connectionGeneration,setConnectionGeneration]=useState(0);
  const locked=useRef(false),live=useRef(true);
