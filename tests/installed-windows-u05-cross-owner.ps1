@@ -152,6 +152,28 @@ function Click([string]$name,[bool]$contains=$false) {
 # from the acceptance script: the original U04 must actually do the focus.
 # Native product status as observed through the installed WebView2 UIA tree.
 # Never infer success from InvokePattern or from the existence of the Atlas PID.
+# The same draft file is reused across both paths. Wait for the new record,
+# not file existence or copy in the save notification.
+function Wait-CenterDraftAssignment([string]$draftPath,[string]$title,[string]$missingCode) {
+  for($attempt=0;$attempt -lt 75;$attempt++){
+    $savedDraft=$null
+    try {
+      $savedDraft=Get-Content -LiteralPath $draftPath -Raw -ErrorAction Stop |
+        ConvertFrom-Json -Depth 100 -ErrorAction Stop
+    } catch {
+      # The draft may not exist or be readable while the save is in flight.
+    }
+    if($null -ne $savedDraft){
+      $found=@($savedDraft.organizations | ForEach-Object {$_.assignments} |
+        Where-Object { $_.title -ceq $title })
+      if($found.Count -gt 1){throw "U05_CENTER_DRAFT_ASSIGNMENT_DUPLICATE found=$($found.Count)"}
+      if($found.Count -eq 1){return $found[0]}
+    }
+    Start-Sleep -Milliseconds 250
+  }
+  throw $missingCode
+}
+
 function Read-U04FocusDiagnostic {
   try {
     $nodes=(Root).FindAll([System.Windows.Automation.TreeScope]::Descendants,
@@ -462,19 +484,10 @@ try {
   [void](Find-UI 'U05FileIwxaBinding' 'Button' $true)
   Write-Host 'U05_NATIVE_ASSIGNMENT_ROW_READBACK_PASS'
   Click 'Сохранить на компьютере'
-  [void](Find-UI-Text 'Черновики сохранены на этом компьютере')
-  Write-Host 'U05_NATIVE_DRAFT_SAVE_UI_ACK_PASS'
-  $fileAssignment=$null
-  for($attempt=0;$attempt -lt 75;$attempt++){
-    try{
-      $savedFileDraft=Get-Content -LiteralPath $centerDraft -Raw | ConvertFrom-Json -Depth 100
-      $found=@($savedFileDraft.organizations | ForEach-Object {$_.assignments} |
-        Where-Object {$_.title -eq 'U05FileIwxaBinding'})
-      if($found.Count -eq 1){$fileAssignment=$found[0];break}
-    }catch{}
-    Start-Sleep -Milliseconds 250
+  $fileAssignment=Wait-CenterDraftAssignment $centerDraft 'U05FileIwxaBinding' 'U05_CENTER_IWXA_WORK_REF_NOT_SAVED'
+  if([string]::IsNullOrWhiteSpace([string]$fileAssignment.workspaceId)){
+    throw 'U05_CENTER_IWXA_WORKSPACE_REF_MISSING'
   }
-  if($null -eq $fileAssignment){throw 'U05_CENTER_IWXA_WORK_REF_NOT_SAVED'}
   $fileRef=$fileAssignment.atlasRef
   if([string]$fileRef.projectId -ne $projectId -or
      [string]$fileRef.workId -ne $workId -or
@@ -687,17 +700,11 @@ try {
   Text 'Критерии приёмки' 'Exact canonical work reference'
   Click 'Сохранить черновик'
   Click 'Сохранить на компьютере'
-  for($i=0;$i -lt 60 -and !(Test-Path -LiteralPath $centerDraft);$i++){
-    Start-Sleep -Milliseconds 300
-  }
-  $draft=Get-Content -LiteralPath $centerDraft -Raw | ConvertFrom-Json -Depth 100
-  $linked=@($draft.organizations | ForEach-Object {$_.assignments} |
-      Where-Object { $_.title -eq 'U05PublicAtlasLinked' })
-  if($linked.Count -ne 1){throw "U05_CENTER_DRAFT_LINK_MISSING found=$($linked.Count)"}
-  if([string]$linked[0].workspaceId -ne [string]$fileAssignment.workspaceId){
+  $linked=Wait-CenterDraftAssignment $centerDraft 'U05PublicAtlasLinked' 'U05_CENTER_DRAFT_LINK_MISSING'
+  if([string]$linked.workspaceId -ne [string]$fileAssignment.workspaceId){
     throw 'U05_NATIVE_AND_FILE_WORKSPACE_MISMATCH'
   }
-  $ref=$linked[0].atlasRef
+  $ref=$linked.atlasRef
   if([string]$ref.projectId -ne $projectId -or
      [string]$ref.workId -ne $workId -or
      [string]$ref.revision -ne $revision){throw 'U05_EXACT_CANONICAL_REF_MISMATCH'}
