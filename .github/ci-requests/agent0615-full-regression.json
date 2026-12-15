@@ -1,0 +1,22 @@
+{
+  "agent": "fc02ea1fc19ae93bff650063660df008dee06e35",
+  "agentTree": "59e03ec4abeb28abc5940d6ccf92e124378f8401",
+  "subject": "af3a8dc515de55e071bc7139f97f8c9db86856d8",
+  "subjectTree": "4827bb2e6ffbd6dc81157ecbb251f428fd43be07",
+  "catalogueBlob": "35ba7e809d5e7154e9956e94e6026e785cdffa54",
+  "priorWitnessBlob": "111868ef47e8a3e910bc38a59cedb2c2e6ae09e8",
+  "integrationRequest": "b65b61920ce36a96848a1356b74fa4b7bd739cc1",
+  "baseline": "db620cdce65b647c0d4588800d48dab628243a11",
+  "baselineTree": "388e87737035d349ad45f55ec9dd6c9511f7ed6c",
+  "preversion": "a32458a6b3365d38deaf22d20884639ff930c995",
+  "preversionTree": "51107d60fa75c051db9ceebcbcad115a4701b924",
+  "integrationRun": 49560873433,
+  "pairedJob": 152599917882,
+  "desktopJob": 152599917019,
+  "publish": false,
+  "productAccepted": false,
+  "independentAccepted": false,
+  "routingDigest": "c449d33afa24aeb625a59f0bd2bdedfd7d4a6563190347e888c04f2165bf762a",
+  "scope": "AGENT0615_COMPLETE_SOURCE_NATIVE_COMPONENT_REGRESSION_ONLY",
+  "prepared_sha": "9f7b8642c2cd47d11c0b9047274e05ef2b1b65af"
+}
