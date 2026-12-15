@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readOriginalSeatView,defaultOriginalEmployeeRosterChoice,prepareOriginalSeatCommand,readOriginalSeatChange,readOriginalSeatPolicy,readOriginalSeatCommandRecovery,seatIntentKey,readSeatIntent,saveSeatIntent,clearSeatIntent,prepareOriginalSeatDelivery,readOriginalSeatDelivery,corporateSeatRouteStage,readOriginalEmployeeRegistryReceipt,observeOriginalEmployeeRegistry,originalSeatRegistryScopeMatches,prepareOriginalTeamRead,prepareOriginalManagementRead,readOriginalManagementGrantView,prepareOriginalManagementRightsRead,readOriginalManagementRightsView,prepareOriginalManagementRightsIssue,prepareOriginalManagementInvitationExport,readOriginalManagementInvitationReceipt,prepareOriginalDelegatedTaskData,readOriginalDelegatedTaskData}
+import {readOriginalSeatView,defaultOriginalEmployeeRosterChoice,prepareOriginalSeatCommand,readOriginalSeatChange,readOriginalSeatPolicy,readOriginalSeatCommandRecovery,seatIntentKey,readSeatIntent,saveSeatIntent,clearSeatIntent,prepareOriginalSeatDelivery,readOriginalSeatDelivery,reconcileOriginalSeatPageChoices,corporateSeatRouteStage,readOriginalEmployeeRegistryReceipt,observeOriginalEmployeeRegistry,originalSeatRegistryScopeMatches,prepareOriginalTeamRead,prepareOriginalManagementRead,readOriginalManagementGrantView,prepareOriginalManagementRightsRead,readOriginalManagementRightsView,prepareOriginalManagementRightsIssue,prepareOriginalManagementInvitationExport,readOriginalManagementInvitationReceipt,prepareOriginalDelegatedTaskData,readOriginalDelegatedTaskData}
  from '../runtime/cen03-corporate-seats.mjs';
 const H='a'.repeat(64),org='org:one',ws='workspace:one';
 const member={personId:'person:one',enrollmentId:'enrollment:one'};
@@ -36,6 +36,35 @@ test('only a unique employee from the complete original roster may be preselecte
  assert.equal(defaultOriginalEmployeeRosterChoice({...unique,employeeNextOffset:64,employeeTotal:65},manager),'');
  assert.equal(defaultOriginalEmployeeRosterChoice({...unique,originalReadback:false},manager),'');
  assert.equal(defaultOriginalEmployeeRosterChoice(null,manager),'');
+});
+test('paging only one original seat list preserves verified visible choices in the other list',()=>{
+ const base=view();
+ const employees=[...base.eligibleEmployees,...Array.from({length:63},(_,i)=>({
+  personId:'person:extra-'+i,enrollmentId:'enrollment:extra-'+i,reserved:false
+ }))];
+ const assignments=[...base.assignments,...Array.from({length:64},(_,i)=>({
+  ...row,grantId:'grant:seat:history-'+i,status:'REVOKED',reserved:false
+ }))];
+ const before=read({...base,independentlyEnrolledEmployees:65,employeeLimit:100,
+  candidate:{...base.candidate,employeeLimit:100},employeeTotal:65,employeeNextOffset:64,
+  eligibleEmployees:employees.slice(0,64),assignmentTotal:65,assignmentNextOffset:64,
+  assignments:assignments.slice(0,64)});
+ const ids=[row.grantId,member.personId,row.personId];
+ assert.deepEqual(reconcileOriginalSeatPageChoices(before,before,...ids),
+  {source:row.grantId,employee:member.personId,delivery:row.personId});
+ const rosterTail=read({...before,employeeOffset:64,employeeNextOffset:null,eligibleEmployees:employees.slice(64)});
+ assert.deepEqual(reconcileOriginalSeatPageChoices(before,rosterTail,...ids),
+  {source:row.grantId,employee:'',delivery:''});
+ const assignmentTail=read({...before,assignmentOffset:64,assignmentNextOffset:null,assignments:assignments.slice(64)});
+ assert.deepEqual(reconcileOriginalSeatPageChoices(before,assignmentTail,...ids),
+  {source:'',employee:member.personId,delivery:row.personId});
+ for(const changed of [{registryDigest:'b'.repeat(64)},{licenseEvidenceDigest:null},
+  {organizationId:'org:other'},{workspaceId:'workspace:other'},{originalReadback:false}])
+  assert.deepEqual(reconcileOriginalSeatPageChoices(before,{...before,...changed},...ids),
+   {source:'',employee:'',delivery:''});
+ const changedRow={...before,eligibleEmployees:[{...member,enrollmentId:'enrollment:new',reserved:false}]};
+ assert.deepEqual(reconcileOriginalSeatPageChoices(before,changedRow,...ids),
+  {source:row.grantId,employee:'',delivery:''});
 });
 test('assign and transfer bind exact registry, commercial digest, and enrolled person',()=>{
  const v=read(view());

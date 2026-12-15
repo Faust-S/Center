@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {readOriginalSeatView,prepareOriginalSeatCommand,readOriginalSeatChange,readOriginalSeatPolicy,readOriginalSeatCommandRecovery,seatIntentKey,readSeatIntent,saveSeatIntent,clearSeatIntent,prepareOriginalSeatDelivery,readOriginalSeatDelivery}
+import {readOriginalSeatView,prepareOriginalSeatCommand,readOriginalSeatChange,readOriginalSeatPolicy,readOriginalSeatCommandRecovery,seatIntentKey,readSeatIntent,saveSeatIntent,clearSeatIntent,prepareOriginalSeatDelivery,readOriginalSeatDelivery,reconcileOriginalSeatPageChoices}
  from '../runtime/cen03-corporate-seats.mjs';
 
 type Employee={personId:string;enrollmentId:string};
@@ -29,15 +29,15 @@ export default function CorporateSeatAssignments({organizationId,workspaceId,act
  });
  const [pending,setPending]=useState<string|null>(restored.command?.commandId??null);
  const [intentBlocked,setIntentBlocked]=useState(restored.blocked);
- const [employeeChoice,setEmployeeChoice]=useState('');
+ const [employeeChoice,setEmployeeChoice]=useState<string|null>(null);
  const [source,setSource]=useState('');
  const [receipt,setReceipt]=useState('');
  const [deliveryChoice,setDeliveryChoice]=useState('');
  const [deliveryReceipt,setDeliveryReceipt]=useState('');
  const selectedDelivery=view?.eligibleEmployees.find((r:any)=>r.personId===deliveryChoice);
- const refresh=(offset=0,employeeOffset=0)=>run('Распределение мест перечитано из исходного T3.',async()=>{
+ const refresh=(offset=0,employeeOffset=0,keepPageChoices=false)=>run('Распределение мест перечитано из исходного T3.',async()=>{
   // A failed fresh read must not leave a stale view actionable.
-  setView(null);setSource('');setDeliveryChoice('');setDeliveryReceipt('');
+  setView(null);setSource('');setEmployeeChoice('');setDeliveryChoice('');setDeliveryReceipt('');
   // Reopen the exact outstanding intent even if the signed owner epoch changed.
   let outstanding;
   try{outstanding=readSeatIntent(localStorage,intentKey);setIntentBlocked(false)}
@@ -58,7 +58,12 @@ export default function CorporateSeatAssignments({organizationId,workspaceId,act
    return;
   }
   const result=readOriginalSeatView(await execute('d3EmployeeSeatView',{offset,employeeOffset}),organizationId,workspaceId);
-  setView(result);setEmployeeChoice('');setPending(null);
+  if(keepPageChoices&&result.assignmentOffset===offset&&result.employeeOffset===employeeOffset){
+   const choice=reconcileOriginalSeatPageChoices(view,result,source,employeeChoice??employee?.personId??'',deliveryChoice);
+   setSource(choice.source);setEmployeeChoice(choice.employee);setDeliveryChoice(choice.delivery);
+   if(choice.delivery)setDeliveryReceipt(deliveryReceipt);
+  }else if(!keepPageChoices)setEmployeeChoice(null);
+  setView(result);setPending(null);
  });
  // Only direct entry into the seat manager triggers an automatic read.
  // Pending commands follow the same receipt-only recovery as manual refresh.
@@ -72,7 +77,7 @@ export default function CorporateSeatAssignments({organizationId,workspaceId,act
  },[available,autoRead,busy]);
  const locked=busy||!available||!view||pending!==null||intentBlocked;
  const rosterEmployee=view?.eligibleEmployees.find((r:any)=>r.personId===employeeChoice&&!r.reserved);
- const target:Employee|null=employeeChoice?(rosterEmployee??null):employee;
+ const target:Employee|null=employeeChoice===null?employee:(rosterEmployee??null);
  const assigned=!!target&&(view?.assignments.some((r:any)=>r.reserved&&r.personId===target.personId)||
   view?.eligibleEmployees.some((r:any)=>r.personId===target.personId&&r.reserved));
  const from=view?.assignments.find((r:any)=>r.reserved&&r.grantId===source);
@@ -118,7 +123,7 @@ export default function CorporateSeatAssignments({organizationId,workspaceId,act
    const result=await execute('d3EmployeeSeatChange',command);
    setView(readOriginalSeatChange(result,command,organizationId,workspaceId));
    clearSeatIntent(localStorage,intentKey,command);
-   setSource('');setEmployeeChoice('');setPending(null);
+   setSource('');setEmployeeChoice(null);setPending(null);
    setReceipt('Подтверждённая операция: '+commandId);
   }catch(e){
    if(String(e).includes('CEN_D3_CORPORATE_SEAT_HUMAN_CANCELLED')){
@@ -156,19 +161,20 @@ export default function CorporateSeatAssignments({organizationId,workspaceId,act
      <button data-testid="d3-seat-policy-enable" disabled={locked} onClick={()=>void enable()}>Подключить распределение мест</button>
     </div>}
     <label>Подтверждённый сотрудник
-     <select data-testid="d3-seat-employee" value={employeeChoice} disabled={locked}
-      onChange={e=>setEmployeeChoice(e.target.value)}>
-      <option value="">{employee?'Сотрудник из подключения: '+employee.personId:'Выберите из исходного реестра'}</option>
+     <select data-testid="d3-seat-employee" value={employeeChoice??(employee?'@context':'')} disabled={locked}
+      onChange={e=>setEmployeeChoice(e.target.value==='@context'?null:e.target.value)}>
+      <option value="">Выберите из исходного реестра</option>
+      {employee&&<option value="@context">Сотрудник из подключения: {employee.personId}</option>}
       {view.eligibleEmployees.map((m:any)=><option key={m.personId} value={m.personId}
        disabled={m.reserved}>{m.personId}{m.reserved?' (место уже назначено)':''}</option>)}
      </select>
     </label>
     <div className="form-actions">
      <button className="secondary" disabled={locked||view.employeeOffset===0}
-      onClick={()=>void refresh(view.assignmentOffset,Math.max(0,view.employeeOffset-64))}>Предыдущие сотрудники</button>
+      onClick={()=>void refresh(view.assignmentOffset,Math.max(0,view.employeeOffset-64),true)}>Предыдущие сотрудники</button>
      <small>{view.employeeTotal?view.employeeOffset+1:0}–{view.employeeOffset+view.eligibleEmployees.length} из {view.employeeTotal}</small>
      <button className="secondary" disabled={locked||view.employeeNextOffset===null}
-      onClick={()=>void refresh(view.assignmentOffset,view.employeeNextOffset)}>Следующие сотрудники</button>
+      onClick={()=>void refresh(view.assignmentOffset,view.employeeNextOffset,true)}>Следующие сотрудники</button>
     </div>
     {target?<p role="status" data-testid="d3-seat-selected-employee"
       aria-label={'Получатель места: '+target.personId}>Получатель места: {target.personId}</p>:
@@ -209,10 +215,10 @@ export default function CorporateSeatAssignments({organizationId,workspaceId,act
        r.status==='ACTIVE'||r.status==='SUSPENDED'?'Срок истёк':statusLabels[r.status]} · до {new Date(r.expiresAt).toLocaleString('ru-RU')}</li>)}</ul>}
     <div className="form-actions">
      <button className="secondary" disabled={busy||!!pending||view.assignmentOffset===0}
-      onClick={()=>void refresh(Math.max(0,view.assignmentOffset-64),view.employeeOffset)}>Предыдущие</button>
+      onClick={()=>void refresh(Math.max(0,view.assignmentOffset-64),view.employeeOffset,true)}>Предыдущие</button>
      <span>{view.assignmentTotal?view.assignmentOffset+1:0}–{view.assignmentOffset+view.assignments.length} из {view.assignmentTotal}</span>
      <button className="secondary" disabled={busy||!!pending||view.assignmentNextOffset===null}
-      onClick={()=>void refresh(view.assignmentNextOffset,view.employeeOffset)}>Следующие</button>
+      onClick={()=>void refresh(view.assignmentNextOffset,view.employeeOffset,true)}>Следующие</button>
     </div>
    </>}
    {receipt&&<p role="status">{receipt}</p>}

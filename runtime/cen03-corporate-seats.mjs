@@ -77,6 +77,27 @@ export function defaultOriginalEmployeeRosterChoice(view,actorId){
  const available=view.eligibleEmployees.filter(row=>row.personId!==actorId);
  return available.length===1?available[0].personId:'';
 }
+// Keep a choice while paging the other list only when the fresh signed
+// projection confirms the same registry, license and exact visible row.
+export function reconcileOriginalSeatPageChoices(before,after,source,employee,delivery){
+ const empty={source:'',employee:'',delivery:''};
+ if(before?.originalReadback!==true||after?.originalReadback!==true||
+    before.organizationId!==after.organizationId||before.workspaceId!==after.workspaceId||
+    before.registryDigest!==after.registryDigest||before.licenseEvidenceDigest!==after.licenseEvidenceDigest)
+  return empty;
+ const previousSeat=before.assignments.find(row=>row.grantId===source&&row.reserved);
+ if(previousSeat&&after.assignments.some(row=>row.grantId===source&&row.reserved&&
+    row.personId===previousSeat.personId&&row.enrollmentId===previousSeat.enrollmentId))
+  empty.source=source;
+ const sameEmployee=(personId,unreserved)=>{
+  const old=before.eligibleEmployees.find(row=>row.personId===personId);
+  return !!old&&after.eligibleEmployees.some(row=>row.personId===personId&&
+   row.enrollmentId===old.enrollmentId&&(!unreserved||!row.reserved));
+ };
+ if(sameEmployee(employee,true))empty.employee=employee;
+ if(sameEmployee(delivery,false))empty.delivery=delivery;
+ return empty;
+}
 // Return a fresh command bound to the exact independently-read native state.
 // No price/seat calculations, actor selection, or proof keys are sent by UI.
 /** @param {any} view @param {string} kind @param {string} commandId
