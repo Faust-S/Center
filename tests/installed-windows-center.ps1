@@ -537,7 +537,7 @@ $installer=Get-Item -LiteralPath ('artifacts/IWXA-Admin-Center-'+$product.versio
   # WebView invoke acknowledgement reached React. Closing during an in-flight
   # save must show the unsaved-work guard; this ordinary close is AFTER the
   # UI confirms the exact saved revision.
-  [void](Find-TextContaining 'Черновики сохранены на этом компьютере')
+  [void](Find-TextContaining 'Черновики и структура сохранены на этом компьютере')
   Write-Host "CENTER_INSTALLED_GUI_STAFF_SEAT_EDIT_SAVE_PASS employees=2 plannedSeats=1 edit=2"
   Close-Center
   Start-Center
@@ -663,7 +663,7 @@ $installer=Get-Item -LiteralPath ('artifacts/IWXA-Admin-Center-'+$product.versio
   if($proc.HasExited){throw 'Cancelling unsaved close still terminated the GUI'}
   Write-Host "CENTER_INSTALLED_GUI_UNSAVED_CONTEXT_CLOSE_CANCEL_PASS"
   Click-Control 'Сохранить на компьютере'
-  [void](Find-TextContaining 'Черновики сохранены на этом компьютере')
+  [void](Find-TextContaining 'Черновики и структура сохранены на этом компьютере')
   Close-Center
   [pscustomobject]@{status='INSTALLED_GUI_TWO_ORG_ATLAS_RESTART_PASS';
     orgId=$saved.organizationId;generation=$saved.generation;revision=$saved.revision;

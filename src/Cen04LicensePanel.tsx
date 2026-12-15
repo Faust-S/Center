@@ -183,6 +183,7 @@ export default function Cen04LicensePanel({organizationId,organizationName,organ
       Для защищённой доставки используется .iwxa.age: T3 расшифровывает пакет,
       проверяет подпись и статус и сохраняет лицензию без промежуточного файла в интерфейсе.
       Коммерческая активация не выполняется.</p>
+   <p className="muted">TEST-лицензии не дают права назначать места Personal Agent.</p>
    <div className="nested-form" data-testid="cen04-publisher-request">
      <h4>Запрос лицензии в Publisher</h4>
      <p className="muted">Подготовьте запрос для выбранной организации.
