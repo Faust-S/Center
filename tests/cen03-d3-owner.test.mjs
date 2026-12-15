@@ -887,3 +887,16 @@ test('employee key and membership responses require the exact outstanding challe
  assert.match(ui,/!credentialProofReady\} onClick=\{\(\)=>void confirmCredential\(\)\}/);
  assert.match(ui,/!enrollmentProofReady\} onClick=\{\(\)=>void confirmEnrollment\(\)\}/);
 });
+
+test('original task catalogue preserves history through 512 rows and rejects 513',()=>{
+ const snapshot={organizationId:'org:one',workspaceId:'workspace:one',actorId:'person:manager'};
+ const rows=Array.from({length:513},(_,i)=>({taskId:'task:'+i,recipientId:'person:worker',
+   taskRevisionId:A,packageSha256:B,summary:'Поручение '+i,deliveryState:'NOT_CONFIRMED'}));
+ for(const count of [256,257,512]){
+   const out=readOriginalTaskCatalog({...snapshot,totalTasks:count,tasks:rows.slice(0,count)});
+   assert.equal(out.rows.length,count);assert.equal(out.truncated,false);
+   assert.equal(out.rows.at(-1).taskId,'task:'+(count-1));
+ }
+ assert.throws(()=>readOriginalTaskCatalog({...snapshot,totalTasks:513,tasks:rows}),/CEN_MANAGER_SIGNED_TASK_INVENTORY_INVALID/);
+ assert.throws(()=>readOriginalTaskCatalog({...snapshot,totalTasks:512,tasks:[...rows.slice(0,511),rows[0]]}),/CEN_MANAGER_SIGNED_TASK_DUPLICATE/);
+});

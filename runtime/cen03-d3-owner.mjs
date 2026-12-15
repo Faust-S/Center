@@ -546,7 +546,7 @@ export function readOriginalTaskCatalog(snapshot){
  need(validId(snapshot?.organizationId)&&validId(snapshot?.workspaceId)&&
    validId(snapshot?.actorId)&&Array.isArray(snapshot.tasks)&&
    Number.isSafeInteger(snapshot.totalTasks)&&snapshot.totalTasks>=snapshot.tasks.length&&
-   snapshot.totalTasks<=256,code);
+   snapshot.totalTasks<=512,code);
  const ids=new Set(),rows=[];
  for(const row of snapshot.tasks){
   need(employeeTaskId(row?.taskId)&&validId(row?.recipientId)&&
