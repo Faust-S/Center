@@ -188,7 +188,9 @@ jobs:
             package-lock.json
             dist/
   windows-shell:
-    needs: [request, model, interface]
+    # Collect Windows desktop evidence even when a model runner is unavailable.
+    # Model jobs still contribute independently to the overall workflow result.
+    needs: [request, interface]
     if: ${{ needs.request.outputs.profile == 'full' }}
     runs-on: windows-latest
     steps:
