@@ -1230,7 +1230,12 @@ impl OriginalOwner{
             .map_err(|_|"CEN_D3_ORIGINAL_HOST_OUTCOME_UNKNOWN")??;
         let reply:Value=serde_json::from_slice(&line)
             .map_err(|_|"CEN_D3_ORIGINAL_HOST_JSON_INVALID")?;
-        let result=host_reply(&reply,id)?;
+        let result=host_reply(&reply,id);
+        if definite_d3_employee_task_capacity_refusal(verb,body,&result){
+            self.reply_confirmed=true;
+            return result;
+        }
+        let result=result?;
         if verb=="state"{
             self.shutdown_available=result["snapshot"]["nativeShutdownAvailable"]==true||
                 result["view"]["snapshot"]["nativeShutdownAvailable"]==true;
@@ -1255,6 +1260,12 @@ fn definite_d3_pre_apply_workspace_refusal(
         "T3_D3_ORIGINAL_WORKSPACE_READ_ONLY"|
         "T3_D3_ADMIN_RECEIPT_WORKSPACE_REQUIRED"|
         "T3_D3_ADMIN_RECEIPT_WORKSPACE_CHANGED"))
+}
+fn definite_d3_employee_task_capacity_refusal(
+    verb:&str,body:&Value,result:&Result<Value,String>
+)->bool{
+    verb=="action"&&body["operation"]=="d3EmployeeCreateTask"&&
+    matches!(result,Err(code) if code=="T3_D3_EMPLOYEE_TASK_CATALOG_CAPACITY")
 }
 fn original_owner_call(app:&AppHandle,organization_id:&str,verb:&str,
     body:Value)->Result<Value,String>{
@@ -1281,7 +1292,8 @@ fn original_owner_call(app:&AppHandle,organization_id:&str,verb:&str,
         .ok_or("CEN_D3_ORIGINAL_HOST_SESSION_UNAVAILABLE")?
         .call(verb,&body);
     if result.is_err()&&
-        !definite_d3_pre_apply_workspace_refusal(verb,&body,&result){
+        !definite_d3_pre_apply_workspace_refusal(verb,&body,&result)&&
+        !definite_d3_employee_task_capacity_refusal(verb,&body,&result){
         // Unknown or post-dispatch error: original T2 may have committed
         // before ACK was lost. Revoke the browser and require cold readback.
         let _=close_original_signed_workspace(app);
@@ -3569,6 +3581,21 @@ mod tests{
         }
         assert!(!definite_d3_pre_apply_workspace_refusal(
             "action",&apply,&Ok(json!({"status":"CONFIRMED"}))));
+    }
+    #[test]
+    fn employee_task_capacity_refusal_is_safe_only_for_original_issue(){
+        let issue=json!({"operation":"d3EmployeeCreateTask"});
+        let reply=json!({"schema":D3_HOST_REPLY,"id":1,"ok":false,
+            "code":"T3_D3_EMPLOYEE_TASK_CATALOG_CAPACITY"});
+        let refusal=host_reply(&reply,1);
+        assert!(definite_d3_employee_task_capacity_refusal("action",&issue,&refusal));
+        assert!(!definite_d3_employee_task_capacity_refusal("state",&issue,&refusal));
+        assert!(!definite_d3_employee_task_capacity_refusal("action",
+            &json!({"operation":"d3EmployeeRecoverOrphanTask"}),&refusal));
+        assert!(!definite_d3_employee_task_capacity_refusal("action",&issue,
+            &host_reply(&reply,2)));
+        assert!(!definite_d3_employee_task_capacity_refusal("action",&issue,
+            &Err("CEN_D3_ORIGINAL_HOST_OUTCOME_UNKNOWN".into())));
     }
     #[test]
     fn native_child_ui_status_restores_only_the_same_signed_owner(){

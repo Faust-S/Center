@@ -1219,12 +1219,14 @@ export default function CorporateEmployeeEnrollment({session,contacts,preferredC
              employeePersonId:personId,taskId,task:taskText.trim(),confirmed:true
            });
          }catch(e){
-           if(String(e).replace(/^Error:\s*/,'').trim()===
-             'CEN_D3_EMPLOYEE_TASK_HUMAN_CANCELLED'){
+           const code=String(e).replace(/^Error:\s*/,'').trim();
+           const capacity=code==='T3_D3_EMPLOYEE_TASK_CATALOG_CAPACITY';
+           if(capacity||code==='CEN_D3_EMPLOYEE_TASK_HUMAN_CANCELLED'){
              try{clearEmployeeTaskContinuation(localStorage,taskScope,taskId)}
              catch(clearError){setTaskContinuationBlocked(true);throw clearError}
              setTaskAttempted(false);
            }
+           if(capacity)throw Error('Каталог поручений заполнен (512). Новое поручение не подписано. Текст сохранён в редакторе.');
            throw e;
          }
         const confirmed=validateOriginalEmployeeTaskIssueReceipt(result,{
