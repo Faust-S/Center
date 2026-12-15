@@ -53,6 +53,8 @@ export default function Cen04LicensePanel({organizationId,organizationName,organ
    setReady(false);setVerified(null);setLatest(null);setMessage('');setFailure('');
    let live=true;
    if(invoke){
+     // First-use enrollment must not race the initial native trust read.
+     actionRef.current=true;setBusy(true);
      (async()=>{
        try{
          const caps=await invoke('center_cen04_t3_capabilities',{organizationId});
@@ -74,9 +76,11 @@ export default function Cen04LicensePanel({organizationId,organizationName,organ
          setReady(false);
          if(!error(e).includes('T3_PRODUCT_NATIVE_COMPONENT_NOT_CONFIGURED'))
            setFailure('Подключение T3 недоступно: '+error(e));
+       }finally{
+         if(live){actionRef.current=false;setBusy(false);}
        }
      })();
-   }
+   }else{actionRef.current=false;setBusy(false);}
    return ()=>{live=false;};
  },[organizationId,invoke]);
  async function exportUnsignedRequest(){

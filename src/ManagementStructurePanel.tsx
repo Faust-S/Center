@@ -30,7 +30,20 @@ export default function ManagementStructurePanel({organization,command,onOpenPer
    const found=organization.managementPlan?.units.find(row=>row.id===focusUnitId);
    if(found){setAppointment(null);setUnit({...found,participantIds:[...found.participantIds],workspaceIds:[...found.workspaceIds]});}
  },[organization.id,focusUnitId]);
- useEffect(()=>{onEditingChange?.(unit!==null||appointment!==null);return()=>onEditingChange?.(false);},[unit,appointment,onEditingChange]);
+ const dirtyUnit=unit!==null&&JSON.stringify(unit)!==JSON.stringify(unit.id?plan.units.find(row=>row.id===unit.id):unitBlank());
+ const dirtyAppointment=appointment!==null&&JSON.stringify(appointment)!==JSON.stringify(appointment.id?
+   plan.appointments.find(row=>row.id===appointment.id):appointmentBlank());
+ const hasDraft=dirtyUnit||dirtyAppointment;
+ useEffect(()=>{onEditingChange?.(hasDraft);return()=>onEditingChange?.(false);},[hasDraft,onEditingChange]);
+ const mayReplace=(dirty:boolean)=>!dirty||window.confirm('Закрыть редактор структуры без сохранения изменений?');
+ const editUnit=(next:ManagementUnit)=>{
+   if(!mayReplace(hasDraft))return;
+   setAppointment(null);setUnit(next);
+ };
+ const editAppointment=(next:ManagementAppointment)=>{
+   if(!mayReplace(hasDraft))return;
+   setUnit(null);setAppointment(next);
+ };
  const send=(value:Record<string,unknown>)=>command({...value,organizationId:organization.id});
  const names=(ids:string[],items:Item[])=>ids.map(id=>items.find(x=>x.id===id)?.name??id).join(', ');
  const scopeName=(ap:ManagementAppointment)=>ap.scope.kind==='ORGANIZATION'?'Вся организация':
@@ -48,18 +61,18 @@ export default function ManagementStructurePanel({organization,command,onOpenPer
  return <section className="card padded v8-management-panel" data-testid="management-structure">
   <div className="section-head"><h2>Организация и управленческие назначения</h2><span className="status neutral">План структуры</span></div>
   <p className="muted">Подразделения, ответственность и запрашиваемые полномочия сохраняются вместе с организацией. Назначение должности не выдаёт подписанные права. Реальные допуски проверяет оригинальный T3.</p>
-  <div className="section-head"><h3>Подразделения</h3><button className="secondary" type="button" onClick={()=>{setAppointment(null);setUnit(unitBlank());}}>Добавить подразделение</button></div>
+  <div className="section-head"><h3>Подразделения</h3><button className="secondary" type="button" onClick={()=>editUnit(unitBlank())}>Добавить подразделение</button></div>
   {plan.units.map(row=><div className="simple-row" key={row.id}>
     <div><strong>{unitPath(row)}</strong><small>{row.participantIds.length} сотрудников · {row.workspaceIds.length} рабочих областей</small>
       <small>{names(row.participantIds,organization.participants)||'Сотрудники не указаны'}</small></div>
-    <button className="secondary" type="button" onClick={()=>setUnit({...row,participantIds:[...row.participantIds],workspaceIds:[...row.workspaceIds]})}>Изменить</button>
+    <button className="secondary" type="button" onClick={()=>editUnit({...row,participantIds:[...row.participantIds],workspaceIds:[...row.workspaceIds]})}>Изменить</button>
   </div>)}
   {!plan.units.length&&<p className="muted">Явная структура подразделений пока не задана. Рабочая область не считается отделом автоматически.</p>}
   {unit&&<form className="nested-form v8-management-form" onSubmit={e=>{e.preventDefault();
     if(send({type:'SAVE_MANAGEMENT_UNIT',unitId:unit.id||undefined,name:unit.name,parentId:unit.parentId,
        participantIds:unit.participantIds,workspaceIds:unit.workspaceIds}))setUnit(null);}}>
     <div className="section-head"><h3>{unit.id?'Изменить подразделение':'Новое подразделение'}</h3>
-      <button className="quiet" type="button" onClick={()=>setUnit(null)}>Закрыть</button></div>
+      <button className="quiet" type="button" onClick={()=>{if(mayReplace(dirtyUnit))setUnit(null);}}>Закрыть</button></div>
     <label>Название<input autoFocus required maxLength={160} value={unit.name} onChange={e=>setUnit({...unit,name:e.target.value})}/></label>
     <label>Вышестоящее подразделение<select value={unit.parentId??''} onChange={e=>setUnit({...unit,parentId:e.target.value||null})}>
       <option value="">Организация</option>{plan.units.filter(row=>!insideEditedUnit(row)).map(row=><option key={row.id} value={row.id}>{unitPath(row)}</option>)}</select></label>
@@ -69,11 +82,11 @@ export default function ManagementStructurePanel({organization,command,onOpenPer
       {unit.id&&<button className="secondary" type="button" onClick={()=>{if(window.confirm('Удалить подразделение из плана структуры?')&&send({type:'REMOVE_MANAGEMENT_UNIT',unitId:unit.id}))setUnit(null);}}>Удалить</button>}</div>
   </form>}
   <div className="section-head"><h3>Управленческие назначения</h3><button className="secondary" type="button" disabled={!organization.participants.length}
-   onClick={()=>{setUnit(null);setAppointment(appointmentBlank());}}>Добавить назначение</button></div>
+   onClick={()=>editAppointment(appointmentBlank())}>Добавить назначение</button></div>
   {plan.appointments.map(ap=><div className="simple-row" key={ap.id}>
    <div><strong>{organization.participants.find(p=>p.id===ap.participantId)?.name} · {ap.title}</strong>
     <small>{scopeName(ap)} · {ap.requestedActions.length} запрошенных действий</small><small>Права не выданы этим назначением</small></div>
-   <div className="actions"><button className="secondary" type="button" onClick={()=>setAppointment({...ap,scope:{...ap.scope,ids:[...ap.scope.ids]},requestedActions:[...ap.requestedActions]})}>Изменить</button>
+   <div className="actions"><button className="secondary" type="button" onClick={()=>editAppointment({...ap,scope:{...ap.scope,ids:[...ap.scope.ids]},requestedActions:[...ap.requestedActions]})}>Изменить</button>
     <button className="secondary" type="button" onClick={()=>onOpenPerson(ap.participantId)}>Сотрудник</button></div>
   </div>)}
   {!plan.appointments.length&&<p className="muted">Укажите директора, администратора, заместителей и руководителей отделов. Один сотрудник может совмещать несколько назначений.</p>}
@@ -81,7 +94,7 @@ export default function ManagementStructurePanel({organization,command,onOpenPer
    if(send({type:'SAVE_MANAGEMENT_APPOINTMENT',appointmentId:appointment.id||undefined,participantId:appointment.participantId,
      role:appointment.role,title:appointment.title,scope:appointment.scope,requestedActions:appointment.requestedActions}))setAppointment(null);}}>
     <div className="section-head"><h3>{appointment.id?'Изменить назначение':'Новое управленческое назначение'}</h3>
-      <button className="quiet" type="button" onClick={()=>setAppointment(null)}>Закрыть</button></div>
+      <button className="quiet" type="button" onClick={()=>{if(mayReplace(dirtyAppointment))setAppointment(null);}}>Закрыть</button></div>
     <div className="form-grid">
       <label>Сотрудник<select required value={appointment.participantId} onChange={e=>setAppointment({...appointment,participantId:e.target.value})}><option value="">Выберите сотрудника</option>
        {organization.participants.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>

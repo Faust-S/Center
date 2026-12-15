@@ -33,6 +33,7 @@ export default function ManagementResultPanel({view,invoke,run,busy,onDraftChang
  const [inbox,setInbox]=useState<any>(null),[selected,setSelected]=useState<any>(null);
  const [resultPages,setResultPages]=useState<ReturnType<typeof readManagementResultPage>>(null);
  const [notice,setNotice]=useState(''),[reason,setReason]=useState(''),[rejecting,setRejecting]=useState(false);
+ const [preservedReason,setPreservedReason]=useState('');
  const [attempted,setAttempted]=useState(false);
  const [application,setApplication]=useState<any>(null),[applyAttempted,setApplyAttempted]=useState(false);
  const [exportedDecision,setExportedDecision]=useState<any>(null);
@@ -40,7 +41,7 @@ export default function ManagementResultPanel({view,invoke,run,busy,onDraftChang
  const currentReview=useRef({view,selected});currentReview.current={view,selected};
  const active=useRef(true),started=useRef(false);
  const h=view.holder;
- useEffect(()=>{onDraftChange(!!reason.trim());return()=>onDraftChange(false);},[reason,onDraftChange]);
+ useEffect(()=>{onDraftChange(!!reason.trim()||!!preservedReason);return()=>onDraftChange(false);},[reason,preservedReason,onDraftChange]);
  useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
  const binding={organizationId:h.organizationId,workspaceId:h.workspaceId,actorId:h.personId,
    contextId:h.contextId,contextEpoch:h.contextEpoch};
@@ -83,18 +84,23 @@ export default function ManagementResultPanel({view,invoke,run,busy,onDraftChang
    setApplyAttempted(false);
    setExportedDecision((previous:any)=>previous&&['organizationId','workspaceId','actorId','contextId','contextEpoch','packageSha256','acceptanceId','resultRevisionId','decisionState'].every(k=>previous[k]===result[k])?previous:null);
  };
+ const clearUnverifiedReview=()=>{
+   // Drop unverified evidence and decision controls, not the user's own text.
+   if(reason.trim())setPreservedReason(reason);
+   setRejecting(false);setReason('');setSelected(null);setResultPages(null);setExportedDecision(null);
+   setAttempted(false);setApplication(null);setApplyAttempted(false);setChain(null);
+ };
  const open=()=>void run(async()=>{
    if(reason.trim()&&!window.confirm('Если новый результат будет получен, несохранённая причина отклонения будет потеряна. Продолжить?'))return;
    setNotice('');
    const result=await command('d3ManagementResultReceive',{});
    if(!active.current)return;
    if(result.status==='CANCELLED'){setNotice('Выбор файла отменён.');return;}
-   setRejecting(false);setReason('');
    if(result.status==='SOURCE_HOLD'){
-     setSelected(null);setResultPages(null);setExportedDecision(null);setAttempted(false);await loadInbox();
+     clearUnverifiedReview();await loadInbox();
      setNotice('Не удалось подтвердить выбранный результат. Проверьте, что он относится к вашему поручению и получены актуальные корпоративные полномочия. Сеанс сохранён.');return;
    }
-   show(result);setAttempted(false);await loadInbox();
+   show(result);setRejecting(false);setReason('');setAttempted(false);await loadInbox();
    setNotice('Результат получен. Приёмка выполняется отдельно.');
  });
  const read=(packageSha256:string,offset=0)=>void run(async()=>{
@@ -104,12 +110,13 @@ export default function ManagementResultPanel({view,invoke,run,busy,onDraftChang
    const result=await command('d3ManagementResultReadback',{packageSha256,offset});
    if(!active.current)return;
    if(result.status==='SOURCE_HOLD'){
-     setSelected(null);setResultPages(null);setExportedDecision(null);setAttempted(false);await loadInbox();
+     clearUnverifiedReview();await loadInbox();
      setNotice('Исходные сведения результата не подтверждены. Обновите полномочия или выберите другой результат.');return;
    }
    if(result.packageSha256!==packageSha256||result.offset!==offset)throw Error('CEN_MANAGEMENT_RESULT_REVIEW_REQUIRED');
-   if(changing){setRejecting(false);setReason('');}
-   show(result);setAttempted(false);
+   show(result);
+   if(changing||result.decisionState!=='PENDING'){setRejecting(false);setReason('');}
+   setAttempted(false);
  });
  const refresh=(offset=0)=>void run(async()=>{setInbox(null);await loadInbox(offset);});
  useEffect(()=>{
@@ -221,6 +228,12 @@ export default function ManagementResultPanel({view,invoke,run,busy,onDraftChang
        onClick={open}>Получить результат</button></div></div>
    {!view.resultAvailable?<section className="card padded">Не подтверждено действующее право приёмки.</section>:<>
      {notice&&<div className="notice" role="status">{notice}</div>}
+     {preservedReason&&<div className="nested-form" data-testid="management-preserved-rejection-draft">
+       <label>Несохранённая причина из предыдущего результата
+         <textarea value={preservedReason} readOnly rows={3}/></label>
+       <p className="muted">Текст можно скопировать. Он не отправлен и не подставится в другой результат.</p>
+       <button type="button" className="secondary" disabled={busy} onClick={()=>setPreservedReason('')}>Убрать текст</button>
+     </div>}
      {selected?<section className="card padded" data-testid="management-result-detail">
        <div className="section-head"><h2>{selected.taskTitle||selected.taskId}</h2>
          <button className="quiet" type="button" disabled={busy} onClick={back}>К списку</button></div>

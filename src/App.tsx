@@ -223,7 +223,7 @@ export default function App() {
           }
           closeDialogOpenRef.current=true;
           void (async()=>{
-            if(pendingCloseRef.current){
+            if(pendingCloseRef.current||managementStructureEditing.current){
               const {confirm}=await import('@tauri-apps/plugin-dialog');
               if(!await confirm(
                 'Есть несохранённые изменения. Закрыть Admin Center без сохранения?',
@@ -248,7 +248,7 @@ export default function App() {
       return ()=>{active=false;unlisten?.();};
     }
     const beforeUnload=(event:BeforeUnloadEvent)=>{
-      if(!pendingCloseRef.current)return;
+      if(!pendingCloseRef.current&&!managementStructureEditing.current)return;
       event.preventDefault();
       event.returnValue='';
     };
@@ -395,7 +395,10 @@ export default function App() {
     // No native event is emitted if an already-destroyed child was absent.
     setSignedWorkspaceGeneration(value=>value+1);
   };
+  const mayLeaveStructure = () => !managementStructureEditing.current ||
+    window.confirm('Несохранённые изменения структуры будут потеряны. Продолжить?');
   const go = (next: Page) => {
+    if(next!==page&&!mayLeaveStructure())return false;
     if(next!=='people')setManagementUnitFocus(null);
     if(next!=='resources')setAtlasResultFocus(null);
     if(next!=='results')setAtlasResultReturn(null);
@@ -406,32 +409,33 @@ export default function App() {
       navigationCursor.current=navigationHistory.current.length-1;
       setNavigationVersion(value=>value+1);
     }
-    setPage(next);setMenuOpen(false);setV8Menu('');
+    setPage(next);setMenuOpen(false);setV8Menu('');return true;
   };
   const openManagementUnit=(unitId:string)=>{
-    if(!org?.managementPlan?.units.some(u=>u.id===unitId))return;
+    if(!org?.managementPlan?.units.some(u=>u.id===unitId)||!mayLeaveStructure())return;
     setManagementUnitFocus({organizationId:org.id,unitId,request:++managementUnitRequest.current});go('people');
   };
   const openEmployeeConnection=(contactId:string)=>{
     // Draft roster selection is only navigation; T3 grants, PROOF and native
     // Human confirmation are still handled by the existing signed owner.
     if(!org||!org.participants.some(person=>person.id===contactId))return;
+    if(!go('results'))return;
     setSeatRouteOrganization(null);setAtlasResultReturn(null);
     setFocusedEmployeeContact(contactId);
     setManagerOriginal(null);
-    go('results');
   };
   const openCorporateSeats=()=>{
     if(!org)return;
+    if(!go('results'))return;
     setFocusedEmployeeContact(null);setManagerOriginal(null);setAtlasResultReturn(null);
     setSeatRouteOrganization(org.id);
-    go('results');
   };
   const goHistory=(delta:number)=>{
     const target=navigationCursor.current+delta;
     if(target<0||target>=navigationHistory.current.length)return;
-    navigationCursor.current=target;
     const next=navigationHistory.current[target];
+    if(next!==page&&!mayLeaveStructure())return;
+    navigationCursor.current=target;
     if(next!=='resources')setAtlasResultFocus(null);
     if(next!=='results')setAtlasResultReturn(null);
     if(next!=='results'){setManagerOriginal(null);setFocusedEmployeeContact(null);setSeatRouteOrganization(null);}
@@ -494,8 +498,8 @@ export default function App() {
       !org.workspaces.some(w=>w.id===source.workspaceId)){
       setError('Принятый Result относится к другой организации или рабочей области.');return;
     }
-    setAtlasResultFocus(source);setAtlasWorkspace(source.workspaceId);
-    setError('');go('resources');
+    if(!go('resources'))return;
+    setAtlasResultFocus(source);setAtlasWorkspace(source.workspaceId);setError('');
   };
   const returnFromAtlasResult=()=>{
     if(!currentAtlasResult||activeOrganizationRef.current!==currentAtlasResult.organizationId)return;
@@ -545,12 +549,12 @@ export default function App() {
       go('work');
       return;
     }
+    if(!go('work'))return;
     const next=item ? {assignmentId:item.id, expectedEditNumber:item.editNumber, title:item.title, workspaceId:item.workspaceId, assigneeId:item.assigneeId ?? '', reviewerId:item.reviewerId ?? '', description:item.description, criteria:item.criteria, dueDate:item.dueDate, priority:item.priority, atlasRef:item.atlasRef,sourceResultRef:item.sourceResultRef??null} : initialEditor(org);
     editorBaselineRef.current=JSON.stringify(next);
     setEditor(next);
     if(item)openInspectorPreview('assignment',item.id,item.title);
     setError('');
-    go('work');
   };
   const closeEditor=()=>{
     if(editorChanged&&!window.confirm('Закрыть редактор? Несохранённые изменения поручения будут потеряны.'))return;
@@ -670,6 +674,7 @@ export default function App() {
     }
   };
   async function exportFile() {
+    if(managementStructureEditing.current){setError('Сначала сохраните или закройте редактор структуры.');return;}
     if (editor) {setError('Сначала сохраните изменения поручения.'); return;}
     if(savingRef.current){setError('Сначала завершите текущее сохранение.');return;}
     try {
@@ -716,6 +721,7 @@ export default function App() {
     }finally{savingRef.current=false;setSaving(false);}
   };
   async function saveFile() {
+    if(managementStructureEditing.current){setError('Сначала сохраните или закройте редактор структуры.');return;}
     if (editor) {setError('Сначала сохраните изменения поручения.'); return;}
     if(savingRef.current){setError('Сохранение уже выполняется.');return;}
     if(!nativeHost){await exportFile();return;}
@@ -741,7 +747,8 @@ export default function App() {
     if(savingRef.current){setError('Дождитесь завершения сохранения, затем откройте файл.');return;}
     try {
       const next = decodeDraft(raw) as Draft;
-      if(pendingCloseRef.current&&!window.confirm('Заменить открытые черновики выбранным файлом? Несохранённые изменения будут потеряны.'))return;
+      if((pendingCloseRef.current||managementStructureEditing.current)&&
+         !window.confirm('Заменить открытые черновики выбранным файлом? Несохранённые изменения будут потеряны.'))return;
       if(nativeHost&&signedWorkspaceOrg)await closeSignedWorkspace();
       navigationHistory.current=['overview'];navigationCursor.current=0;setNavigationVersion(value=>value+1);
       setManagerOriginal(null);setSeatRouteOrganization(null);setManagementUnitFocus(null);
@@ -773,7 +780,7 @@ export default function App() {
   </form>;
 
   const enterHolder=async()=>{
-    if(dirty||editor||saving){setError('Сначала сохраните текущую работу и закройте редактор.');return;}
+    if(dirty||editor||saving||managementStructureEditing.current){setError('Сначала сохраните текущую работу и закройте редактор.');return;}
     setV8Menu('');
     try{
       await closeSignedWorkspace();

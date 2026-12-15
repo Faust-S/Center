@@ -137,6 +137,8 @@ export default function ManagementTaskPanel({view,invoke,run,busy,recoveryTaskId
    if(view.taskInventoryAvailable)await loadInventory();
  });
  const read=(selectedId=taskId)=>void run(async()=>{
+   if(mode==='NEW'&&task.trim()&&!receipt&&
+      !window.confirm('Открыть сохранённое поручение без сохранения введённого текста?'))return;
    setTaskId(selectedId);setMode('READ');setAnalysis(null);setFollowup(null);setReceipt(null);setNotice('');
    const result=await command('d3ManagementTaskReadback',{taskId:selectedId});
    if(!active.current)return;
