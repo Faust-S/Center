@@ -9,9 +9,9 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 PIN = {
-    "commit": "e975744cf62eb3d2e7cd8a524e466ea90195e4b5",
-    "tree": "85bbe97c2025f7bfd7173485cbc7ea654db751a1",
-    "scope": "AGENT0616_WINDOWS_MESA_MANAGED_PYPI_AND_REAL_CALCULATION",
+    "commit": "8ca112aff6caff98c748f66ce1a91685fa4800cb",
+    "tree": "2af1dac878aff4a7c37f33479e5b3a4158c16f22",
+    "scope": "AGENT0616_WINDOWS_MESA_VIZ_AND_SEPARATE_BATCH_GATE",
     "installed_gui": False,
     "publish": False
 }
@@ -67,15 +67,16 @@ def admit():
 TEST_FILE = "tests/test_agent0616_mesa_user_path.py"
 TEST_CASE = "test_managed_mesa_installs_runs_and_reopens_real_batch"
 TEST_PINS = {
-    TEST_FILE: "f259d973793f25013a5362dba42a32dd17a54c39",
+    TEST_FILE: "58817177fae44bc1afb002e32035d34dd1568c5b",
+    "runtime/professional_install.py": "c357a8acb2fea2fbf6963cd12d9e98610106d275",
     "requirements-ci.txt": "02fb6d155c55fac9433ab00f074a2307dc393b58",
     "requirements.txt": "fd09c5c906c6f8bd6813f050c3f4f97469162bf6",
     "tools/qualify_setup_core_modeling.py": "8b7c7203315a81dd0fccf9d213c7241e718aa3d6",
     "config/runtime-bootstrap/windows-python.json": "98ca6dfe040f1efb8177efabe2bffbb0d7744cb6",
     "tools/ensure_windows_python_runtime.ps1": "6eee90bd20bf06347b99aac1ace2e216164266ff",
 }
-PHASES = ("OWNER","PLAN","INSTALL","TASK","COLD")
-WITNESS = ("MESA_PC_PLAN_CONSENT_PASS","MESA_PC_NATIVE_INSTALL_PASS","MESA_PC_REAL_TASK_PASS",
+PHASES = ("OWNER","PLAN","INSTALL","DISCOVERY","CONNECT","DRAFT","APPROVAL","EXECUTE","RESULT","COLD")
+WITNESS = ("MESA_PC_PLAN_CONSENT_PASS","MESA_PC_NATIVE_INSTALL_PASS","MESA_PC_CONNECTION_PASS","MESA_PC_REAL_TASK_PASS",
            "MESA_PC_COLD_TASK_AND_INSTALL_PASS")
 
 def milestones(output):
@@ -84,6 +85,9 @@ def milestones(output):
     for name in PHASES:
         if "MESA_PC_PHASE="+name in rows:
             status("MESA_PC_PHASE",name)
+    for code in ("READY","UNAVAILABLE"):
+        if "MESA_PC_DASHBOARD_STATE="+code in rows:
+            status("MESA_PC_DASHBOARD_STATE",code)
     result=tuple(line for line in rows if line in WITNESS)
     for code in WITNESS:
         status(code,"OBSERVED" if code in result else "NOT_OBSERVED")
@@ -119,6 +123,12 @@ def run(q, token, blob_id):
         return False
     env={k:v for k,v in q.env.items() if not k.startswith(("IWXA_NATIVE_","IWXA_PROFESSIONAL_","IWXA_MESA_"))}
     env.update({"IWXA_AGENT0616_MESA_USER_PATH":"1","PYTEST_DISABLE_PLUGIN_AUTOLOAD":"1"})
+    rule,_=q.run("MESA_REQUIREMENT_REGRESSION",[
+        py,"-m","pytest","-q","--tb=no",TEST_FILE+"::test_mesa_install_requirements_keep_exact_artifact_and_viz_extra"
+    ],env=env,timeout=90,report=False)
+    status("MESA_REQUIREMENT_REGRESSION","PASS" if rule==0 else "FAIL")
+    if rule:
+        return False
     report=q.logs/"MESA.xml"
     code,output=q.run("NATIVE_MESA",[
         py,"-m","pytest","-q","-s","--tb=no",TEST_FILE+"::"+TEST_CASE,
@@ -126,6 +136,16 @@ def run(q, token, blob_id):
     ],env=env,timeout=1800,report=False)
     test=verified_case(code,report)
     status("NATIVE_MESA_PYTEST",test)
+    if test=="ASSERTION_FAILED":
+        failures=" ".join(tag.get("message","") for tag in ET.parse(report).iter("failure"))
+        known=("MESA_WORKSPACE_NOT_CONFIRMED","MESA_CORE_NOT_DISCOVERED",
+               "MESA_CONNECTION_NOT_CONFIRMED","MESA_CONNECTION_WRONG_INSTALL","MESA_CONNECTION_EPOCH_MISSING",
+               "MESA_TASK_DRAFT","MESA_TASK_DRAFT_READBACK","MESA_PREMATURE_EXECUTION",
+               "MESA_EXECUTION_IDENTITY","MESA_EXECUTION_NOT_CONFIRMED","MESA_BATCH_RESULT_MESA_MEASUREMENTS",
+               "MESA_BATCH_RESULT_RESULT_SOURCE")
+        match=next((v for v in sorted(known,key=len,reverse=True)
+                    if re.search(r"\b"+re.escape(v)+r"\b",failures)),"UNCLASSIFIED")
+        status("MESA_PC_REASON",match)
     bounded=milestones(output)
     return test=="PASS" and bounded
 
