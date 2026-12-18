@@ -9,9 +9,9 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 PIN = {
-    "commit": "8ca112aff6caff98c748f66ce1a91685fa4800cb",
-    "tree": "2af1dac878aff4a7c37f33479e5b3a4158c16f22",
-    "scope": "AGENT0616_WINDOWS_MESA_VIZ_AND_SEPARATE_BATCH_GATE",
+    "commit": "f5fa415a88f27f9165f88d83e365bbaaa1d33226",
+    "tree": "b62d0c22a09b13ac65d32135a90f5e9a14c65450",
+    "scope": "AGENT0616_WINDOWS_MESA_LOCAL_ZIP_AND_SEPARATE_DRAFT_GATE",
     "installed_gui": False,
     "publish": False
 }
@@ -67,16 +67,18 @@ def admit():
 TEST_FILE = "tests/test_agent0616_mesa_user_path.py"
 TEST_CASE = "test_managed_mesa_installs_runs_and_reopens_real_batch"
 TEST_PINS = {
-    TEST_FILE: "58817177fae44bc1afb002e32035d34dd1568c5b",
-    "runtime/professional_install.py": "c357a8acb2fea2fbf6963cd12d9e98610106d275",
+    TEST_FILE: "e3d2a2442c10b5f71b337f82d1665bf0e108dcbe",
+    "tools/qualify_mesa_offline_fixture.py":"cd0af6ad596dc1063108b3d6f0779fab3cb443fe",
+    "runtime/professional_install.py": "9c92552c1683b65a1d3c7edf13733fbf3137feea",
     "requirements-ci.txt": "02fb6d155c55fac9433ab00f074a2307dc393b58",
     "requirements.txt": "fd09c5c906c6f8bd6813f050c3f4f97469162bf6",
     "tools/qualify_setup_core_modeling.py": "8b7c7203315a81dd0fccf9d213c7241e718aa3d6",
     "config/runtime-bootstrap/windows-python.json": "98ca6dfe040f1efb8177efabe2bffbb0d7744cb6",
-    "tools/ensure_windows_python_runtime.ps1": "6eee90bd20bf06347b99aac1ace2e216164266ff",
+    "tools/ensure_windows_python_runtime.ps1": "3fdced6fbe1c76ff293b909a6af226cdb3cf75fc",
 }
-PHASES = ("OWNER","PLAN","INSTALL","DISCOVERY","CONNECT","DRAFT","APPROVAL","EXECUTE","RESULT","COLD")
-WITNESS = ("MESA_PC_PLAN_CONSENT_PASS","MESA_PC_NATIVE_INSTALL_PASS","MESA_PC_CONNECTION_PASS","MESA_PC_REAL_TASK_PASS",
+PHASES = ("OWNER","PLAN","INSTALL","DISCOVERY","CONNECT","DRAFT_INPUT","DRAFT_COMMAND","DRAFT_ACK","DRAFT_READBACK","APPROVAL","EXECUTE","RESULT","COLD")
+WITNESS = ("MESA_PC_PLAN_CONSENT_PASS","MESA_PC_LOCAL_SOURCE_UNCHANGED_PASS","MESA_PC_NATIVE_INSTALL_PASS",
+           "MESA_PC_CONNECTION_PASS","MESA_PC_DRAFT_INPUT_PASS","MESA_PC_REAL_TASK_PASS",
            "MESA_PC_COLD_TASK_AND_INSTALL_PASS")
 
 def milestones(output):
@@ -85,6 +87,14 @@ def milestones(output):
     for name in PHASES:
         if "MESA_PC_PHASE="+name in rows:
             status("MESA_PC_PHASE",name)
+    for reason in ("modeling_experiment_specification_invalid","mesa_explicit_parameter_values_required",
+                   "modeling_explicit_trusted_model_required","modeling_source_symbol_invalid","modeling_source_parse_failed",
+                   "modeling_source_symbol_missing","modeling_experiment_fields_invalid","u01_program_connection_changed",
+                   "u01_operation_unsupported","u01_workspace_changed","INTERACTION_ENVELOPE","INTERACTION_ACK",
+                   "INTERACTION_REVISION","u01_explicit_intent_required","u01_context_invalid",
+                   "ValueError","KeyError","TypeError","FileNotFoundError","WitnessError","RuntimeError","AssertionError","OTHER"):
+        if "MESA_PC_DRAFT_REASON="+reason in rows:
+            status("MESA_PC_DRAFT_REASON",reason)
     for code in ("READY","UNAVAILABLE"):
         if "MESA_PC_DASHBOARD_STATE="+code in rows:
             status("MESA_PC_DASHBOARD_STATE",code)
@@ -129,6 +139,20 @@ def run(q, token, blob_id):
     status("MESA_REQUIREMENT_REGRESSION","PASS" if rule==0 else "FAIL")
     if rule:
         return False
+    fixture=q.root/"Mesa package from this PC.zip"
+    cache=q.root/"public-mesa-fixture-downloads"
+    downloaded,fixture_output=q.run("MESA_FIXTURE",[py,"-B","tools/qualify_mesa_offline_fixture.py",fixture,cache],
+                                    env=env,timeout=620,report=False)
+    ready=downloaded==0 and fixture.is_file() and "MESA_FIXTURE_EXACT_ARCHIVE=PASS" in fixture_output.splitlines()
+    if not ready:
+        for reason in ("MESA_FIXTURE_ORIGIN","MESA_FIXTURE_REDIRECT","MESA_FIXTURE_SIZE",
+                       "MESA_FIXTURE_PIN","MESA_FIXTURE_HASH","MESA_FIXTURE_OUTER_HASH","UNCLASSIFIED"):
+            if "MESA_FIXTURE_REASON="+reason in fixture_output.splitlines():
+                status("MESA_FIXTURE_REASON",reason)
+    status("MESA_FIXTURE_EXACT_ARCHIVE","PASS" if ready else "FAIL")
+    if not ready:
+        return False
+    env["IWXA_AGENT0616_MESA_LOCAL_ZIP"]=str(fixture)
     report=q.logs/"MESA.xml"
     code,output=q.run("NATIVE_MESA",[
         py,"-m","pytest","-q","-s","--tb=no",TEST_FILE+"::"+TEST_CASE,
