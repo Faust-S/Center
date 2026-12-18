@@ -6,8 +6,8 @@ import re
 import subprocess
 
 PIN = {
-    "commit": "6e4c59b9718e08f1748acafe67fb323bcdf4a0be",
-    "tree": "87d575658259df78f44bd7bae246ce1669f9007a",
+    "commit": "f8521f6acbf9a44d08605dc88c244ad87f0e7b7a",
+    "tree": "fb0fa84ae3ea73dfb5c9c6e31dc6829ba19230db",
     "scope": "AGENT0616_WINDOWS_INSTALLED_QWEN_ZIP_PICKER_AND_PLAN_ONLY",
     "installed_gui": True,
     "publish": False
