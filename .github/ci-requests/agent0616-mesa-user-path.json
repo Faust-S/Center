@@ -1,0 +1,8 @@
+{
+  "commit": "8ca112aff6caff98c748f66ce1a91685fa4800cb",
+  "tree": "2af1dac878aff4a7c37f33479e5b3a4158c16f22",
+  "scope": "AGENT0616_WINDOWS_MESA_VIZ_AND_SEPARATE_BATCH_GATE",
+  "installed_gui": false,
+  "publish": false,
+  "prepared_sha": "dd9f8d17806365b1c9dd0c85b9ba8b5e0899ba97"
+}
