@@ -9,8 +9,8 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 PIN = {
-    "commit": "d87b22089ddc851ba4cce4dfb38057ad1d7248de",
-    "tree": "b7c845abaaccd6a8080ee077486b7163aaa2517d",
+    "commit": "0ba46799194cc4f44c705e0aa61fe033b253536d",
+    "tree": "1c9645b79994cb886c07a796e0fd735d3dad8716",
     "scope": "AGENT0616_WINDOWS_OFFICE_COMPANIONS_LOCAL_ZIP_AND_NATIVE_PROBE_ONLY",
     "installed_gui": False,
     "publish": False
@@ -66,11 +66,11 @@ def admit():
 
 TEST_FILE = "tests/test_office_local_zip_path.py"
 TEST_CASE = "test_native_windows_office_companion_from_pc"
-TEST_BLOB = "f27e76e51b68adbddf31f5ee076d0f9e46d32e92"
+TEST_BLOB = "2578ae3302853467e146348e58b96eb022fbd520"
 REQ_BLOB = "02fb6d155c55fac9433ab00f074a2307dc393b58"
 IDS = ("IWXA_EXCEL_MCP_V1", "IWXA_POWERPOINT_MCP_V1")
 MUST_SEE = tuple("OFFICE_PC_" + id + "_" + stage for id in IDS
-                 for stage in ("FIXTURE_PASS", "INSTALL_AND_COLD_PROBE_PASS"))
+                 for stage in ("FIXTURE_PASS", "WORKER_PROOF_PASS", "COLD_FILES_PASS", "COLD_NATIVE_PROBE_PASS", "INSTALL_AND_COLD_PROBE_PASS"))
 
 
 def passed_cases(code, report):
@@ -86,13 +86,15 @@ def passed_cases(code, report):
 
 def diagnostics(lines):
     finite = {
-       "PHASE": ("RELEASE","FIXTURE","PLAN","APPLY","WAIT","COLD","ORIGINAL_UNCHANGED"),
-       "FAILED_PHASE": ("RELEASE","FIXTURE","PLAN","APPLY","WAIT","COLD","ORIGINAL_UNCHANGED"),
+       "PHASE": ("RELEASE","FIXTURE","PLAN","APPLY","WAIT","WORKER_RECEIPT","COLD_FILES","COLD_NATIVE_PROBE","COLD","ORIGINAL_UNCHANGED"),
+       "FAILED_PHASE": ("RELEASE","FIXTURE","PLAN","APPLY","WAIT","WORKER_RECEIPT","COLD_FILES","COLD_NATIVE_PROBE","COLD","ORIGINAL_UNCHANGED"),
        "ERROR_TYPE": ("AssertionError","ValueError","ProgramInstallError","LocalProgramArchiveError","HTTPError",
                      "URLError","TimeoutError","OSError","PermissionError","FileNotFoundError","KeyError","TypeError","OTHER"),
        "REASON": ("WRONG_ZIP","FILE_CHANGED","RELEASE_REJECTED","ALREADY_INSTALLED","NETWORK_GATE","BOOTSTRAP",
                   "INSTALL_FAILED","INSTALL_TIMEOUT","EXCEL_NATIVE_PROBE_FAILED","POWERPOINT_NATIVE_PROBE_FAILED",
-                  "PATH_TOO_LONG","PLAN_REJECTED","UNCLASSIFIED"),
+                  "PATH_TOO_LONG","PLAN_REJECTED","RECEIPT_MISSING","WORKER_NOT_INSTALLED",
+                  "SOURCE_MISMATCH","EXE_MISSING","REPORT_MISMATCH","COLD_NOT_INSTALLED","COLD_PROBE_FALSE",
+                  "COLD_SOURCE_MISMATCH","REPORT_CHANGED","UNCLASSIFIED"),
     }
     for id in IDS:
         for key, values in finite.items():
@@ -103,7 +105,8 @@ def diagnostics(lines):
 
 
 def milestones(output):
-    lines = output.splitlines()
+    lines = [line[1:] if line.startswith((".OFFICE_PC_","FOFFICE_PC_")) else line
+             for line in output.splitlines()]
     diagnostics(lines)
     observed = tuple(line for line in lines if line in MUST_SEE)
     for code in MUST_SEE:
