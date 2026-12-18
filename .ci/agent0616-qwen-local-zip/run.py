@@ -9,8 +9,8 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 PIN = {
-    "commit": "da9cdd99508998b9fbf1a8943be9f40f4179db48",
-    "tree": "603471b3e82b82c725c7e1d3a9efe6c4d82f5372",
+    "commit": "21438c989b5e83b0cadd7b2664f4014659b1a646",
+    "tree": "11c40d7349aff623919da9cc2c547d2c8dc0b1db",
     "scope": "AGENT0616_WINDOWS_QWEN_CODE_LOCAL_ZIP_AND_TASK_ONLY",
     "installed_gui": False,
     "publish": False
@@ -120,12 +120,20 @@ def run(q, token, blob_id):
     if not q.checkout(token, PIN["commit"], PIN["tree"]):
         return False
     del token
-    for rel, sha in ((TEST_FILE, TEST_BLOB), ("requirements-ci.txt", REQ_BLOB)):
+    for rel, sha in ((TEST_FILE, TEST_BLOB), ("requirements-ci.txt", REQ_BLOB),
+                     ("runtime/local_program_archive.py", "da5a639386739a0e43cb26ec7ea812152c096a65"),
+                     ("tests/test_local_program_archive.py", "69d625e7eeba7053854094a153520fe09c35cf17")):
         if rel not in q.files or blob_id((q.src / rel).read_bytes()) != sha:
             return False
     status("PRIVATE_TEST_PIN", "PASS")
     py = q.venv("agent0616qwen", ["requirements-ci.txt"])
     if py is None:
+        return False
+    regress, _ = q.run("WINDOWS_LOCAL_ARCHIVE_REGRESSION", [
+        py, "-m", "unittest", "discover", "-s", "tests", "-p", "test_local_program_archive.py"
+    ], timeout=150, report=False)
+    status("WINDOWS_LOCAL_ARCHIVE_REGRESSION", "PASS" if regress == 0 else "FAIL")
+    if regress != 0:
         return False
     env = {k: v for k, v in q.env.items() if not k.startswith(("IWXA_NATIVE_QWEN_", "IWXA_QWEN_"))}
     env.update({"IWXA_NATIVE_QWEN_PRODUCT_TEST": "1", "IWXA_NATIVE_QWEN_LOCAL_ZIP": "1",
