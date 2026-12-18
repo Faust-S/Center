@@ -1,4 +1,4 @@
-name: Agent 0.6.16 installed Windows Mesa first-open ZIP selection
+name: Agent 0.6.16 installed Windows Mesa keyboard ZIP selection
 on:
   push:
     branches: ['ci/once/agent0616-installed-zip-ui/**']
@@ -52,7 +52,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Faust-S/iwxa-personal-agent
-          ref: '9d1aa3b3bccde5bbbf838571369da89213c8d712'
+          ref: 'a9a8834a91809959b8219e82f787f3d5bd547436'
           token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
           path: private-agent
           persist-credentials: false
@@ -119,7 +119,7 @@ jobs:
           New-Item -ItemType Directory -Path $base | Out-Null
           $log=Join-Path $base 'private-preparation.log'
           foreach($row in @(
-            @{root=$agent;commit='9d1aa3b3bccde5bbbf838571369da89213c8d712';tree='a0091f535a507235e5d379b1ec2a684e263419b8'},
+            @{root=$agent;commit='a9a8834a91809959b8219e82f787f3d5bd547436';tree='555616d22b869afb635b56994ef3d384e9626d18'},
             @{root=$owner;commit='029c43c203cb2198e5ede8d482a3ffcdd9256c33';tree='b41aa615f660acf319efe764197b9fa9197a266d'},
             @{root=$knowledge;commit='7e8a0e76172fba63f8079390da5b52897be06116';tree='7abcb779001742afdc370e6eb6f6c29c64c7df17'},
             @{root=$atlas;commit='6fa3389e1f3cac3fe23eaac851c25a0367aed7e3';tree='749fb5b07d5f5c73c9d0b4e120e3bf7131fb12e1'},
@@ -242,6 +242,9 @@ jobs:
                                 'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_FIRST_SELECTION_SCOPE',
                                 'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_OPEN_DIALOG_NOT_CLOSED',
                                 'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_SELECTION_CHANGED_INSTALL_JOURNAL',
+                                'INSTALLED_PROGRAM_ZIP_KEYBOARD_INPUT_PASS',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_FILENAME_UNSAFE_KEY_TEXT',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_FILENAME_KEY_FOCUS_NOT_OWNED',
                                 'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=WITNESS_NOT_CONFIRMED')){
                 if($statuses -ccontains $code){Write-Host $code}
               }
@@ -250,7 +253,7 @@ jobs:
             $result=Get-Content -LiteralPath $nativeLog -Raw|ConvertFrom-Json
             $exe=Join-Path $out 'IWXA-Private-SetupCore-Candidate.exe'
             if(!(Test-Path -LiteralPath $exe -PathType Leaf) -or $result.setup_sha256 -cne (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()){throw 'NATIVE_SETUP_EXE_IDENTITY'}
-            if($result.status -cne 'PRIVATE_NATIVE_WINDOW_CORE_REPAIR_UNINSTALL_PASS' -or $result.version -cne '0.6.16' -or $result.source_commit -cne '9d1aa3b3bccde5bbbf838571369da89213c8d712' -or $result.source_tree -cne 'a0091f535a507235e5d379b1ec2a684e263419b8' -or $result.installed_runtime_launch_accepted -ne $true -or $result.native_clean_install_and_repair_accepted -ne $true -or $result.native_same_version_repair_rollback_accepted -ne $true -or $result.native_gui_window_accepted -ne $true -or $result.installed_native_modeling_verified -ne $true -or $result.installed_native_modeling_cold_readback_verified -ne $true -or $result.installed_native_modeling_gui_verified -ne $true -or $result.installed_native_modeling_live_verified -ne $true){throw 'NATIVE_SETUP_QUALIFICATION_RECEIPT'}
+            if($result.status -cne 'PRIVATE_NATIVE_WINDOW_CORE_REPAIR_UNINSTALL_PASS' -or $result.version -cne '0.6.16' -or $result.source_commit -cne 'a9a8834a91809959b8219e82f787f3d5bd547436' -or $result.source_tree -cne '555616d22b869afb635b56994ef3d384e9626d18' -or $result.installed_runtime_launch_accepted -ne $true -or $result.native_clean_install_and_repair_accepted -ne $true -or $result.native_same_version_repair_rollback_accepted -ne $true -or $result.native_gui_window_accepted -ne $true -or $result.installed_native_modeling_verified -ne $true -or $result.installed_native_modeling_cold_readback_verified -ne $true -or $result.installed_native_modeling_gui_verified -ne $true -or $result.installed_native_modeling_live_verified -ne $true){throw 'NATIVE_SETUP_QUALIFICATION_RECEIPT'}
             $proof=Get-Content -LiteralPath (Join-Path $out 'temporary-installed-fixture/installed-witness.json') -Raw -Encoding UTF8|ConvertFrom-Json
             if($proof.status -cne 'PASS' -or $proof.installed_powerpoint_edit_bundle_verified -ne $true -or $proof.installed_real_qwen_native_gui_submit_review_verified -ne $true){throw 'INSTALLED_OFFICE_OR_MODEL_WITNESS'}
             if($proof.installed_program_zip_first_selection_only -ne $true -or $proof.installed_program_zip_cancel_verified -ne $false -or $proof.installed_program_zip_plan_only_verified -ne $true){throw 'INSTALLED_ZIP_UI_PROOF_NOT_CONFIRMED'}

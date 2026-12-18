@@ -6,9 +6,9 @@ import re
 import subprocess
 
 PIN = {
-    "commit": "9d1aa3b3bccde5bbbf838571369da89213c8d712",
-    "tree": "a0091f535a507235e5d379b1ec2a684e263419b8",
-    "scope": "AGENT0616_WINDOWS_MESA_FIRST_OPEN_ZIP_SELECTION",
+    "commit": "a9a8834a91809959b8219e82f787f3d5bd547436",
+    "tree": "555616d22b869afb635b56994ef3d384e9626d18",
+    "scope": "AGENT0616_WINDOWS_MESA_KEYBOARD_ZIP_SELECTION",
     "installed_gui": True,
     "publish": False
 }
