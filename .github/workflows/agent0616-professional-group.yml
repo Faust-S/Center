@@ -1,4 +1,4 @@
-name: Agent 0.6.16 Windows scientific programs and road integration
+name: Agent 0.6.16 Windows scientific work and fleet readback
 on:
   push:
     branches: ['ci/once/agent0616-professional-group/**']
@@ -47,12 +47,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Faust-S/iwxa-personal-agent
-          ref: 'b2840da1bce4e5ec47eecbe871c3a9e0ec7484c1'
+          ref: 'f8c124c20a32b43ab11d3f6ba24d99e7a7d6152a'
           token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
           path: private-professional
           persist-credentials: false
           show-progress: false
-      - name: Run scientific installs and locate the road integration failure
+      - name: Run SimPy and Flint tasks and trace the fleet readback
         run: python .ci/agent0616-professional-group/run.py
       - name: Remove private source and plaintext test output
         if: always()

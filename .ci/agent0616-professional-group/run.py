@@ -10,7 +10,7 @@ import sys
 import urllib.request
 import xml.etree.ElementTree as ET
 
-PIN={"commit":"b2840da1bce4e5ec47eecbe871c3a9e0ec7484c1","tree":"4966f6e4587c011182f2e557d8da195e0a84fc02","scope":"AGENT0616_WINDOWS_SCIENCE_SETUP_AND_ROAD_STAGES","publish":False,"installed_gui":False}
+PIN={"commit":"f8c124c20a32b43ab11d3f6ba24d99e7a7d6152a","tree":"3b3f4c9f28d30772ad880b95fe0ec0c46eef7292","scope":"AGENT0616_WINDOWS_SCIENCE_TASKS_AND_FLEET_READBACK","publish":False,"installed_gui":False}
 PREFIX="refs/heads/ci/once/agent0616-professional-group/"
 REQUEST=".github/ci-requests/agent0616-professional-group.json"
 TOPOLOGY=".ci/agent0616-professional-group/topology_fixture.py"
@@ -18,8 +18,7 @@ FIXTURE_BLOB="2d7bf649da8ec695880a0c227353ba94b11b062f"
 OSMIUM_URL="https://files.pythonhosted.org/packages/be/c5/c72f386d4208d46d1df1fd21aecf7c67e55907cc89d2a05e2cd01d62958f/osmium-4.2.0-cp312-cp312-win_amd64.whl"
 OSMIUM_SHA="51e611920959700f3e6760888f1c722cfd074b5bc8aa7d292bd30e1b35f26037"
 CASES=(
- ("SIMPY_INSTALL","tests/test_agent067_professional_install.py","test_native_windows_managed_install_and_cold_u01[SIMPY_MODEL_V1]"),
- ("RUST4PM_INSTALL","tests/test_agent067_professional_install.py","test_native_windows_managed_install_and_cold_u01[RUST4PM_V1]"),
+ ("SIMPY_WORKER","tests/test_agent065_modeling_experiment.py","test_native_simpy_scenarios_uses_actual_worker"),
  ("VALHALLA_ORTOOLS_CORE","tests/test_agent067_professional_install.py","test_native_windows_managed_valhalla_to_ortools_task"),
 )
 CENTER=Path(__file__).resolve().parents[2]
@@ -81,7 +80,11 @@ ROAD_PHASES={name+"_"+phase for name in ("VALHALLA","ORTOOLS") for phase in INST
     "ROAD_SMALL_DRAFT","ROAD_LARGE_DRAFT","ROAD_SMALL_PLAN","ROAD_LARGE_PLAN",
     "ROAD_SMALL_EXECUTE","ROAD_LARGE_EXECUTE","ROAD_SMALL_READBACK","ROAD_LARGE_READBACK",
     "ROAD_RESULT_CONTRACT","FLEET_CONNECT","FLEET_PREVIEW","FLEET_DRAFT","FLEET_EXECUTION_RECEIPT",
-    "COLD_CORE","COLD_FLEET_RESULT","FLEET_COLD_CONFIRMED",
+    "COLD_CORE","COLD_FLEET_RESULT","FLEET_COLD_CONFIRMED","FLEET_SWITCH",
+    "FLEET_CONNECT_NOT_FOUND","FLEET_CONNECT_INSTALLATION_MISMATCH","FLEET_CONNECT_VERSION_UNVERIFIED",
+    "FLEET_CONNECT_CLI_TIMED_OUT","FLEET_CONNECT_PROCESS_NOT_RUNNING","FLEET_CONNECT_PROCESS_CHANGED",
+    "FLEET_CONNECT_NOT_CONNECTED","FLEET_CONNECT_UNCONFIRMED","FLEET_SELECTION_IDENTITIES",
+    "FLEET_HISTORY_QUERY","FLEET_HISTORY_ROWS","FLEET_HISTORY_RECEIPTS","FLEET_HISTORY_GRAPH_BASIS","FLEET_BASE_PROBLEM",
 }
 
 def last_road_phase(log):
@@ -136,7 +139,14 @@ def qualify(private,tmp):
     pbf=tmp/"synthetic-road.osm.pbf"
     ready=step([py,"-B",str(Path(__file__)),"--pbf",str(pbf)],tmp/"pbf.log",private,env,70)==0
     emit("PROFESSIONAL_GROUP_PBF","PASS" if ready else "FAIL")
-    all_ok=True
+    flint_log=tmp/"flint.log"
+    chart_env={**env,"npm_config_cache":str(tmp/"npm-cache")}
+    chart_rc=step([py,"-B","tools/qualify_flint_original.py"],flint_log,private,chart_env,450)
+    chart_ok=(chart_rc==0 and flint_log.stat().st_size<=2**18 and
+              b"FLINT_ORIGINAL_EXTENDED_CASES=11" in flint_log.read_bytes().splitlines())
+    emit("PROFESSIONAL_GROUP_FLINT_ORIGINAL","PASS" if chart_ok else "TEST_FAILED")
+    simpy_ready=(step([py,"-m","pip","install","simpy==4.1.2"],tmp/"simpy-wheel.log",private,env,210)==0)
+    all_ok=chart_ok
     for label,file,test in CASES:
         if label=="VALHALLA_ORTOOLS_CORE":
             if not ready:
@@ -144,8 +154,10 @@ def qualify(private,tmp):
             case_env={**env,"IWXA_PROFESSIONAL_NATIVE_ROAD":"1","IWXA_PUBLIC_VALHALLA_PBF":str(pbf)}
             folder="r"
         else:
-            case_env={**env,"IWXA_PROFESSIONAL_NATIVE_INSTALL":"1"}
-            folder="s" if label=="SIMPY_INSTALL" else "u"
+            if not simpy_ready:
+                emit("PROFESSIONAL_GROUP_"+label,"DEPENDENCY_FAILED");all_ok=False;continue
+            case_env={**env,"IWXA_MODELING_NATIVE_REQUIRED":"1","IWXA_SIMPY_TEST_PYTHON":py}
+            folder="s"
         report=tmp/(label+".xml")
         log=tmp/(label+".log")
         rc=step([py,"-m","pytest","-q","-s","--tb=no",file+"::"+test,
