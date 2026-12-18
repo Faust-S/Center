@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 PIN = {
     "commit": "95315831705eb48411dd99ef691dc9df806998ac",
     "tree": "e040262e095eb35f1999d86bbbc08d6c7373ad11",
-    "scope": "AGENT0616_WINDOWS_OFFICE_LOCAL_ZIP_RETAIN_RESTORE_WITH_BOUNDED_PRIVATE_READ",
+    "scope": "AGENT0616_WINDOWS_OFFICE_LOCAL_ZIP_RETAIN_RESTORE_WITH_SPARSE_PRIVATE_READ",
     "installed_gui": False,
     "publish": False
 }
@@ -122,7 +122,7 @@ def milestones(output):
 
 
 def run(q, token, blob_id):
-    from private_read import checkout
+    from private_sparse import checkout
     if not checkout(q, token, PIN["commit"], PIN["tree"], status):
         return False
     del token
@@ -174,7 +174,7 @@ def main():
         from qualify import Qualification, cleanup_private, git_blob
         cleanup = cleanup_private
         if sys.argv[1:] == ["--admit"]:
-            from private_read import self_test
+            from private_sparse import self_test
             self_test()
             clean = cleanup_probe(cleanup, os.environ["RUNNER_TEMP"])
             status("CLEANUP_PRECHECK", "PASS" if clean else "FAIL")
