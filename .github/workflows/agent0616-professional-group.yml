@@ -1,0 +1,70 @@
+name: Agent 0.6.16 Windows professional group
+on:
+  push:
+    branches: ['ci/once/agent0616-professional-group/**']
+    paths: ['.github/ci-requests/agent0616-professional-group.json']
+permissions:
+  contents: read
+concurrency:
+  group: agent0616-professional-group
+  cancel-in-progress: false
+jobs:
+  managed-modeling:
+    if: github.repository == 'Faust-S/Center' && github.event.repository.full_name == 'Faust-S/Center' && toJSON(github.event.repository.private) == 'false' && github.event.created == false && github.event.deleted == false && github.event.forced == false && github.run_attempt == 1
+    runs-on: windows-2022
+    timeout-minutes: 95
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUTF8: '1'
+    steps:
+      - name: Preserve original Git bytes
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Admit exact one-time request without private access
+        run: python .ci/agent0616-professional-group/run.py --admit
+      - name: Verify Windows cleanup before private checkout
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $probe=Join-Path $env:RUNNER_TEMP ("iwxa-profgroup-probe-" + $env:GITHUB_RUN_ID)
+          New-Item -ItemType Directory -Path $probe | Out-Null
+          [IO.File]::WriteAllText((Join-Path $probe 'probe.txt'),'synthetic')
+          Remove-Item -LiteralPath $probe -Force -Recurse
+          if(Test-Path -LiteralPath $probe){throw 'PROFESSIONAL_GROUP_CLEANUP_PRECHECK'}
+          Write-Host PROFESSIONAL_GROUP_CLEANUP_PRECHECK=PASS
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: '9c999ec287db99cbef277debf7e100c768808082'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-professional
+          persist-credentials: false
+          show-progress: false
+      - name: Run Mesa, Valhalla and OR-Tools as one Windows group
+        run: python .ci/agent0616-professional-group/run.py
+      - name: Remove private source and plaintext test output
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $cleanup=@(
+            (Join-Path $env:GITHUB_WORKSPACE 'private-professional'),
+            (Join-Path $env:RUNNER_TEMP ("iwxa-profgroup-" + $env:GITHUB_RUN_ID))
+          )
+          foreach($location in $cleanup){
+            if(Test-Path -LiteralPath $location){Remove-Item -LiteralPath $location -Recurse -Force}
+            if(Test-Path -LiteralPath $location){throw 'PROFESSIONAL_GROUP_CLEANUP_FAILED'}
+          }
+          Write-Host PRIVATE_CLEANUP=PASS
