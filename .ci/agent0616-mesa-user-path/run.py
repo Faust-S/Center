@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 PIN = {
     "commit": "f5fa415a88f27f9165f88d83e365bbaaa1d33226",
     "tree": "b62d0c22a09b13ac65d32135a90f5e9a14c65450",
-    "scope": "AGENT0616_WINDOWS_MESA_LOCAL_ZIP_AND_SEPARATE_DRAFT_GATE",
+    "scope": "AGENT0616_WINDOWS_MESA_LOCAL_ZIP_AND_EXACT_TASK_SKILL",
     "installed_gui": False,
     "publish": False
 }
@@ -70,6 +70,9 @@ TEST_PINS = {
     TEST_FILE: "e3d2a2442c10b5f71b337f82d1665bf0e108dcbe",
     "tools/qualify_mesa_offline_fixture.py":"cd0af6ad596dc1063108b3d6f0779fab3cb443fe",
     "runtime/professional_install.py": "9c92552c1683b65a1d3c7edf13733fbf3137feea",
+    "skills/administrative-preparation/SKILL.md": "ff47b326c0cc08beef2d1d080119d32f17815263",
+    "skills/administrative-preparation/skill.json": "88aa9b8db8db915ba93f160e44a02727f084b789",
+    "schemas/skill-descriptor.schema.json": "418e5faec8f4430648ca3ae2650ad6ea89b465f1",
     "requirements-ci.txt": "02fb6d155c55fac9433ab00f074a2307dc393b58",
     "requirements.txt": "fd09c5c906c6f8bd6813f050c3f4f97469162bf6",
     "tools/qualify_setup_core_modeling.py": "8b7c7203315a81dd0fccf9d213c7241e718aa3d6",
@@ -119,7 +122,7 @@ def verified_case(code,report):
     return "PASS" if code==0 else "PYTEST_EXIT"
 
 def run(q, token, blob_id):
-    from private_sparse_tools import checkout
+    from private_sparse_task import checkout
     if not checkout(q, token, PIN["commit"], PIN["tree"], status):
         return False
     del token
@@ -133,6 +136,17 @@ def run(q, token, blob_id):
         return False
     env={k:v for k,v in q.env.items() if not k.startswith(("IWXA_NATIVE_","IWXA_PROFESSIONAL_","IWXA_MESA_"))}
     env.update({"IWXA_AGENT0616_MESA_USER_PATH":"1","PYTEST_DISABLE_PLUGIN_AUTOLOAD":"1"})
+    core,_=q.run("MESA_TASK_SKILL_PREFLIGHT",[
+        py,"-B","-c",
+        "from runtime.personal_agent import load_skill; "
+        "from runtime.daily_driver_routing import route; "
+        "r=route('MESA_MODEL_V1: batch','administrative-preparation','PREPARE','personal/agent-export'); "
+        "load_skill(r['skill_id'],{'skill_id':r['skill_id'],'task_primitive':r['primitive'],"
+        "'context_domain':r['domain'],'autonomy_level':'A1'})",
+    ],env=env,timeout=120,report=False)
+    status("MESA_TASK_SKILL_PREFLIGHT","PASS" if core==0 else "FAIL")
+    if core:
+        return False
     rule,_=q.run("MESA_REQUIREMENT_REGRESSION",[
         py,"-m","pytest","-q","--tb=no",TEST_FILE+"::test_mesa_install_requirements_keep_exact_artifact_and_viz_extra"
     ],env=env,timeout=90,report=False)
@@ -193,7 +207,7 @@ def main():
         from qualify import Qualification, cleanup_private, git_blob
         cleanup = cleanup_private
         if sys.argv[1:] == ["--admit"]:
-            from private_sparse_tools import self_test
+            from private_sparse_task import self_test
             self_test()
             clean = cleanup_probe(cleanup, os.environ["RUNNER_TEMP"])
             status("CLEANUP_PRECHECK", "PASS" if clean else "FAIL")
