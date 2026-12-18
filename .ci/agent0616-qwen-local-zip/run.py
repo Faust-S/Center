@@ -9,8 +9,8 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 PIN = {
-    "commit": "0828322436cbc1fcb2aadb6d665faa6aecbb2e48",
-    "tree": "e663955d47a58b4c34c1d614ecc810d4a2646494",
+    "commit": "da9cdd99508998b9fbf1a8943be9f40f4179db48",
+    "tree": "603471b3e82b82c725c7e1d3a9efe6c4d82f5372",
     "scope": "AGENT0616_WINDOWS_QWEN_CODE_LOCAL_ZIP_AND_TASK_ONLY",
     "installed_gui": False,
     "publish": False
@@ -63,16 +63,33 @@ def admit():
 
 TEST_FILE = "tests/test_meta_harness_qwen_native_product.py"
 TEST_CASE = "test_real_qwen_ollama_original_task_to_review"
-TEST_BLOB = "865c1e64e255118fcdd2c1f885046dfdac831112"
+TEST_BLOB = "a099a30fdb18885d2b11cc28ba66f64f6ba920e0"
 REQ_BLOB = "02fb6d155c55fac9433ab00f074a2307dc393b58"
 MUST_SEE = (
     "QWEN_PC_ZIP_DIGEST_PASS",
+    "QWEN_PC_PLAN_PASS",
+    "QWEN_PC_START_PASS",
     "QWEN_PC_ZIP_INSTALLED_NO_DOWNLOAD_PASS",
     "ORIGINAL_MODEL_SELECTION_PASS",
     "REAL_MODEL_SMOKE_PASS",
     "REAL_QWEN_GRAPH_RESULT_PASS",
     "ORIGINAL_RESULT_RESTART_PASS",
     "PROCESS_CLEANUP_PASS",
+)
+
+
+REASONS = ("ARCHIVE_PATH", "ARCHIVE_UNREADABLE", "ARCHIVE_CHANGED", "ARCHIVE_DIGEST",
+           "DESTINATION_PATH", "DESTINATION_REQUIRED", "RELEASE_LAYOUT", "MANIFEST_CHANGED",
+           "FILE_SET_CHANGED", "FILE_CHANGED", "ARCHITECTURE", "DESTINATION_CONFLICT",
+           "NETWORK_POLICY", "BUSY", "PLAN_CHANGED", "WORKER_EXCEPTION", "READBACK_INCONCLUSIVE",
+           "NOT_DETECTED", "UNCLASSIFIED")
+FILE_ERRORS = ("FILE_MISSING", "PATH_MISSING", "ACCESS_DENIED", "IN_USE", "PATH_TOO_LONG", "OTHER_OS_ERROR")
+DIAGNOSTICS = frozenset(
+    ["QWEN_PC_RECHECK_TIMEOUT", "QWEN_PC_FALLBACK_BLOCKED"]
+    + ["QWEN_PC_" + phase + "_" + reason for phase in
+       ("PLAN_EXCEPTION", "PLAN_BLOCKED", "START_EXCEPTION", "RECHECK_EXCEPTION", "RECHECK_OUTCOME")
+       for reason in REASONS]
+    + ["QWEN_PC_" + phase + "_" + reason for phase in ("EXTRACT", "FILES") for reason in FILE_ERRORS]
 )
 
 
@@ -91,9 +108,12 @@ def check_stage_order(output):
     all_once = all(lines.count("QWEN_PRODUCT_STAGE=" + expected) == 1 for expected in MUST_SEE)
     ranked = tuple(line.partition("=")[2] for line in lines
                    if line.startswith("QWEN_PRODUCT_STAGE=") and line.partition("=")[2] in MUST_SEE)
+    allowed_diagnostics = sorted(k for k in DIAGNOSTICS if "QWEN_PRODUCT_STAGE=" + k in lines)
+    for code in allowed_diagnostics:
+        status("QWEN_PC_DIAGNOSTIC", code)
     for expected in MUST_SEE:
         status(expected, "OBSERVED" if "QWEN_PRODUCT_STAGE=" + expected in lines else "NOT_OBSERVED")
-    return all_once and ranked == MUST_SEE
+    return all_once and ranked == MUST_SEE and not allowed_diagnostics
 
 
 def run(q, token, blob_id):
