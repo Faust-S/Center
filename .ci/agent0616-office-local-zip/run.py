@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 PIN = {
     "commit": "95315831705eb48411dd99ef691dc9df806998ac",
     "tree": "e040262e095eb35f1999d86bbbc08d6c7373ad11",
-    "scope": "AGENT0616_WINDOWS_OFFICE_LOCAL_ZIP_RETAIN_RESTORE_WITH_SPARSE_PRIVATE_READ",
+    "scope": "AGENT0616_WINDOWS_OFFICE_LOCAL_ZIP_RETAIN_RESTORE_SPARSE_IMPORT_WITNESS",
     "installed_gui": False,
     "publish": False
 }
@@ -84,6 +84,23 @@ def passed_cases(code, report):
             and not any(c.find(tag) is not None for c in cases for tag in ("failure","error","skipped")))
 
 
+def regressions(code,report):
+    if code==-2:
+        return "TIMEOUT"
+    try:
+        cases=list(ET.parse(report).iter("testcase"))
+    except (OSError,ET.ParseError):
+        return "REPORT_NOT_OBSERVED"
+    if any(node.find("error") is not None for node in cases):
+        return "COLLECTION_OR_SETUP_ERROR"
+    if any(node.find("failure") is not None for node in cases):
+        return "ASSERTION_FAILED"
+    if len(cases)!=3 or len({c.get("name") for c in cases})!=3 or any(
+            not (c.get("name") or "").startswith("test_") or c.find("skipped") is not None for c in cases):
+        return "CASE_COUNT_OR_SKIP"
+    return "PASS" if code==0 else "PYTEST_EXIT"
+
+
 def diagnostics(lines):
     finite = {
        "PHASE": ("RELEASE","FIXTURE","PLAN","APPLY","WAIT","WORKER_RECEIPT","COLD_FILES","COLD_NATIVE_PROBE","COLD","ORIGINAL_UNCHANGED","REMOVE_RETAINED","RESTORE_CONFLICT","RESTORE_COLD"),
@@ -122,11 +139,12 @@ def milestones(output):
 
 
 def run(q, token, blob_id):
-    from private_sparse import checkout
+    from private_sparse_tools import checkout
     if not checkout(q, token, PIN["commit"], PIN["tree"], status):
         return False
     del token
     for rel, sha in ((TEST_FILE, TEST_BLOB), ("requirements-ci.txt", REQ_BLOB),
+                     ("tools/prepare_agent0610_word_mcp.py", "66f4c07ec8ebdd8b05894751a5535b6ca7dea28a"),
                      ("runtime/programs_install.py", "d82ffa45638da6b8fb783019de2fba485eec534e"),
                      ("runtime/professional_install.py", "451693d96e1a81e79ea9228c7f4b70c2ac13fa16")):
         if rel not in q.files or blob_id((q.src / rel).read_bytes()) != sha:
@@ -138,11 +156,20 @@ def run(q, token, blob_id):
     env={k:v for k,v in q.env.items() if not k.startswith(("IWXA_NATIVE_","IWXA_EXCEL_","IWXA_POWERPOINT_"))}
     env.update({"IWXA_NATIVE_OFFICE_COMPANION_ZIP_FROM_PC":"1","IWXA_NATIVE_OFFICE_COMPANION_RETAIN_RESTORE":"1","PYTEST_DISABLE_PLUGIN_AUTOLOAD":"1",
                 "IWXA_EXCEL_MCP_NATIVE_INSTALL":"0","IWXA_POWERPOINT_ATTACH_REAL_COM":"0"})
+    import_code,_=q.run("OFFICE_CORE_IMPORT",[
+        py,"-c","from runtime.programs_install import ProgramInstallManager"
+    ],env=env,timeout=60,report=False)
+    status("OFFICE_CORE_IMPORT","PASS" if import_code==0 else "FAIL")
+    if import_code:
+        return False
+    regression_report=q.logs/"OFFICE-REGRESSION.xml"
     code,_=q.run("OFFICE_LOCAL_ZIP_REGRESSIONS", [
-        py,"-m","pytest","-q","--tb=no",TEST_FILE+"::OfficeLocalZipTests"
+        py,"-m","pytest","-q","--tb=no",TEST_FILE+"::OfficeLocalZipTests",
+        "--junitxml="+str(regression_report),
     ],env=env,timeout=120,report=False)
-    status("OFFICE_LOCAL_ZIP_REGRESSIONS","PASS" if code==0 else "FAIL")
-    if code:
+    check=regressions(code,regression_report)
+    status("OFFICE_LOCAL_ZIP_REGRESSIONS",check)
+    if check!="PASS":
         return False
     report=q.logs/"OFFICE.xml"
     code,output=q.run("NATIVE_OFFICE", [
@@ -174,7 +201,7 @@ def main():
         from qualify import Qualification, cleanup_private, git_blob
         cleanup = cleanup_private
         if sys.argv[1:] == ["--admit"]:
-            from private_sparse import self_test
+            from private_sparse_tools import self_test
             self_test()
             clean = cleanup_probe(cleanup, os.environ["RUNNER_TEMP"])
             status("CLEANUP_PRECHECK", "PASS" if clean else "FAIL")
