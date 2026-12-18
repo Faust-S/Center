@@ -9,9 +9,9 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 PIN = {
-    "commit": "15ef6ff3a4f118d6c1613b76689ac72ac47bee45",
-    "tree": "0123a0b479e403982df8805ef62edf27d7f1e314",
-    "scope": "AGENT0616_WINDOWS_QGIS_LOCAL_MSI_AND_POINTS_TASK_ONLY",
+    "commit": "aa1466de04a12d3058867ff5b33075da16d34cc1",
+    "tree": "000915b2ef4048df9ad52c6ad7e26936ad09267a",
+    "scope": "AGENT0616_WINDOWS_QGIS_LOCAL_MSI_POINTS_RETAIN_RESTORE",
     "installed_gui": False,
     "publish": False
 }
@@ -65,11 +65,12 @@ def admit():
 
 TEST_FILE = "tests/test_agent067_professional_install.py"
 TEST_CASE = "test_native_windows_qgis_install_and_core"
-TEST_BLOB = "01b9f6970ebbfa0d4eef25d0e1c8bb70cc75a8c6"
+TEST_BLOB = "d558ee1bccc5181a7aafd4b63c4d392706e05850"
 REQ_BLOB = "02fb6d155c55fac9433ab00f074a2307dc393b58"
 MUST_SEE = ("QGIS_MSI_FIXTURE_SHA_PASS","QGIS_MSI_LOCAL_PLAN_PASS","QGIS_MSI_NATIVE_INSTALL_PASS",
             "QGIS_MSI_COLD_RECHECK_AND_CONNECTION_PASS","QGIS_MSI_SOURCE_UNCHANGED_PASS",
-            "QGIS_MSI_REAL_POINTS_AND_COLD_READBACK_PASS")
+            "QGIS_MSI_REAL_POINTS_AND_COLD_READBACK_PASS","QGIS_NATIVE_REMOVE_RETAINED_PASS",
+            "QGIS_NATIVE_RESTORE_CONFLICT_PASS","QGIS_NATIVE_RESTORE_AND_COLD_PROBE_PASS")
 
 
 def test_case_passed(code, report):
@@ -105,6 +106,7 @@ def run(q, token, blob_id):
         return False
     env = {k: v for k, v in q.env.items() if not k.startswith(("IWXA_NATIVE_", "IWXA_PROFESSIONAL_", "IWXA_QGIS_"))}
     env.update({"IWXA_PROFESSIONAL_NATIVE_QGIS":"1","IWXA_PROFESSIONAL_NATIVE_QGIS_FROM_PC":"1",
+                "IWXA_PROFESSIONAL_NATIVE_QGIS_RETAIN_RESTORE":"1",
                 "PYTEST_DISABLE_PLUGIN_AUTOLOAD":"1"})
     regress = q.run("QGIS_LOCAL_MSI_REGRESSIONS", [
         py, "-m", "pytest", "-q", "--tb=no", "tests/test_qgis_local_msi_path.py", "tests/test_local_program_archive.py"
