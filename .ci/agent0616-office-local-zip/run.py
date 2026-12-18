@@ -9,8 +9,8 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 PIN = {
-    "commit": "12e019ac868311933fff63ed9f90b5fa40ab47b4",
-    "tree": "ff20c1ff14d4f58461dfe730f3af4a15254f8e5c",
+    "commit": "ef6ead6518719831b3e7a3e8042f93aaca29aa74",
+    "tree": "acf30e509ef5c6ecc7fe4efbb1e22ca8a295a8ca",
     "scope": "AGENT0616_WINDOWS_OFFICE_COMPANIONS_LOCAL_ZIP_AND_NATIVE_PROBE_ONLY",
     "installed_gui": False,
     "publish": False
@@ -66,7 +66,7 @@ def admit():
 
 TEST_FILE = "tests/test_office_local_zip_path.py"
 TEST_CASE = "test_native_windows_office_companion_from_pc"
-TEST_BLOB = "835ac9ddb61eddb87924a54b1bc9e07cd74e5ae5"
+TEST_BLOB = "d187608d534aa7b48327ffe88e30de8fd0b1f68d"
 REQ_BLOB = "02fb6d155c55fac9433ab00f074a2307dc393b58"
 IDS = ("IWXA_EXCEL_MCP_V1", "IWXA_POWERPOINT_MCP_V1")
 MUST_SEE = tuple("OFFICE_PC_" + id + "_" + stage for id in IDS
@@ -127,7 +127,7 @@ def run(q, token, blob_id):
     del token
     for rel, sha in ((TEST_FILE, TEST_BLOB), ("requirements-ci.txt", REQ_BLOB),
                      ("runtime/programs_install.py", "d82ffa45638da6b8fb783019de2fba485eec534e"),
-                     ("runtime/professional_install.py", "7b3fb62da3bd469b514f49b3dd497bd32baec65c")):
+                     ("runtime/professional_install.py", "451693d96e1a81e79ea9228c7f4b70c2ac13fa16")):
         if rel not in q.files or blob_id((q.src / rel).read_bytes()) != sha:
             return False
     status("PRIVATE_TEST_PIN","PASS")
