@@ -9,8 +9,8 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 PIN = {
-    "commit": "90666e790bcc3dbdf8c22ca57ebce5f5ed9ab59d",
-    "tree": "dba42d07e44a725a92395fb12da8ee8bb3a3c603",
+    "commit": "d87b22089ddc851ba4cce4dfb38057ad1d7248de",
+    "tree": "b7c845abaaccd6a8080ee077486b7163aaa2517d",
     "scope": "AGENT0616_WINDOWS_OFFICE_COMPANIONS_LOCAL_ZIP_AND_NATIVE_PROBE_ONLY",
     "installed_gui": False,
     "publish": False
@@ -66,7 +66,7 @@ def admit():
 
 TEST_FILE = "tests/test_office_local_zip_path.py"
 TEST_CASE = "test_native_windows_office_companion_from_pc"
-TEST_BLOB = "59ef046387fff0a4b2d6e18dcb86734bc153ab47"
+TEST_BLOB = "f27e76e51b68adbddf31f5ee076d0f9e46d32e92"
 REQ_BLOB = "02fb6d155c55fac9433ab00f074a2307dc393b58"
 IDS = ("IWXA_EXCEL_MCP_V1", "IWXA_POWERPOINT_MCP_V1")
 MUST_SEE = tuple("OFFICE_PC_" + id + "_" + stage for id in IDS
@@ -84,8 +84,27 @@ def passed_cases(code, report):
             and not any(c.find(tag) is not None for c in cases for tag in ("failure","error","skipped")))
 
 
+def diagnostics(lines):
+    finite = {
+       "PHASE": ("RELEASE","FIXTURE","PLAN","APPLY","WAIT","COLD","ORIGINAL_UNCHANGED"),
+       "FAILED_PHASE": ("RELEASE","FIXTURE","PLAN","APPLY","WAIT","COLD","ORIGINAL_UNCHANGED"),
+       "ERROR_TYPE": ("AssertionError","ValueError","ProgramInstallError","LocalProgramArchiveError","HTTPError",
+                     "URLError","TimeoutError","OSError","PermissionError","FileNotFoundError","KeyError","TypeError","OTHER"),
+       "REASON": ("WRONG_ZIP","FILE_CHANGED","RELEASE_REJECTED","ALREADY_INSTALLED","NETWORK_GATE","BOOTSTRAP",
+                  "INSTALL_FAILED","INSTALL_TIMEOUT","EXCEL_NATIVE_PROBE_FAILED","POWERPOINT_NATIVE_PROBE_FAILED",
+                  "PATH_TOO_LONG","PLAN_REJECTED","UNCLASSIFIED"),
+    }
+    for id in IDS:
+        for key, values in finite.items():
+            marker = "OFFICE_PC_" + id + "_" + key
+            for value in values:
+                if marker + "=" + value in lines:
+                    status(marker,value)
+
+
 def milestones(output):
     lines = output.splitlines()
+    diagnostics(lines)
     observed = tuple(line for line in lines if line in MUST_SEE)
     for code in MUST_SEE:
         status(code, "OBSERVED" if code in observed else "NOT_OBSERVED")
