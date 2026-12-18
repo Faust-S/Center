@@ -9,8 +9,8 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 PIN = {
-    "commit": "0ba46799194cc4f44c705e0aa61fe033b253536d",
-    "tree": "1c9645b79994cb886c07a796e0fd735d3dad8716",
+    "commit": "12e019ac868311933fff63ed9f90b5fa40ab47b4",
+    "tree": "ff20c1ff14d4f58461dfe730f3af4a15254f8e5c",
     "scope": "AGENT0616_WINDOWS_OFFICE_COMPANIONS_LOCAL_ZIP_AND_NATIVE_PROBE_ONLY",
     "installed_gui": False,
     "publish": False
@@ -66,7 +66,7 @@ def admit():
 
 TEST_FILE = "tests/test_office_local_zip_path.py"
 TEST_CASE = "test_native_windows_office_companion_from_pc"
-TEST_BLOB = "2578ae3302853467e146348e58b96eb022fbd520"
+TEST_BLOB = "835ac9ddb61eddb87924a54b1bc9e07cd74e5ae5"
 REQ_BLOB = "02fb6d155c55fac9433ab00f074a2307dc393b58"
 IDS = ("IWXA_EXCEL_MCP_V1", "IWXA_POWERPOINT_MCP_V1")
 MUST_SEE = tuple("OFFICE_PC_" + id + "_" + stage for id in IDS
@@ -96,6 +96,13 @@ def diagnostics(lines):
                   "SOURCE_MISMATCH","EXE_MISSING","REPORT_MISMATCH","COLD_NOT_INSTALLED","COLD_PROBE_FALSE",
                   "COLD_SOURCE_MISMATCH","REPORT_CHANGED","UNCLASSIFIED"),
     }
+    finite["ERROR_TYPE"] += ("NameError","ImportError","ModuleNotFoundError","AttributeError")
+    finite["WORKER_ERROR_TYPE"] = finite["ERROR_TYPE"]
+    finite["WORKER_PHASE"] = ("APPLY","STAGE_ARCHIVE","EXTRACT_ARCHIVE","PROBE_EXECUTABLE")
+    finite["WORKER_FAILED_PHASE"] = finite["WORKER_PHASE"]
+    finite["WORKER_STATUS"] = ("INSTALLED_DETECTED","STARTED","RECHECK_REQUIRED","LOCAL_ARCHIVE_REJECTED",
+                               "INSTALLER_FAILED_RECHECK_REQUIRED","OTHER")
+    finite["REASON"] += ("THREAD_EXCEPTION",)
     for id in IDS:
         for key, values in finite.items():
             marker = "OFFICE_PC_" + id + "_" + key
