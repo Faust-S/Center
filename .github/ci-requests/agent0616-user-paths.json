@@ -1,0 +1,11 @@
+{
+  "commit": "9fd95bef6828f32db3e16f95605c8e9d2dc7300e",
+  "tree": "6bcac44948566a492930d99a6c35d96e465dca11",
+  "subject": "ff5e8a1217bdc4e15babc4d16660fec43e071c79",
+  "subjectTree": "94a2abf41a2b5cebf06d81cfc618d917c9263e91",
+  "catalogueBlob": "ddccc0bab56e3bde8c2230f7d992d15cfd4a6cd5",
+  "scope": "AGENT0616_WINDOWS_SOURCE_PROGRAMS_AND_MODELS_ONLY",
+  "installed": false,
+  "publish": false,
+  "prepared_sha": "6762a9e5d88f9cbb86a21575906f1676f600b641"
+}
