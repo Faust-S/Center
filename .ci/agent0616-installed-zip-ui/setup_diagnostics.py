@@ -1,0 +1,120 @@
+"""Fixed, best-effort Setup diagnostics; never emit private file contents."""
+from pathlib import Path
+import codecs
+import json
+import re
+import sys
+import tempfile
+
+LIMIT = 512 * 1024
+CLEAN = (
+    "LOCAL_ACCEPTANCE", "LOCAL_ACCEPTANCE_READBACK", "NATIVE_RUNTIME_READBACK",
+    "ROLLBACK", "ROLLBACK_READBACK", "FINAL_RECEIPT",
+)
+RUNTIME = (
+    "SHORTCUT_READBACK", "OFFICE_EDIT_BUNDLE", "COLD_GUI_BOOT", "FIRST_CORE",
+    "CORE_QUERIES", "INSTALLED_PROGRAM_ZIP_UI", "DRAFT_CREATE", "GUI_DRAFT_EDIT",
+    "GUI_DRAFT_READBACK", "QWEN_EXECUTE", "COLD_RESTART", "COLD_CORE_QUERIES",
+    "GUI_DRAFT_REOPEN", "QWEN_COLD_IMPORT", "GUI_RESULT", "GUI_TASK_SUBMIT",
+    "GUI_TASK_RESULT", "GUI_TASK_REVIEW", "GUI_TASK_REVIEW_READBACK",
+    "GUI_COLD_RESTART", "GUI_COLD_IMPORT", "MODELING_EXECUTE", "MODELING_COLD_RESTART",
+    "MODELING_COLD_READBACK", "MODELING_GUI", "MODELING_AFTER_GUI_READBACK",
+    "MODELING_LIVE_EXECUTE", "MODELING_LIVE_RESTART", "MODELING_LIVE_READBACK",
+    "K03_TASK_EXECUTE", "K03_TASK_COLD_RESTART", "K03_TASK_COLD_READBACK",
+    "CLEAN_STOP", "WITNESS_RECEIPT",
+)
+BUILD_ERRORS = {
+    "private_setup_core_expected_agent06_consistent_version": "SOURCE_VERSION",
+    "private_setup_witness_powershell_parse_failed": "WITNESS_SCRIPT_PARSE",
+    "private_setup_witness_modeling_receipt_preflight_failed": "WITNESS_PREFLIGHT",
+    "original_t3_qualified_product_one_dist_build_failed": "PRODUCT_DIST_BUILD",
+    "original_t3_qualified_product_build_identity_invalid": "PRODUCT_DIST_IDENTITY",
+    "private_setup_native_product_package_build_failed": "NATIVE_PRODUCT_PACKAGE_BUILD",
+    "private_setup_core_package_build_failed": "SETUP_PACKAGE_BUILD",
+    "private_setup_core_native_package_identity_invalid": "SETUP_PACKAGE_IDENTITY",
+    "private_setup_core_local_acceptance_failed": "INSTALLER_ACCEPTANCE",
+    "private_setup_core_local_acceptance_not_confirmed": "ACCEPTANCE_READBACK",
+    "private_setup_core_rollback_failed": "ROLLBACK",
+}
+ACCEPT_ERRORS = {
+    "SETUP_LOCAL_PACKAGE_MISSING": "SETUP_PACKAGE_MISSING",
+    "SETUP_LOCAL_ACTIVATION_INVALID": "FIRST_INSTALL",
+    "SETUP_LOCAL_ON_DISK_IDENTITY_INVALID": "FIRST_INSTALL_FILES",
+    "SETUP_LOCAL_LOCATION_READBACK_INVALID": "FIRST_INSTALL_LOCATIONS",
+    "SETUP_LOCAL_WITNESS_FILE_MISSING": "WITNESS_SCRIPT_MISSING",
+    "SETUP_LOCAL_WITNESS_TIMEOUT": "WITNESS_TIMEOUT",
+    "SETUP_LOCAL_WITNESS_EXIT_FAILED": "WITNESS_EXIT",
+    "SETUP_LOCAL_WITNESS_RECEIPT_MISSING": "WITNESS_RECEIPT_MISSING",
+    "SETUP_LOCAL_WITNESS_READBACK_INVALID": "WITNESS_RECEIPT_REJECTED",
+    "SETUP_LOCAL_REPAIR_NOT_ACTIVATED": "REPAIR",
+    "SETUP_LOCAL_REPAIR_CONFIRM_OR_USER_DATA_LOST": "REPAIR_READBACK",
+    "SETUP_LOCAL_UNINSTALL_OR_DATA_LOSS": "UNINSTALL_READBACK",
+}
+
+def read(path):
+    try:
+        with path.open("rb") as stream:
+            raw=stream.read(LIMIT+1)
+    except OSError:
+        return ""
+    if len(raw)>LIMIT:
+        return ""
+    enc="utf-16" if raw.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)) else "utf-8-sig"
+    return raw.decode(enc, errors="replace")
+
+def fixed_error(path, table):
+    message=read(path)
+    return next((label for code,label in table.items()
+                 if re.search(r"(?m)^"+re.escape(code)+r"[ \t]*\r?$",message)), "NOT_OBSERVED")
+
+def diagnostics(out, build_err):
+    logs=out/"logs"
+    phase=read(logs/"clean-setup-phase.status").strip()
+    try:
+        report=json.loads(read(out/"temporary-installed-fixture"/"installed-witness.json"))
+    except (ValueError, RecursionError):
+        report={}
+    if not isinstance(report,dict):
+        report={}
+    runtime=report.get("phase")
+    status=report.get("status")
+    return {
+        "SETUP_CLEAN_PHASE": phase if phase in CLEAN else "NOT_OBSERVED",
+        "SETUP_BUILD_REASON": fixed_error(build_err, BUILD_ERRORS),
+        "SETUP_ACCEPTANCE_REASON": fixed_error(logs/"public-test-local-stderr.txt", ACCEPT_ERRORS),
+        "SETUP_RUNTIME_RECEIPT": status if status in ("PASS","FAIL") else "NOT_OBSERVED",
+        "SETUP_RUNTIME_FAILED_PHASE": runtime if status=="FAIL" and runtime in RUNTIME else "NOT_OBSERVED",
+    }
+
+def self_test():
+    with tempfile.TemporaryDirectory() as scratch:
+        out=Path(scratch)
+        logs=out/"logs"; logs.mkdir()
+        witness=out/"temporary-installed-fixture"; witness.mkdir()
+        native=out/"native-error.log"
+        assert set(diagnostics(out,native).values())=={"NOT_OBSERVED"}
+        (logs/"clean-setup-phase.status").write_bytes("LOCAL_ACCEPTANCE".encode("utf-16"))
+        (logs/"public-test-local-stderr.txt").write_text("SETUP_LOCAL_WITNESS_EXIT_FAILED\n")
+        (witness/"installed-witness.json").write_text('{"status":"FAIL","phase":"CORE_QUERIES","secret":"PRIVATE_LOG"}')
+        native.write_text("private_setup_core_local_acceptance_failed\n")
+        assert tuple(diagnostics(out,native).values())==(
+            "LOCAL_ACCEPTANCE","INSTALLER_ACCEPTANCE","WITNESS_EXIT","FAIL","CORE_QUERIES")
+        native.write_text(" + throw 'private_setup_core_local_acceptance_failed'\n")
+        (witness/"installed-witness.json").write_text('{"status":"FAIL","phase":"PRIVATE_TEST_DATA"}')
+        result=diagnostics(out,native)
+        assert result["SETUP_BUILD_REASON"]==result["SETUP_RUNTIME_FAILED_PHASE"]=="NOT_OBSERVED"
+        assert "PRIVATE" not in repr(result)
+        native.write_bytes(b"x"*(LIMIT+1))
+        assert diagnostics(out,native)["SETUP_BUILD_REASON"]=="NOT_OBSERVED"
+        (witness/"installed-witness.json").write_text("not JSON")
+        assert diagnostics(out,native)["SETUP_RUNTIME_RECEIPT"]=="NOT_OBSERVED"
+    print("SETUP_DIAGNOSTICS_SELFTEST=PASS")
+
+if __name__=="__main__":
+    if sys.argv[1:]==["--self-test"]:
+        self_test()
+    elif len(sys.argv)==3:
+        for key,value in diagnostics(Path(sys.argv[1]),Path(sys.argv[2])).items():
+            print(f"{key}={value}")
+    else:
+        raise SystemExit(2)

@@ -35,7 +35,10 @@ jobs:
           python-version: '3.12'
       - name: Admit exact native request before private checkout
         working-directory: delivery-owner
-        run: python .ci/agent0616-installed-zip-ui/admit.py
+        run: |
+          python .ci/agent0616-installed-zip-ui/admit.py
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          python .ci/agent0616-installed-zip-ui/setup_diagnostics.py --self-test
       - name: Verify disposable cleanup before private checkout
         shell: pwsh
         run: |
@@ -153,8 +156,18 @@ jobs:
             Write-Host ORIGINAL_SETUP_BUILD_AND_INSTALLED_WITNESS=STARTED
             # Same original native owner as 0.6.12. Public T3 0.4.4 and
             # accepted stable Kernel; no protected candidate activation.
-            & $ps -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $agent 'tools/build_setup_core_windows_candidate.ps1') -CenterRoot $owner -CenterCommit '029c43c203cb2198e5ede8d482a3ffcdd9256c33' -ReleaseCacheRoot (Join-Path $base 'cache') -OutputRoot $out -PublicT3CoreRoot $core -PublicT3PlatformInputs $platform -OriginalT3OwnerRoot $native -PublicAtlasRoot $atlas -PowerPointBorrowedBundle $bundle -PowerPointBorrowedSha256 'c52af03d62f8b1dc471c4c9022d2e8b100586752ae19c82d0d99b42d7c827fe3' -RequireOriginalT3 > $nativeLog 2> $nativeErr
-            $rc=$LASTEXITCODE
+            # Do not let Windows PowerShell's private stderr interrupt evidence handling.
+            $savedPreference=$ErrorActionPreference
+            $rc=$null
+            try {
+              $ErrorActionPreference='Continue'
+              & $ps -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $agent 'tools/build_setup_core_windows_candidate.ps1') -CenterRoot $owner -CenterCommit '029c43c203cb2198e5ede8d482a3ffcdd9256c33' -ReleaseCacheRoot (Join-Path $base 'cache') -OutputRoot $out -PublicT3CoreRoot $core -PublicT3PlatformInputs $platform -OriginalT3OwnerRoot $native -PublicAtlasRoot $atlas -PowerPointBorrowedBundle $bundle -PowerPointBorrowedSha256 'c52af03d62f8b1dc471c4c9022d2e8b100586752ae19c82d0d99b42d7c827fe3' -RequireOriginalT3 > $nativeLog 2> $nativeErr
+              $rc=$LASTEXITCODE
+            } finally {$ErrorActionPreference=$savedPreference}
+            if($null -eq $rc){throw 'ORIGINAL_SETUP_INVOCATION_INCONCLUSIVE'}
+            $diag=Join-Path $root 'delivery-owner/.ci/agent0616-installed-zip-ui/setup_diagnostics.py'
+            & $py -B $diag $out $nativeErr 2> (Join-Path $base 'diagnostic-error.log')
+            if($LASTEXITCODE -ne 0){Write-Host SETUP_DIAGNOSTIC_READER=FAILED}
             $zipStatus=Join-Path $out 'temporary-installed-fixture/installed-program-zip.status'
             if(Test-Path -LiteralPath $zipStatus -PathType Leaf){
               $statuses=@(Get-Content -LiteralPath $zipStatus)

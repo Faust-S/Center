@@ -8,7 +8,7 @@ import subprocess
 PIN = {
     "commit": "4001dfc8d8aad38e5142438d417c88090560cf85",
     "tree": "e463037b36d52f3974ca65b7addd9b4bf73f7c23",
-    "scope": "AGENT0616_WINDOWS_INSTALLED_QWEN_ZIP_PICKER_AND_PLAN_ONLY",
+    "scope": "AGENT0616_WINDOWS_INSTALLED_QWEN_ZIP_PICKER_WITH_SETUP_DIAGNOSTICS",
     "installed_gui": True,
     "publish": False
 }
