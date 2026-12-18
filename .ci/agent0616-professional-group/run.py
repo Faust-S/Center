@@ -10,7 +10,7 @@ import sys
 import urllib.request
 import xml.etree.ElementTree as ET
 
-PIN={"commit":"9c999ec287db99cbef277debf7e100c768808082","tree":"484bcb182bc7df0594f960cbac55ba27bf8dcc9c","scope":"AGENT0616_WINDOWS_PROFESSIONAL_GROUP_MESA_ORTOOLS_VALHALLA","publish":False,"installed_gui":False}
+PIN={"commit":"b2840da1bce4e5ec47eecbe871c3a9e0ec7484c1","tree":"4966f6e4587c011182f2e557d8da195e0a84fc02","scope":"AGENT0616_WINDOWS_SCIENCE_SETUP_AND_ROAD_STAGES","publish":False,"installed_gui":False}
 PREFIX="refs/heads/ci/once/agent0616-professional-group/"
 REQUEST=".github/ci-requests/agent0616-professional-group.json"
 TOPOLOGY=".ci/agent0616-professional-group/topology_fixture.py"
@@ -18,7 +18,8 @@ FIXTURE_BLOB="2d7bf649da8ec695880a0c227353ba94b11b062f"
 OSMIUM_URL="https://files.pythonhosted.org/packages/be/c5/c72f386d4208d46d1df1fd21aecf7c67e55907cc89d2a05e2cd01d62958f/osmium-4.2.0-cp312-cp312-win_amd64.whl"
 OSMIUM_SHA="51e611920959700f3e6760888f1c722cfd074b5bc8aa7d292bd30e1b35f26037"
 CASES=(
- ("MESA_CORE","tests/test_agent0616_mesa_user_path.py","test_managed_mesa_installs_runs_and_reopens_real_batch"),
+ ("SIMPY_INSTALL","tests/test_agent067_professional_install.py","test_native_windows_managed_install_and_cold_u01[SIMPY_MODEL_V1]"),
+ ("RUST4PM_INSTALL","tests/test_agent067_professional_install.py","test_native_windows_managed_install_and_cold_u01[RUST4PM_V1]"),
  ("VALHALLA_ORTOOLS_CORE","tests/test_agent067_professional_install.py","test_native_windows_managed_valhalla_to_ortools_task"),
 )
 CENTER=Path(__file__).resolve().parents[2]
@@ -74,6 +75,31 @@ def verdict(rc,report,expected):
     if rows[0].find("error") is not None or rows[0].find("failure") is not None:return "TEST_FAILED"
     return "PASS" if rc==0 else "PROCESS_FAILED"
 
+INSTALL_CHECKS=("PLAN","APPLY","WAIT","RECEIPT","DISCOVERY","COLD","CONNECT","INSTALLED_AND_CONNECTED")
+ROAD_PHASES={name+"_"+phase for name in ("VALHALLA","ORTOOLS") for phase in INSTALL_CHECKS}|{
+    "BUILD_GRAPH","CORE_CREATE","ROAD_CONNECT","GRAPH_PREVIEW",
+    "ROAD_SMALL_DRAFT","ROAD_LARGE_DRAFT","ROAD_SMALL_PLAN","ROAD_LARGE_PLAN",
+    "ROAD_SMALL_EXECUTE","ROAD_LARGE_EXECUTE","ROAD_SMALL_READBACK","ROAD_LARGE_READBACK",
+    "ROAD_RESULT_CONTRACT","FLEET_CONNECT","FLEET_PREVIEW","FLEET_DRAFT","FLEET_EXECUTION_RECEIPT",
+    "COLD_CORE","COLD_FLEET_RESULT","FLEET_COLD_CONFIRMED",
+}
+
+def last_road_phase(log):
+    phase="NOT_STARTED"
+    if not log.is_file():
+        return phase
+    with log.open("rb") as stream:
+        size=log.stat().st_size
+        if size>2**19:
+            stream.seek(size-2**19);stream.readline()
+        lines=stream.read(2**19).splitlines()
+    for line in lines:
+        match=re.fullmatch(rb"PROFESSIONAL_ROAD_PHASE=([A-Z0-9_]+)",line)
+        if match:
+            value=match.group(1).decode("ascii")
+            if value in ROAD_PHASES:phase=value
+    return phase
+
 def build_pbf(out):
     import osmium
     from topology_fixture import write
@@ -110,24 +136,23 @@ def qualify(private,tmp):
     pbf=tmp/"synthetic-road.osm.pbf"
     ready=step([py,"-B",str(Path(__file__)),"--pbf",str(pbf)],tmp/"pbf.log",private,env,70)==0
     emit("PROFESSIONAL_GROUP_PBF","PASS" if ready else "FAIL")
-    archive=tmp/"Mesa ZIP from this PC.zip"
-    ready_mesa=step([py,"-B","tools/qualify_mesa_offline_fixture.py",str(archive),str(tmp/"mesa-downloads")],
-           tmp/"mesa-fixture.log",private,env,650)==0 and archive.is_file()
-    emit("PROFESSIONAL_GROUP_MESA_FIXTURE","PASS" if ready_mesa else "FAIL")
     all_ok=True
     for label,file,test in CASES:
-        if label=="MESA_CORE":
-            if not ready_mesa:
-                emit("PROFESSIONAL_GROUP_"+label,"FIXTURE_FAILED");all_ok=False;continue
-            case_env={**env,"IWXA_AGENT0616_MESA_USER_PATH":"1","IWXA_AGENT0616_MESA_LOCAL_ZIP":str(archive)}
-        else:
+        if label=="VALHALLA_ORTOOLS_CORE":
             if not ready:
                 emit("PROFESSIONAL_GROUP_"+label,"FIXTURE_FAILED");all_ok=False;continue
             case_env={**env,"IWXA_PROFESSIONAL_NATIVE_ROAD":"1","IWXA_PUBLIC_VALHALLA_PBF":str(pbf)}
+            folder="r"
+        else:
+            case_env={**env,"IWXA_PROFESSIONAL_NATIVE_INSTALL":"1"}
+            folder="s" if label=="SIMPY_INSTALL" else "u"
         report=tmp/(label+".xml")
-        rc=step([py,"-m","pytest","-q","--tb=no",file+"::"+test,
-                 "--basetemp="+str(tmp/("m" if label=="MESA_CORE" else "r")),"--junitxml="+str(report)],tmp/(label+".log"),private,case_env,1800)
+        log=tmp/(label+".log")
+        rc=step([py,"-m","pytest","-q","-s","--tb=no",file+"::"+test,
+                 "--basetemp="+str(tmp/folder),"--junitxml="+str(report)],log,private,case_env,1800)
         outcome=verdict(rc,report,test)
+        if label=="VALHALLA_ORTOOLS_CORE":
+            emit("PROFESSIONAL_GROUP_ROAD_LAST_PHASE",last_road_phase(log))
         emit("PROFESSIONAL_GROUP_"+label,outcome)
         all_ok=all_ok and outcome=="PASS"
     return all_ok
