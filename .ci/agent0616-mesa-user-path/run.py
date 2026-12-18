@@ -9,9 +9,9 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 PIN = {
-    "commit": "f5fa415a88f27f9165f88d83e365bbaaa1d33226",
-    "tree": "b62d0c22a09b13ac65d32135a90f5e9a14c65450",
-    "scope": "AGENT0616_WINDOWS_MESA_LOCAL_ZIP_AND_EXACT_TASK_SKILL",
+    "commit": "38350148f3c4532d90403ffb227317b1145364a0",
+    "tree": "efe862a47d6c5a615502fc7109cefa2dece7d054",
+    "scope": "AGENT0616_WINDOWS_MESA_LOCAL_ZIP_RETAIN_AND_RESTORE",
     "installed_gui": False,
     "publish": False
 }
@@ -67,7 +67,7 @@ def admit():
 TEST_FILE = "tests/test_agent0616_mesa_user_path.py"
 TEST_CASE = "test_managed_mesa_installs_runs_and_reopens_real_batch"
 TEST_PINS = {
-    TEST_FILE: "e3d2a2442c10b5f71b337f82d1665bf0e108dcbe",
+    TEST_FILE: "ef7975da26200d290953a1171f1b51f4d625851c",
     "tools/qualify_mesa_offline_fixture.py":"cd0af6ad596dc1063108b3d6f0779fab3cb443fe",
     "runtime/professional_install.py": "9c92552c1683b65a1d3c7edf13733fbf3137feea",
     "skills/administrative-preparation/SKILL.md": "ff47b326c0cc08beef2d1d080119d32f17815263",
@@ -79,10 +79,12 @@ TEST_PINS = {
     "config/runtime-bootstrap/windows-python.json": "98ca6dfe040f1efb8177efabe2bffbb0d7744cb6",
     "tools/ensure_windows_python_runtime.ps1": "3fdced6fbe1c76ff293b909a6af226cdb3cf75fc",
 }
-PHASES = ("OWNER","PLAN","INSTALL","DISCOVERY","CONNECT","DRAFT_INPUT","DRAFT_COMMAND","DRAFT_ACK","DRAFT_READBACK","APPROVAL","EXECUTE","RESULT","COLD")
+PHASES = ("OWNER","PLAN","INSTALL","DISCOVERY","CONNECT","DRAFT_INPUT","DRAFT_COMMAND","DRAFT_ACK","DRAFT_READBACK","APPROVAL","EXECUTE","RESULT","COLD","DISCONNECT","REMOVE","RESTORE_CONFLICT","RESTORE")
 WITNESS = ("MESA_PC_PLAN_CONSENT_PASS","MESA_PC_LOCAL_SOURCE_UNCHANGED_PASS","MESA_PC_NATIVE_INSTALL_PASS",
            "MESA_PC_CONNECTION_PASS","MESA_PC_DRAFT_INPUT_PASS","MESA_PC_REAL_TASK_PASS",
-           "MESA_PC_COLD_TASK_AND_INSTALL_PASS")
+           "MESA_PC_COLD_TASK_AND_INSTALL_PASS","MESA_PC_DISCONNECT_AND_HISTORY_PASS",
+           "MESA_PC_REMOVE_RETAINED_AND_HISTORY_PASS","MESA_PC_RESTORE_CONFLICT_PASS",
+           "MESA_PC_RESTORE_RECONNECT_AND_HISTORY_PASS")
 
 def milestones(output):
     rows=[line[1:] if line.startswith((".MESA_PC_","FMESA_PC_")) else line
@@ -167,6 +169,7 @@ def run(q, token, blob_id):
     if not ready:
         return False
     env["IWXA_AGENT0616_MESA_LOCAL_ZIP"]=str(fixture)
+    env["IWXA_AGENT0616_MESA_RETAIN_RESTORE"]="1"
     report=q.logs/"MESA.xml"
     code,output=q.run("NATIVE_MESA",[
         py,"-m","pytest","-q","-s","--tb=no",TEST_FILE+"::"+TEST_CASE,
