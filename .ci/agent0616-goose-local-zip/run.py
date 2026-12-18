@@ -9,9 +9,9 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 PIN = {
-    "commit": "0a0ea2ecd9b1b7d0fb93f548327eeb9de96c0f9c",
-    "tree": "f891500b5e02dda06d593e5a85da567b9bef5e60",
-    "scope": "AGENT0616_WINDOWS_GOOSE_LOCAL_ZIP_AND_NATIVE_VERSION_ONLY",
+    "commit": "77fc6681c29ab75e132a6cc9449bdbad589088f9",
+    "tree": "89c25630aa7cae70ad9aff8c0e63f7d00831b087",
+    "scope": "AGENT0616_WINDOWS_GOOSE_LOCAL_ZIP_AND_GGUF_TASK_ONLY",
     "installed_gui": False,
     "publish": False
 }
@@ -64,10 +64,11 @@ def admit():
 
 TEST_FILE = "tests/test_goose_local_zip_native.py"
 TEST_CASE = "test_official_goose_local_zip_native_launch_and_cold_readback"
-TEST_BLOB = "d5c25fea0ca810747945d04cead8d68fe87aa427"
+TEST_BLOB = "27b9c686325eba6cfbef4263de4c56800031fe42"
 REQ_BLOB = "02fb6d155c55fac9433ab00f074a2307dc393b58"
 MUST_SEE = ("ZIP_DIGEST_PASS","PLAN_AND_CONSENT_PASS","INSTALLED_WITHOUT_DOWNLOAD_PASS",
-            "NATIVE_VERSION_PASS","COLD_READBACK_PASS")
+            "NATIVE_VERSION_PASS","COLD_READBACK_PASS", "MODEL_FILE_VERIFIED_PASS",
+            "MODEL_IMPORTED_AND_SELECTED_PASS", "REAL_SYNTHETIC_TASK_PASS", "COLD_ADOPTION_AND_MODEL_PASS")
 
 
 def test_case_passed(code, report):
@@ -102,12 +103,13 @@ def run(q, token, blob_id):
     if py is None:
         return False
     env = {k: v for k, v in q.env.items() if not k.startswith(("IWXA_NATIVE_", "IWXA_QWEN_"))}
-    env.update({"IWXA_NATIVE_GOOSE_LOCAL_ZIP":"1", "PYTEST_DISABLE_PLUGIN_AUTOLOAD":"1"})
+    env.update({"IWXA_NATIVE_GOOSE_LOCAL_ZIP":"1", "IWXA_NATIVE_GOOSE_LOCAL_TASK":"1",
+                "PYTEST_DISABLE_PLUGIN_AUTOLOAD":"1"})
     report = q.logs / "GOOSE.xml"
     code, output = q.run("NATIVE_GOOSE", [
         py, "-m", "pytest", "-q", "-s", "--tb=no", TEST_FILE + "::" + TEST_CASE,
         "--basetemp=" + str(q.root / "pytest-scratch"), "--junitxml=" + str(report),
-    ], env=env, timeout=1350, report=False)
+    ], env=env, timeout=1700, report=False)
     actual = test_case_passed(code, report)
     status("NATIVE_GOOSE_PYTEST", "PASS" if actual else "FAIL")
     checks = milestones(output)
