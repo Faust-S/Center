@@ -9,9 +9,9 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 PIN = {
-    "commit": "ef6ead6518719831b3e7a3e8042f93aaca29aa74",
-    "tree": "acf30e509ef5c6ecc7fe4efbb1e22ca8a295a8ca",
-    "scope": "AGENT0616_WINDOWS_OFFICE_COMPANIONS_LOCAL_ZIP_AND_NATIVE_PROBE_ONLY",
+    "commit": "95315831705eb48411dd99ef691dc9df806998ac",
+    "tree": "e040262e095eb35f1999d86bbbc08d6c7373ad11",
+    "scope": "AGENT0616_WINDOWS_OFFICE_LOCAL_ZIP_RETAIN_RESTORE_AND_NATIVE_PROBE",
     "installed_gui": False,
     "publish": False
 }
@@ -66,11 +66,11 @@ def admit():
 
 TEST_FILE = "tests/test_office_local_zip_path.py"
 TEST_CASE = "test_native_windows_office_companion_from_pc"
-TEST_BLOB = "d187608d534aa7b48327ffe88e30de8fd0b1f68d"
+TEST_BLOB = "32c17ed97e88a6f36a1e0cf42c2e65c8186650dc"
 REQ_BLOB = "02fb6d155c55fac9433ab00f074a2307dc393b58"
 IDS = ("IWXA_EXCEL_MCP_V1", "IWXA_POWERPOINT_MCP_V1")
 MUST_SEE = tuple("OFFICE_PC_" + id + "_" + stage for id in IDS
-                 for stage in ("FIXTURE_PASS", "WORKER_PROOF_PASS", "COLD_FILES_PASS", "COLD_NATIVE_PROBE_PASS", "INSTALL_AND_COLD_PROBE_PASS"))
+                 for stage in ("FIXTURE_PASS", "WORKER_PROOF_PASS", "COLD_FILES_PASS", "COLD_NATIVE_PROBE_PASS", "INSTALL_AND_COLD_PROBE_PASS", "REMOVE_RETAINED_PASS", "RESTORE_CONFLICT_PASS", "RESTORE_AND_COLD_PROBE_PASS"))
 
 
 def passed_cases(code, report):
@@ -86,8 +86,8 @@ def passed_cases(code, report):
 
 def diagnostics(lines):
     finite = {
-       "PHASE": ("RELEASE","FIXTURE","PLAN","APPLY","WAIT","WORKER_RECEIPT","COLD_FILES","COLD_NATIVE_PROBE","COLD","ORIGINAL_UNCHANGED"),
-       "FAILED_PHASE": ("RELEASE","FIXTURE","PLAN","APPLY","WAIT","WORKER_RECEIPT","COLD_FILES","COLD_NATIVE_PROBE","COLD","ORIGINAL_UNCHANGED"),
+       "PHASE": ("RELEASE","FIXTURE","PLAN","APPLY","WAIT","WORKER_RECEIPT","COLD_FILES","COLD_NATIVE_PROBE","COLD","ORIGINAL_UNCHANGED","REMOVE_RETAINED","RESTORE_CONFLICT","RESTORE_COLD"),
+       "FAILED_PHASE": ("RELEASE","FIXTURE","PLAN","APPLY","WAIT","WORKER_RECEIPT","COLD_FILES","COLD_NATIVE_PROBE","COLD","ORIGINAL_UNCHANGED","REMOVE_RETAINED","RESTORE_CONFLICT","RESTORE_COLD"),
        "ERROR_TYPE": ("AssertionError","ValueError","ProgramInstallError","LocalProgramArchiveError","HTTPError",
                      "URLError","TimeoutError","OSError","PermissionError","FileNotFoundError","KeyError","TypeError","OTHER"),
        "REASON": ("WRONG_ZIP","FILE_CHANGED","RELEASE_REJECTED","ALREADY_INSTALLED","NETWORK_GATE","BOOTSTRAP",
@@ -135,7 +135,7 @@ def run(q, token, blob_id):
     if py is None:
         return False
     env={k:v for k,v in q.env.items() if not k.startswith(("IWXA_NATIVE_","IWXA_EXCEL_","IWXA_POWERPOINT_"))}
-    env.update({"IWXA_NATIVE_OFFICE_COMPANION_ZIP_FROM_PC":"1","PYTEST_DISABLE_PLUGIN_AUTOLOAD":"1",
+    env.update({"IWXA_NATIVE_OFFICE_COMPANION_ZIP_FROM_PC":"1","IWXA_NATIVE_OFFICE_COMPANION_RETAIN_RESTORE":"1","PYTEST_DISABLE_PLUGIN_AUTOLOAD":"1",
                 "IWXA_EXCEL_MCP_NATIVE_INSTALL":"0","IWXA_POWERPOINT_ATTACH_REAL_COM":"0"})
     code,_=q.run("OFFICE_LOCAL_ZIP_REGRESSIONS", [
         py,"-m","pytest","-q","--tb=no",TEST_FILE+"::OfficeLocalZipTests"
