@@ -1,4 +1,4 @@
-name: Agent 0.6.16 installed Windows Qwen ZIP picker
+name: Agent 0.6.16 installed Windows Mesa ZIP picker
 on:
   push:
     branches: ['ci/once/agent0616-installed-zip-ui/**']
@@ -52,7 +52,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Faust-S/iwxa-personal-agent
-          ref: '9d6d4c25027ef31efb5c63d0fc0bcac5b415a8f8'
+          ref: 'ada1ea4990fd3aeb8ae253a7d22df0fcb6fbe918'
           token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
           path: private-agent
           persist-credentials: false
@@ -102,6 +102,7 @@ jobs:
           IWXA_AGENT06_QUALIFICATION_SCOPE: PERSONAL_RELEASE
           QUALIFICATION_GROUP: engineering-installed
           IWXA_AGENT0616_NATIVE_ZIP_PICKER: '1'
+          IWXA_AGENT0616_NATIVE_ZIP_PROGRAM: mesa
         run: |
           $ErrorActionPreference='Stop'
           $root=$env:GITHUB_WORKSPACE
@@ -117,7 +118,7 @@ jobs:
           New-Item -ItemType Directory -Path $base | Out-Null
           $log=Join-Path $base 'private-preparation.log'
           foreach($row in @(
-            @{root=$agent;commit='9d6d4c25027ef31efb5c63d0fc0bcac5b415a8f8';tree='dee5f5827aa9f0dfaefea6a24c69571fee2f8e85'},
+            @{root=$agent;commit='ada1ea4990fd3aeb8ae253a7d22df0fcb6fbe918';tree='2251c055b072221ff5b185d658705c3e52b4acd2'},
             @{root=$owner;commit='029c43c203cb2198e5ede8d482a3ffcdd9256c33';tree='b41aa615f660acf319efe764197b9fa9197a266d'},
             @{root=$knowledge;commit='7e8a0e76172fba63f8079390da5b52897be06116';tree='7abcb779001742afdc370e6eb6f6c29c64c7df17'},
             @{root=$atlas;commit='6fa3389e1f3cac3fe23eaac851c25a0367aed7e3';tree='749fb5b07d5f5c73c9d0b4e120e3bf7131fb12e1'},
@@ -135,11 +136,12 @@ jobs:
             $bundle=Join-Path $base 'powerpoint-borrowed.zip'
             if((Get-FileHash -LiteralPath $platform -Algorithm SHA256).Hash.ToLowerInvariant() -cne '9cc30f526d0ac4dd217a22fa9d5f735c1ff2a2bfbc7a0d97b869e3e64a83b0eb' -or (Get-FileHash -LiteralPath $bundle -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'c52af03d62f8b1dc471c4c9022d2e8b100586752ae19c82d0d99b42d7c827fe3'){throw 'PRESERVED_INPUT_IDENTITY'}
             Write-Host ORIGINAL_PLATFORM_AND_OFFICE_RESTORED=PASS
-            $zip=Join-Path $base 'qwen-code-win-x64.zip'
-            Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/QwenLM/qwen-code/releases/download/v0.28.4/qwen-code-win-x64.zip' -OutFile $zip -TimeoutSec 120
-            if((Get-Item -LiteralPath $zip).Length -gt 167772160 -or
-               (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant() -cne '81234b13006160d5bd6b9ab2d5a072964d38796c83e23ee3395c626cb141458a'){throw 'INSTALLED_ZIP_UI_FIXTURE_IDENTITY'}
-            $env:IWXA_AGENT0616_QWEN_ZIP_FIXTURE=$zip
+            $zip=Join-Path $base 'mesa-3.5.2-local.zip'
+            python -B tools/qualify_mesa_offline_fixture.py $zip (Join-Path $base 'mesa-fixture-public-inputs') *> $log
+            if($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $zip -PathType Leaf)){throw 'INSTALLED_ZIP_UI_FIXTURE_BUILD_FAILED'}
+            if((Get-Item -LiteralPath $zip).Length -ne 165417211 -or
+               (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'a00e7c306662ba1998adb358cd6e3da3fdb50fb8561930f341df5789f9bb5f50'){throw 'INSTALLED_ZIP_UI_FIXTURE_IDENTITY'}
+            $env:IWXA_AGENT0616_MESA_ZIP_FIXTURE=$zip
             Write-Host INSTALLED_ZIP_UI_FIXTURE=PASS
             python -m venv $qa *> $log
             if($LASTEXITCODE -ne 0){throw 'NATIVE_QA_VENV_FAILED'}
@@ -175,7 +177,7 @@ jobs:
             if(Test-Path -LiteralPath $zipStatus -PathType Leaf){
               $statuses=@(Get-Content -LiteralPath $zipStatus)
               $phases=@('SCOPE','UIA_IMPORT','FIXTURE','READ_INITIAL_JOURNAL','CAPABILITIES_RAIL','PROGRAMS_PAGE',
-                        'CATALOG_TAB','CATALOG_SEARCH','QWEN_CARD','QWEN_DIALOG','OPEN_FIRST_PICKER','FIRST_PICKER_OWNERSHIP','CANCEL_PICKER',
+                        'CATALOG_TAB','CATALOG_SEARCH','MESA_CARD','QWEN_CARD','QWEN_DIALOG','OPEN_FIRST_PICKER','FIRST_PICKER_OWNERSHIP','CANCEL_PICKER','CANCEL_DIALOG_CLOSED',
                         'CANCEL_NOTICE','CANCEL_JOURNAL','REOPEN_PICKER','SECOND_PICKER_OWNERSHIP','ENTER_FILENAME',
                         'ACCEPT_FILENAME','PLAN_READBACK','CHECK_UNCHECKED_CONSENT','FINAL_JOURNAL')
               $types=@('AssertionError','AttributeError','ImportError','ModuleNotFoundError','ElementNotFoundError',
@@ -211,6 +213,11 @@ jobs:
                                 'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_CONTROL_IWXA_PROGRAM_DIALOG_TITLE',
                                 'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_QWEN_DIALOG_NAME_NOT_CONFIRMED',
                                 'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_CONTROL_IWXA_PROGRAM_LOCAL_ZIP',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_CONTROL_IWXA_PROGRAM_MESA_FROM_PC',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_CANCEL_DIALOG_NOT_CLOSED',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_CONTROL_IWXA_MESA_INSTALL_PLAN',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_CONTROL_IWXA_MESA_INSTALL_CONFIRM',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_CONTROL_IWXA_MESA_INSTALL_CONSENT',
                                 'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=WITNESS_NOT_CONFIRMED')){
                 if($statuses -ccontains $code){Write-Host $code}
               }
@@ -219,7 +226,7 @@ jobs:
             $result=Get-Content -LiteralPath $nativeLog -Raw|ConvertFrom-Json
             $exe=Join-Path $out 'IWXA-Private-SetupCore-Candidate.exe'
             if(!(Test-Path -LiteralPath $exe -PathType Leaf) -or $result.setup_sha256 -cne (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()){throw 'NATIVE_SETUP_EXE_IDENTITY'}
-            if($result.status -cne 'PRIVATE_NATIVE_WINDOW_CORE_REPAIR_UNINSTALL_PASS' -or $result.version -cne '0.6.16' -or $result.source_commit -cne '9d6d4c25027ef31efb5c63d0fc0bcac5b415a8f8' -or $result.source_tree -cne 'dee5f5827aa9f0dfaefea6a24c69571fee2f8e85' -or $result.installed_runtime_launch_accepted -ne $true -or $result.native_clean_install_and_repair_accepted -ne $true -or $result.native_same_version_repair_rollback_accepted -ne $true -or $result.native_gui_window_accepted -ne $true -or $result.installed_native_modeling_verified -ne $true -or $result.installed_native_modeling_cold_readback_verified -ne $true -or $result.installed_native_modeling_gui_verified -ne $true -or $result.installed_native_modeling_live_verified -ne $true){throw 'NATIVE_SETUP_QUALIFICATION_RECEIPT'}
+            if($result.status -cne 'PRIVATE_NATIVE_WINDOW_CORE_REPAIR_UNINSTALL_PASS' -or $result.version -cne '0.6.16' -or $result.source_commit -cne 'ada1ea4990fd3aeb8ae253a7d22df0fcb6fbe918' -or $result.source_tree -cne '2251c055b072221ff5b185d658705c3e52b4acd2' -or $result.installed_runtime_launch_accepted -ne $true -or $result.native_clean_install_and_repair_accepted -ne $true -or $result.native_same_version_repair_rollback_accepted -ne $true -or $result.native_gui_window_accepted -ne $true -or $result.installed_native_modeling_verified -ne $true -or $result.installed_native_modeling_cold_readback_verified -ne $true -or $result.installed_native_modeling_gui_verified -ne $true -or $result.installed_native_modeling_live_verified -ne $true){throw 'NATIVE_SETUP_QUALIFICATION_RECEIPT'}
             $proof=Get-Content -LiteralPath (Join-Path $out 'temporary-installed-fixture/installed-witness.json') -Raw -Encoding UTF8|ConvertFrom-Json
             if($proof.status -cne 'PASS' -or $proof.installed_powerpoint_edit_bundle_verified -ne $true -or $proof.installed_real_qwen_native_gui_submit_review_verified -ne $true){throw 'INSTALLED_OFFICE_OR_MODEL_WITNESS'}
             if($proof.installed_program_zip_cancel_verified -ne $true -or $proof.installed_program_zip_plan_only_verified -ne $true){throw 'INSTALLED_ZIP_UI_PROOF_NOT_CONFIRMED'}
