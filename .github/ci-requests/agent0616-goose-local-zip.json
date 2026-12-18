@@ -1,0 +1,8 @@
+{
+  "commit": "77fc6681c29ab75e132a6cc9449bdbad589088f9",
+  "tree": "89c25630aa7cae70ad9aff8c0e63f7d00831b087",
+  "scope": "AGENT0616_WINDOWS_GOOSE_LOCAL_ZIP_AND_GGUF_TASK_ONLY",
+  "installed_gui": false,
+  "publish": false,
+  "prepared_sha": "db336603bdc85d0db85fcf446fe303d0e211959d"
+}
