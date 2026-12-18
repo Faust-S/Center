@@ -10,11 +10,11 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 PIN = {
-    "commit": "d1a077768a75429ad035cbdc35ddbab05ef91a88",
-    "tree": "5b78c66e240032b8aa86277418acd78eeb3c1b5b",
-    "subject": "a7916a87d154561e00d616bd4b2ded41849574a8",
-    "subjectTree": "e3590e8ec33bb0b1f060f685793a1051daf3b986",
-    "catalogueBlob": "08a27622c4c8ac805b1a2f9db232337dc19a19dc",
+    "commit": "9fd95bef6828f32db3e16f95605c8e9d2dc7300e",
+    "tree": "6bcac44948566a492930d99a6c35d96e465dca11",
+    "subject": "ff5e8a1217bdc4e15babc4d16660fec43e071c79",
+    "subjectTree": "94a2abf41a2b5cebf06d81cfc618d917c9263e91",
+    "catalogueBlob": "ddccc0bab56e3bde8c2230f7d992d15cfd4a6cd5",
     "scope": "AGENT0616_WINDOWS_SOURCE_PROGRAMS_AND_MODELS_ONLY",
     "installed": False,
     "publish": False
@@ -29,6 +29,7 @@ HELPERS = {
     "failure_coordinates.py": "8f45754fdb2d7b4a448373fa055028e2c7db23f1",
     "report_evidence.py": "12016a7c57b55ec7827cea95509b05fe28c647f9"
 }
+CLEANUP_PREFIX = "iwxa-agent065-agent0616-"
 SHA = re.compile(r"[a-f0-9]{40}\Z")
 
 
@@ -86,7 +87,7 @@ def catalogue(q, blob_id):
             and set(cat["inputs"]) == {"requirements-ci.txt", "desktop/package.json", "desktop/package-lock.json"})
     patterns = {"python": r"tests/test_[A-Za-z0-9_]+\.py",
                 "desktop": r"desktop/tests/[a-z0-9-]+\.test\.mjs"}
-    for name, count in (("python", 14), ("desktop", 9)):
+    for name, count in (("python", 14), ("desktop", 10)):
         files = cat["groups"][name]
         require(len(files) == count and all(re.fullmatch(patterns[name], p) for p in files))
         for p, sha in files.items():
@@ -157,6 +158,12 @@ def run(q, token, blob_id, node_counts):
     return py_ok and types and node_ok
 
 
+def cleanup_probe(cleanup, runner_temp):
+    proof = Path(tempfile.mkdtemp(prefix=CLEANUP_PREFIX, dir=runner_temp))
+    (proof / "synthetic-marker.txt").write_text("no private source", encoding="utf-8")
+    return bool(cleanup(proof) and not proof.exists())
+
+
 def main():
     token = os.environ.pop("IWXA_TEMP_READ_TOKEN", "")
     root = cleanup = None
@@ -166,16 +173,18 @@ def main():
             status("ADMISSION", "FAIL")
             return 1
         status("ADMISSION", "PASS")
-        if sys.argv[1:] == ["--admit"]:
-            return 0
-        if sys.argv[1:] or not token:
-            status("PRIVATE_READ", "TOKEN_OR_RUN_SCOPE_UNAVAILABLE")
-            return 1
         sys.path.insert(0, str(Path.cwd() / HELPER_DIR))
         from qualify import Qualification, cleanup_private, git_blob
         from report_evidence import node_counts
         cleanup = cleanup_private
-        root = Path(tempfile.mkdtemp(prefix="iwxa0616-", dir=os.environ["RUNNER_TEMP"]))
+        if sys.argv[1:] == ["--admit"]:
+            clean = cleanup_probe(cleanup, os.environ["RUNNER_TEMP"])
+            status("CLEANUP_PRECHECK", "PASS" if clean else "FAIL")
+            return 0 if clean else 1
+        if sys.argv[1:] or not token:
+            status("PRIVATE_READ", "TOKEN_OR_RUN_SCOPE_UNAVAILABLE")
+            return 1
+        root = Path(tempfile.mkdtemp(prefix=CLEANUP_PREFIX, dir=os.environ["RUNNER_TEMP"]))
         ok = run(Qualification(root), token, git_blob, node_counts)
     except Exception:
         status("QUALIFICATION_INTERNAL", "FAIL")
