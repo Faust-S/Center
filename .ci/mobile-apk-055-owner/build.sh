@@ -39,6 +39,17 @@ test -r /dev/kvm && test -w /dev/kvm
 mkdir -p "$GRADLE_USER_HOME/init.d" "$ANDROID_AVD_HOME"
 get() { curl -fLsS --proto '=https' --proto-redir '=https' --connect-timeout 20 --max-time 240 --retry 1 "$1" -o "$2"; }
 verify_sha() { printf '%s  %s\n' "$1" "$2" | sha256sum -c -; }
+source_stage=media-build-tools
+if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+  timeout 300 sudo apt-get -o Acquire::Retries=2 update
+  timeout 300 sudo apt-get -o Acquire::Retries=2 install -y --no-install-recommends ffmpeg
+fi
+command -v ffmpeg >/dev/null
+command -v ffprobe >/dev/null
+ffmpeg -hide_banner -encoders >"$root/media-encoders.log" 2>&1
+grep -E '^[[:space:]]*A[^[:space:]]*[[:space:]]+aac[[:space:]]' "$root/media-encoders.log" >/dev/null
+ffprobe -version >/dev/null
+printf 'ANDROID_MEDIA_TOOLS=PASS\n' >&3
 source_stage=host-python
 python -m venv "$root/venv"
 export VIRTUAL_ENV="$root/venv"
