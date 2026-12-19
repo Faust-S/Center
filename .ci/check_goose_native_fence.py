@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 REQUEST=".github/ci-requests/agent0616-goose-native-fence.json"
-EXPECTED=json.loads(r'''{"schema":"IWXA_WINDOWS_GOOSE_NATIVE_FENCE_REQUEST/1","commit":"a0842c5f3a52882ed0f5fd813a8fbb241da6b669","tree":"d33f48ebb67c2d3112dc1bf3a4ea165fc456ffad","scope":"native-image-fence-no-overwrite-fixture-only","archive":"1df27bbe5178123f29246f069865a7451e1d7a70d143cdae6e2f930078ce6a71","publish":false}''')
+EXPECTED=json.loads(r'''{"schema":"IWXA_WINDOWS_GOOSE_NATIVE_FENCE_REQUEST/1","commit":"187534901643cd23d9656d471e2541bbc6fd6ff7","tree":"9a68d184b90b51fe857a9c1bc482121056d563c0","scope":"native-image-fence-no-overwrite-fixture-only","archive":"1df27bbe5178123f29246f069865a7451e1d7a70d143cdae6e2f930078ce6a71","publish":false}''')
 
 def git(*args,cwd=None):
     return subprocess.check_output(["git",*args],cwd=cwd,text=True,stderr=subprocess.DEVNULL).strip()
@@ -74,6 +74,9 @@ def qualify():
             print(line,flush=True)
     if "GOOSE_FENCE_RENAME_REFUSED_WITHOUT_MOVING=PASS" in lines:
         print("GOOSE_FENCE_RENAME_REFUSED_WITHOUT_MOVING=PASS",flush=True)
+    for token in ("GOOSE_FENCE_NATIVE_OPEN_UNEXPECTED_ERROR=FAIL","GOOSE_FENCE_NATIVE_OPEN_NOT_BLOCKED=FAIL"):
+        if token in lines:
+            print(token,flush=True)
     import re
     for line in lines:
         m=re.search(r"(?:^|[\\/])test_model_goose_native_image_fence\.py:(\d{1,3})(?::|$)",line.strip())
