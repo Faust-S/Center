@@ -1,0 +1,79 @@
+name: Public Android Python dependency check
+on:
+  push:
+    branches: ['ci/once/public-android-python-dec19']
+    paths: ['.github/workflows/public-android-python-probe.yml']
+permissions: {}
+concurrency:
+  group: public-android-python-dec19
+  cancel-in-progress: false
+jobs:
+  public-dependency:
+    if: github.repository == 'Faust-S/Center'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      WHEEL_SHA256: '81c60a4b5c77c10af83a62db8ec1014ae5ea762457dab143cbd20a2c011e38f8'
+      WHEEL_NAME: 'rpds_py-2026.5.1-cp313-cp313-android_24_x86_64.whl'
+      PYTHON_TARGET_SHA256: '2096ecd6e180274ad1637cf140f7d6c2a160fe5ef9bfb47fd318e3d963f2d929'
+    steps:
+      - name: Execute only the pinned public dependency on disposable Android
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d "$RUNNER_TEMP/public-python.XXXXXX")
+          trap 'rm -rf "$tmp"' EXIT
+          exec 3>&1
+          stage=host
+          trap 'printf "Public test stage incomplete: %s\n" "$stage" >&3' ERR
+          mkdir "$tmp/probe" "$tmp/inputs" "$tmp/python"
+          exec >"$tmp/private-console.log" 2>&1
+          test -c /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          test -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
+          stage=inputs
+          [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]
+          base="https://raw.githubusercontent.com/Faust-S/Center/$GITHUB_SHA/public-inputs"
+          curl -fsSL --proto '=https' --max-time 45 "$base/$WHEEL_NAME" -o "$tmp/inputs/$WHEEL_NAME"
+          curl -fsSL --proto '=https' --max-time 45 "$base/check_runtime.py" -o "$tmp/probe/check_runtime.py"
+          printf '%s  %s\n' "$WHEEL_SHA256" "$tmp/inputs/$WHEEL_NAME" | sha256sum -c -
+          curl -fsSL --proto '=https' --max-time 90 'https://repo.maven.apache.org/maven2/com/chaquo/python/python/3.13.15/python-3.13.15-x86_64-linux-android.tar.gz' -o "$tmp/python.tar.gz"
+          printf '%s  %s\n' "$PYTHON_TARGET_SHA256" "$tmp/python.tar.gz" | sha256sum -c -
+          tar --no-same-owner -xzf "$tmp/python.tar.gz" -C "$tmp/python"
+          python3 -m venv "$tmp/venv"
+          cat >"$tmp/public-requirements.txt" <<'PINS'
+          attrs==26.1.0 --hash=sha256:c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309
+          jsonschema==4.26.0 --hash=sha256:d489f15263b8d200f8387e64b4c3a75f06629559fb73deb8fdfb525f2dab50ce
+          jsonschema-specifications==2025.9.1 --hash=sha256:98802fee3a11ee76ecaca44429fda8a41bff98b00a0f2838151b113f210cc6fe
+          pypdf==6.21.4 --hash=sha256:33e4fb41ca352810eb4e9838aa0d82d6888a5f8bf682f43e99cce5faa666255c
+          referencing==0.37.0 --hash=sha256:381329a9f99628c9069361716891d34ad94af76e461dcb0335825aecc7692231
+          PINS
+          "$tmp/venv/bin/python" -m pip --disable-pip-version-check download --require-hashes --no-deps --only-binary=:all: --dest "$tmp/inputs" -r "$tmp/public-requirements.txt"
+          "$tmp/venv/bin/python" -m pip --disable-pip-version-check install --no-index --no-deps --only-binary=:all: --platform android_24_x86_64 --implementation cp --python-version 3.13 --abi cp313 --no-compile --target "$tmp/site" "$tmp/inputs/"*.whl
+          stage=emulator
+          api='system-images;android-35;default;x86_64'
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install emulator platform-tools "$api" </dev/null
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name center_public_python_x86 --package "$api"
+          emulator -accel-check
+          emulator -avd center_public_python_x86 -port 5582 -accel on -gpu swiftshader_indirect -no-window -no-audio -no-snapshot -no-boot-anim -read-only >"$tmp/emulator.log" 2>&1 &
+          ep=$!
+          trap 'kill "$ep" 2>/dev/null || true; rm -rf "$tmp"' EXIT
+          export ANDROID_SERIAL=emulator-5582
+          ready=
+          for i in $(seq 1 90); do
+            test "$(timeout 4 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != 1 || { ready=1; break; }
+            sleep 3
+          done
+          test "$ready" = 1
+          test "$(adb emu avd name | head -1 | tr -d '\r')" = center_public_python_x86
+          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          test "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64
+          stage=runtime
+          timeout 780 "$tmp/venv/bin/python" "$tmp/python/android.py" test --connected "$ANDROID_SERIAL" --site-packages "$tmp/site" --cwd "$tmp/probe" -- -m check_runtime > "$tmp/runtime.log" 2>&1
+          grep -Eq '(^|[[:space:]:])RPDS_ANDROID_RUNTIME=PASS[[:space:]]*$' "$tmp/runtime.log"
+          # A public status is inevitable; details, APKs, wheel outputs and logs are not uploaded.
