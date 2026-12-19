@@ -55,6 +55,11 @@ import pathlib,re,sys
 log=pathlib.Path(sys.argv[1]).read_text(errors="replace")
 gate=pathlib.Path(sys.argv[2]).read_text()
 suites=list(dict.fromkeys(re.findall(r"'((?:qualification|scripts)/[a-zA-Z0-9_./-]+\.(?:mjs|cjs|py))'",gate)))
+names=[]
+for name in re.findall(r"\b([A-Za-z_][A-Za-z0-9_]{0,79}) is not defined\b",log):
+    if name not in names: names.append(name)
+# Group errors without emitting test names, embedded source, or log excerpts.
+for name in names[:40]: print("APK_MISSING_HARNESS_BINDING="+name)
 found=[]
 for key,n in re.findall(r"(qualification/[a-zA-Z0-9_./-]+\.(?:mjs|cjs|py)):(\d{1,6})",log):
     if key in suites and (suites.index(key)+1,n) not in found:
