@@ -197,7 +197,36 @@ timeout 180 adb install "$testapk"
 adb shell pm path ru.iwxa.agent.mobile
 adb shell pm path ru.iwxa.agent.mobile.test
 source_stage=installed-main-suite
-npm run qualify:release -- --installed-only --local-vision --local-speech --local-tts
+main_result=0
+IWXA_OWNER_CATALOG_SEPARATE=1 npm run qualify:release -- --installed-only --local-vision --local-speech --local-tts || main_result=$?
+# The catalog invocation is mandatory, not a skip: it uses real weights from
+# the existing pinned catalog, in the same installed candidate, on the emulator.
+# No physical-device performance claim is made.
+source_stage=installed-real-catalog
+catalog_model="$root/catalog-owner-model.gguf"
+catalog_filename='10000000-0000-4000-8000-000000000001_qwen2.5-0.5b-instruct-q4_k_m.gguf'
+get 'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/6dd44a1fb35d11b5d1b28902876ce3cc9e882d0e/qwen2.5-0.5b-instruct-q4_k_m.gguf' "$catalog_model"
+test "$(stat -c %s "$catalog_model")" = 491400032
+verify_sha '74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db' "$catalog_model"
+adb shell pm clear ru.iwxa.agent.mobile | grep -qx Success
+test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+timeout 240 adb exec-in run-as ru.iwxa.agent.mobile sh -c "'umask 077; mkdir -p no_backup/gguf && cat > no_backup/gguf/$catalog_filename'" < "$catalog_model"
+catalog_sha="$(timeout 60 adb shell run-as ru.iwxa.agent.mobile sha256sum "no_backup/gguf/$catalog_filename" | tr -d '\r' | cut -d ' ' -f 1)"
+test "$catalog_sha" = '74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db'
+rm -f "$catalog_model"
+catalog_result=0
+catalog_report="$root/installed-real-catalog.private.log"
+timeout 1300 adb shell am instrument -w -r -e class 'ru.iwxa.agent.mobile.InstalledRouteTest#installedCatalogTextModel' -e iwxaCatalogKey light -e iwxaCatalogMode compact ru.iwxa.agent.mobile.test/androidx.test.runner.AndroidJUnitRunner > "$catalog_report" 2>&1 || catalog_result=$?
+if [ "$catalog_result" = 0 ] && grep -Eq '^OK \(1 test\)[[:space:]]*$' "$catalog_report" && grep -Eq '^INSTRUMENTATION_CODE: -1[[:space:]]*$' "$catalog_report" && grep -Eq '^INSTRUMENTATION_STATUS: iwxa_catalog_product_cpu=PASS[[:space:]]*$' "$catalog_report"; then
+  printf 'INSTALLED_REAL_CATALOG=PASS\n' >&3
+else
+  printf 'INSTALLED_REAL_CATALOG=FAIL\n' >&3
+  grep -Eo '(CATALOG_[A-Z_]{3,50}|INSTRUMENTATION_FAILED|Process crashed)' "$catalog_report" | sort -u | head -15 >&3 || true
+  catalog_result=1
+fi
+adb shell pm clear ru.iwxa.agent.mobile | grep -qx Success
+if [ "$main_result" != 0 ]; then source_stage=installed-main-suite; exit "$main_result"; fi
+if [ "$catalog_result" != 0 ]; then exit "$catalog_result"; fi
 for phase in native-vision-only native-speech-only native-tts-only native-voice-dialogue-only navigation-draft-only; do
   source_stage="installed-$phase"
   adb shell pm clear ru.iwxa.agent.mobile | grep -qx Success

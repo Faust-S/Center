@@ -14,8 +14,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
-      PIN: '44e916cd168995f5987e493e57229742eab1a8b5'
-      TREE: '544f04f6d3eadda3813e082764ac9c0692a4e7d4'
+      PIN: '39575cb690408851a2e72e8c71c7482116dfc1ad'
+      TREE: '167b39f94812d7dbe7cd10bbe9cbec750a6ddf3e'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:

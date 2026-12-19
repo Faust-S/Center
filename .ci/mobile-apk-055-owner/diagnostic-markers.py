@@ -135,7 +135,8 @@ if len(sys.argv) == 4 and sys.argv[3] == "installed-main-suite":
         )
         kind = next((k for k,p in buckets if re.search(p,raw,re.I)), "other")
         line = re.search(r"\b" + re.escape(bare) + r"\.java:(\d{1,5})\b", raw)
-        outcomes[key] = (kind, line.group(1) if line else "")
+        stage = re.search(r"INSTALLED_ROUTE_TIMEOUT:((?:UX|LLAMA|HOME|WORKBENCH|CATALOG)_[A-Z0-9_]{1,48})\b", raw)
+        outcomes[key] = (kind, line.group(1) if line else "", stage.group(1) if stage else "")
     xml = Path(sys.argv[2])
     files = sorted(p for p in xml.rglob("*.xml") if p.is_file() and p.stat().st_size < 4_000_000)[:24] if xml.is_dir() else []
     for file in files:
@@ -150,8 +151,10 @@ if len(sys.argv) == 4 and sys.argv[3] == "installed-main-suite":
     if not outcomes:
         for cls, name in re.findall(r"(?m)([A-Za-z][A-Za-z0-9_.]+)\s+>\s+([A-Za-z][A-Za-z0-9_]+)(?:\[[^\r\n]*\])?\s+FAILED", contents):
             info(cls,name,"")
-    for (suite,test), (kind,line) in sorted(outcomes.items())[:18]:
+    for (suite,test), (kind,line,stage) in sorted(outcomes.items())[:18]:
         print(f"ANDROID_INSTALLED_FAILURE={suite}:{test}:{kind}" + (f":{line}" if line else ""))
+        if stage:
+            print(f"ANDROID_INSTALLED_STEP={suite}:{test}:{stage}")
     print("ANDROID_INSTALLED_RESULT_XML=" + ("PRESENT" if files else "MISSING"))
     print("ANDROID_INSTALLED_FAILURE_IDS=" + str(len(outcomes)))
     status = {
