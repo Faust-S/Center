@@ -1,0 +1,188 @@
+name: Public Android speech model fixtures
+on:
+  push:
+    branches: ['ci/once/public-android-audio-fixtures-dec19']
+    paths: ['.github/workflows/public-android-audio-fixtures.yml']
+permissions: {}
+concurrency:
+  group: public-android-audio-fixtures-dec19
+  cancel-in-progress: false
+jobs:
+  audio:
+    if: github.repository == 'Faust-S/Center'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 23
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [asr, tts]
+    name: Public Android audio fixture (${{ matrix.mode }})
+    env:
+      MODE: ${{ matrix.mode }}
+    steps:
+      - name: Android audio model fixture (not application qualification)
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d "$RUNNER_TEMP/public-audio.XXXXXX")
+          trap 'rm -rf "$tmp"' EXIT
+          exec 3>&1
+          stage=host
+          trap 'printf "Public test stage incomplete: %s\n" "$stage" >&3' ERR
+          mkdir -p "$tmp/inputs" "$tmp/toolkit"
+          exec >"$tmp/private-console.log" 2>&1
+          test -c /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          test -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
+
+          get() { curl -fLsS --proto '=https' --proto-redir '=https' --connect-timeout 20 --max-time 210 --retry 1 "$1" -o "$2"; }
+          verify_sha() { printf '%s  %s\n' "$1" "$2" | sha256sum -c -; }
+          stage=audio-runtime-download
+          get 'https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-android-x86_64-termux-shared.tar.bz2' "$tmp/toolkit.tar.bz2"
+          verify_sha '505743a1fc97204193a54a53d0ebbc76325a79f7091a7cd1901ac77a655c728a' "$tmp/toolkit.tar.bz2"
+          tar --no-same-owner -xjf "$tmp/toolkit.tar.bz2" -C "$tmp/toolkit"
+          stage=audio-public-inputs
+          if [[ "$MODE" == asr ]]; then
+            get 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny/resolve/65176e2deb88badc814a94058666cadccc29b61c/tiny-encoder.int8.onnx' "$tmp/inputs/tiny-encoder.int8.onnx"
+            test "$(stat -c %s "$tmp/inputs/tiny-encoder.int8.onnx")" = '12937772'
+            verify_sha 'd24fb083ae3b1041fc24e97971d60e280c9342201fbb67b0ab428a8b4a51a434' "$tmp/inputs/tiny-encoder.int8.onnx"
+            get 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny/resolve/65176e2deb88badc814a94058666cadccc29b61c/tiny-decoder.int8.onnx' "$tmp/inputs/tiny-decoder.int8.onnx"
+            test "$(stat -c %s "$tmp/inputs/tiny-decoder.int8.onnx")" = '89855401'
+            verify_sha 'd2fece8dd42771f1df975c6c0445770d0c292bf7547c2cae04a6c0cc57540925' "$tmp/inputs/tiny-decoder.int8.onnx"
+            get 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny/resolve/65176e2deb88badc814a94058666cadccc29b61c/tiny-tokens.txt' "$tmp/inputs/tiny-tokens.txt"
+            test "$(stat -c %s "$tmp/inputs/tiny-tokens.txt")" -le '1048576'
+            test "$(git hash-object "$tmp/inputs/tiny-tokens.txt")" = 'a4edf0b719c10d28cd83f8c294449f99ff5d5dc0'
+            get 'https://raw.githubusercontent.com/ggml-org/whisper.cpp/b0a11594aec50892a02cd8d129eee2dfe93a8bb8/samples/jfk.wav' "$tmp/inputs/jfk.wav"
+            test "$(stat -c %s "$tmp/inputs/jfk.wav")" = '352078'
+            test "$(git hash-object "$tmp/inputs/jfk.wav")" = '3184d372cd2f8b804d3a540c70ec50d927b335d2'
+          elif [[ "$MODE" == tts ]]; then
+            get 'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2' "$tmp/tts.tar.bz2"
+            test "$(stat -c %s "$tmp/tts.tar.bz2")" = '128774318'
+            verify_sha '82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427' "$tmp/tts.tar.bz2"
+            tar --no-same-owner -xjf "$tmp/tts.tar.bz2" -C "$tmp/inputs" --strip-components=1
+          else
+            false
+          fi
+          stage=sdk-image-disk
+          api='system-images;android-35;google_apis_ps16k;x86_64'
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          image="$ANDROID_HOME/system-images/android-35/google_apis_ps16k/x86_64"
+          free_kib=$(df -Pk "$ANDROID_HOME" | awk 'NR == 2 {print $4}')
+          [[ "$free_kib" =~ ^[0-9]+$ && "$free_kib" -ge 7340032 ]]
+          stage=sdk-image-install
+          if timeout 600 "$sdk" --sdk_root="$ANDROID_HOME" --channel=0 --install "$api" </dev/null >"$tmp/sdk.log" 2>&1; then
+            :
+          else
+            sdk_rc=$?
+            if [[ "$sdk_rc" == 124 ]]; then stage=sdk-image-timeout
+            elif grep -Eiq 'licen[cs]e.{0,100}not accepted|not accepted.{0,100}licen[cs]e' "$tmp/sdk.log"; then stage=sdk-image-license
+            elif grep -Eiq 'no space left|not enough (disk )?space' "$tmp/sdk.log"; then stage=sdk-image-disk
+            elif grep -Eiq 'failed to download any source lists|exception while downloading manifest' "$tmp/sdk.log"; then stage=sdk-image-manifest
+            elif grep -Eiq 'failed to find package' "$tmp/sdk.log"; then stage=sdk-image-unlisted
+            elif grep -Eiq 'error while preparing|archive|checksum' "$tmp/sdk.log"; then stage=sdk-image-archive
+            fi
+            false
+          fi
+          stage=sdk-image-files
+          test -s "$image/package.xml" && test -s "$image/system.img" && test -s "$image/source.properties" || false
+          stage=avd-isolation
+          export ANDROID_AVD_HOME="$tmp/avd"
+          mkdir "$ANDROID_AVD_HOME"
+          stage=avd-create
+          printf 'no\n' | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name center_public_python_16k --package "$api"
+          stage=acceleration
+          emulator -accel-check
+          stage=adb-start
+          timeout 25 adb start-server
+          export ANDROID_SERIAL=emulator-5582
+          stage=emulator-renderer
+          gpu_help=$(emulator -help-gpu 2>&1)
+          if grep -Eq '^[[:space:]]+software[[:space:]]' <<<"$gpu_help"; then gpu=software
+          elif grep -Eq '^[[:space:]]+swiftshader_indirect[[:space:]]' <<<"$gpu_help"; then gpu=swiftshader_indirect
+          elif grep -Eq '^[[:space:]]+swiftshader[[:space:]]' <<<"$gpu_help"; then gpu=swiftshader
+          else false
+          fi
+          stage=emulator-config
+          test -s "$ANDROID_AVD_HOME/center_public_python_16k.avd/config.ini"
+          grep -Eq '^image[.]sysdir[.]1[[:space:]]*=[[:space:]]*system-images/android-35/google_apis_ps16k/x86_64/?[[:space:]]*$' "$ANDROID_AVD_HOME/center_public_python_16k.avd/config.ini"
+          stage=emulator-spawn
+          emulator -avd center_public_python_16k -port 5582 -accel on -gpu "$gpu" -no-window -no-audio -no-snapshot -no-boot-anim >"$tmp/emulator.log" 2>&1 &
+          ep=$!
+          trap 'kill "$ep" 2>/dev/null || true; rm -rf "$tmp"' EXIT
+          ready=
+          boot_deadline=$((SECONDS + 360))
+          while (( SECONDS < boot_deadline )); do
+            if ! kill -0 "$ep" 2>/dev/null; then
+              if grep -Eiq '(error|panic|fatal|failed|cannot).{0,65}(OpenGL|EGL|Vulkan|GPU emulation|renderer)' "$tmp/emulator.log"; then stage=emulator-spawn-renderer
+              elif grep -Eiq '(error|panic|fatal|failed|cannot|denied).{0,65}(KVM|hardware acceleration|/dev/kvm)' "$tmp/emulator.log"; then stage=emulator-spawn-kvm
+              elif grep -Eiq 'port .{0,30}(already in use|bound)|address already in use' "$tmp/emulator.log"; then stage=emulator-spawn-port
+              elif grep -Eiq '(cannot|failed to) (find|load|open).{0,65}(system image|kernel|ramdisk|AVD)' "$tmp/emulator.log"; then stage=emulator-spawn-image
+              fi
+              false
+            fi
+            boot=$(timeout 4 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+            if [[ "$boot" == 1 ]]; then ready=1; break; fi
+            sleep 3
+          done
+          stage=emulator-boot-timeout
+          test "$ready" = 1
+          stage=emulator-identity-name
+          test "$(timeout 8 adb emu avd name | sed -n '1p' | tr -d '\r')" = center_public_python_16k
+          stage=emulator-identity-kernel
+          test "$(timeout 8 adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          stage=emulator-identity-abi
+          test "$(timeout 8 adb shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64
+          stage=page-size
+          test "$(adb shell getconf PAGE_SIZE | tr -d '\r')" = 16384
+
+          stage=audio-stage
+          case "$MODE" in asr) cli=sherpa-onnx-offline;; tts) cli=sherpa-onnx-offline-tts;; *) false;; esac
+          exe=$(find "$tmp/toolkit" -type f -name "$cli")
+          test -n "$exe" && test -x "$exe"
+          lib=$(find -L "$tmp/toolkit" -type f -name libonnxruntime.so -print -quit)
+          test -n "$lib" && test -f "$lib"
+          mkdir -p "$tmp/transfer/lib" "$tmp/transfer/input"
+          cp "$exe" "$tmp/transfer/audio-cli"
+          cp -aL "$(dirname "$lib")/." "$tmp/transfer/lib/"
+          cp -a "$tmp/inputs/." "$tmp/transfer/input/"
+          remote=$(timeout 15 adb shell mktemp -d /data/local/tmp/center-audio.XXXXXXXX | tr -d '\r')
+          [[ "$remote" =~ ^/data/local/tmp/center-audio[.][A-Za-z0-9]{8}$ ]]
+          trap 'timeout 10 adb shell rm -rf "$remote" >/dev/null 2>&1 || true; kill "$ep" 2>/dev/null || true; rm -rf "$tmp"' EXIT
+          timeout 150 adb push "$tmp/transfer/." "$remote/"
+          timeout 15 adb shell chmod 700 "$remote/audio-cli"
+          exec_audio() { timeout 220 adb shell "LD_LIBRARY_PATH=$remote/lib $remote/audio-cli $1"; }
+          if [[ "$MODE" == asr ]]; then
+            stage=audio-asr-run
+            exec_audio "--num-threads=2 --whisper-language=en --whisper-task=transcribe --tokens=$remote/input/tiny-tokens.txt --whisper-encoder=$remote/input/tiny-encoder.int8.onnx --whisper-decoder=$remote/input/tiny-decoder.int8.onnx $remote/input/jfk.wav" >"$tmp/asr.json" 2>"$tmp/asr.err"
+            stage=audio-asr-result
+            python3 - "$tmp/asr.json" <<'PY'
+          import json,pathlib,re,sys
+          lines=pathlib.Path(sys.argv[1]).read_text().splitlines()
+          for line in lines:
+              try: value=json.loads(line)
+              except json.JSONDecodeError: continue
+              if isinstance(value,dict) and re.search(r"\bask not\b",str(value.get("text","")),re.I):
+                  break
+          else: raise SystemExit(1)
+          PY
+          else
+            stage=audio-tts-run
+            exec_audio "--num-threads=2 --supertonic-duration-predictor=$remote/input/duration_predictor.int8.onnx --supertonic-text-encoder=$remote/input/text_encoder.int8.onnx --supertonic-vector-estimator=$remote/input/vector_estimator.int8.onnx --supertonic-vocoder=$remote/input/vocoder.int8.onnx --supertonic-tts-json=$remote/input/tts.json --supertonic-unicode-indexer=$remote/input/unicode_indexer.bin --supertonic-voice-style=$remote/input/voice.bin --sid=0 --lang=ru --output-filename=$remote/result.wav 'Проверяем диктовку и произношение чисел. Сумма тысяча двести рублей.'" >"$tmp/tts.stdout" 2>"$tmp/tts.stderr"
+            stage=audio-tts-wav
+            timeout 25 adb pull "$remote/result.wav" "$tmp/result.wav"
+            python3 - "$tmp/result.wav" <<'PY'
+          import array,sys,wave
+          with wave.open(sys.argv[1]) as f:
+              if not (f.getnchannels()==1 and f.getsampwidth()==2 and 12000<=f.getframerate()<=48000
+                      and f.getframerate()<=f.getnframes()<=25*f.getframerate()):
+                  raise SystemExit(1)
+              samples=array.array("h",f.readframes(f.getnframes()))
+              if max(map(abs,samples),default=0)<32: raise SystemExit(1)
+          PY
+          fi
+          # Only stage/job status is public. No clips, words, counters or logs are uploaded.
