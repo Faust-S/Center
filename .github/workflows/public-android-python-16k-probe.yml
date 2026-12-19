@@ -1,11 +1,11 @@
-name: Public Android Python 16 KiB isolated emulator check
+name: Public Android Python 16 KiB direct CPython probe
 on:
   push:
-    branches: ['ci/once/public-android-python-16k-boot-dec19']
+    branches: ['ci/once/public-android-python-16k-cpython-dec19']
     paths: ['.github/workflows/public-android-python-16k-probe.yml']
 permissions: {}
 concurrency:
-  group: public-android-python-16k-boot-dec19
+  group: public-android-python-16k-cpython-dec19
   cancel-in-progress: false
 jobs:
   public-dependency:
@@ -126,7 +126,81 @@ jobs:
           test "$(timeout 8 adb shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64
           stage=page-size
           test "$(adb shell getconf PAGE_SIZE | tr -d '\r')" = 16384
-          stage=runtime
-          timeout 780 "$tmp/venv/bin/python" "$tmp/python/android.py" test --connected "$ANDROID_SERIAL" --site-packages "$tmp/site" --cwd "$tmp/probe" -- -m check_runtime > "$tmp/runtime.log" 2>&1
-          grep -Eq '(^|[[:space:]:])RPDS_ANDROID_RUNTIME=PASS[[:space:]]*$' "$tmp/runtime.log"
-          # A public status is inevitable; details, APKs, wheel outputs and logs are not uploaded.
+          stage=runtime-ndk
+          ndk="$ANDROID_HOME/ndk/27.3.13750724/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          test -x "$ndk/x86_64-linux-android24-clang"
+          prefix="$tmp/python/prefix"
+          stage=runtime-link
+          cat >"$tmp/launcher.c" <<'CPPY'
+          #include <Python.h>
+          #include <stdio.h>
+          #include <unistd.h>
+
+          int main(int argc, char **argv) {
+              if (argc != 4 || sysconf(_SC_PAGESIZE) != 16384) {
+                  fputs("RPDS_ANDROID_LAUNCHER_PRECONDITION_FAILED\n", stderr);
+                  return 52;
+              }
+              PyConfig config;
+              PyConfig_InitIsolatedConfig(&config);
+              config.site_import = 0;
+              config.write_bytecode = 0;
+              PyStatus status = PyConfig_SetBytesString(&config, &config.home, argv[1]);
+              if (!PyStatus_Exception(status))
+                  status = Py_InitializeFromConfig(&config);
+              PyConfig_Clear(&config);
+              if (PyStatus_Exception(status)) {
+                  fputs("RPDS_ANDROID_CPYTHON_INIT_FAILED\n", stderr);
+                  Py_ExitStatusException(status);
+              }
+              PyObject *site = PyUnicode_DecodeFSDefault(argv[3]);
+              if (!site || PyList_Insert(PySys_GetObject("path"), 0, site) < 0) {
+                  Py_XDECREF(site);
+                  fputs("RPDS_ANDROID_SITE_PATH_FAILED\n", stderr);
+                  PyErr_Print();
+                  Py_FinalizeEx();
+                  return 54;
+              }
+              Py_DECREF(site);
+              puts("RPDS_ANDROID_CPYTHON_STARTED");
+              fflush(stdout);
+              FILE *probe = fopen(argv[2], "r");
+              if (!probe) {
+                  fputs("RPDS_ANDROID_PROBE_OPEN_FAILED\n", stderr);
+                  Py_FinalizeEx();
+                  return 53;
+              }
+              int result = PyRun_SimpleFileEx(probe, argv[2], 1);
+              int finalized = Py_FinalizeEx();
+              return result != 0 || finalized < 0;
+          }
+          CPPY
+          stat_lib="$prefix/lib/libpython3.13.so"
+          test -s "$stat_lib" && test -s "$prefix/include/python3.13/Python.h" || false
+          mkdir -p "$tmp/gadget/prefix"
+          "$ndk/x86_64-linux-android24-clang" -Wall -Wextra -Werror "$tmp/launcher.c" -I"$prefix/include/python3.13" -L"$prefix/lib" -lpython3.13 -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384 -Wl,--no-undefined -o "$tmp/gadget/launcher"
+          "$ndk/llvm-readelf" -lW "$tmp/gadget/launcher" | awk '$1=="LOAD"{if ($NF != "0x4000") bad=1; n++} END{exit bad || n==0}'
+          stage=runtime-stage-public-files
+          cp -aL "$prefix/lib" "$tmp/gadget/prefix/lib"
+          cp -a "$tmp/site" "$tmp/gadget/site"
+          cp "$tmp/probe/check_runtime.py" "$tmp/gadget/check_runtime.py"
+          stage=runtime-device-temp
+          remote=$(timeout 15 adb shell mktemp -d /data/local/tmp/center-python.XXXXXXXX | tr -d '\r')
+          [[ "$remote" =~ ^/data/local/tmp/center-python[.][A-Za-z0-9]{8}$ ]]
+          trap 'timeout 10 adb shell rm -rf "$remote" >/dev/null 2>&1 || true; kill "$ep" 2>/dev/null || true; rm -rf "$tmp"' EXIT
+          stage=runtime-push
+          timeout 120 adb push "$tmp/gadget/." "$remote/"
+          timeout 15 adb shell chmod 700 "$remote/launcher"
+          stage=runtime-launch
+          if timeout 120 adb shell "LD_LIBRARY_PATH=$remote/prefix/lib $remote/launcher $remote/prefix $remote/check_runtime.py $remote/site" >"$tmp/runtime.log" 2>&1; then
+            :
+          else
+            if grep -q '^RPDS_ANDROID_CPYTHON_STARTED' "$tmp/runtime.log"; then stage=runtime-probe
+            elif grep -q '^RPDS_ANDROID_CPYTHON_INIT_FAILED' "$tmp/runtime.log"; then stage=runtime-cpython-init
+            elif grep -Eq 'CANNOT LINK EXECUTABLE|cannot locate symbol' "$tmp/runtime.log"; then stage=runtime-linker
+            fi
+            false
+          fi
+          stage=runtime-success-marker
+          tr -d '\r' <"$tmp/runtime.log" | grep -qx 'RPDS_ANDROID_RUNTIME=PASS'
+          # Captured stdout goes to disposable runner temp only; no artifacts.
