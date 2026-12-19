@@ -1,0 +1,9 @@
+{
+  "schema": "IWXA_WINDOWS_QWEN_ACP_LEASE_REQUEST/1",
+  "commit": "e862f62c874575d7f177c60e5360d0d34be6d6dd",
+  "tree": "7634e32ae2f6f62474ae2b579746256ad8807733",
+  "scope": "official-qwen-acp-initialize-no-prompt-maintenance-lease-and-owned-closure",
+  "archive": "81234b13006160d5bd6b9ab2d5a072964d38796c83e23ee3395c626cb141458a",
+  "publish": false,
+  "prepared_sha": "8eb6fc953d0178ab779c5d66836b3639ba95d62b"
+}
