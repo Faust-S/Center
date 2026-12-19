@@ -11,8 +11,8 @@ from urllib.parse import urlsplit
 import urllib.request
 
 REQ=".github/ci-requests/agent0616-ollama-windows.json"
-COMMIT="785827ee6421145a57919513c5e8aff806e33acb"
-TREE="a4784b67f23b51e0517f37e5aaabfcd81c9f6d8a"
+COMMIT="4070e9526f2dbf203bdc2865c67cb325df6cff77"
+TREE="4516636ff5dbc314f89051b7a1ad9b2e0666ff16"
 SHA="428c94622a04764b318ddf13a061898edf69e32ffa896f638ed6015fd3f33288"
 EXPECTED={"schema":"IWXA_WINDOWS_OLLAMA_GGUF_REQUEST/1","commit":COMMIT,"tree":TREE,"archive_sha256":SHA,
           "scope":"exact-standalone-loopback-gguf-agent-and-model-retention","publish":False,"installed_gui":False,"windows_setup":False}
@@ -115,6 +115,7 @@ def qualify():
                IWXA_AGENT0616_OLLAMA_GGUF=str(model))
     log=root/"core.log"
     result=process([python,"-m","pytest","-q","-s","--tb=short","--basetemp",root/"native",
+                    "tests/test_ollama_local_readiness_probe_limits.py",
                     "tests/test_agent0616_native_ollama_windows_model.py::test_windows_ollama_original_and_imported_model"],
                    src,env,log,1600)
     lines=log.read_text(encoding="utf-8",errors="replace").splitlines()
