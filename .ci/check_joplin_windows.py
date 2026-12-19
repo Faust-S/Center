@@ -11,8 +11,8 @@ from urllib.parse import urlsplit
 import urllib.request
 
 REQ=".github/ci-requests/agent0616-joplin-windows.json"
-COMMIT="097c7b83b91b0101748c5688f3b965dc6e8118ac"
-TREE="5adff507971348d254b259d1396b977e3267c2c4"
+COMMIT="3d80079183d068ddcb697610d11c22d1d6daea0f"
+TREE="7e3b3b5dedd1c3157677ea6c5160fd3b715fe166"
 SHA="e0c4e11a0c5ae00ff93dfa0ca6172bde49c739ed85fdd19a6cfbaad0fa247057"
 EXPECTED={"schema":"IWXA_WINDOWS_JOPLIN_PORTABLE_REQUEST/1","commit":COMMIT,"tree":TREE,"archive_sha256":SHA,
           "scope":"original-portable-authenticated-agent-note-read-and-retention","publish":False,"installed_gui":False,"windows_portable":True}
@@ -110,6 +110,9 @@ def qualify():
     lines=log.read_text(encoding="utf-8",errors="replace").splitlines()
     witnessed=set()
     for line in lines:
+        phase=re.search(r"(?<![A-Z0-9_])(JOPLIN_(?:NATIVE_PHASE=LAUNCH_OWNED|PORTABLE_LAUNCHER_EXIT_KIND=(?:OK|NONZERO)|PORTABLE_PROFILE_DB=(?:PRESENT|ABSENT)))$",line.strip())
+        if phase:
+            print(phase[1],flush=True)
         location=re.search(r"(?:^|[\\/])test_agent0616_joplin_windows_portable\.py:(\d{1,3})(?::|$)",line.strip())
         if location:
             print("JOPLIN_LAB_ASSERTION_LINE="+location[1],flush=True)
@@ -117,7 +120,7 @@ def qualify():
         if match and match[1] in TOKENS and match[1] not in witnessed:
             witnessed.add(match[1])
             print(match[1],flush=True)
-    for kind in ("ImportError","ModuleNotFoundError","SyntaxError","TypeError","KeyError","AssertionError","FileNotFoundError","AttributeError","RuntimeError","ValueError","ProgramInstallError","InteractionSurfaceError","ToolDenied","CalledProcessError","ExplorerLocalAIError","OSError","PermissionError","FileExistsError","BadZipFile","ProviderDenied","Failed","StorageAuthorityError"):
+    for kind in ("ImportError","ModuleNotFoundError","SyntaxError","TypeError","KeyError","AssertionError","FileNotFoundError","AttributeError","RuntimeError","ValueError","ProgramInstallError","InteractionSurfaceError","ToolDenied","CalledProcessError","JoplinAdapterError","OSError","Failed","ValidationError","ExplorerLocalAIError","OSError","PermissionError","FileExistsError","BadZipFile","ProviderDenied","Failed","StorageAuthorityError"):
         if any(re.search(rf"\b{kind}(?=[:(])",line) for line in lines):
             print("JOPLIN_TEST_EXCEPTION="+kind,flush=True)
     if result or not TOKENS<=witnessed:
