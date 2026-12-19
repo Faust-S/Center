@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 from time import monotonic
@@ -11,8 +12,8 @@ import urllib.request
 
 REQ = ".github/ci-requests/agent0616-localai-signed.json"
 BRANCH = "refs/heads/ci/once/agent0616-localai-signed/"
-COMMIT = "9d070e8a3b91bfd84bfe704cf89abd2fc009fa27"
-TREE = "ff27a4845fa377f4b3f1dbaa97632de9afbb2596"
+COMMIT = "2747aa92a3d8653f80195f789222e294104b6a2f"
+TREE = "1f977168ab42886826b27a3df74bfdb68a8c7704"
 SERVER_SHA = "3492d92b997dca60fd05d41a2064dca376997622be3820fb9515af862efed8e4"
 MODEL_SHA = "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031"
 BACKEND_REF = "quay.io/go-skynet/local-ai-backends@sha256:82fb0d5a780b54288445784b68731f541430b5e9994faf11013fe7ea7924ee24"
@@ -74,6 +75,24 @@ def fetch(url, dest, length, expected):
     assert count == length and h.hexdigest() == expected
 
 
+def backend_category(trace):
+    message = trace.casefold()
+    for needle, code in (
+        ("outside of trusted root", "GALLERY_PATH_ROOT"),
+        ("could not read any gallery", "GALLERY_READ"),
+        ("strict integrity", "VERIFICATION_POLICY"),
+        ("no matching signatures", "NO_MATCHING_SIGNATURE"),
+        ("signature verification", "SIGNATURE_VALIDATION"),
+        ("certificate", "SIGNER_OR_CERTIFICATE"),
+        ("access is denied", "FILESYSTEM_ACCESS"),
+        ("unknown flag", "UNSUPPORTED_OPTION"),
+        ("not found", "VENDOR_OR_BACKEND_NOT_FOUND"),
+    ):
+        if needle in message:
+            return code
+    return "UNCLASSIFIED"
+
+
 def qualify():
     admit()
     src = Path("private-localai").resolve(strict=True)
@@ -102,6 +121,16 @@ def qualify():
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("IWXA_", "LOCALAI_", "HF_", "HUGGINGFACE_"))}
     env.update(PYTHONPATH=str(src), HOME=str(home), USERPROFILE=str(home), LOCALAPPDATA=str(home), APPDATA=str(home),
                TEMP=str(root), TMP=str(root), DO_NOT_TRACK="1", PYTHONDONTWRITEBYTECODE="1")
+    empty_log = root / "server-auth.log"
+    with empty_log.open("w", encoding="utf-8") as out:
+        empty = subprocess.run([sys.executable, str(src / "qualification/agent0616/check_localai_no_backend.py"), str(exe)],
+                               cwd=src, env=env, stdout=out, stderr=subprocess.STDOUT, timeout=55)
+    empty_lines = set(empty_log.read_text(encoding="utf-8", errors="replace").splitlines())
+    for expected in ("LOCALAI_NATIVE_AUTHENTICATED_EMPTY_LIST=PASS", "LOCALAI_AGENT_MODEL_ABSENT_REFUSED=PASS"):
+        if expected in empty_lines:
+            print(expected, flush=True)
+    if empty.returncode:
+        raise SystemExit("LOCALAI_WINDOWS_AUTH_BASELINE=FAIL")
     backend_log = root / "backend.log"
     with backend_log.open("w", encoding="utf-8") as out:
         result = subprocess.run([str(exe), "backends", "install", "--require-backend-integrity", "--backends-path", str(backends),
@@ -109,6 +138,8 @@ def qualify():
                                 cwd=root, env=env, stdout=out, stderr=subprocess.STDOUT, timeout=320)
     trace = backend_log.read_text(encoding="utf-8", errors="replace")
     if result.returncode or not any("Image signature verified" in line and BACKEND_REF in line for line in trace.splitlines()):
+        category = backend_category(trace) if result.returncode else "SIGNATURE_MARKER_ABSENT"
+        print("LOCALAI_WINDOWS_BACKEND_CATEGORY=" + category, flush=True)
         raise SystemExit("LOCALAI_WINDOWS_BACKEND_SIGNATURE_INSTALL=FAIL")
     print("LOCALAI_WINDOWS_BACKEND_SIGNATURE_INSTALL=PASS", flush=True)
     env["IWXA_LOCALAI_QUAL_PRIVATE_ROOT"] = str(root)
@@ -122,6 +153,9 @@ def qualify():
         if line in MARKERS and line not in observed:
             observed.add(line)
             print(line, flush=True)
+        location = re.search(r'check_localai_signed_model\.py", line ([0-9]{1,3}),', line)
+        if location:
+            print("LOCALAI_WINDOWS_LAB_LINE=" + location[1], flush=True)
     if cp.returncode or observed != MARKERS:
         raise SystemExit("LOCALAI_WINDOWS_QUALIFICATION=FAIL")
     print("LOCALAI_WINDOWS_QUALIFICATION=PASS", flush=True)
