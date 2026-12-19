@@ -63,7 +63,7 @@ def qualify():
         raise SystemExit("QWEN_PARK_INPUTS=FAIL")
     print("QWEN_PARK_INPUTS=PASS",flush=True)
     env={**os.environ,"PYTEST_DISABLE_PLUGIN_AUTOLOAD":"1","PYTHONDONTWRITEBYTECODE":"1",
-         "IWXA_QWEN_PARK_ZIP":str(archive)}
+         "IWXA_QWEN_LEASE_ZIP":str(archive)}
     with (root/"result.log").open("wb") as log:
         rc=subprocess.run([sys.executable,"-B","-m","pytest","-q","-s","--tb=short","--basetemp",str(root/"fixture"),
             "qualification/agent0616/qwen-retention-model/test_model_qwen_native_park.py"],cwd=src,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=600).returncode
