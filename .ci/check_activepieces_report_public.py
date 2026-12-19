@@ -11,8 +11,8 @@ import sys
 
 REQ = ".github/ci-requests/agent0616-activepieces-report.json"
 BRANCH = "refs/heads/ci/once/agent0616-activepieces-report/"
-COMMIT = "a2dafb2b020793351e61fcceaa3db9b306bc196d"
-TREE = "d8afe7576e5e4eefd7517985d717d18d1036e79b"
+COMMIT = "e3e2ce2540c554b3301dc2b5b416fc0a9652d7ce"
+TREE = "a29222a80d6358e403f1080805d4d3755fe40382"
 IMAGE = "activepieces/activepieces@sha256:bbc48fa5a77b3b642258bb9e91a5afd2743b85e309a353f4a734ef176a0012f9"
 CONFIG = "sha256:0194b74dd50791af1ef82ff202d143fd00faf861121dcf1f30a112111c962a9f"
 EXPECTED = {"schema": "IWXA_ACTIVEPIECES_REPORT_REQUEST/1", "commit": COMMIT, "tree": TREE, "image": IMAGE, "publish": False}
@@ -79,10 +79,14 @@ def qualify():
     for line in lines:
         if re.fullmatch(r"ACTIVEPIECES_NATIVE_(CONTAINER_[12]=PASS|CONTAINER_STATE=[A-Z]{1,15}|START_CATEGORY=[A-Z_]{1,32})",line):
             print(line,flush=True)
-        failure = re.fullmatch(r"RuntimeError: (signup|signin|piece|create|import|publish|readflow|webhook)_http_([1-5][0-9]{2})", line)
+        failure = re.fullmatch(r"RuntimeError: (signup|signin|piece_exact|piece_latest|create|import|publish|readflow|webhook)_http_([1-5][0-9]{2})", line)
         if failure:
             print("ACTIVEPIECES_REPORT_API_FAILURE=" + failure[1].upper() + "_" + failure[2], flush=True)
-        elif line in {"RuntimeError: unexpected_webhook_piece_version", "RuntimeError: published_flow_not_enabled",
+        elif line == "RuntimeError: official_webhook_metadata_not_visible":
+            print("ACTIVEPIECES_REPORT_CATALOG=WEBHOOK_NOT_VISIBLE", flush=True)
+        elif line == "RuntimeError: required_official_webhook_version_not_visible":
+            print("ACTIVEPIECES_REPORT_CATALOG=PINNED_VERSION_NOT_VISIBLE", flush=True)
+        elif line in {"RuntimeError: unexpected_webhook_piece_identity", "RuntimeError: published_flow_not_enabled",
                       "ValueError: invalid_lab_object_id", "ValueError: unexpected_lab_session",
                       "ValueError: wrong_schema_or_stale_report", "json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)"}:
             print("ACTIVEPIECES_REPORT_CONTRACT_FAILURE=YES", flush=True)
