@@ -1,0 +1,9 @@
+{
+  "schema": "IWXA_WINDOWS_GOOSE_MANAGED_LAUNCH_REQUEST/1",
+  "commit": "52ba68db4528516858560212626d1505347ff9b2",
+  "tree": "8122d7136082e73006a724237b967fa19ffbb87c",
+  "scope": "native-owned-goose-version-and-help-only",
+  "archive": "1df27bbe5178123f29246f069865a7451e1d7a70d143cdae6e2f930078ce6a71",
+  "publish": false,
+  "prepared_sha": "d6d0e76aea5a25e88a5a1222b58910efbd4dcea1"
+}
