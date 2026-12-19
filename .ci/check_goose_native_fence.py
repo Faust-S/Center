@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 REQUEST=".github/ci-requests/agent0616-goose-native-fence.json"
-EXPECTED=json.loads(r'''{"schema":"IWXA_WINDOWS_GOOSE_NATIVE_FENCE_REQUEST/1","commit":"715bfe8d9f6cb17116945c3df645f77701befc13","tree":"c365f5e14b99561f1a52c625a47accca3f51e9f4","scope":"native-image-fence-no-overwrite-fixture-only","archive":"1df27bbe5178123f29246f069865a7451e1d7a70d143cdae6e2f930078ce6a71","publish":false}''')
+EXPECTED=json.loads(r'''{"schema":"IWXA_WINDOWS_GOOSE_NATIVE_FENCE_REQUEST/1","commit":"4a6d414f071eacc957fbdf6a7983aee8e31057a9","tree":"692e824595708e227d92e5ff67df812852627a4c","scope":"native-image-fence-no-overwrite-fixture-only","archive":"1df27bbe5178123f29246f069865a7451e1d7a70d143cdae6e2f930078ce6a71","publish":false}''')
 
 def git(*args,cwd=None):
     return subprocess.check_output(["git",*args],cwd=cwd,text=True,stderr=subprocess.DEVNULL).strip()
@@ -79,6 +79,8 @@ def qualify():
             print(token,flush=True)
     if "GOOSE_PINNED_EXECUTABLE_PARK_REFUSED_WITHOUT_MOVING=PASS" in lines:
         print("GOOSE_PINNED_EXECUTABLE_PARK_REFUSED_WITHOUT_MOVING=PASS",flush=True)
+    if any("ERROR collecting" in line for line in lines):
+        print("GOOSE_FENCE_TEST_COLLECTION=FAIL",flush=True)
     import re
     for line in lines:
         m=re.search(r"(?:^|[\\/])test_model_goose_native_image_fence\.py:(\d{1,3})(?::|$)",line.strip())
