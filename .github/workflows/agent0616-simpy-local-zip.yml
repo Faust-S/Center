@@ -1,0 +1,52 @@
+name: Agent 0.6.16 SimPy exact Windows archive and cold task
+on:
+  push:
+    branches: ['ci/once/agent0616-simpy-local-zip/**']
+    paths: ['.github/ci-requests/agent0616-simpy-local-zip.json']
+permissions:
+  contents: read
+concurrency:
+  group: agent0616-simpy-local-zip
+  cancel-in-progress: false
+jobs:
+  native:
+    if: github.repository == 'Faust-S/Center' && toJSON(github.event.repository.private) == 'false' && github.event.created == false && github.event.deleted == false && github.event.forced == false && github.run_attempt == 1
+    runs-on: windows-2022
+    timeout-minutes: 40
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Preserve Git byte identity
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Admit exact request before accessing the source
+        run: python .ci/check_simpy_local_zip.py admit
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: '37249df46d30c55809ca3c0777622cff7767f9ce'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-simpy
+          persist-credentials: false
+          show-progress: false
+      - name: Run only exact SimPy offline package and native task
+        run: python .ci/check_simpy_local_zip.py qualify
+      - name: Clean private source and plaintext fixture
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          foreach($path in @((Join-Path $env:GITHUB_WORKSPACE 'private-simpy'),(Join-Path $env:RUNNER_TEMP ("iwxa-simpy-" + $env:GITHUB_RUN_ID)))) {
+            if(Test-Path -LiteralPath $path){Remove-Item -LiteralPath $path -Recurse -Force}
+            if(Test-Path -LiteralPath $path){throw 'SIMPY_PRIVATE_CLEANUP_FAILED'}
+          }
+          Write-Host SIMPY_PRIVATE_CLEANUP=PASS
