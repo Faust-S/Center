@@ -1,11 +1,11 @@
-name: Public Android speech fixtures built with Android NDK
+name: Public Android speech fixtures through the upstream C API
 on:
   push:
-    branches: ['ci/once/public-android-native-ndk-audio-dec19']
+    branches: ['ci/once/public-android-audio-capi-dec19']
     paths: ['.github/workflows/public-android-audio-fixtures.yml']
 permissions: {}
 concurrency:
-  group: public-android-native-ndk-audio-dec19
+  group: public-android-audio-capi-dec19
   cancel-in-progress: false
 jobs:
   audio:
@@ -55,30 +55,101 @@ jobs:
 
           get() { curl -fLsS --proto '=https' --proto-redir '=https' --connect-timeout 20 --max-time 210 --retry 1 "$1" -o "$2"; }
           verify_sha() { printf '%s  %s\n' "$1" "$2" | sha256sum -c -; }
-          stage=audio-engine-source
-          revision=38016c6e0622e90bf417c35e8b47e0eb805af417
-          mkdir -p "$tmp/source"
-          git -C "$tmp/source" init -q
-          timeout 100 git -C "$tmp/source" fetch --no-tags --depth=1 https://github.com/k2-fsa/sherpa-onnx.git "$revision"
-          git -C "$tmp/source" checkout --detach FETCH_HEAD
-          test "$(git -C "$tmp/source" rev-parse HEAD)" = "$revision"
-          stage=audio-toolchain
-          ndk="$ANDROID_HOME/ndk/29.0.14206865"
-          test -f "$ndk/build/cmake/android.toolchain.cmake"
-          case "$MODE" in asr) cli=sherpa-onnx-offline; tts_build=OFF;; tts) cli=sherpa-onnx-offline-tts; tts_build=ON;; *) false;; esac
-          stage=audio-configure
-          cmake -S "$tmp/source" -B "$tmp/toolkit" -G Ninja \
-            -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
-            -DANDROID_ABI=x86_64 -DANDROID_PLATFORM=android-33 -DANDROID_STL=c++_static \
-            -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON -DCMAKE_BUILD_TYPE=Release \
-            -DBUILD_SHARED_LIBS=OFF -DSHERPA_ONNX_ENABLE_BINARY=ON \
-            -DSHERPA_ONNX_ENABLE_TTS="$tts_build" -DSHERPA_ONNX_ENABLE_PORTAUDIO=OFF \
-            -DSHERPA_ONNX_ENABLE_JNI=OFF -DSHERPA_ONNX_ENABLE_C_API=ON \
-            -DSHERPA_ONNX_ENABLE_WEBSOCKET=OFF -DSHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION=OFF \
-            -DSHERPA_ONNX_ENABLE_GPU=OFF -DSHERPA_ONNX_ENABLE_TESTS=OFF \
-            -DSHERPA_ONNX_BUILD_C_API_EXAMPLES=OFF -DSHERPA_ONNX_USE_PRE_INSTALLED_ONNXRUNTIME_IF_AVAILABLE=OFF
-          stage=audio-compile
-          cmake --build "$tmp/toolkit" --target "$cli" -j 4
+          stage=audio-android-archive
+          get 'https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-android-static-link-onnxruntime.tar.bz2' "$tmp/android.tar.bz2"
+          test "$(stat -c %s "$tmp/android.tar.bz2")" = 36158867
+          verify_sha 'fe4ccf7b36a0cb479724df2f1ba0b8fcf896c12118151ee7a25569565e2fbebb' "$tmp/android.tar.bz2"
+          tar --no-same-owner -xjf "$tmp/android.tar.bz2" -C "$tmp/toolkit"
+          stage=audio-android-abi-assets
+          lib=$(find "$tmp/toolkit" -type f -name libsherpa-onnx-c-api.so -path '*/x86_64/*')
+          test -f "$lib"
+          libdir=$(dirname "$lib")
+          get 'https://raw.githubusercontent.com/k2-fsa/sherpa-onnx/38016c6e0622e90bf417c35e8b47e0eb805af417/sherpa-onnx/c-api/c-api.h' "$tmp/c-api.h"
+          test -s "$tmp/c-api.h"
+          ndk="$ANDROID_HOME/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64"
+          stage=audio-capi-link
+          mkdir -p "$tmp/transfer/lib" "$tmp/transfer/input"
+          cat >"$tmp/audio-probe.c" <<'C'
+          #include "c-api.h"
+          #include <ctype.h>
+          #include <stdio.h>
+          #include <string.h>
+          static int asr(void) {
+              const SherpaOnnxWave *w = SherpaOnnxReadWave("input/jfk.wav");
+              if (!w || w->num_samples < 1) { if (w) SherpaOnnxFreeWave(w); return 11; }
+              SherpaOnnxOfflineRecognizerConfig c = {0};
+              c.decoding_method = "greedy_search";
+              c.model_config.provider = "cpu";
+              c.model_config.num_threads = 2;
+              c.model_config.tokens = "input/tiny-tokens.txt";
+              c.model_config.whisper.encoder = "input/tiny-encoder.int8.onnx";
+              c.model_config.whisper.decoder = "input/tiny-decoder.int8.onnx";
+              c.model_config.whisper.language = "en";
+              c.model_config.whisper.task = "transcribe";
+              const SherpaOnnxOfflineRecognizer *recognizer = SherpaOnnxCreateOfflineRecognizer(&c);
+              if (!recognizer) { SherpaOnnxFreeWave(w); return 12; }
+              const SherpaOnnxOfflineStream *stream = SherpaOnnxCreateOfflineStream(recognizer);
+              if (!stream) { SherpaOnnxDestroyOfflineRecognizer(recognizer); SherpaOnnxFreeWave(w); return 13; }
+              SherpaOnnxAcceptWaveformOffline(stream, w->sample_rate, w->samples, w->num_samples);
+              SherpaOnnxDecodeOfflineStream(recognizer, stream);
+              const SherpaOnnxOfflineRecognizerResult *r = SherpaOnnxGetOfflineStreamResult(stream);
+              char answer[8192];
+              size_t n = r && r->text ? strlen(r->text) : 0;
+              int good = 0;
+              if (n > 0 && n < sizeof(answer)) {
+                  for (size_t i=0; i<n; ++i) answer[i]=(char)tolower((unsigned char)r->text[i]);
+                  answer[n]=0;
+                  good = strstr(answer,"ask not") != NULL;
+              }
+              if (r) SherpaOnnxDestroyOfflineRecognizerResult(r);
+              SherpaOnnxDestroyOfflineStream(stream);
+              SherpaOnnxDestroyOfflineRecognizer(recognizer);
+              SherpaOnnxFreeWave(w);
+              if (good) { puts("ASR_FIXTURE_MATCH"); return 0; }
+              return 14;
+          }
+          static int tts(void) {
+              SherpaOnnxOfflineTtsConfig c = {0};
+              c.model.provider = "cpu";
+              c.model.num_threads = 2;
+              c.max_num_sentences = 1;
+              c.silence_scale = 0.2f;
+              c.model.supertonic.duration_predictor = "input/duration_predictor.int8.onnx";
+              c.model.supertonic.text_encoder = "input/text_encoder.int8.onnx";
+              c.model.supertonic.vector_estimator = "input/vector_estimator.int8.onnx";
+              c.model.supertonic.vocoder = "input/vocoder.int8.onnx";
+              c.model.supertonic.tts_json = "input/tts.json";
+              c.model.supertonic.unicode_indexer = "input/unicode_indexer.bin";
+              c.model.supertonic.voice_style = "input/voice.bin";
+              const SherpaOnnxOfflineTts *t = SherpaOnnxCreateOfflineTts(&c);
+              if (!t) return 21;
+              SherpaOnnxGenerationConfig g = {0};
+              g.speed = 1.0f;
+              g.silence_scale = 0.2f;
+              g.num_steps = 5;
+              g.extra = "{\"lang\":\"ru\"}";
+              const SherpaOnnxGeneratedAudio *a = SherpaOnnxOfflineTtsGenerateWithConfig(
+                  t, "Проверяем озвучку. Сумма тысяча двести рублей.", &g, NULL, NULL);
+              int ok = a && a->n > 0 && a->sample_rate > 0 &&
+                  SherpaOnnxWriteWave(a->samples,a->n,a->sample_rate,"result.wav");
+              if (a) SherpaOnnxDestroyOfflineTtsGeneratedAudio(a);
+              SherpaOnnxDestroyOfflineTts(t);
+              return ok ? 0 : 22;
+          }
+          int main(int argc, char **argv) {
+              if (argc != 2) return 2;
+              if (strcmp(argv[1],"asr")==0) return asr();
+              if (strcmp(argv[1],"tts")==0) return tts();
+              return 2;
+          }
+          C
+          "$ndk/bin/x86_64-linux-android33-clang" -I"$tmp" "$tmp/audio-probe.c" \
+            -L"$libdir" -Wl,-rpath-link,"$libdir" -lsherpa-onnx-c-api \
+            -Wl,-z,max-page-size=16384 -o "$tmp/transfer/audio-cli"
+          cp -aL "$libdir/"*.so "$tmp/transfer/lib/"
+          if [[ ! -f "$tmp/transfer/lib/libc++_shared.so" ]]; then
+            cp "$ndk/sysroot/usr/lib/x86_64-linux-android/libc++_shared.so" "$tmp/transfer/lib/"
+          fi
           stage=audio-public-inputs
           if [[ "$MODE" == asr ]]; then
             get 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny/resolve/65176e2deb88badc814a94058666cadccc29b61c/tiny-encoder.int8.onnx' "$tmp/inputs/tiny-encoder.int8.onnx"
@@ -173,64 +244,26 @@ jobs:
           test "$(adb shell getconf PAGE_SIZE | tr -d '\r')" = 16384
 
           stage=audio-stage
-          case "$MODE" in asr) cli=sherpa-onnx-offline;; tts) cli=sherpa-onnx-offline-tts;; *) false;; esac
-          exe=$(find "$tmp/toolkit" -type f -name "$cli")
-          test -n "$exe" && test -x "$exe"
-          stage=audio-static-elf
-          readelf -hW "$exe" >"$tmp/audio-elf-h.txt"
-          grep -Eq 'Machine:[[:space:]]+Advanced Micro Devices X86-64' "$tmp/audio-elf-h.txt"
-          readelf -lW "$exe" >"$tmp/audio-elf-l.txt"
-          if grep -q 'Requesting program interpreter:' "$tmp/audio-elf-l.txt"; then
-            grep -Fq '[Requesting program interpreter: /system/bin/linker64]' "$tmp/audio-elf-l.txt"
-          fi
-          readelf -dW "$exe" >"$tmp/audio-elf-d.txt"
-          if grep '(NEEDED)' "$tmp/audio-elf-d.txt" | grep -Ev '\[(libc|libm|libdl|liblog|libandroid|libz|libstdc\+\+)\.so\]' >"$tmp/audio-extra-deps.txt"; then
-            stage=audio-non-system-dependency
-            false
-          fi
-          mkdir -p "$tmp/transfer/input"
-          cp "$exe" "$tmp/transfer/audio-cli"
           cp -a "$tmp/inputs/." "$tmp/transfer/input/"
           remote=$(timeout 15 adb shell mktemp -d /data/local/tmp/center-audio.XXXXXXXX | tr -d '\r')
           [[ "$remote" =~ ^/data/local/tmp/center-audio[.][A-Za-z0-9]{8}$ ]]
           timeout 150 adb push "$tmp/transfer/." "$remote/"
           timeout 15 adb shell chmod 700 "$remote/audio-cli"
-          exec_audio() { timeout 220 adb shell "$remote/audio-cli $1"; }
-          if [[ "$MODE" == asr ]]; then
-            stage=audio-asr-run
-            if exec_audio "--num-threads=2 --whisper-language=en --whisper-task=transcribe --tokens=$remote/input/tiny-tokens.txt --whisper-encoder=$remote/input/tiny-encoder.int8.onnx --whisper-decoder=$remote/input/tiny-decoder.int8.onnx $remote/input/jfk.wav" >"$tmp/asr.json" 2>"$tmp/asr.err"; then
-              :
-            else
-              rc=$?
-              if [[ "$rc" == 124 ]]; then stage=audio-asr-timeout
-              elif grep -Eqi 'CANNOT LINK EXECUTABLE|cannot locate symbol|library .* not found' "$tmp/asr.err"; then stage=audio-asr-loader
-              elif grep -Eqi 'invalid option|unknown option|unrecognized option' "$tmp/asr.err"; then stage=audio-asr-cli-args
-              fi
-              exit "$rc"
-            fi
-            stage=audio-asr-result
-            python3 - "$tmp/asr.json" <<'PY'
-          import json,pathlib,re,sys
-          lines=pathlib.Path(sys.argv[1]).read_text().splitlines()
-          for line in lines:
-              try: value=json.loads(line)
-              except json.JSONDecodeError: continue
-              if isinstance(value,dict) and re.search(r"\bask not\b",str(value.get("text","")),re.I):
-                  break
-          else: raise SystemExit(1)
-          PY
+          stage=audio-capi-inference
+          if timeout 220 adb shell "cd $remote && LD_LIBRARY_PATH=$remote/lib ./audio-cli $MODE" >"$tmp/witness.out" 2>"$tmp/native.err"; then
+            :
           else
-            stage=audio-tts-run
-            if exec_audio "--num-threads=2 --supertonic-duration-predictor=$remote/input/duration_predictor.int8.onnx --supertonic-text-encoder=$remote/input/text_encoder.int8.onnx --supertonic-vector-estimator=$remote/input/vector_estimator.int8.onnx --supertonic-vocoder=$remote/input/vocoder.int8.onnx --supertonic-tts-json=$remote/input/tts.json --supertonic-unicode-indexer=$remote/input/unicode_indexer.bin --supertonic-voice-style=$remote/input/voice.bin --sid=0 --lang=ru --output-filename=$remote/result.wav 'Проверяем диктовку и произношение чисел. Сумма тысяча двести рублей.'" >"$tmp/tts.stdout" 2>"$tmp/tts.stderr"; then
-              :
-            else
-              rc=$?
-              if [[ "$rc" == 124 ]]; then stage=audio-tts-timeout
-              elif grep -Eqi 'CANNOT LINK EXECUTABLE|cannot locate symbol|library .* not found' "$tmp/tts.stderr"; then stage=audio-tts-loader
-              elif grep -Eqi 'invalid option|unknown option|unrecognized option' "$tmp/tts.stderr"; then stage=audio-tts-cli-args
-              fi
-              exit "$rc"
+            rc=$?
+            if [[ "$rc" == 124 ]]; then stage=audio-capi-timeout
+            elif [[ "$rc" == 14 ]]; then stage=audio-asr-result
+            elif grep -Eqi 'CANNOT LINK EXECUTABLE|cannot locate symbol|library .* not found' "$tmp/native.err"; then stage=audio-capi-loader
             fi
+            exit "$rc"
+          fi
+          if [[ "$MODE" == asr ]]; then
+            stage=audio-asr-result
+            tr -d '\r' <"$tmp/witness.out" | grep -qx 'ASR_FIXTURE_MATCH'
+          else
             stage=audio-tts-wav
             timeout 25 adb pull "$remote/result.wav" "$tmp/result.wav"
             python3 - "$tmp/result.wav" <<'PY'
