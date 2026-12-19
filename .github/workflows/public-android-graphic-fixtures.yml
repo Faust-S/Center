@@ -1,11 +1,11 @@
-name: Public Android standard graphic with guarded SIMD
+name: Public Android photo edit with guarded SIMD
 on:
   push:
-    branches: ['ci/once/public-android-graphic-simd-dec19']
+    branches: ['ci/once/public-android-graphic-edit-dec19']
     paths: ['.github/workflows/public-android-graphic-fixtures.yml']
 permissions: {}
 concurrency:
-  group: public-android-graphic-simd-dec19
+  group: public-android-graphic-edit-dec19
   cancel-in-progress: false
 jobs:
   graphic:
@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: [standard]
+        profile: [edit]
     name: Public Android graphic fixture (${{ matrix.profile }})
     env:
       PROFILE: ${{ matrix.profile }}
@@ -165,6 +165,24 @@ jobs:
           if not entries or any(not {"avx","f16c","sse4_2"}.issubset(e) for e in entries):
               raise SystemExit(1)
           PY
+          stage=graphic-edit-source
+          python3 - "$tmp/input.png" <<'PY'
+          import pathlib,struct,sys,zlib
+          side=512
+          def chunk(tag,data):
+              return struct.pack(">I",len(data))+tag+data+struct.pack(">I",zlib.crc32(tag+data)&0xffffffff)
+          rows=[]
+          for y in range(side):
+              row=bytearray([0])
+              for x in range(side):
+                  if (x-255)**2+(y-249)**2 < 112**2: color=(185,34,30)
+                  elif 278<=y<=309 and (x-360)**2+(y-294)**2 < 45**2: color=(55,90,176)
+                  else: color=(235,230,220)
+                  row.extend(color)
+              rows.append(bytes(row))
+          png=b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",side,side,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(b"".join(rows)))+chunk(b"IEND",b"")
+          pathlib.Path(sys.argv[1]).write_bytes(png)
+          PY
           stage=graphic-stage
           remote=$(timeout 15 adb shell mktemp -d /data/local/tmp/center-graphic.XXXXXXXX | tr -d '\r')
           [[ "$remote" =~ ^/data/local/tmp/center-graphic[.][A-Za-z0-9]{8}$ ]]
@@ -172,21 +190,11 @@ jobs:
           timeout 60 adb push "$bin" "$remote/sd-cli"
           timeout 300 adb push "$tmp/model.gguf" "$remote/model.gguf"
           timeout 20 adb shell chmod 700 "$remote/sd-cli"
-          if [[ "$PROFILE" == lcm ]]; then
-            timeout 80 adb push "$tmp/lcm-lora-sdv1-5.safetensors" "$remote/lcm-lora-sdv1-5.safetensors"
-            printf '%s' 'One red apple on a blue plate on a plain white tabletop<lora:lcm-lora-sdv1-5:1>' >"$tmp/prompt.txt"
-            args="--steps 4 --cfg-scale 1 --sampling-method lcm --scheduler lcm --lora-model-dir $remote --lora-apply-mode at_runtime -v"
-          else
-            printf '%s' 'One red apple on a blue plate on a plain white tabletop' >"$tmp/prompt.txt"
-            args="--steps 12 --cfg-scale 7 --sampling-method euler_a --scheduler discrete"
-          fi
+          printf '%s' 'Make the circle green. Keep the small blue detail and the light background.' >"$tmp/prompt.txt"
           timeout 25 adb push "$tmp/prompt.txt" "$remote/prompt.txt"
-          stage=graphic-inference
-          timeout 1150 adb shell "$remote/sd-cli -m $remote/model.gguf --prompt-file $remote/prompt.txt --width 512 --height 512 --seed 42 --threads 4 --disable-image-metadata $args -o $remote/result.png" >"$tmp/native.log" 2>&1
-          if [[ "$PROFILE" == lcm ]]; then
-            stage=graphic-lcm-proof
-            grep -Eq '\(834 / 834\) LoRA tensors have been applied.*lcm-lora-sdv1-5[.]safetensors' "$tmp/native.log"
-          fi
+          timeout 25 adb push "$tmp/input.png" "$remote/input.png"
+          stage=graphic-edit-inference
+          timeout 1150 adb shell "$remote/sd-cli -m $remote/model.gguf -i $remote/input.png --strength 0.75 --prompt-file $remote/prompt.txt --width 512 --height 512 --seed 42 --threads 4 --disable-image-metadata --steps 12 --cfg-scale 7 --sampling-method euler_a --scheduler discrete -o $remote/result.png" >"$tmp/native.log" 2>&1
           stage=graphic-png
           timeout 30 adb pull "$remote/result.png" "$tmp/result.png"
           python3 - "$tmp/result.png" <<'PY'
@@ -215,3 +223,52 @@ jobs:
           PY
           # An image decodes and LCM applied when selected. No visual quality or phone timing inferred.
           # Image bytes, prompts and console transcript are not uploaded.
+
+          stage=graphic-edit-readback
+          timeout 25 adb pull "$remote/input.png" "$tmp/source-readback.png"
+          cmp -s "$tmp/input.png" "$tmp/source-readback.png"
+          stage=graphic-edit-pixel-difference
+          python3 - "$tmp/input.png" "$tmp/result.png" <<'PY'
+          import pathlib,struct,sys,zlib
+          def rgb(path):
+              b=pathlib.Path(path).read_bytes()
+              assert b[:8]==b"\x89PNG\r\n\x1a\n" and len(b)<8*1024*1024
+              width,height,depth,kind,compression,filt,interlace=struct.unpack(">IIBBBBB",b[16:29])
+              assert (width,height,depth,compression,filt,interlace)==(512,512,8,0,0,0)
+              channels={2:3,6:4}[kind]
+              comp=[]; pos=8
+              while pos+12<=len(b):
+                  size,tag=struct.unpack(">I4s",b[pos:pos+8])
+                  assert pos+size+12<=len(b)
+                  if tag==b"IDAT": comp.append(b[pos+8:pos+8+size])
+                  if tag==b"IEND": break
+                  pos+=size+12
+              stride=width*channels
+              d=zlib.decompressobj(); raw=d.decompress(b"".join(comp),(stride+1)*height+1)
+              assert d.eof and len(raw)==(stride+1)*height
+              prev=bytearray(stride); out=bytearray()
+              for row in range(height):
+                  p=row*(stride+1); kind=raw[p]; assert kind<=4
+                  line=bytearray(raw[p+1:p+1+stride])
+                  if kind:
+                      for x in range(stride):
+                          a=line[x-channels] if x>=channels else 0
+                          b=prev[x]
+                          c=prev[x-channels] if x>=channels else 0
+                          if kind==1: f=a
+                          elif kind==2: f=b
+                          elif kind==3: f=(a+b)//2
+                          else:
+                              w=a+b-c
+                              f=min(((abs(w-a),0,a),(abs(w-b),1,b),(abs(w-c),2,c)))[2]
+                          line[x]=(line[x]+f)&255
+                  if channels==3: out.extend(line)
+                  else:
+                      for x in range(0,stride,4): out.extend(line[x:x+3])
+                  prev=line
+              return out
+          a,z=map(rgb,sys.argv[1:]); assert len(a)==len(z)==512*512*3
+          changed=sum(1 for p in range(0,len(a),3) if max(abs(a[p+i]-z[p+i]) for i in range(3))>=12)
+          assert changed>=512*512//20
+          PY
+          # Valid changed pixels and an unchanged input file are not visual quality or Agent acceptance.
