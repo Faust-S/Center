@@ -96,3 +96,70 @@ js_stack = re.findall(r"(?m)^\s*(?:at [^\r\n]*?)?file:///[^\r\n]*?/mobile/script
 for name,line in list(dict.fromkeys(js_stack))[-20:]:
     if name in last_names:
         print("ANDROID_JS_REF=" + last_names[name] + ":" + line)
+
+# Connected Android tests also produce JUnit results. Keep message text,
+# device identifiers, logs and source private; print only known test ordinals,
+# error buckets and a line number from that same allowlisted source.
+if len(sys.argv) == 4 and sys.argv[3] == "installed-main-suite":
+    import xml.etree.ElementTree as ET
+    methods = {
+        "InstalledRouteTest": (
+            "installedMobileUsability", "installedFilesUsability",
+            "installedHistoryBackUsability", "installedNavigationAndNativeStatus",
+            "embeddedBrowserOpensAndCloses", "installedSharedModelStorage",
+            "installedCatalogTextModel", "originalLlamaGeneratesFromInstalledApp",
+        ),
+        "NetworkRouteInstalledTest": (
+            "localAppDirectListUsesOnlyLoopbackAndRejectsRedirect",
+            "nativeJsonVisualEnvelopeFitsOriginalAgentLimit",
+            "nativeHttpConnectNoFallback", "nativeHttpProxyAuthTunnelOnly",
+            "nativeSocksConnectNoFallback", "installedProfileBrowserUsesProxy",
+            "installedEmbeddedProfileBrowserUsesProxy", "installedWorkbenchBrowserKeepsChat",
+            "nativeProfileCookieIsolation",
+        ),
+        "OriginalPythonCoreInstalledTest": ("originalOwners",),
+    }
+    outcomes = {}
+    def info(cls, name, raw):
+        bare = cls.split(".")[-1]
+        if bare not in methods or name not in methods[bare]:
+            return
+        key = (list(methods).index(bare) + 1, methods[bare].index(name) + 1)
+        buckets = (
+            ("not-installed", r"INSTALL_FAILED|Unable to find instrumentation"),
+            ("environment", r"No connected devices|No emulators|Process crashed|Unable to instantiate instrumentation|DeadObjectException"),
+            ("timeout", r"TimeoutException|timed out|TimeoutError|condition.*not met"),
+            ("assertion", r"AssertionError|AssertionFailedError|expected:"),
+            ("security", r"SecurityException|Permission Denial"),
+            ("runtime", r"IllegalStateException|NullPointerException|IllegalArgumentException|UnsatisfiedLinkError"),
+        )
+        kind = next((k for k,p in buckets if re.search(p,raw,re.I)), "other")
+        line = re.search(r"\b" + re.escape(bare) + r"\.java:(\d{1,5})\b", raw)
+        outcomes[key] = (kind, line.group(1) if line else "")
+    xml = Path(sys.argv[2])
+    files = sorted(p for p in xml.rglob("*.xml") if p.is_file() and p.stat().st_size < 4_000_000)[:24] if xml.is_dir() else []
+    for file in files:
+        try:
+            root = ET.parse(file).getroot()
+        except (OSError, ET.ParseError):
+            continue
+        for case in root.iter("testcase"):
+            for result in case:
+                if result.tag in ("failure","error"):
+                    info(case.get("classname",""), case.get("name",""), result.get("type","")+" "+result.get("message","")+" "+(result.text or ""))
+    if not outcomes:
+        for cls, name in re.findall(r"(?m)([A-Za-z][A-Za-z0-9_.]+)\s+>\s+([A-Za-z][A-Za-z0-9_]+)(?:\[[^\r\n]*\])?\s+FAILED", contents):
+            info(cls,name,"")
+    for (suite,test), (kind,line) in sorted(outcomes.items())[:18]:
+        print(f"ANDROID_INSTALLED_FAILURE={suite}:{test}:{kind}" + (f":{line}" if line else ""))
+    print("ANDROID_INSTALLED_RESULT_XML=" + ("PRESENT" if files else "MISSING"))
+    print("ANDROID_INSTALLED_FAILURE_IDS=" + str(len(outcomes)))
+    status = {
+        "device-unavailable": r"No connected devices|No emulators found|device.*offline",
+        "instrumentation-crashed": r"INSTRUMENTATION_FAILED|Process crashed|Instrumentation run failed",
+        "no-tests": r"No tests found|Tests on .* failed: There was .*test",
+        "connected-test-task": r"connectedDebugAndroidTest",
+    }
+    for key, pattern in status.items():
+        if re.search(pattern,contents,re.I):
+            print("ANDROID_INSTALLED_STATUS="+key)
