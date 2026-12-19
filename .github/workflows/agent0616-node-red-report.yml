@@ -33,12 +33,12 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: Faust-S/iwxa-personal-agent
-          ref: '297618ec4346e13cdb326fa4f3640be2b4a1786a'
+          ref: '9aa34ab793ccf0318b6ed262dd0e7c93d56d55b0'
           token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
           path: private-node-red
           persist-credentials: false
           show-progress: false
-      - name: Verify only Node-RED install and read-only report
+      - name: Verify exact portable archive content and Windows entry points
         run: python .ci/check_node_red_windows_public.py qualify
       - name: Remove private source and disposable profile
         if: always()

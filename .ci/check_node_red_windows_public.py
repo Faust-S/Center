@@ -11,17 +11,20 @@ import zipfile
 
 REQ = ".github/ci-requests/agent0616-node-red-report.json"
 BRANCH = "refs/heads/ci/once/agent0616-node-red-report/"
-COMMIT = "297618ec4346e13cdb326fa4f3640be2b4a1786a"
-TREE = "339d8fbaaf166c79a3d58a41c8f45517a969246b"
+COMMIT = "9aa34ab793ccf0318b6ed262dd0e7c93d56d55b0"
+TREE = "633b4b165ee136b3398203a92a7718544d5c5759"
 NODE_NAME = "node-v24.24.0-win-x64"
 NODE_SHA = "97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc"
 EXPECTED = {"schema": "IWXA_NODE_RED_WINDOWS_REPORT_REQUEST/1", "commit": COMMIT, "tree": TREE,
-            "node_sha256": NODE_SHA, "purpose": "node_red_read_only_local_report_and_offline_reinstall", "publish": False}
+            "node_sha256": NODE_SHA, "purpose": "node_red_portable_archive_exact_payload_and_report", "publish": False}
 MARKERS = {
     "NODE_RED_RESULT_READ_BY_AGENT_FILE_ADAPTER=PASS",
     "NODE_RED_STOPPED_REPORT_RETAINED_READ_ONLY=PASS",
-    "NODE_RED_PINNED_ONLINE_INSTALL_REPORT=PASS",
-    "NODE_RED_PINNED_OFFLINE_REINSTALL_REPORT=PASS",
+    "NODE_RED_KIT_EXACT_CACHE_CONTENTS=PASS",
+    "NODE_RED_KIT_ARCHIVE_BYTES_MATCH=PASS",
+    "NODE_RED_KIT_FIRST_INSTALL_OFFLINE=PASS",
+    "NODE_RED_KIT_SAFE_START_LOCAL_EDITOR=PASS",
+    "NODE_RED_KIT_REINSTALL_AND_REPORT=PASS",
 }
 
 
@@ -90,7 +93,7 @@ def qualify():
     env.update(PYTHONPATH=str(src), PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1", TEMP=str(root), TMP=str(root))
     log_path = root / "fixed-proof.log"
     with log_path.open("w", encoding="utf-8") as log:
-        cp = subprocess.run([sys.executable, str(test / "qualify_node_red_report_install.py"), str(node), str(npm), str(test)],
+        cp = subprocess.run([sys.executable, str(test / "qualify_node_red_portable_kit.py"), str(node.parent), str(test), str(test / "portable")],
                             cwd=src, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=540)
     observed = set()
     for line in log_path.read_text(encoding="utf-8", errors="replace").splitlines():
