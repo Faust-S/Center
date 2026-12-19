@@ -1,9 +1,0 @@
-{
-  "candidate": "376c6a7c514e6adb979042525f479335fde097af",
-  "tree": "a22d95ce5b8d7a918692e5c35b6009834e1f028d",
-  "original_t3": "683fcede8ca8882c70ed2e4d95ae9a11a98e2edf",
-  "original_t3_tree": "5ac2508e8a4b36bade3cfc4110ae44e31570051b",
-  "scope": "MOBILE_0_5_5_GROUPED_INSTALLED_ANDROID_REGRESSION",
-  "reason": "QUALIFY_GROUPED_MOBILE_CANDIDATE_AND_REINSTALL",
-  "physical": "NOT_RUN"
-}
