@@ -7,8 +7,8 @@ import subprocess
 import sys
 
 REQ=".github/ci-requests/agent0616-flint-preflight.json"
-COMMIT="8ce754918ebacb322bd7f9e7f536de5e21643eeb"
-TREE="1022e52dee4a9a630425c8120d87cd5bd7f49339"
+COMMIT="93210eb06e410c483e2b86a942579ec19bfe0f60"
+TREE="773e58bd8cfc5401319db05e019211a1c1ca42aa"
 SHA="5194931d0c981fa28ddf53dfd73b37f8c52f138ba1065fffc6321378f7371a50"
 EXPECTED={"schema":"IWXA_WINDOWS_FLINT_ZIP_REQUEST/1","commit":COMMIT,"tree":TREE,"archive_sha256":SHA,
           "scope":"exact-core-install-task-cold-retained-maintenance","publish":False,"installed_gui":False}
@@ -82,7 +82,7 @@ def qualify():
         if clean in TOKENS:
             markers.add(clean)
             print(clean,flush=True)
-        if re.fullmatch(r"FLINT_MAINTENANCE_PHASE=(DISCONNECT|REMOVE|RESTORE_CONFLICT|RESTORE)",clean):
+        if re.fullmatch(r"FLINT_MAINTENANCE_PHASE=(DISCONNECT|REMOVE|RESTORE_CONFLICT|RESTORE|RESTORE_FILES|RESTORE_RECHECK|RESTORE_CONNECT)",clean):
             print(clean,flush=True)
         if (re.fullmatch(r"FLINT_PREFLIGHT=(ENTER|VERIFIED_NODE|AUTHORITY|OWNER|PREFERENCES|PLAN|CONSENT)",clean)
             or re.fullmatch(r"FLINT_PLAN_BLOCKER=(NONE|professional_flint_shared_node_unavailable|professional_software_folder_unavailable|professional_flint_offline_archive_mismatch|local_only_network_forbidden|windows_required|OTHER)",clean)):
