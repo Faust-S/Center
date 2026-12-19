@@ -1,0 +1,11 @@
+{
+  "commit": "3d80079183d068ddcb697610d11c22d1d6daea0f",
+  "tree": "7e3b3b5dedd1c3157677ea6c5160fd3b715fe166",
+  "publish": false,
+  "installed_gui": false,
+  "schema": "IWXA_WINDOWS_JOPLIN_PORTABLE_REQUEST/1",
+  "archive_sha256": "e0c4e11a0c5ae00ff93dfa0ca6172bde49c739ed85fdd19a6cfbaad0fa247057",
+  "scope": "original-portable-authenticated-agent-note-read-and-retention",
+  "windows_portable": true,
+  "prepared_sha": "4ff40da75cc64861cd004078a20194ccd60f1a1b"
+}
