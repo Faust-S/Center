@@ -1,0 +1,38 @@
+name: Android owner APK - verify existing source access
+on:
+  push:
+    branches: ['ci/once/mobile-apk-055-owner-access-dec19']
+    paths: ['.github/workflows/mobile-apk-055-owner-access.yml']
+permissions: {}
+concurrency:
+  group: mobile-apk-055-owner-access-dec19
+  cancel-in-progress: false
+jobs:
+  access:
+    if: github.repository == 'Faust-S/Center' && github.event.created == false && github.event.forced == false && github.event.deleted == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - name: Verify the pinned source is reachable using the existing repository credential
+        shell: bash
+        env:
+          IWXA_EXISTING_READ: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: |
+          set -Eeuo pipefail
+          d=$(mktemp -d "$RUNNER_TEMP/mobile-owner-access.XXXXXX")
+          exec 3>&1
+          stage=source-access
+          trap 'code=$?; rm -rf "$d"; if [[ $code != 0 ]]; then printf "APK_GATE_INCOMPLETE: %s\n" "$stage" >&3; fi; exit "$code"' EXIT
+          exec >"$d/trace" 2>&1
+          [[ -n "$IWXA_EXISTING_READ" ]]
+          h=$(printf 'x-access-token:%s' "$IWXA_EXISTING_READ" | base64 -w0)
+          unset IWXA_EXISTING_READ
+          export GIT_LFS_SKIP_SMUDGE=1 GIT_TERMINAL_PROMPT=0
+          git init -q "$d/src"
+          env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/Faust-S/iwxa-personal-agent.git.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $h" \
+            git -C "$d/src" fetch --no-tags --depth 1 https://github.com/Faust-S/iwxa-personal-agent.git 290e4c89c8be993b12a8c5fa0b0c0238e1b38212
+          unset h
+          stage=source-identity
+          test "$(git -C "$d/src" rev-parse FETCH_HEAD)" = 290e4c89c8be993b12a8c5fa0b0c0238e1b38212
+          test "$(git -C "$d/src" rev-parse 'FETCH_HEAD^{tree}')" = c3514403db7fa36f9792d63df00300ed9c30dd52
+          printf 'APK_SOURCE_ACCESS=PASS\n' >&3
