@@ -1,11 +1,11 @@
-name: Public Android speech model fixtures with bounded diagnostic
+name: Public Android speech fixtures with static runtime
 on:
   push:
-    branches: ['ci/once/public-android-audio-witness-dec19']
+    branches: ['ci/once/public-android-static-audio-dec19']
     paths: ['.github/workflows/public-android-audio-fixtures.yml']
 permissions: {}
 concurrency:
-  group: public-android-audio-witness-dec19
+  group: public-android-static-audio-dec19
   cancel-in-progress: false
 jobs:
   audio:
@@ -56,8 +56,9 @@ jobs:
           get() { curl -fLsS --proto '=https' --proto-redir '=https' --connect-timeout 20 --max-time 210 --retry 1 "$1" -o "$2"; }
           verify_sha() { printf '%s  %s\n' "$1" "$2" | sha256sum -c -; }
           stage=audio-runtime-download
-          get 'https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-android-x86_64-termux-shared.tar.bz2' "$tmp/toolkit.tar.bz2"
-          verify_sha '505743a1fc97204193a54a53d0ebbc76325a79f7091a7cd1901ac77a655c728a' "$tmp/toolkit.tar.bz2"
+          get 'https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-android-x86_64-termux-static.tar.bz2' "$tmp/toolkit.tar.bz2"
+          verify_sha 'e4cae4927b59660970cbc39694fce6ded7d55b63453968796ccc10ff2d9cf1ae' "$tmp/toolkit.tar.bz2"
+          test "$(stat -c %s "$tmp/toolkit.tar.bz2")" = 181819339
           tar --no-same-owner -xjf "$tmp/toolkit.tar.bz2" -C "$tmp/toolkit"
           stage=audio-public-inputs
           if [[ "$MODE" == asr ]]; then
@@ -156,17 +157,26 @@ jobs:
           case "$MODE" in asr) cli=sherpa-onnx-offline;; tts) cli=sherpa-onnx-offline-tts;; *) false;; esac
           exe=$(find "$tmp/toolkit" -type f -name "$cli")
           test -n "$exe" && test -x "$exe"
-          lib=$(find -L "$tmp/toolkit" -type f -name libonnxruntime.so -print -quit)
-          test -n "$lib" && test -f "$lib"
-          mkdir -p "$tmp/transfer/lib" "$tmp/transfer/input"
+          stage=audio-static-elf
+          readelf -hW "$exe" >"$tmp/audio-elf-h.txt"
+          grep -Eq 'Machine:[[:space:]]+Advanced Micro Devices X86-64' "$tmp/audio-elf-h.txt"
+          readelf -lW "$exe" >"$tmp/audio-elf-l.txt"
+          if grep -q 'Requesting program interpreter:' "$tmp/audio-elf-l.txt"; then
+            grep -Fq '[Requesting program interpreter: /system/bin/linker64]' "$tmp/audio-elf-l.txt"
+          fi
+          readelf -dW "$exe" >"$tmp/audio-elf-d.txt"
+          if grep '(NEEDED)' "$tmp/audio-elf-d.txt" | grep -Ev '\[(libc|libm|libdl|liblog|libandroid|libz|libstdc\+\+)\.so\]' >"$tmp/audio-extra-deps.txt"; then
+            stage=audio-non-system-dependency
+            false
+          fi
+          mkdir -p "$tmp/transfer/input"
           cp "$exe" "$tmp/transfer/audio-cli"
-          cp -aL "$(dirname "$lib")/." "$tmp/transfer/lib/"
           cp -a "$tmp/inputs/." "$tmp/transfer/input/"
           remote=$(timeout 15 adb shell mktemp -d /data/local/tmp/center-audio.XXXXXXXX | tr -d '\r')
           [[ "$remote" =~ ^/data/local/tmp/center-audio[.][A-Za-z0-9]{8}$ ]]
           timeout 150 adb push "$tmp/transfer/." "$remote/"
           timeout 15 adb shell chmod 700 "$remote/audio-cli"
-          exec_audio() { timeout 220 adb shell "LD_LIBRARY_PATH=$remote/lib $remote/audio-cli $1"; }
+          exec_audio() { timeout 220 adb shell "$remote/audio-cli $1"; }
           if [[ "$MODE" == asr ]]; then
             stage=audio-asr-run
             if exec_audio "--num-threads=2 --whisper-language=en --whisper-task=transcribe --tokens=$remote/input/tiny-tokens.txt --whisper-encoder=$remote/input/tiny-encoder.int8.onnx --whisper-decoder=$remote/input/tiny-decoder.int8.onnx $remote/input/jfk.wav" >"$tmp/asr.json" 2>"$tmp/asr.err"; then
