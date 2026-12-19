@@ -1,0 +1,11 @@
+{
+  "commit": "785827ee6421145a57919513c5e8aff806e33acb",
+  "tree": "a4784b67f23b51e0517f37e5aaabfcd81c9f6d8a",
+  "publish": false,
+  "installed_gui": false,
+  "schema": "IWXA_WINDOWS_OLLAMA_SETUP_REQUEST/1",
+  "archive_sha256": "a92986c86ab6854675ffd1b725db7c0350d40755895c95c397c58d61014e14d9",
+  "scope": "vendor-setup-and-uninstall-keep-isolated-models",
+  "windows_setup": true,
+  "prepared_sha": "e46f5f8ad11fdab78e6d1539a1aa9272b495b386"
+}
