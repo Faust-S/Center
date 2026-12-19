@@ -1,0 +1,114 @@
+name: Agent 0.6.16 Activepieces Linux report received by Windows Agent adapter
+on:
+  push:
+    branches: ['ci/once/agent0616-activepieces-transfer/**']
+    paths: ['.github/ci-requests/agent0616-activepieces-transfer.json']
+permissions:
+  contents: read
+concurrency:
+  group: agent0616-activepieces-transfer
+  cancel-in-progress: false
+jobs:
+  native-linux:
+    outputs:
+      wire: ${{ steps.synthetic.outputs.wire }}
+      sha: ${{ steps.synthetic.outputs.sha }}
+      run: ${{ steps.synthetic.outputs.run }}
+    if: github.repository == 'Faust-S/Center' && toJSON(github.event.repository.private) == 'false' && github.event.created == false && github.event.deleted == false && github.event.forced == false && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Preserve Git byte identity
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Admit exact request and confirm Linux x64 Docker host
+        run: |
+          python .ci/check_activepieces_transfer_public.py admit
+          python .ci/check_activepieces_transfer_public.py preflight
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: '6319271ec3975456a990d4752d24e6632b125470'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-activepieces
+          persist-credentials: false
+          show-progress: false
+      - name: Verify one synthetic report before and after local data recovery
+        id: synthetic
+        run: python .ci/check_activepieces_transfer_public.py qualify
+      - name: Remove private source and disposable fixtures
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          for suffix in 1 2; do docker rm -f "iwxa-activepieces-$GITHUB_RUN_ID-$suffix" >/dev/null 2>&1 || true; done
+          for suffix in original restored; do docker volume rm "iwxa-activepieces-$GITHUB_RUN_ID-$suffix" >/dev/null 2>&1 || true; done
+          for path in "$GITHUB_WORKSPACE/private-activepieces" "$RUNNER_TEMP/iwxa-activepieces-$GITHUB_RUN_ID"; do
+            if [[ -e "$path" ]]; then rm -rf -- "$path"; fi
+            test ! -e "$path"
+          done
+          echo ACTIVEPIECES_PRIVATE_CLEANUP=PASS
+  native-windows:
+    needs: native-linux
+    if: github.repository == 'Faust-S/Center' && toJSON(github.event.repository.private) == 'false' && github.event.created == false && github.event.deleted == false && github.event.forced == false && github.run_attempt == 1 && needs.native-linux.result == 'success'
+    runs-on: windows-2025
+    timeout-minutes: 12
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Preserve Git byte identity
+        run: git config --global core.autocrlf false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Confirm isolated Windows executor
+        shell: pwsh
+        run: |
+          if($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows' -or $env:PROCESSOR_ARCHITECTURE -ne 'AMD64'){throw 'WINDOWS_FIXTURE_HOST_NOT_ALLOWED'}
+          if($env:GITHUB_REF -notmatch '^refs/heads/ci/once/agent0616-activepieces-transfer/[a-f0-9]{40}$'){throw 'WINDOWS_FIXTURE_REF_NOT_ALLOWED'}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: '6319271ec3975456a990d4752d24e6632b125470'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-activepieces-win
+          persist-credentials: false
+          show-progress: false
+      - name: Read the exact received synthetic bytes using Windows Agent adapter
+        shell: pwsh
+        env:
+          IWXA_LAB_REPORT_WIRE: ${{ needs.native-linux.outputs.wire }}
+          IWXA_LAB_REPORT_SHA: ${{ needs.native-linux.outputs.sha }}
+          IWXA_LAB_REPORT_RUN: ${{ needs.native-linux.outputs.run }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $src=Join-Path $env:GITHUB_WORKSPACE 'private-activepieces-win'
+          $tmp=Join-Path $env:RUNNER_TEMP ('iwxa-ap-windows-'+$env:GITHUB_RUN_ID)
+          if((git -C $src rev-parse HEAD) -cne '6319271ec3975456a990d4752d24e6632b125470' -or (git -C $src rev-parse 'HEAD^{tree}') -cne '4fd998181f7c15ff48167997af06407fe7b0ab2f'){throw 'WINDOWS_FIXTURE_SOURCE_PIN'}
+          New-Item -Path $tmp -ItemType Directory -ErrorAction Stop | Out-Null
+          $env:PYTHONPATH=$src
+          $log=Join-Path $tmp 'proof.log'
+          & python (Join-Path $src 'qualification/agent0616/check_activepieces_windows_receiver.py') $tmp *> $log
+          $rc=$LASTEXITCODE
+          if($rc -ne 0 -or -not((Get-Content -LiteralPath $log) -ccontains 'ACTIVEPIECES_NATIVE_WINDOWS_REPORT_RECEIVER=PASS')){throw 'ACTIVEPIECES_WINDOWS_RECEIVER_FAILED'}
+          Write-Host 'ACTIVEPIECES_NATIVE_WINDOWS_REPORT_RECEIVER=PASS'
+      - name: Remove Windows private source and fixture
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          foreach($p in @((Join-Path $env:GITHUB_WORKSPACE 'private-activepieces-win'),(Join-Path $env:RUNNER_TEMP ('iwxa-ap-windows-'+$env:GITHUB_RUN_ID)))){
+            if(Test-Path -LiteralPath $p){Remove-Item -LiteralPath $p -Recurse -Force}
+            if(Test-Path -LiteralPath $p){throw 'WINDOWS_FIXTURE_CLEANUP_FAILED'}
+          }
+          Write-Host 'ACTIVEPIECES_WINDOWS_PRIVATE_CLEANUP=PASS'
