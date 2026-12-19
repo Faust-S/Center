@@ -1,0 +1,9 @@
+{
+  "schema": "IWXA_WINDOWS_GOOSE_NATIVE_FENCE_REQUEST/1",
+  "commit": "4a6d414f071eacc957fbdf6a7983aee8e31057a9",
+  "tree": "692e824595708e227d92e5ff67df812852627a4c",
+  "scope": "native-image-fence-no-overwrite-fixture-only",
+  "archive": "1df27bbe5178123f29246f069865a7451e1d7a70d143cdae6e2f930078ce6a71",
+  "publish": false,
+  "prepared_sha": "b2d14cd8158c1bfdeaee363cb8ec84b6a3feed33"
+}
