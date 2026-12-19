@@ -11,8 +11,8 @@ from urllib.parse import urlsplit
 import urllib.request
 
 REQ=".github/ci-requests/agent0616-ollama-windows.json"
-COMMIT="9410112a24f86db60edc8b83e7e3b34db0bcbd95"
-TREE="6742eabd9a21ab61a4824e06a8e9bdb70fbc8b84"
+COMMIT="d56231df23b51f6b1d9e9fcf13eac9f762bdd4f2"
+TREE="ca16ee51a905cf0bdecf2c5849c60c5ba0aaf56d"
 SHA="428c94622a04764b318ddf13a061898edf69e32ffa896f638ed6015fd3f33288"
 EXPECTED={"schema":"IWXA_WINDOWS_OLLAMA_GGUF_REQUEST/1","commit":COMMIT,"tree":TREE,"archive_sha256":SHA,
           "scope":"exact-standalone-loopback-gguf-agent-and-model-retention","publish":False,"installed_gui":False,"windows_setup":False}
@@ -122,6 +122,9 @@ def qualify():
     lines=log.read_text(encoding="utf-8",errors="replace").splitlines()
     witnessed=set()
     for line in lines:
+        safe=re.search(r"(?<![A-Z0-9_])(OLLAMA_(?:AGENT_CHECK_(?:TYPE|CODE|DETAIL)|DIAGNOSTIC_NATIVE_(?:STOP|VISIBLE|HTTP))=[A-Za-z0-9_]{1,64})$",line.strip())
+        if safe:
+            print(safe[1],flush=True)
         phase=re.search(r"(?<![A-Z0-9_])(OLLAMA_NATIVE_PHASE=(?:PINNED_MODEL|ZIP_EXTRACTED|CORE_BUILT|LOOPBACK_READY|SOURCE_CONFIRMED|MODEL_IMPORT_STARTED|MODEL_IN_CATALOG|MODEL_SELECTED))$",line.strip())
         if phase:
             print(phase[1],flush=True)
