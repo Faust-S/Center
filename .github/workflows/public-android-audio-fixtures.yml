@@ -1,17 +1,17 @@
-name: Public Android two-turn Russian voice conversation (GigaAM)
+name: Public Android paired Russian read-speech comparison
 on:
   push:
-    branches: ['ci/once/public-android-gigaam-voice-dec19']
+    branches: ['ci/once/public-android-russian-read-speech-dec19']
     paths: ['.github/workflows/public-android-audio-fixtures.yml']
 permissions: {}
 concurrency:
-  group: public-android-gigaam-voice-dec19
+  group: public-android-russian-read-speech-dec19
   cancel-in-progress: false
 jobs:
   audio:
     if: github.repository == 'Faust-S/Center'
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -20,7 +20,7 @@ jobs:
     env:
       MODE: ${{ matrix.mode }}
     steps:
-      - name: GigaAM on the same Russian synthetic two-turn Android fixture
+      - name: Paired FLEURS read-speech comparison on Android guest
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -74,88 +74,44 @@ jobs:
           mkdir -p "$tmp/transfer/lib" "$tmp/transfer/input"
           cat >"$tmp/audio-probe.c" <<'C'
           #include "c-api.h"
-          #include <ctype.h>
           #include <stdio.h>
           #include <string.h>
-          static int asr(int russian) {
-              const SherpaOnnxWave *w = SherpaOnnxReadWave(russian ? "result.wav" : "input/jfk.wav");
-              if (!w || w->num_samples < 1) { if (w) SherpaOnnxFreeWave(w); return 11; }
-              SherpaOnnxOfflineRecognizerConfig c = {0};
-              c.decoding_method = "greedy_search";
-              c.model_config.provider = "cpu";
-              c.model_config.num_threads = 2;
-              c.feat_config.sample_rate = 16000;
-              c.feat_config.feature_dim = 64;
-              c.model_config.tokens = "input/giga-tokens.txt";
-              c.model_config.nemo_ctc.model = "input/giga-model.int8.onnx";
-              const SherpaOnnxOfflineRecognizer *recognizer = SherpaOnnxCreateOfflineRecognizer(&c);
-              if (!recognizer) { SherpaOnnxFreeWave(w); return 12; }
-              const SherpaOnnxOfflineStream *stream = SherpaOnnxCreateOfflineStream(recognizer);
-              if (!stream) { SherpaOnnxDestroyOfflineRecognizer(recognizer); SherpaOnnxFreeWave(w); return 13; }
-              SherpaOnnxAcceptWaveformOffline(stream, w->sample_rate, w->samples, w->num_samples);
-              SherpaOnnxDecodeOfflineStream(recognizer, stream);
-              const SherpaOnnxOfflineRecognizerResult *r = SherpaOnnxGetOfflineStreamResult(stream);
-              char answer[8192];
-              size_t n = r && r->text ? strlen(r->text) : 0;
-              int good = 0;
-              if (n > 0 && n < sizeof(answer)) {
-                  for (size_t i=0; i<n; ++i) answer[i]=(char)tolower((unsigned char)r->text[i]);
-                  answer[n]=0;
-                  if (russian) { printf("RUSSIAN_WITNESS\t%s\n",r->text); good=1; }
-                  else good = strstr(answer,"ask not") != NULL;
+          int main(int argc,char **argv) {
+              if (argc != 3) return 2;
+              int giga=strcmp(argv[1],"giga")==0;
+              if(!giga && strcmp(argv[1],"tiny")!=0 && strcmp(argv[1],"base")!=0) return 2;
+              SherpaOnnxOfflineRecognizerConfig c={0};
+              c.decoding_method="greedy_search";
+              c.model_config.provider="cpu";
+              c.model_config.num_threads=2;
+              c.feat_config.sample_rate=16000;
+              c.feat_config.feature_dim=giga?64:80;
+              char tok[64],enc[64],dec[64];
+              snprintf(tok,sizeof(tok),"input/%s/tokens.txt",argv[1]);
+              c.model_config.tokens=tok;
+              if(giga) c.model_config.nemo_ctc.model="input/giga/model.onnx";
+              else {
+                  snprintf(enc,sizeof(enc),"input/%s/encoder.onnx",argv[1]);
+                  snprintf(dec,sizeof(dec),"input/%s/decoder.onnx",argv[1]);
+                  c.model_config.whisper.encoder=enc; c.model_config.whisper.decoder=dec;
+                  c.model_config.whisper.language="ru"; c.model_config.whisper.task="transcribe";
               }
-              if (r) SherpaOnnxDestroyOfflineRecognizerResult(r);
-              SherpaOnnxDestroyOfflineStream(stream);
-              SherpaOnnxDestroyOfflineRecognizer(recognizer);
+              const SherpaOnnxWave *w=SherpaOnnxReadWave(argv[2]);
+              if(!w||w->sample_rate!=16000||w->num_samples<16000) return 11;
+              const SherpaOnnxOfflineRecognizer *r=SherpaOnnxCreateOfflineRecognizer(&c);
+              if(!r) return 12;
+              const SherpaOnnxOfflineStream *p=SherpaOnnxCreateOfflineStream(r);
+              if(!p) return 13;
+              SherpaOnnxAcceptWaveformOffline(p,w->sample_rate,w->samples,w->num_samples);
+              SherpaOnnxDecodeOfflineStream(r,p);
+              const SherpaOnnxOfflineRecognizerResult *o=SherpaOnnxGetOfflineStreamResult(p);
+              int ok=o&&o->text&&strlen(o->text)>0&&strlen(o->text)<16384;
+              if(ok) printf("RUSSIAN_WITNESS\t%s\n",o->text);
+              if(o) SherpaOnnxDestroyOfflineRecognizerResult(o);
+              SherpaOnnxDestroyOfflineStream(p);
+              SherpaOnnxDestroyOfflineRecognizer(r);
               SherpaOnnxFreeWave(w);
-              if (good) { puts("ASR_FIXTURE_MATCH"); return 0; }
-              return 14;
-          }
-          static int tts(const char *text) {
-              SherpaOnnxOfflineTtsConfig c = {0};
-              c.model.provider = "cpu";
-              c.model.num_threads = 2;
-              c.max_num_sentences = 1;
-              c.silence_scale = 0.2f;
-              c.model.supertonic.duration_predictor = "input/duration_predictor.int8.onnx";
-              c.model.supertonic.text_encoder = "input/text_encoder.int8.onnx";
-              c.model.supertonic.vector_estimator = "input/vector_estimator.int8.onnx";
-              c.model.supertonic.vocoder = "input/vocoder.int8.onnx";
-              c.model.supertonic.tts_json = "input/tts.json";
-              c.model.supertonic.unicode_indexer = "input/unicode_indexer.bin";
-              c.model.supertonic.voice_style = "input/voice.bin";
-              const SherpaOnnxOfflineTts *t = SherpaOnnxCreateOfflineTts(&c);
-              if (!t) return 21;
-              SherpaOnnxGenerationConfig g = {0};
-              g.speed = 1.0f;
-              g.silence_scale = 0.2f;
-              g.num_steps = 5;
-              g.extra = "{\"lang\":\"ru\"}";
-              const SherpaOnnxGeneratedAudio *a = SherpaOnnxOfflineTtsGenerateWithConfig(
-                  t, text, &g, NULL, NULL);
-              int ok = a && a->n > 0 && a->sample_rate > 0 &&
-                  SherpaOnnxWriteWave(a->samples,a->n,a->sample_rate,"result.wav");
-              if (a) SherpaOnnxDestroyOfflineTtsGeneratedAudio(a);
-              SherpaOnnxDestroyOfflineTts(t);
-              return ok ? 0 : 22;
-          }
-          int main(int argc, char **argv) {
-              if (argc != 2) return 2;
-              if (strcmp(argv[1],"asr-ru")==0) return asr(1);
-              if (strcmp(argv[1],"question1")==0) return tts("Мой любимый цвет синий.");
-              if (strcmp(argv[1],"question2")==0) return tts("Какой у меня любимый цвет?");
-              if (strcmp(argv[1],"reply")==0) {
-                  char text[2049];
-                  FILE *f=fopen("reply.txt","rb");
-                  if (!f) return 23;
-                  size_t n=fread(text,1,sizeof(text)-1,f);
-                  int end=feof(f) && !ferror(f);
-                  fclose(f);
-                  if (!end || n<1 || memchr(text,0,n)) return 23;
-                  text[n]=0;
-                  return tts(text);
-              }
-              return 2;
+              return ok?0:14;
           }
           C
           "$ndk/bin/x86_64-linux-android33-clang" -I"$tmp" "$tmp/audio-probe.c" \
@@ -165,43 +121,85 @@ jobs:
           if [[ ! -f "$tmp/transfer/lib/libc++_shared.so" ]]; then
             cp "$ndk/sysroot/usr/lib/x86_64-linux-android/libc++_shared.so" "$tmp/transfer/lib/"
           fi
-          stage=audio-public-inputs
-          if [[ "$MODE" == ru ]]; then
-            weights='https://huggingface.co/ai-babai/gigaam-v4-onnx/resolve/d39e2a200f596315acef7003d246b65a73e9a327/ctc-e2e'
-            get "$weights/model.int8.onnx" "$tmp/inputs/giga-model.int8.onnx"
-            verify_sha '0f61ec8ca69517cb68e24531c5000053b80ab84cf7071cc294571edfae493462' "$tmp/inputs/giga-model.int8.onnx"
-            get "$weights/tokens.txt" "$tmp/inputs/giga-tokens.txt"
-            verify_sha 'c6a37fab667d53c37e66835c90083808daa116c3993c5e93ce518b5a3896de6e' "$tmp/inputs/giga-tokens.txt"
-            get 'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2' "$tmp/tts.tar.bz2"
-            test "$(stat -c %s "$tmp/tts.tar.bz2")" = '128774318'
-            verify_sha '82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427' "$tmp/tts.tar.bz2"
-            tar --no-same-owner -xjf "$tmp/tts.tar.bz2" -C "$tmp/inputs" --strip-components=1
-          else
-            false
-          fi
-          stage=voice-model-input
-          get 'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/6dd44a1fb35d11b5d1b28902876ce3cc9e882d0e/qwen2.5-0.5b-instruct-q4_k_m.gguf' "$tmp/model.gguf"
-          test "$(stat -c %s "$tmp/model.gguf")" = 491400032
-          verify_sha '74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db' "$tmp/model.gguf"
-          stage=voice-engine-source
-          revision=5220a2d4040aa75f52678ebf52d77a0fba85de9f
-          mkdir "$tmp/llama"
-          git -C "$tmp/llama" init -q
-          timeout 120 git -C "$tmp/llama" fetch --no-tags --depth=1 https://github.com/ggml-org/llama.cpp.git "$revision"
-          git -C "$tmp/llama" checkout --detach FETCH_HEAD
-          test "$(git -C "$tmp/llama" rev-parse HEAD)" = "$revision"
-          stage=voice-engine-configure
-          cmake -S "$tmp/llama" -B "$tmp/inference" -G Ninja \
-            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/29.0.14206865/build/cmake/android.toolchain.cmake" \
-            -DANDROID_ABI=x86_64 -DANDROID_PLATFORM=android-33 -DANDROID_STL=c++_static \
-            -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON -DCMAKE_BUILD_TYPE=Release \
-            -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF \
-            -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_SERVER=ON
-          stage=voice-engine-compile
-          cmake --build "$tmp/inference" --target llama-server -j 4
-          test -x "$tmp/inference/bin/llama-server"
-          cp "$tmp/inference/bin/llama-server" "$tmp/transfer/llama-server"
-          cp "$tmp/model.gguf" "$tmp/transfer/model.gguf"
+          mkdir -p "$tmp/inputs/tiny" "$tmp/inputs/base" "$tmp/inputs/giga"
+          stage=asr-tiny-assets
+          tiny='https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny/resolve/65176e2deb88badc814a94058666cadccc29b61c'
+          get "$tiny/tiny-encoder.int8.onnx" "$tmp/inputs/tiny/encoder.onnx"
+          verify_sha 'd24fb083ae3b1041fc24e97971d60e280c9342201fbb67b0ab428a8b4a51a434' "$tmp/inputs/tiny/encoder.onnx"
+          get "$tiny/tiny-decoder.int8.onnx" "$tmp/inputs/tiny/decoder.onnx"
+          verify_sha 'd2fece8dd42771f1df975c6c0445770d0c292bf7547c2cae04a6c0cc57540925' "$tmp/inputs/tiny/decoder.onnx"
+          get "$tiny/tiny-tokens.txt" "$tmp/inputs/tiny/tokens.txt"
+          test "$(git hash-object "$tmp/inputs/tiny/tokens.txt")" = 'a4edf0b719c10d28cd83f8c294449f99ff5d5dc0'
+          stage=asr-base-assets
+          base='https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base/resolve/bb53ee204431c90d314c1cc08d28d23e5b7927cc'
+          get "$base/base-encoder.int8.onnx" "$tmp/inputs/base/encoder.onnx"
+          verify_sha '0b8fb1304b6109976038efff5ace81720e00386f3ff6b54ee8c75291ca0a1e11' "$tmp/inputs/base/encoder.onnx"
+          get "$base/base-decoder.int8.onnx" "$tmp/inputs/base/decoder.onnx"
+          verify_sha '9759d217388a01b3a4c7c15533201067b48ae819c4daafc8624e64b9409dc02d' "$tmp/inputs/base/decoder.onnx"
+          get "$base/base-tokens.txt" "$tmp/inputs/base/tokens.txt"
+          test "$(stat -c %s "$tmp/inputs/base/tokens.txt")" -le 1048576
+          stage=asr-giga-assets
+          giga='https://huggingface.co/ai-babai/gigaam-v4-onnx/resolve/d39e2a200f596315acef7003d246b65a73e9a327/ctc-e2e'
+          get "$giga/model.int8.onnx" "$tmp/inputs/giga/model.onnx"
+          verify_sha '0f61ec8ca69517cb68e24531c5000053b80ab84cf7071cc294571edfae493462' "$tmp/inputs/giga/model.onnx"
+          get "$giga/tokens.txt" "$tmp/inputs/giga/tokens.txt"
+          verify_sha 'c6a37fab667d53c37e66835c90083808daa116c3993c5e93ce518b5a3896de6e' "$tmp/inputs/giga/tokens.txt"
+          stage=fleurs-tools
+          python3 -m venv "$tmp/venv"
+          "$tmp/venv/bin/pip" --disable-pip-version-check install -q 'pyarrow==22.0.0'
+          command -v ffmpeg
+          stage=fleurs-public-test-file
+          # Google FLEURS Russian read-speech test split (CC BY 4.0). No clip or transcript is republished.
+          get 'https://huggingface.co/datasets/google/fleurs/resolve/8d6448449ef85cacf10301f85c215be519e08061/ru_ru/test-00000-of-00001.parquet' "$tmp/test.parquet"
+          verify_sha '1e5bbee150c05a219c6c318e95d765886d34b4d179e8ab06dbecdb2791ac9a5d' "$tmp/test.parquet"
+          stage=fleurs-paired-pcm
+          "$tmp/venv/bin/python" - "$tmp" <<'PY'
+          import hashlib,json,pathlib,re,subprocess,sys,unicodedata,wave
+          import pyarrow.parquet as pq
+          root=pathlib.Path(sys.argv[1])
+          f=pq.ParquetFile(root/"test.parquet")
+          assert 12<=f.metadata.num_rows<=4000
+          def words(s):
+              return re.findall(r"[а-я0-9]+",unicodedata.normalize("NFKC",s).casefold().replace("ё","е"))
+          candidates=[]
+          for b in f.iter_batches(batch_size=48,columns=["id","transcription","audio"]):
+              for row in b.to_pylist():
+                  audio=row["audio"]["bytes"]
+                  reference=words(row["transcription"])
+                  if not isinstance(audio,bytes) or not 0<len(audio)<2500000 or len(reference)<4:
+                      continue
+                  rank=hashlib.sha256(b"ru-android-read-v1\0"+audio).hexdigest()
+                  candidates.append((rank,str(row["id"]),reference))
+          by_rank={digest:(label,ref) for digest,label,ref in candidates}
+          shortlist=set(sorted(by_rank)[:80])
+          clips={}
+          for b in f.iter_batches(batch_size=48,columns=["audio"]):
+              for row in b.to_pylist():
+                  audio=row["audio"]["bytes"]
+                  if not isinstance(audio,bytes) or len(audio)>=2500000: continue
+                  rank=hashlib.sha256(b"ru-android-read-v1\0"+audio).hexdigest()
+                  if rank in shortlist: clips[rank]=audio
+          used=set(); manifest=[]
+          for rank in sorted(clips):
+              label,ref=by_rank[rank]
+              if label in used: continue
+              name=f"read-{len(manifest):02d}.wav"
+              dst=root/"inputs"/name
+              r=subprocess.run(["ffmpeg","-v","error","-y","-i","pipe:0","-t","20","-f","wav","-ac","1","-ar","16000","-c:a","pcm_s16le",str(dst)],
+                  input=clips[rank],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=20)
+              if r.returncode!=0: continue
+              with wave.open(str(dst)) as wav:
+                  if not 32000<=wav.getnframes()<=288000: continue
+                  assert wav.getframerate()==16000 and wav.getnchannels()==1 and wav.getsampwidth()==2
+              used.add(label)
+              manifest.append({"name":name,"ref":ref})
+              if len(manifest)==12: break
+          assert len(manifest)==12
+          for file in (root/"inputs").glob("read-*.wav"):
+              if file.name not in {row["name"] for row in manifest}: file.unlink()
+          (root/"read-reference.json").write_text(json.dumps(manifest),encoding="utf-8")
+          PY
+
           stage=sdk-image-disk
           api='system-images;android-35;google_apis_ps16k;x86_64'
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
@@ -279,77 +277,47 @@ jobs:
           [[ "$remote" =~ ^/data/local/tmp/center-audio[.][A-Za-z0-9]{8}$ ]]
           timeout 150 adb push "$tmp/transfer/." "$remote/"
           timeout 15 adb shell chmod 700 "$remote/audio-cli"
-          stage=voice-server-start
-          timeout 20 adb shell chmod 700 "$remote/llama-server"
-          host_port=$(timeout 20 adb forward tcp:0 tcp:19870 | tr -d '\r')
-          [[ "$host_port" =~ ^[0-9]{4,5}$ ]]
-          adb shell "cd $remote && ./llama-server -m model.gguf --host 127.0.0.1 --port 19870 -c 2048 -t 4 -ngl 0" >"$tmp/server.log" 2>&1 &
-          stage=voice-server-ready
-          ready=
-          for tick in $(seq 1 70); do
-            if curl -fsS --max-time 3 "http://127.0.0.1:$host_port/health" >"$tmp/server-health" 2>/dev/null; then ready=1; break; fi
-            sleep 2
-          done
-          test "$ready" = 1
-          stage=voice-loop
-          if python3 - "$tmp" "$remote" "$host_port" <<'PY'
-          import array,json,os,pathlib,re,subprocess,sys,unicodedata,urllib.request,wave
-          root,remote,port=pathlib.Path(sys.argv[1]),sys.argv[2],int(sys.argv[3])
-          phase=root/"voice-phase"
-          def phase_at(name): phase.write_text(name)
-          def adb(*args,seconds=210):
-              return subprocess.run(["adb",*args],check=True,capture_output=True,timeout=seconds).stdout
-          def engine(command):
-              return adb("shell",f"cd {remote} && LD_LIBRARY_PATH={remote}/lib ./audio-cli {command}")
-          def normal(value):
-              return " ".join(re.findall(r"[а-я0-9]+",unicodedata.normalize("NFKC",value).casefold().replace("ё","е")))
-          def verify_audio(label):
-              p=root/(label+".wav")
-              adb("pull",f"{remote}/result.wav",str(p),seconds=30)
-              with wave.open(str(p)) as f:
-                  assert f.getnchannels()==1 and f.getsampwidth()==2 and 12000<=f.getframerate()<=48000
-                  assert f.getframerate()//2<=f.getnframes()<=25*f.getframerate()
-                  assert max(map(abs,array.array("h",f.readframes(f.getnframes()))),default=0)>=64
-          messages=[{"role":"system","content":"Отвечай кратко по-русски. Используй только текущую беседу."}]
-          for turn in (1,2):
-              phase_at(f"voice-turn{turn}-speech-input")
-              engine(f"question{turn}")
-              verify_audio(f"input{turn}")
-              phase_at(f"voice-turn{turn}-recognition")
-              raw=engine("asr-ru").decode("utf-8").splitlines()
-              phase_at(f"voice-turn{turn}-recognition-witness")
-              found=[x.split("\t",1)[1].strip() for x in raw if x.startswith("RUSSIAN_WITNESS\t")]
-              assert len(found)==1 and 1<=len(found[0])<=240
-              words=normal(found[0]).split()
-              phase_at(f"voice-turn{turn}-recognition-topic")
-              assert any(w in {"цвет","цвета"} for w in words)
-              phase_at(f"voice-turn{turn}-recognition-fact")
-              blues={"синий","синего","синим","синем","синяя","синее","синюю"}
-              assert bool(blues.intersection(words)) == (turn==1)
-              messages.append({"role":"user","content":found[0]})
-              phase_at(f"voice-turn{turn}-model")
-              req=urllib.request.Request(
-                  f"http://127.0.0.1:{port}/v1/chat/completions",
-                  data=json.dumps({"model":"local","messages":messages,"max_tokens":28,"temperature":0,"seed":42,"stream":False}).encode(),
-                  headers={"Content-Type":"application/json"})
-              with urllib.request.urlopen(req,timeout=130) as response:
-                  obj=json.load(response)
-              answer=obj["choices"][0]["message"]["content"]
-              assert isinstance(answer,str) and 0<len(answer.encode("utf-8"))<512 and "\0" not in answer
-              phase_at(f"voice-turn{turn}-context")
-              if turn==2: assert blues.intersection(normal(answer).split())
-              messages.append({"role":"assistant","content":answer})
-              phase_at(f"voice-turn{turn}-speech-reply")
-              path=root/"reply.txt"; path.write_text(answer,encoding="utf-8")
-              adb("push",str(path),f"{remote}/reply.txt",seconds=25)
-              engine("reply")
-              verify_audio(f"output{turn}")
+          stage=fleurs-paired-decodes
+          if python3 - "$tmp" "$remote" 3>&- <<'PY'
+          import json,pathlib,re,statistics,subprocess,sys,time,unicodedata
+          root=pathlib.Path(sys.argv[1]);remote=sys.argv[2]
+          manifest=json.loads((root/"read-reference.json").read_text());assert len(manifest)==12
+          def words(s): return re.findall(r"[а-я0-9]+",unicodedata.normalize("NFKC",s).casefold().replace("ё","е"))
+          def errors(ref,hyp):
+              p=list(range(len(hyp)+1))
+              for i,a in enumerate(ref,1):
+                  q=[i]
+                  for j,b in enumerate(hyp,1): q.append(min(q[-1]+1,p[j]+1,p[j-1]+(a!=b)))
+                  p=q
+              return p[-1]
+          total={}
+          for model in ("tiny","base","giga"):
+              missing=err=0; lat=[]
+              for row in manifest:
+                  name=row["name"];assert re.fullmatch(r"read-[0-9]{2}\.wav",name)
+                  start=time.monotonic(); found=[]
+                  try:
+                      p=subprocess.run(["adb","shell",f"cd {remote} && LD_LIBRARY_PATH={remote}/lib ./audio-cli {model} input/{name}"],capture_output=True,timeout=75)
+                      if p.returncode==0:
+                          found=[words(l.split("\t",1)[1]) for l in p.stdout.decode("utf-8").splitlines() if l.startswith("RUSSIAN_WITNESS\t")]
+                  except (subprocess.TimeoutExpired,UnicodeDecodeError):
+                      pass
+                  lat.append(time.monotonic()-start)
+                  hyp=found[0] if len(found)==1 else []
+                  if not hyp: missing+=1
+                  err+=errors(row["ref"],hyp)
+              total[model]=(missing,err,statistics.median(lat))
+          (root/"asr-stage").write_text("fleurs-decode-coverage")
+          assert total["giga"][0]==0 and all(v[0]<=2 for v in total.values())
+          (root/"asr-stage").write_text("fleurs-paired-quality")
+          assert total["giga"][0]<=min(total["tiny"][0],total["base"][0])
+          assert total["giga"][1]<=min(total["tiny"][1],total["base"][1])
+          # Metrics are computed for the gate inside the runner. No raw or quantified results are published.
           PY
           then
             :
           else
-            bounded=$(cat "$tmp/voice-phase" 2>/dev/null || true)
-            if [[ "$bounded" =~ ^voice-turn[12]-(speech-input|recognition(-witness|-topic|-fact)?|model|context|speech-reply)$ ]]; then stage="$bounded"; fi
+            bounded=$(cat "$tmp/asr-stage" 2>/dev/null || true)
+            case "$bounded" in fleurs-decode-coverage|fleurs-paired-quality) stage="$bounded";; esac
             false
           fi
-          # No answer, audio, source clip or raw engine output leaves this public fixture.
