@@ -55,11 +55,19 @@ import pathlib,re,sys
 log=pathlib.Path(sys.argv[1]).read_text(errors="replace")
 gate=pathlib.Path(sys.argv[2]).read_text()
 suites=list(dict.fromkeys(re.findall(r"'((?:qualification|scripts)/[a-zA-Z0-9_./-]+\.(?:mjs|cjs|py))'",gate)))
-names=[]
-for name in re.findall(r"\b([A-Za-z_][A-Za-z0-9_]{0,79}) is not defined\b",log):
-    if name not in names: names.append(name)
-# Group errors without emitting test names, embedded source, or log excerpts.
-for name in names[:40]: print("APK_MISSING_HARNESS_BINDING="+name)
+# Public diagnostics contain numeric source-relative positions only.
+root=pathlib.Path(sys.argv[2]).parent.parent
+pyfiles=sorted(p.relative_to(root).as_posix() for p in (root/"qualification").rglob("*.py"))
+refs=[]
+for name,n in re.findall(r'File "[^"\r\n]*/(qualification/[A-Za-z0-9_./-]+\.py)", line (\d{1,6})',log):
+    if name in pyfiles:
+        entry=(pyfiles.index(name)+1,n)
+        if entry not in refs: refs.append(entry)
+for index,line in refs[:40]: print(f"APK_PYTHON_REF={index}:{line}")
+for count in re.findall(r"(?m)^Ran (\d{1,7}) tests?",log)[-10:]:
+    print("APK_PYTHON_TEST_COUNT="+count)
+for count in re.findall(r"(?m)^FAILED \((?:failures|errors)=(\d{1,7})",log)[-6:]:
+    print("APK_PYTHON_FAILURE_COUNT="+count)
 found=[]
 for key,n in re.findall(r"(qualification/[a-zA-Z0-9_./-]+\.(?:mjs|cjs|py)):(\d{1,6})",log):
     if key in suites and (suites.index(key)+1,n) not in found:
