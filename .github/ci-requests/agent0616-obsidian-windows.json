@@ -1,0 +1,11 @@
+{
+  "commit": "510577fa2a210a7e50669f8547ae6304d008aad2",
+  "tree": "16c586f467579084af629c3350f128f515aaf49f",
+  "publish": false,
+  "installed_gui": false,
+  "schema": "IWXA_WINDOWS_OBSIDIAN_REQUEST/1",
+  "archive_sha256": "218c7d30acc065355ce94719dd996d5e2a2347cde3811ea5dc29380583f02b58",
+  "scope": "vendor-setup-governed-agent-vault-and-keep-synthetic-notes",
+  "windows_setup": true,
+  "prepared_sha": "a395fbec474c93de8af090add860d339c3c84c0f"
+}
