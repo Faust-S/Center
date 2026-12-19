@@ -11,10 +11,10 @@ from urllib.parse import urlsplit
 import urllib.request
 
 REQ=".github/ci-requests/agent0616-joplin-windows.json"
-COMMIT="c487fd40500078e0f3684dd86b3ecc6665021eb8"
-TREE="a2eeee412f46ab50d29d65e764f38eaf96ea8145"
+COMMIT="36cace3dad79b0b028766504a1b0cbac3c68bcdc"
+TREE="dbce09f5ef77e96db4f0d8cc1858d8b36dd8cc1a"
 SHA="9b528527bf24c4657c35052309437d2798c2ab38f80e32b66f0dedb8daeb3ec9"
-EXPECTED={"schema":"IWXA_WINDOWS_JOPLIN_SETUP_REQUEST/1","commit":"c487fd40500078e0f3684dd86b3ecc6665021eb8","tree":"a2eeee412f46ab50d29d65e764f38eaf96ea8145","archive_sha256":"9b528527bf24c4657c35052309437d2798c2ab38f80e32b66f0dedb8daeb3ec9","scope":"original-user-install-clipper-agent-note-and-profile-retention","publish":False,"installed_gui":False,"windows_portable":False}
+EXPECTED={"schema":"IWXA_WINDOWS_JOPLIN_SETUP_REQUEST/1","commit":"36cace3dad79b0b028766504a1b0cbac3c68bcdc","tree":"dbce09f5ef77e96db4f0d8cc1858d8b36dd8cc1a","archive_sha256":"9b528527bf24c4657c35052309437d2798c2ab38f80e32b66f0dedb8daeb3ec9","scope":"original-user-install-clipper-agent-note-and-profile-retention","publish":False,"installed_gui":False,"windows_portable":False}
 TOKENS={
     "JOPLIN_WINDOWS_SETUP_VENDOR_INPUT=PASS",
     "JOPLIN_WINDOWS_SETUP_INSTALL=PASS",
