@@ -11,8 +11,8 @@ import sys
 
 REQ = ".github/ci-requests/agent0616-activepieces-volume.json"
 BRANCH = "refs/heads/ci/once/agent0616-activepieces-volume/"
-COMMIT = "98bd2bb20a982fd6c1ab6f4cc209ad9cc4f3b711"
-TREE = "ebadb197244d2dab177747561086da8a6b4a4227"
+COMMIT = "28694da37700b5ef5d607a17a084319b5ec18a13"
+TREE = "f18b85b31a34d7b64f34f14c2a5aee492b261b84"
 IMAGE = "activepieces/activepieces@sha256:bbc48fa5a77b3b642258bb9e91a5afd2743b85e309a353f4a734ef176a0012f9"
 CONFIG = "sha256:0194b74dd50791af1ef82ff202d143fd00faf861121dcf1f30a112111c962a9f"
 EXPECTED = {"schema": "IWXA_ACTIVEPIECES_VOLUME_REQUEST/1", "commit": COMMIT, "tree": TREE, "image": IMAGE, "publish": False}
@@ -77,6 +77,8 @@ def qualify():
     for mark in sorted(found):
         print(mark,flush=True)
     for line in lines:
+        if re.fullmatch(r"ACTIVEPIECES_NATIVE_(CONTAINER_[12]=PASS|CONTAINER_STATE=[A-Z]{1,15}|START_CATEGORY=[A-Z_]{1,32})",line):
+            print(line,flush=True)
         location = re.search(r'check_activepieces_pglite_container\.py", line ([0-9]{1,3}),',line)
         if location:
             print("ACTIVEPIECES_PROOF_LINE=" + location[1],flush=True)
