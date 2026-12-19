@@ -1,0 +1,12 @@
+{
+  "schema": "IWXA_WINDOWS_LLAMACPP_NATIVE_REQUEST/1",
+  "commit": "ff7f2c8e40d721f538dbe22fe54c99524be0300c",
+  "tree": "090cd17284086d78c5da92d13afb87f1544f782d",
+  "archive_sha256": "6ddc1b22f4d41c191097cb1474e6ccc64d76f006c2b178cb04c61e64cddc103f",
+  "model_sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+  "scope": "manual-portable-and-native-agent-model-restart-remove-reinstall",
+  "publish": false,
+  "gui": false,
+  "version": "b13368",
+  "prepared_sha": "6e5e0518debaf8dac3a2d012b282d690344d9c8d"
+}
