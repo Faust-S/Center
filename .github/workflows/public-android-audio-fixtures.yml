@@ -20,7 +20,7 @@ jobs:
     env:
       MODE: ${{ matrix.mode }}
     steps:
-      - name: Android audio model fixture (not application qualification)
+      - name: Typed input to Russian spoken replies (no ASR; not application qualification)
         shell: bash
         run: |
           set -Eeuo pipefail
