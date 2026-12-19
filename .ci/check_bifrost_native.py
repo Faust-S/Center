@@ -14,10 +14,10 @@ from urllib.parse import urlsplit
 import urllib.request
 
 REQ=".github/ci-requests/agent0616-bifrost-native.json"
-COMMIT="958984dfdd10048059cae2dd0edb1b349a018c1c"
-TREE="c8ab50dec0e19cece7ce15927e8a660e4d6a216b"
-EXPECTED=json.loads(r'''{"schema":"IWXA_WINDOWS_BIFROST_NATIVE_REQUEST/1","commit":"958984dfdd10048059cae2dd0edb1b349a018c1c","tree":"c8ab50dec0e19cece7ce15927e8a660e4d6a216b","gateway_sha256":"4990c27284706bef2c6193650b7c6d7dec8b2f086e051ffccdc9aa1d16043feb","pricing_sha256":"63c5c7392802f03d7d004a0140babce141ce17afad87c22c785843e2a081fda5","params_sha256":"c4af97bb2c471e62e16c5a631c918b889167840f129c7b9f155311d9771c6a44","upstream_sha256":"6ddc1b22f4d41c191097cb1474e6ccc64d76f006c2b178cb04c61e64cddc103f","model_sha256":"9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031","scope":"native-loopback-gateway-local-catalog-reinstall","publish":false}''')
-TOKENS={"BIFROST_NATIVE_GATEWAY_INITIAL_REPLY=PASS","BIFROST_NATIVE_ALIAS_AND_STOPPED_MODEL_REFUSED=PASS","BIFROST_LOCAL_CATALOG_REAL_GATEWAY_REINSTALL=PASS"}
+COMMIT="26a9eb7d25e95042c41b74d1482656d670a282c5"
+TREE="22d96c4707f7d8a5b06716652a245395b14cbccf"
+EXPECTED=json.loads(r'''{"schema":"IWXA_WINDOWS_BIFROST_NATIVE_REQUEST/1","commit":"26a9eb7d25e95042c41b74d1482656d670a282c5","tree":"22d96c4707f7d8a5b06716652a245395b14cbccf","gateway_sha256":"4990c27284706bef2c6193650b7c6d7dec8b2f086e051ffccdc9aa1d16043feb","pricing_sha256":"63c5c7392802f03d7d004a0140babce141ce17afad87c22c785843e2a081fda5","params_sha256":"c4af97bb2c471e62e16c5a631c918b889167840f129c7b9f155311d9771c6a44","upstream_sha256":"6ddc1b22f4d41c191097cb1474e6ccc64d76f006c2b178cb04c61e64cddc103f","model_sha256":"9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031","scope":"native-loopback-gateway-direct-model-and-in-place-recovery","publish":false}''')
+TOKENS={"BIFROST_NATIVE_GATEWAY_INITIAL_REPLY=PASS","BIFROST_NATIVE_RESTARTED_MODEL_DIRECT_REPLY=PASS","BIFROST_NATIVE_IN_PLACE_RESTART=PASS","BIFROST_NATIVE_ALIAS_AND_STOPPED_MODEL_REFUSED=PASS","BIFROST_LOCAL_CATALOG_REAL_GATEWAY_REINSTALL=PASS"}
 
 
 def git(*args,**kwargs):
@@ -129,17 +129,17 @@ def qualify():
     env.update(IWXA_BIFROST_HTTP=str(exe),IWXA_LLAMA_SERVER=str(servers[0]),IWXA_LLAMA_GGUF=str(model),
                IWXA_BIFROST_LOCAL_CATALOG=str(catalog),PYTHONPATH=str(src),PYTEST_DISABLE_PLUGIN_AUTOLOAD="1")
     native=root/"native.log"
-    result=process([python,"-B","qualification/agent0616/check_bifrost_native_catalog_routes.py"],src,env,native,550)
+    result=process([python,"-B","qualification/agent0616/check_bifrost_windows_restart_matrix.py"],src,env,native,550)
     lines=native.read_text(encoding="utf-8",errors="replace").splitlines()
     for line in lines:
-        location=re.search(r'check_bifrost_native_catalog_routes\.py", line (\d{1,3}),',line)
+        location=re.search(r'check_bifrost_windows_restart_matrix\.py", line (\d{1,3}),',line)
         if location:
             print("BIFROST_NATIVE_LAB_LINE="+location[1],flush=True)
     for line in lines:
         if re.fullmatch(r"BIFROST_NATIVE_READINESS_CATEGORY=(PRICING_LOCAL_FILE|PARAMETERS_LOCAL_FILE|INVALID_CLI_FLAG|PORT_BUSY|PANIC|PROCESS_EXIT|READINESS_TIMEOUT)",line):
             print(line,flush=True)
     for line in lines:
-        if re.fullmatch(r"BIFROST_NATIVE_HOT_RECONNECT=(PASS|NOT_CONFIRMED)",line):
+        if re.fullmatch(r"BIFROST_NATIVE_HOT_RECONNECT=(PASS|NOT_CONFIRMED)|BIFROST_NATIVE_IN_PLACE_RESTART=NOT_CONFIRMED",line):
             print(line,flush=True)
         if re.fullmatch(r"BIFROST_NATIVE_HOT_RECONNECT_CATEGORY=http_[1-5][0-9]{2}",line):
             print(line,flush=True)
