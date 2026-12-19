@@ -14,8 +14,8 @@ from check_vllm_public import fetch, hashes, MODEL_HASH, MODEL_REV
 
 REQ = ".github/ci-requests/agent0616-mlx-apple-agent.json"
 BRANCH = "refs/heads/ci/once/agent0616-mlx-apple-agent/"
-COMMIT = "fe2f88800f48a95bd2a8fb5390408d8ece2fbb68"
-TREE = "ea238940508ed71311738b91b8a0f740afed952c"
+COMMIT = "a4c2b93c5fd74b3c3ca04ee9cfbf346d3976f5c6"
+TREE = "1f55d7ccc31415d545cac3c0e3ce30fc2ed70c2b"
 WHEEL = "mlx_lm-0.32.2-py3-none-any.whl"
 URL = "https://files.pythonhosted.org/packages/d1/4f/000eefdeb41388782b47e7f39904cf2d9e7e49a60df5e172097c358dba8e/" + WHEEL
 WHEEL_SHA = "5c0991248cfff5872503d74f466d2532dd8cb7fb3670cb9be7a06d7305dadc04"
@@ -115,6 +115,8 @@ def qualify():
     for line in sorted(observed):
         print(line, flush=True)
     for line in text.splitlines():
+        if re.fullmatch(r"MLX_APPLE_AGENT_START_CAUSE=[A-Z_]{1,30}", line):
+            print(line, flush=True)
         step = re.search(r'check_mlx_lm_apple_agent\.py", line ([0-9]{1,3}),', line)
         if step:
             print("MLX_APPLE_AGENT_LAB_LINE=" + step[1], flush=True)
