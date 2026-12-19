@@ -14,9 +14,9 @@ from urllib.parse import urlsplit
 import urllib.request
 
 REQ=".github/ci-requests/agent0616-bifrost-native.json"
-COMMIT="992b2ef9882dec072570a8277911bf916036e201"
-TREE="9efa521106b85f0ca38f5c28bbee2c0771d8b378"
-EXPECTED=json.loads(r'''{"schema":"IWXA_WINDOWS_BIFROST_NATIVE_REQUEST/1","commit":"992b2ef9882dec072570a8277911bf916036e201","tree":"9efa521106b85f0ca38f5c28bbee2c0771d8b378","gateway_sha256":"4990c27284706bef2c6193650b7c6d7dec8b2f086e051ffccdc9aa1d16043feb","pricing_sha256":"63c5c7392802f03d7d004a0140babce141ce17afad87c22c785843e2a081fda5","params_sha256":"c4af97bb2c471e62e16c5a631c918b889167840f129c7b9f155311d9771c6a44","upstream_sha256":"6ddc1b22f4d41c191097cb1474e6ccc64d76f006c2b178cb04c61e64cddc103f","model_sha256":"9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031","scope":"native-loopback-gateway-local-catalog-reinstall","publish":false}''')
+COMMIT="958984dfdd10048059cae2dd0edb1b349a018c1c"
+TREE="c8ab50dec0e19cece7ce15927e8a660e4d6a216b"
+EXPECTED=json.loads(r'''{"schema":"IWXA_WINDOWS_BIFROST_NATIVE_REQUEST/1","commit":"958984dfdd10048059cae2dd0edb1b349a018c1c","tree":"c8ab50dec0e19cece7ce15927e8a660e4d6a216b","gateway_sha256":"4990c27284706bef2c6193650b7c6d7dec8b2f086e051ffccdc9aa1d16043feb","pricing_sha256":"63c5c7392802f03d7d004a0140babce141ce17afad87c22c785843e2a081fda5","params_sha256":"c4af97bb2c471e62e16c5a631c918b889167840f129c7b9f155311d9771c6a44","upstream_sha256":"6ddc1b22f4d41c191097cb1474e6ccc64d76f006c2b178cb04c61e64cddc103f","model_sha256":"9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031","scope":"native-loopback-gateway-local-catalog-reinstall","publish":false}''')
 TOKENS={"BIFROST_NATIVE_GATEWAY_INITIAL_REPLY=PASS","BIFROST_NATIVE_ALIAS_AND_STOPPED_MODEL_REFUSED=PASS","BIFROST_LOCAL_CATALOG_REAL_GATEWAY_REINSTALL=PASS"}
 
 
@@ -142,6 +142,9 @@ def qualify():
         if re.fullmatch(r"BIFROST_NATIVE_HOT_RECONNECT=(PASS|NOT_CONFIRMED)",line):
             print(line,flush=True)
         if re.fullmatch(r"BIFROST_NATIVE_HOT_RECONNECT_CATEGORY=http_[1-5][0-9]{2}",line):
+            print(line,flush=True)
+    for line in lines:
+        if re.fullmatch(r"BIFROST_NATIVE_(REMOVAL|DIRECTORY)_CATEGORY=(win|errno)_\d{1,5}",line):
             print(line,flush=True)
     if not whitelist(native,TOKENS) or result:
         raise SystemExit("BIFROST_NATIVE_QUALIFICATION=FAIL")
