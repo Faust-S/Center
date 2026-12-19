@@ -1,0 +1,11 @@
+{
+  "commit": "23f645d373a6b32aa26c6549f1a277e638964f51",
+  "tree": "8e91c4a83198dbf6a677d37cd20b2000b97bc9c3",
+  "publish": false,
+  "installed_gui": false,
+  "schema": "IWXA_WINDOWS_OBSIDIAN_WINGET_REQUEST/1",
+  "archive_sha256": "218c7d30acc065355ce94719dd996d5e2a2347cde3811ea5dc29380583f02b58",
+  "scope": "agent-winget-user-install-cold-readback-and-disposable-removal",
+  "winget_owner": true,
+  "prepared_sha": "832c1fe52c7bd431dbf2cfdaf8eb8f32f56a936f"
+}
