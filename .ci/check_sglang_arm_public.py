@@ -12,8 +12,8 @@ from check_vllm_public import fetch, hashes, MODEL_HASH, MODEL_REV
 
 REQ = ".github/ci-requests/agent0616-sglang-arm.json"
 BRANCH = "refs/heads/ci/once/agent0616-sglang-arm/"
-COMMIT = "7b8589365319557d81c693ad2596df7406763dcf"
-TREE = "7e4a74408e7835ad4e2e1dba3711678efcbbf26d"
+COMMIT = "b6160c60614f837df72c70cda363681ef9c1cbb1"
+TREE = "117f2350f7029ddd17f58c4df9b9edf0b00ef305"
 IMAGE = "lmsysorg/sglang@sha256:4d0478e729788fd9b8299d53e26b81dcf526e0bea08c2ee2fa2c55034da032a8"
 CONFIG = "sha256:e8f406914be8de14791c5ae8621f341c5ef38e1724729589fa0c5bdb70b0325a"
 EXPECTED = {"schema": "IWXA_SGLANG_ARM_CPU_REQUEST/1", "commit": COMMIT, "tree": TREE, "image": IMAGE,
@@ -87,35 +87,27 @@ def qualify():
         raise SystemExit("SGLANG_ARM_PINNED_MODEL=FAIL") from None
     baseline = hashes(model)
     print("SGLANG_ARM_PINNED_MODEL=PASS", flush=True)
-    for ordinal in (1, 2):
-        name = f"iwxa-sglang-arm-{run_id}-{ordinal}"
-        path = root / f"case-{ordinal}.log"
-        try:
-            with path.open("w", encoding="utf-8") as log:
-                cp = subprocess.run(["docker", "run", "--rm", "--pull", "never", "--platform", "linux/arm64",
-                    "--name", name, "--network", "none", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
-                    "--read-only", "--shm-size", "1g", "--tmpfs", "/tmp:rw,nosuid,nodev,size=3g",
-                    "--env", "PYTHONDONTWRITEBYTECODE=1", "--env", "PYTHONPATH=/agent", "--env", "HOME=/tmp",
-                    "--env", "HF_HOME=/tmp/hub", "--env", "HF_HUB_OFFLINE=1", "--env", "TRANSFORMERS_OFFLINE=1",
-                    "--env", "SGLANG_USE_CPU_ENGINE=1", "--env", "DO_NOT_TRACK=1",
-                    "--mount", f"type=bind,source={src},target=/agent,readonly",
-                    "--mount", f"type=bind,source={model},target=/model,readonly", "--entrypoint", "/opt/.venv/bin/python3",
-                    IMAGE, "/agent/qualification/agent0616/check_sglang_arm_cpu_native.py", "/model"],
-                    stdout=log, stderr=subprocess.STDOUT, timeout=230)
-        finally:
-            subprocess.run(["docker", "rm", "-f", name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
-        trace = path.read_text(encoding="utf-8", errors="replace").splitlines()
-        markers = RESULT.intersection(trace)
-        for marker in sorted(markers):
-            print(marker, flush=True)
-        for line in trace:
-            if re.fullmatch(r"SGLANG_ARM_START_REASON=[A-Z_]{1,32}", line):
-                print(line, flush=True)
-        if cp.returncode or markers != RESULT:
-            raise SystemExit(f"SGLANG_ARM_CASE_{ordinal}=FAIL")
-        print(f"SGLANG_ARM_CASE_{ordinal}=PASS", flush=True)
+    required = {"SGLANG_ARM_KIT_IMAGE_FILE_SAVED=PASS", "SGLANG_ARM_KIT_OFFLINE_IMAGE_RESTORED=PASS",
+                "SGLANG_ARM_KIT_HOST_AGENT_REPLY_1=PASS", "SGLANG_ARM_KIT_HOST_AGENT_REPLY_2=PASS",
+                "SGLANG_ARM_KIT_MODEL_RETAINED=PASS"}
+    lab = src / "qualification" / "agent0616" / "sglang-arm" / "check_sglang_arm_kit.py"
+    env = {**os.environ, "PYTHONPATH": str(src), "PYTHONDONTWRITEBYTECODE": "1"}
+    path = root / "kit.log"
+    with path.open("w", encoding="utf-8") as log:
+        rc = subprocess.run([sys.executable, str(lab), str(model), str(root)], cwd=src, env=env,
+                            stdout=log, stderr=subprocess.STDOUT, timeout=930).returncode
+    text = path.read_text(encoding="utf-8", errors="replace")
+    seen = set(text.splitlines()).intersection(required)
+    for line in sorted(seen):
+        print(line, flush=True)
+    for line in text.splitlines():
+        location = re.search(r'check_sglang_arm_kit\.py", line ([0-9]{1,3}),', line)
+        if location:
+            print("SGLANG_ARM_KIT_LAB_LINE=" + location[1], flush=True)
+    if rc or seen != required:
+        raise SystemExit("SGLANG_ARM_KIT_RESULT=FAIL")
     assert hashes(model) == baseline
-    print("SGLANG_ARM_OFFLINE_RECREATE_AND_MODEL_RETENTION=PASS", flush=True)
+    print("SGLANG_ARM_KIT_RESULT=PASS", flush=True)
 
 
 if __name__ == "__main__":

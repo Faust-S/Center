@@ -33,19 +33,19 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: Faust-S/iwxa-personal-agent
-          ref: '7b8589365319557d81c693ad2596df7406763dcf'
+          ref: 'b6160c60614f837df72c70cda363681ef9c1cbb1'
           token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
           path: private-sglang
           persist-credentials: false
           show-progress: false
-      - name: Verify actual SGLang ARM CPU replies with model offline and network disabled
+      - name: Verify SGLang ARM image export, offline import, and host-side Agent response
         run: python .ci/check_sglang_arm_public.py qualify
       - name: Remove private source and disposable fixtures
         if: always()
         shell: bash
         run: |
           set -euo pipefail
-          for suffix in 1 2; do docker rm -f "iwxa-sglang-arm-$GITHUB_RUN_ID-$suffix" >/dev/null 2>&1 || true; done
+          for suffix in 1 2; do docker rm -f "iwxa-sglang-kit-$GITHUB_RUN_ID-$suffix" >/dev/null 2>&1 || true; done
           for path in "$GITHUB_WORKSPACE/private-sglang" "$RUNNER_TEMP/iwxa-sglang-arm-$GITHUB_RUN_ID"; do
             if [[ -e "$path" ]]; then rm -rf -- "$path"; fi
             test ! -e "$path"
