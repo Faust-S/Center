@@ -1,0 +1,9 @@
+{
+  "schema": "IWXA_WINDOWS_GOOSE_CORE_RETENTION_REQUEST/1",
+  "commit": "53da4c925f605c058c06c2365fbcc22ab8f59e46",
+  "tree": "598117fd763d773e99cf9d90fa67eeee672015f5",
+  "scope": "exact-native-goose-managed-retention-restore",
+  "archive": "1df27bbe5178123f29246f069865a7451e1d7a70d143cdae6e2f930078ce6a71",
+  "publish": false,
+  "prepared_sha": "bd428b145e93e59c3236dabd18e117e4834bd4f7"
+}
