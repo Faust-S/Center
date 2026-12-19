@@ -1,11 +1,11 @@
-name: Public Android two-turn Russian voice conversation (Base)
+name: Public Android two-turn Russian voice conversation (GigaAM)
 on:
   push:
-    branches: ['ci/once/public-android-voice-conversation-dec19']
+    branches: ['ci/once/public-android-gigaam-voice-dec19']
     paths: ['.github/workflows/public-android-audio-fixtures.yml']
 permissions: {}
 concurrency:
-  group: public-android-voice-conversation-dec19
+  group: public-android-gigaam-voice-dec19
   cancel-in-progress: false
 jobs:
   audio:
@@ -20,7 +20,7 @@ jobs:
     env:
       MODE: ${{ matrix.mode }}
     steps:
-      - name: Android audio model fixture (not application qualification)
+      - name: GigaAM on the same Russian synthetic two-turn Android fixture
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -84,11 +84,10 @@ jobs:
               c.decoding_method = "greedy_search";
               c.model_config.provider = "cpu";
               c.model_config.num_threads = 2;
-              c.model_config.tokens = "input/base-tokens.txt";
-              c.model_config.whisper.encoder = "input/base-encoder.int8.onnx";
-              c.model_config.whisper.decoder = "input/base-decoder.int8.onnx";
-              c.model_config.whisper.language = russian ? "ru" : "en";
-              c.model_config.whisper.task = "transcribe";
+              c.feat_config.sample_rate = 16000;
+              c.feat_config.feature_dim = 64;
+              c.model_config.tokens = "input/giga-tokens.txt";
+              c.model_config.nemo_ctc.model = "input/giga-model.int8.onnx";
               const SherpaOnnxOfflineRecognizer *recognizer = SherpaOnnxCreateOfflineRecognizer(&c);
               if (!recognizer) { SherpaOnnxFreeWave(w); return 12; }
               const SherpaOnnxOfflineStream *stream = SherpaOnnxCreateOfflineStream(recognizer);
@@ -142,7 +141,6 @@ jobs:
           }
           int main(int argc, char **argv) {
               if (argc != 2) return 2;
-              if (strcmp(argv[1],"asr")==0) return asr(0);
               if (strcmp(argv[1],"asr-ru")==0) return asr(1);
               if (strcmp(argv[1],"question1")==0) return tts("Мой любимый цвет синий.");
               if (strcmp(argv[1],"question2")==0) return tts("Какой у меня любимый цвет?");
@@ -169,18 +167,11 @@ jobs:
           fi
           stage=audio-public-inputs
           if [[ "$MODE" == ru ]]; then
-            base_rev=bb53ee204431c90d314c1cc08d28d23e5b7927cc
-            base_repo='https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base'
-            get "$base_repo/resolve/$base_rev/base-encoder.int8.onnx" "$tmp/inputs/base-encoder.int8.onnx"
-            verify_sha '0b8fb1304b6109976038efff5ace81720e00386f3ff6b54ee8c75291ca0a1e11' "$tmp/inputs/base-encoder.int8.onnx"
-            get "$base_repo/resolve/$base_rev/base-decoder.int8.onnx" "$tmp/inputs/base-decoder.int8.onnx"
-            verify_sha '9759d217388a01b3a4c7c15533201067b48ae819c4daafc8624e64b9409dc02d' "$tmp/inputs/base-decoder.int8.onnx"
-            get "$base_repo/resolve/$base_rev/base-tokens.txt" "$tmp/inputs/base-tokens.txt"
-            test "$(stat -c %s "$tmp/inputs/base-tokens.txt")" -le '1048576'
-            test "$(stat -c %s "$tmp/inputs/base-tokens.txt")" -ge '100000'
-            get 'https://raw.githubusercontent.com/ggml-org/whisper.cpp/b0a11594aec50892a02cd8d129eee2dfe93a8bb8/samples/jfk.wav' "$tmp/inputs/jfk.wav"
-            test "$(stat -c %s "$tmp/inputs/jfk.wav")" = '352078'
-            test "$(git hash-object "$tmp/inputs/jfk.wav")" = '3184d372cd2f8b804d3a540c70ec50d927b335d2'
+            weights='https://huggingface.co/ai-babai/gigaam-v4-onnx/resolve/d39e2a200f596315acef7003d246b65a73e9a327/ctc-e2e'
+            get "$weights/model.int8.onnx" "$tmp/inputs/giga-model.int8.onnx"
+            verify_sha '0f61ec8ca69517cb68e24531c5000053b80ab84cf7071cc294571edfae493462' "$tmp/inputs/giga-model.int8.onnx"
+            get "$weights/tokens.txt" "$tmp/inputs/giga-tokens.txt"
+            verify_sha 'c6a37fab667d53c37e66835c90083808daa116c3993c5e93ce518b5a3896de6e' "$tmp/inputs/giga-tokens.txt"
             get 'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2' "$tmp/tts.tar.bz2"
             test "$(stat -c %s "$tmp/tts.tar.bz2")" = '128774318'
             verify_sha '82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427' "$tmp/tts.tar.bz2"
