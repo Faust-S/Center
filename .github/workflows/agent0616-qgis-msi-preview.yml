@@ -1,0 +1,292 @@
+name: Agent 0.6.16 installed Windows QGIS local MSI preview
+on:
+  push:
+    branches: ['ci/once/agent0616-qgis-msi-preview/**']
+    paths: ['.github/ci-requests/agent0616-qgis-msi-preview.json']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: agent0616-installed-zip-ui
+  cancel-in-progress: false
+jobs:
+  installed:
+    if: github.repository == 'Faust-S/Center' && github.event.repository.full_name == 'Faust-S/Center' && toJSON(github.event.repository.private) == 'false' && github.event.created == false && github.event.deleted == false && github.event.forced == false && github.run_attempt == 1
+    runs-on: windows-2022
+    timeout-minutes: 280
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUTF8: '1'
+    steps:
+      - name: Disposable Windows Git configuration
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 3
+          path: delivery-owner
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Admit exact native request before private checkout
+        working-directory: delivery-owner
+        run: |
+          python .ci/agent0616-qgis-msi-preview/admit.py
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          python .ci/agent0616-installed-zip-ui/setup_diagnostics.py --self-test
+      - name: Verify disposable cleanup before private checkout
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $probe=Join-Path $env:RUNNER_TEMP 'iwxa0616-installed-zip-ui-cleanup-probe'
+          New-Item -ItemType Directory -Path $probe | Out-Null
+          [IO.File]::WriteAllText((Join-Path $probe 'probe.txt'),'synthetic')
+          Remove-Item -LiteralPath $probe -Force -Recurse
+          if(Test-Path -LiteralPath $probe){throw 'INSTALLED_ZIP_UI_CLEANUP_PROBE'}
+          Write-Host INSTALLED_ZIP_UI_CLEANUP_PRECHECK=PASS
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: 'e8c2288a011244ca3ae755b3f760c845be6f2357'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-agent
+          persist-credentials: false
+          show-progress: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/Center
+          ref: '029c43c203cb2198e5ede8d482a3ffcdd9256c33'
+          path: setup-owner
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/knowledge
+          ref: '7e8a0e76172fba63f8079390da5b52897be06116'
+          path: knowledge-owner
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/Atlas
+          ref: '6fa3389e1f3cac3fe23eaac851c25a0367aed7e3'
+          path: atlas-owner
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        id: private_t3
+        with:
+          repository: Faust-S/T3
+          ref: '98755b1214e6b0cf4ca775370c62805a505b60c7'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: native-owner
+          persist-credentials: false
+          show-progress: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22.16.0'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: '1.100.1'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.405
+      - name: Build and install original Personal Agent Setup
+        id: build
+        shell: pwsh
+        env:
+          IWXA_AGENT06_QUALIFICATION_SCOPE: PERSONAL_RELEASE
+          QUALIFICATION_GROUP: engineering-installed
+          IWXA_AGENT0616_NATIVE_ZIP_PICKER: '1'
+          IWXA_AGENT0616_NATIVE_ZIP_PROGRAM: qgis
+          IWXA_AGENT0616_QGIS_MANUAL_PATH: '1'
+        run: |
+          $ErrorActionPreference='Stop'
+          $root=$env:GITHUB_WORKSPACE
+          $agent=Join-Path $root 'private-agent'
+          $owner=Join-Path $root 'setup-owner'
+          $knowledge=Join-Path $root 'knowledge-owner'
+          $core=Join-Path $knowledge 'packages/t3-core'
+          $atlas=Join-Path $root 'atlas-owner'
+          $native=Join-Path $root 'native-owner'
+          $base=Join-Path $env:RUNNER_TEMP 'iwxa0616-installed-zip-ui'
+          $out=Join-Path $base 'native'
+          $qa=Join-Path $base 'qa'
+          New-Item -ItemType Directory -Path $base | Out-Null
+          $log=Join-Path $base 'private-preparation.log'
+          foreach($row in @(
+            @{root=$agent;commit='e8c2288a011244ca3ae755b3f760c845be6f2357';tree='b67e2f38b1711c96cd5de9e142346e7cfd2ce8f1'},
+            @{root=$owner;commit='029c43c203cb2198e5ede8d482a3ffcdd9256c33';tree='b41aa615f660acf319efe764197b9fa9197a266d'},
+            @{root=$knowledge;commit='7e8a0e76172fba63f8079390da5b52897be06116';tree='7abcb779001742afdc370e6eb6f6c29c64c7df17'},
+            @{root=$atlas;commit='6fa3389e1f3cac3fe23eaac851c25a0367aed7e3';tree='749fb5b07d5f5c73c9d0b4e120e3bf7131fb12e1'},
+            @{root=$native;commit='98755b1214e6b0cf4ca775370c62805a505b60c7';tree='d33299f7c7b84d1a208863402286921e38dfdccc'}
+          )){
+            if((git -C $row.root rev-parse HEAD) -cne $row.commit -or (git -C $row.root rev-parse 'HEAD^{tree}') -cne $row.tree -or @(git -C $row.root status --porcelain --untracked-files=all).Count -ne 0){throw 'NATIVE_SOURCE_PIN_OR_CLEANLINESS'}
+          }
+          Push-Location $agent
+          try {
+            python -B qualification/agent0613/restore-protected-prebinding.py qualification/agent0613/original-inputs/protected-prebinding/parts.json (Join-Path $base 'pair') *> $log
+            if($LASTEXITCODE -ne 0){throw 'PRESERVED_PLATFORM_RESTORE_FAILED'}
+            python -B qualification/agent0613/restore-preserved-office.py qualification/agent0613/original-inputs/powerpoint-borrowed/parts.json (Join-Path $base 'powerpoint-borrowed.zip') *> $log
+            if($LASTEXITCODE -ne 0){throw 'PRESERVED_OFFICE_RESTORE_FAILED'}
+            $platform=Join-Path $base 'pair/platform-inputs.zip'
+            $bundle=Join-Path $base 'powerpoint-borrowed.zip'
+            if((Get-FileHash -LiteralPath $platform -Algorithm SHA256).Hash.ToLowerInvariant() -cne '9cc30f526d0ac4dd217a22fa9d5f735c1ff2a2bfbc7a0d97b869e3e64a83b0eb' -or (Get-FileHash -LiteralPath $bundle -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'c52af03d62f8b1dc471c4c9022d2e8b100586752ae19c82d0d99b42d7c827fe3'){throw 'PRESERVED_INPUT_IDENTITY'}
+            Write-Host ORIGINAL_PLATFORM_AND_OFFICE_RESTORED=PASS
+            $msi=Join-Path $base 'QGIS-OSGeo4W-3.34.4-1.msi'
+            & curl.exe --fail --silent --show-error --proto '=https' --tlsv1.2 --retry 2 --max-time 900 --max-filesize 1244098560 --output $msi 'https://ftp2.osuosl.org/pub/osgeo/download/qgis/windows/QGIS-OSGeo4W-3.34.4-1.msi' *> $log
+            if($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $msi -PathType Leaf)){throw 'QGIS_MSI_PREVIEW_FIXTURE_DOWNLOAD'}
+            if((Get-Item -LiteralPath $msi).Length -ne 1244098560 -or
+               (Get-FileHash -LiteralPath $msi -Algorithm SHA256).Hash.ToLowerInvariant() -cne '9b1bc6a94b473f88bc77ea3ec07ecd16c472c20356943634c7ccf1ddf1f550ed'){throw 'QGIS_MSI_PREVIEW_FIXTURE_IDENTITY'}
+            $env:IWXA_AGENT0616_QGIS_MSI_FIXTURE=$msi
+            Write-Host INSTALLED_ZIP_UI_FIXTURE=PASS
+            python -m venv $qa *> $log
+            if($LASTEXITCODE -ne 0){throw 'NATIVE_QA_VENV_FAILED'}
+            $py=Join-Path $qa 'Scripts/python.exe'
+            & $py -m pip install -r requirements-ci.txt -r qualification/modeling-preparation/requirements.txt pywinauto==0.6.9 ortools==9.14.6206 *> $log
+            if($LASTEXITCODE -ne 0){throw 'NATIVE_QA_DEPENDENCIES_FAILED'}
+            & $py -B -m unittest discover -s tests -p test_setup_core_program_zip_search_guard.py *> (Join-Path $base 'input-guard.log')
+            if($LASTEXITCODE -ne 0){throw 'INSTALLED_ZIP_UI_INPUT_GUARD_FAILED'}
+            & node --test (Join-Path $agent 'desktop/tests/windows-setup-split-build.test.mjs') *> (Join-Path $base 'split-phase-contract.log')
+            if($LASTEXITCODE -ne 0){throw 'SETUP_SPLIT_PHASE_CONTRACT_FAILED'}
+            Write-Host SETUP_SPLIT_PHASE_CONTRACT=PASS
+            Write-Host INSTALLED_ZIP_UI_INPUT_GUARDS=PASS
+            $env:PATH=(Join-Path $qa 'Scripts')+';'+$env:PATH
+            $env:IWXA_AGENT065_MODELING_PYTHON=$py
+            $env:IWXA_AGENT0610_EXPECT_POWERPOINT_EDIT_BUNDLE_SHA256='c52af03d62f8b1dc471c4c9022d2e8b100586752ae19c82d0d99b42d7c827fe3'
+            Remove-Item Env:CARGO_TARGET_DIR,Env:PSModulePath -ErrorAction SilentlyContinue
+            $ps=Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
+            $nativeLog=Join-Path $base 'native-result.json'
+            $nativeErr=Join-Path $base 'native-error.log'
+            Write-Host ORIGINAL_SETUP_BUILD_AND_INSTALLED_WITNESS=STARTED
+            # Same original native owner as 0.6.12. Public T3 0.4.4 and
+            # accepted stable Kernel; no protected candidate activation.
+            # Do not let Windows PowerShell's private stderr interrupt evidence handling.
+            $savedPreference=$ErrorActionPreference
+            $rc=$null
+            try {
+              $ErrorActionPreference='Continue'
+              & $ps -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $agent 'tools/build_setup_core_windows_candidate.ps1') -CenterRoot $owner -CenterCommit '029c43c203cb2198e5ede8d482a3ffcdd9256c33' -ReleaseCacheRoot (Join-Path $base 'cache') -OutputRoot $out -PublicT3CoreRoot $core -PublicT3PlatformInputs $platform -OriginalT3OwnerRoot $native -PublicAtlasRoot $atlas -PowerPointBorrowedBundle $bundle -PowerPointBorrowedSha256 'c52af03d62f8b1dc471c4c9022d2e8b100586752ae19c82d0d99b42d7c827fe3' -RequireOriginalT3 > $nativeLog 2> $nativeErr
+              $rc=$LASTEXITCODE
+            } finally {$ErrorActionPreference=$savedPreference}
+            if($null -eq $rc){throw 'ORIGINAL_SETUP_INVOCATION_INCONCLUSIVE'}
+            $diag=Join-Path $root 'delivery-owner/.ci/agent0616-installed-zip-ui/setup_diagnostics.py'
+            & $py -B $diag $out $nativeErr 2> (Join-Path $base 'diagnostic-error.log')
+            if($LASTEXITCODE -ne 0){Write-Host SETUP_DIAGNOSTIC_READER=FAILED}
+            $zipStatus=Join-Path $out 'temporary-installed-fixture/installed-program-zip.status'
+            if(Test-Path -LiteralPath $zipStatus -PathType Leaf){
+              $statuses=@(Get-Content -LiteralPath $zipStatus)
+              $phases=@('SCOPE','UIA_IMPORT','FIXTURE','READ_INITIAL_JOURNAL','CAPABILITIES_RAIL','PROGRAMS_PAGE',
+                        'CATALOG_TAB','CATALOG_SEARCH','QGIS_CARD','QGIS_MANUAL_PATH','MESA_CARD','QWEN_CARD','QWEN_DIALOG','OPEN_FIRST_PICKER','FIRST_PICKER_OWNERSHIP','CANCEL_PICKER','CANCEL_DIALOG_CLOSED',
+                        'CANCEL_NOTICE','CANCEL_JOURNAL','REOPEN_PICKER','SECOND_PICKER_OWNERSHIP','ENTER_FILENAME',
+                        'ACCEPT_FILENAME','ACCEPT_DIALOG_CLOSED','PLAN_READBACK','CHECK_UNCHECKED_CONSENT','FINAL_JOURNAL')
+              $types=@('AssertionError','AttributeError','ImportError','ModuleNotFoundError','ElementNotFoundError',
+                       'ElementAmbiguousError','TimeoutError','OSError','PermissionError','ConnectionError',
+                       'ValueError','RuntimeError','COMError','NoPatternInterfaceError','HTTPError','URLError','OTHER')
+              foreach($phase in $phases){
+                foreach($prefix in @('INSTALLED_PROGRAM_ZIP_PHASE=','INSTALLED_PROGRAM_ZIP_FAILED_PHASE=')){
+                  $fixed=$prefix+$phase
+                  if($statuses -ccontains $fixed){Write-Host $fixed}
+                }
+              }
+              foreach($name in $types){
+                $fixed='INSTALLED_PROGRAM_ZIP_ERROR_TYPE='+$name
+                if($statuses -ccontains $fixed){Write-Host $fixed}
+              }
+              foreach($code in @('INSTALLED_PROGRAM_ZIP_CANCEL_PASS','INSTALLED_PROGRAM_ZIP_PLAN_AND_UNCHECKED_CONSENT_PASS',
+                                'INSTALLED_PROGRAM_QGIS_MANUAL_MSI_PLAN_PASS',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_QGIS_MANUAL_SCOPE',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_QGIS_OWNER_PLAN_UNVERIFIED',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_CONTROL_IWXA_PROGRAM_QGIS_FROM_PC',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_CONTROL_IWXA_PROGRAM_QGIS_MANUAL_PATH',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_CONTROL_IWXA_QGIS_MSI_PATH',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_CONTROL_IWXA_QGIS_MSI_PATH_REVIEW',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_CONTROL_IWXA_QGIS_INSTALL_PLAN',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_CONTROL_IWXA_QGIS_INSTALL_CONFIRM',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_CONTROL_IWXA_QGIS_INSTALL_CONSENT',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_NATIVE_PICKER_NOT_OBSERVED',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_CANCEL_NOT_ANNOUNCED',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_CANCEL_CHANGED_INSTALL_JOURNAL',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_PLAN_NOT_VISIBLE',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_CONSENT_NOT_REQUIRED',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_CLICK_WINDOW_CHANGED',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_CLICK_CONTROL_NOT_VISIBLE',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_CLICK_TARGET_MOVED',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_CONTROL_IWXA_RAIL_5',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_CONTROL_IWXA_CONTEXT_PROGRAMS',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_CONTROL_IWXA_SIDEBAR_VISIBILITY',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_CONTROL_IWXA_PROGRAM_CATALOG_RESULTS',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_CONTROL_IWXA_PROGRAM_SEARCH',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_SEARCH_FOCUS_NOT_OWNED',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_CONTROL_IWXA_PROGRAM_QWEN_CODE',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_QWEN_REFERENCE_ONLY',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_CONTROL_IWXA_PROGRAM_DIALOG_TITLE',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_QWEN_DIALOG_NAME_NOT_CONFIRMED',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_CONTROL_IWXA_PROGRAM_LOCAL_ZIP',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_CONTROL_IWXA_PROGRAM_MESA_FROM_PC',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_CANCEL_DIALOG_NOT_CLOSED',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_CONTROL_IWXA_MESA_INSTALL_PLAN',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_CONTROL_IWXA_MESA_INSTALL_CONFIRM',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_CONTROL_IWXA_MESA_INSTALL_CONSENT',
+                                'INSTALLED_PROGRAM_ZIP_MESA_MANAGED_COPY=ABSENT',
+                                'INSTALLED_PROGRAM_ZIP_MESA_MANAGED_COPY=PRESENT',
+                                'INSTALLED_PROGRAM_ZIP_MESA_MANAGED_COPY=UNOBSERVED',
+                                'INSTALLED_PROGRAM_ZIP_MESA_CARD_PRESENT',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_OWNED_READBACK_FAILED',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_MESA_OWNER_PLAN_UNVERIFIED',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_CONTROL_IWXA_PROGRAM_MESA_CARD',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_MESA_LOCAL_ACTION_REQUIRES_EMPTY_OWNER_ROOT',
+                                'INSTALLED_PROGRAM_ZIP_FILENAME_READBACK_PASS',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_FILENAME_EDITOR_NOT_FOUND',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_FILENAME_AMBIGUOUS',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_FILENAME_DIALOG_CHANGED',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_FILENAME_FOREIGN_PID',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_FILENAME_NOT_DIALOG_CHILD',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_FILENAME_EDITOR_UNAVAILABLE',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_OPEN_BUTTON_NOT_FOUND',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_FILENAME_MESSAGE_TIMEOUT',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_FILENAME_WRITE_FAILED',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_FILENAME_NOT_ENTERED',
+                                'INSTALLED_PROGRAM_ZIP_FIRST_SELECTION_ONLY','INSTALLED_PROGRAM_ZIP_MESA_MANUAL_PLAN_PASS',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_FIRST_SELECTION_SCOPE',
+                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_MESA_MANUAL_SCOPE',
+                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_MESA_MANUAL_PATH_NOT_ENTERED',
+                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_MESA_MANUAL_PICKER_PRESENT',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_OPEN_DIALOG_NOT_CLOSED',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_SELECTION_CHANGED_INSTALL_JOURNAL',
+                                'INSTALLED_PROGRAM_ZIP_KEYBOARD_INPUT_PASS',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_FILENAME_UNSAFE_KEY_TEXT',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=PROGRAM_ZIP_FILENAME_KEY_FOCUS_NOT_OWNED',
+                                'INSTALLED_PROGRAM_ZIP_DIAGNOSTIC=WITNESS_NOT_CONFIRMED')){
+                if($statuses -ccontains $code){Write-Host $code}
+              }
+            }
+            if($rc -ne 0){throw 'ORIGINAL_SETUP_BUILD_OR_INSTALLED_WITNESS_FAILED'}
+            $result=Get-Content -LiteralPath $nativeLog -Raw|ConvertFrom-Json
+            $exe=Join-Path $out 'IWXA-Private-SetupCore-Candidate.exe'
+            if(!(Test-Path -LiteralPath $exe -PathType Leaf) -or $result.setup_sha256 -cne (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()){throw 'NATIVE_SETUP_EXE_IDENTITY'}
+            if($result.status -cne 'PRIVATE_NATIVE_WINDOW_CORE_REPAIR_UNINSTALL_PASS' -or $result.version -cne '0.6.16' -or $result.source_commit -cne 'e8c2288a011244ca3ae755b3f760c845be6f2357' -or $result.source_tree -cne 'b67e2f38b1711c96cd5de9e142346e7cfd2ce8f1' -or $result.installed_runtime_launch_accepted -ne $true -or $result.native_clean_install_and_repair_accepted -ne $true -or $result.native_same_version_repair_rollback_accepted -ne $true -or $result.native_gui_window_accepted -ne $true -or $result.installed_native_modeling_verified -ne $true -or $result.installed_native_modeling_cold_readback_verified -ne $true -or $result.installed_native_modeling_gui_verified -ne $true -or $result.installed_native_modeling_live_verified -ne $true){throw 'NATIVE_SETUP_QUALIFICATION_RECEIPT'}
+            $proof=Get-Content -LiteralPath (Join-Path $out 'temporary-installed-fixture/installed-witness.json') -Raw -Encoding UTF8|ConvertFrom-Json
+            if($proof.status -cne 'PASS' -or $proof.installed_powerpoint_edit_bundle_verified -ne $true -or $proof.installed_real_qwen_native_gui_submit_review_verified -ne $true){throw 'INSTALLED_OFFICE_OR_MODEL_WITNESS'}
+            if($proof.installed_program_zip_first_selection_only -ne $true -or $proof.installed_program_zip_cancel_verified -ne $false -or $proof.installed_program_zip_plan_only_verified -ne $true){throw 'INSTALLED_ZIP_UI_PROOF_NOT_CONFIRMED'}
+            if($statuses -cnotcontains 'INSTALLED_PROGRAM_QGIS_MANUAL_MSI_PLAN_PASS'){throw 'QGIS_MSI_PREVIEW_NOT_CONFIRMED'}
+            Write-Host INSTALLED_QGIS_MSI_UI_PREVIEW=PASS
+            Write-Host INSTALLED_ZIP_UI_APPLY=NOT_RUN
+            Write-Host PRODUCT_ACCEPTED=false
+            Write-Host ORIGINAL_SETUP_INSTALLED_ENGINEERING=PASS
+          } finally {Pop-Location}
+      - name: Remove private source and plaintext build outputs
+        if: always()
+        id: cleanup
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          foreach($p in @('private-agent','setup-owner','knowledge-owner','atlas-owner','native-owner','delivery-owner',(Join-Path $env:RUNNER_TEMP 'iwxa0616-installed-zip-ui'))){
+            if(Test-Path -LiteralPath $p){Remove-Item -LiteralPath $p -Force -Recurse}
+            if(Test-Path -LiteralPath $p){throw 'PRIVATE_CLEANUP_FAILED'}
+          }
+          Write-Host PRIVATE_CLEANUP=PASS
