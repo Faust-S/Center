@@ -1,0 +1,25 @@
+name: Agent 0.6.16 Hermes vendor chat-only witness
+on:
+  push:
+    branches: ['ci/once/agent0616-hermes-chat/**']
+    paths: ['.github/ci-requests/agent0616-hermes-chat.json']
+permissions:
+  contents: read
+concurrency:
+  group: agent0616-hermes-chat
+  cancel-in-progress: false
+jobs:
+  vendor-chat:
+    if: github.repository == 'Faust-S/Center' && toJSON(github.event.repository.private) == 'false' && github.event.created == false && github.event.deleted == false && github.event.forced == false && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.14.11'
+      - name: Admit exact public vendor request and test chat with tools disabled
+        run: python .ci/check_hermes_chat.py
