@@ -2,7 +2,7 @@ name: Android 0.5.5 verified encrypted APK delivery
 on:
   push:
     branches: ['ci/once/mobile-apk-055-encrypted-dec19']
-    paths: ['.github/workflows/mobile-apk-055-owner.yml']
+    paths: ['.github/workflows/mobile-apk-055-owner.yml', '.ci/mobile-apk-055-owner/checkout.sh']
 permissions:
   contents: read
 concurrency:
