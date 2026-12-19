@@ -12,7 +12,7 @@ from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 MAGIC=b'IWXAENC1'
 PIN='290e4c89c8be993b12a8c5fa0b0c0238e1b38212'
-TREE='c3514403db7fa46f9792d63df00300ed9c30dd52'
+TREE='c3514403db7fa36f9792d63df00300ed9c30dd52'
 HEADER=struct.Struct('>8s40s40sQ32s12s384s')
 LABEL=b'IWXA_AGENT065_DELIVERY_V1'
 BLOCK=1024*1024
