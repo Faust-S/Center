@@ -1,17 +1,17 @@
-name: Public Android speech fixtures with static runtime
+name: Public Android speech fixtures built with Android NDK
 on:
   push:
-    branches: ['ci/once/public-android-static-audio-dec19']
+    branches: ['ci/once/public-android-native-ndk-audio-dec19']
     paths: ['.github/workflows/public-android-audio-fixtures.yml']
 permissions: {}
 concurrency:
-  group: public-android-static-audio-dec19
+  group: public-android-native-ndk-audio-dec19
   cancel-in-progress: false
 jobs:
   audio:
     if: github.repository == 'Faust-S/Center'
     runs-on: ubuntu-24.04
-    timeout-minutes: 23
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -55,11 +55,30 @@ jobs:
 
           get() { curl -fLsS --proto '=https' --proto-redir '=https' --connect-timeout 20 --max-time 210 --retry 1 "$1" -o "$2"; }
           verify_sha() { printf '%s  %s\n' "$1" "$2" | sha256sum -c -; }
-          stage=audio-runtime-download
-          get 'https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-android-x86_64-termux-static.tar.bz2' "$tmp/toolkit.tar.bz2"
-          verify_sha 'e4cae4927b59660970cbc39694fce6ded7d55b63453968796ccc10ff2d9cf1ae' "$tmp/toolkit.tar.bz2"
-          test "$(stat -c %s "$tmp/toolkit.tar.bz2")" = 181819339
-          tar --no-same-owner -xjf "$tmp/toolkit.tar.bz2" -C "$tmp/toolkit"
+          stage=audio-engine-source
+          revision=38016c6e0622e90bf417c35e8b47e0eb805af417
+          mkdir -p "$tmp/source"
+          git -C "$tmp/source" init -q
+          timeout 100 git -C "$tmp/source" fetch --no-tags --depth=1 https://github.com/k2-fsa/sherpa-onnx.git "$revision"
+          git -C "$tmp/source" checkout --detach FETCH_HEAD
+          test "$(git -C "$tmp/source" rev-parse HEAD)" = "$revision"
+          stage=audio-toolchain
+          ndk="$ANDROID_HOME/ndk/29.0.14206865"
+          test -f "$ndk/build/cmake/android.toolchain.cmake"
+          case "$MODE" in asr) cli=sherpa-onnx-offline; tts_build=OFF;; tts) cli=sherpa-onnx-offline-tts; tts_build=ON;; *) false;; esac
+          stage=audio-configure
+          cmake -S "$tmp/source" -B "$tmp/toolkit" -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=x86_64 -DANDROID_PLATFORM=android-33 -DANDROID_STL=c++_static \
+            -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_SHARED_LIBS=OFF -DSHERPA_ONNX_ENABLE_BINARY=ON \
+            -DSHERPA_ONNX_ENABLE_TTS="$tts_build" -DSHERPA_ONNX_ENABLE_PORTAUDIO=OFF \
+            -DSHERPA_ONNX_ENABLE_JNI=OFF -DSHERPA_ONNX_ENABLE_C_API=ON \
+            -DSHERPA_ONNX_ENABLE_WEBSOCKET=OFF -DSHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION=OFF \
+            -DSHERPA_ONNX_ENABLE_GPU=OFF -DSHERPA_ONNX_ENABLE_TESTS=OFF \
+            -DSHERPA_ONNX_BUILD_C_API_EXAMPLES=OFF -DSHERPA_ONNX_USE_PRE_INSTALLED_ONNXRUNTIME_IF_AVAILABLE=OFF
+          stage=audio-compile
+          cmake --build "$tmp/toolkit" --target "$cli" -j 4
           stage=audio-public-inputs
           if [[ "$MODE" == asr ]]; then
             get 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny/resolve/65176e2deb88badc814a94058666cadccc29b61c/tiny-encoder.int8.onnx' "$tmp/inputs/tiny-encoder.int8.onnx"
