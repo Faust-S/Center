@@ -33,7 +33,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: Faust-S/iwxa-personal-agent
-          ref: '0fbc48e603b625b4fa4f55e5500efc79b8ea8f5e'
+          ref: '785827ee6421145a57919513c5e8aff806e33acb'
           token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
           path: private-ollama
           persist-credentials: false

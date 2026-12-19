@@ -11,8 +11,8 @@ from urllib.parse import urlsplit
 import urllib.request
 
 REQ=".github/ci-requests/agent0616-ollama-windows.json"
-COMMIT="0fbc48e603b625b4fa4f55e5500efc79b8ea8f5e"
-TREE="f15e6b26fa7b74e47e3b1ba68c8566911f299a7f"
+COMMIT="785827ee6421145a57919513c5e8aff806e33acb"
+TREE="a4784b67f23b51e0517f37e5aaabfcd81c9f6d8a"
 SHA="428c94622a04764b318ddf13a061898edf69e32ffa896f638ed6015fd3f33288"
 EXPECTED={"schema":"IWXA_WINDOWS_OLLAMA_GGUF_REQUEST/1","commit":COMMIT,"tree":TREE,"archive_sha256":SHA,
           "scope":"exact-standalone-loopback-gguf-agent-and-model-retention","publish":False,"installed_gui":False,"windows_setup":False}
@@ -120,11 +120,17 @@ def qualify():
     lines=log.read_text(encoding="utf-8",errors="replace").splitlines()
     witnessed=set()
     for line in lines:
+        phase=re.search(r"(?<![A-Z0-9_])(OLLAMA_NATIVE_PHASE=(?:PINNED_MODEL|ZIP_EXTRACTED|CORE_BUILT|LOOPBACK_READY|SOURCE_CONFIRMED|MODEL_IMPORT_STARTED|MODEL_IN_CATALOG|MODEL_SELECTED))$",line.strip())
+        if phase:
+            print(phase[1],flush=True)
+        location=re.search(r"(?:^|[\\/])test_agent0616_native_ollama_windows_model\.py:(\d{1,3})(?::|$)",line.strip())
+        if location:
+            print("OLLAMA_LAB_ASSERTION_LINE="+location[1],flush=True)
         match=re.search(r"(?<![A-Z0-9_])(OLLAMA_[A-Z0-9_]+=PASS)$",line.strip())
         if match and match[1] in TOKENS and match[1] not in witnessed:
             witnessed.add(match[1])
             print(match[1],flush=True)
-    for kind in ("ImportError","ModuleNotFoundError","SyntaxError","TypeError","KeyError","AssertionError","FileNotFoundError","AttributeError","RuntimeError","ValueError","ProgramInstallError","InteractionSurfaceError","ToolDenied","CalledProcessError"):
+    for kind in ("ImportError","ModuleNotFoundError","SyntaxError","TypeError","KeyError","AssertionError","FileNotFoundError","AttributeError","RuntimeError","ValueError","ProgramInstallError","InteractionSurfaceError","ToolDenied","CalledProcessError","ExplorerLocalAIError","OSError","PermissionError","FileExistsError","BadZipFile","ProviderDenied","Failed","StorageAuthorityError"):
         if any(re.search(rf"\b{kind}(?=[:(])",line) for line in lines):
             print("OLLAMA_TEST_EXCEPTION="+kind,flush=True)
     if result or not TOKENS<=witnessed:
