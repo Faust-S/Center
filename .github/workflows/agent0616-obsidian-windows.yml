@@ -33,7 +33,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: Faust-S/iwxa-personal-agent
-          ref: '510577fa2a210a7e50669f8547ae6304d008aad2'
+          ref: 'd56231df23b51f6b1d9e9fcf13eac9f762bdd4f2'
           token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
           path: private-obsidian
           persist-credentials: false
@@ -45,8 +45,13 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
+          $stillPresent=$false
           foreach($path in @((Join-Path $env:GITHUB_WORKSPACE 'private-obsidian'),(Join-Path $env:RUNNER_TEMP ("iwxa-obsidian-" + $env:GITHUB_RUN_ID)))) {
-            if(Test-Path -LiteralPath $path){Remove-Item -LiteralPath $path -Recurse -Force}
-            if(Test-Path -LiteralPath $path){throw 'OBSIDIAN_PRIVATE_CLEANUP_FAILED'}
+            for($attempt=0;$attempt -lt 12 -and (Test-Path -LiteralPath $path);$attempt++){
+              try { Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction Stop }
+              catch { Start-Sleep -Seconds 1 }
+            }
+            if(Test-Path -LiteralPath $path){$stillPresent=$true}
           }
+          if($stillPresent){throw 'OBSIDIAN_PRIVATE_CLEANUP_FAILED'}
           Write-Host OBSIDIAN_PRIVATE_CLEANUP=PASS

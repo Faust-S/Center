@@ -11,8 +11,8 @@ from urllib.parse import urlsplit
 import urllib.request
 
 REQ=".github/ci-requests/agent0616-obsidian-windows.json"
-COMMIT="510577fa2a210a7e50669f8547ae6304d008aad2"
-TREE="16c586f467579084af629c3350f128f515aaf49f"
+COMMIT="d56231df23b51f6b1d9e9fcf13eac9f762bdd4f2"
+TREE="ca16ee51a905cf0bdecf2c5849c60c5ba0aaf56d"
 SHA="218c7d30acc065355ce94719dd996d5e2a2347cde3811ea5dc29380583f02b58"
 EXPECTED={"schema":"IWXA_WINDOWS_OBSIDIAN_REQUEST/1","commit":COMMIT,"tree":TREE,"archive_sha256":SHA,
           "scope":"vendor-setup-governed-agent-vault-and-keep-synthetic-notes","publish":False,"installed_gui":False,"windows_setup":True}
@@ -110,6 +110,9 @@ def qualify():
     lines=log.read_text(encoding="utf-8",errors="replace").splitlines()
     witnessed=set()
     for line in lines:
+        flag=re.search(r"(?<![A-Z0-9_])(OBSIDIAN_UNINSTALL_(?:REGISTRATION|BINARY)_REMAINS=(?:YES|NO))$",line.strip())
+        if flag:
+            print(flag[1],flush=True)
         location=re.search(r"(?:^|[\\/])test_agent0616_obsidian_windows_vendor_vault\.py:(\d{1,3})(?::|$)",line.strip())
         if location:
             print("OBSIDIAN_LAB_ASSERTION_LINE="+location[1],flush=True)
