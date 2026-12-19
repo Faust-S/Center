@@ -1,0 +1,131 @@
+"""One exact Windows LocalAI workflow; keep source copies and logs private."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+from time import monotonic
+from urllib.parse import urlsplit
+import urllib.request
+
+REQ = ".github/ci-requests/agent0616-localai-signed.json"
+BRANCH = "refs/heads/ci/once/agent0616-localai-signed/"
+COMMIT = "9d070e8a3b91bfd84bfe704cf89abd2fc009fa27"
+TREE = "ff27a4845fa377f4b3f1dbaa97632de9afbb2596"
+SERVER_SHA = "3492d92b997dca60fd05d41a2064dca376997622be3820fb9515af862efed8e4"
+MODEL_SHA = "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031"
+BACKEND_REF = "quay.io/go-skynet/local-ai-backends@sha256:82fb0d5a780b54288445784b68731f541430b5e9994faf11013fe7ea7924ee24"
+ISSUER = "https://token.actions.githubusercontent.com"
+SIGNER = "https://github.com/mudler/LocalAI/.github/workflows/backend_build_windows.yml@refs/tags/v5.2.0"
+EXPECTED = {"schema": "IWXA_LOCALAI_SIGNED_WINDOWS_REQUEST/1", "commit": COMMIT, "tree": TREE,
+            "server_sha256": SERVER_SHA, "model_sha256": MODEL_SHA, "backend_ref": BACKEND_REF,
+            "purpose": "strict_signed_cpu_agent_inference_and_server_reinstall", "publish": False}
+MARKERS = {"LOCALAI_AGENT_ACTUAL_CPU_REPLY_FIRST=PASS", "LOCALAI_WRONG_EXPLICIT_MODEL_REFUSED=PASS",
+           "LOCALAI_AGENT_ACTUAL_CPU_REPLY_COLD=PASS", "LOCALAI_MODEL_AND_CONFIG_RETAINED=PASS"}
+
+
+def git(*args, cwd=None):
+    return subprocess.check_output(["git", *args], cwd=cwd, text=True, stderr=subprocess.DEVNULL).strip()
+
+
+def admit():
+    parent, head = git("rev-parse", "HEAD^"), git("rev-parse", "HEAD")
+    event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
+    assert os.name == "nt" and event["repository"]["full_name"] == "Faust-S/Center"
+    assert event["repository"]["private"] is False and os.environ["RUNNER_ENVIRONMENT"] == "github-hosted"
+    assert os.environ["GITHUB_RUN_ATTEMPT"] == "1"
+    assert all(event[k] is False for k in ("created", "deleted", "forced"))
+    assert event["ref"] == BRANCH + parent and event["before"] == parent
+    assert event["after"] == head == os.environ["GITHUB_SHA"]
+    assert git("rev-list", "--parents", "-n", "1", head).split() == [head, parent]
+    assert git("diff", "--name-status", "--no-renames", parent, head) == "A\t" + REQ
+    assert json.loads(Path(REQ).read_bytes()) == {**EXPECTED, "prepared_sha": parent}
+    print("LOCALAI_WINDOWS_PUBLIC_ADMISSION=PASS", flush=True)
+
+
+def permitted(url):
+    p = urlsplit(url)
+    return p.scheme == "https" and p.netloc in {
+        "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com",
+        "huggingface.co", "cdn-lfs.hf.co", "cdn-lfs-us-1.hf.co", "cas-bridge.xethub.hf.co",
+        "transfer.xethub.hf.co", "cdn-lfs.huggingface.co", "us.aws.cdn.hf.co",
+    } and not p.username and not p.password and not p.fragment
+
+
+class VendorRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, message, headers, newurl):
+        if not permitted(newurl):
+            raise OSError("vendor_redirect_denied")
+        return super().redirect_request(req, fp, code, message, headers, newurl)
+
+
+def fetch(url, dest, length, expected):
+    assert permitted(url)
+    h, count, deadline = hashlib.sha256(), 0, monotonic() + 480
+    req = urllib.request.Request(url, headers={"User-Agent": "IWXA LocalAI qualification", "Accept-Encoding": "identity"})
+    with urllib.request.build_opener(VendorRedirect).open(req, timeout=50) as resp, dest.open("xb") as stream:
+        assert permitted(resp.geturl())
+        while chunk := resp.read(1024 * 1024):
+            count += len(chunk)
+            assert count <= length and monotonic() <= deadline
+            h.update(chunk)
+            stream.write(chunk)
+    assert count == length and h.hexdigest() == expected
+
+
+def qualify():
+    admit()
+    src = Path("private-localai").resolve(strict=True)
+    assert git("rev-parse", "HEAD", cwd=src) == COMMIT and git("rev-parse", "HEAD^{tree}", cwd=src) == TREE
+    assert not git("status", "--porcelain", "--untracked-files=no", cwd=src)
+    root = Path(os.environ["RUNNER_TEMP"]) / ("iwxa-localai-" + os.environ["GITHUB_RUN_ID"])
+    root.mkdir()
+    exe = root / "local-ai-v5.3.0-windows-amd64.exe"
+    model = root / "Qwen3-0.6B-Q8_0.gguf"
+    try:
+        fetch("https://github.com/mudler/LocalAI/releases/download/v5.3.0/" + exe.name, exe, 233060864, SERVER_SHA)
+        fetch("https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/23749fefcc72300e3a2ad315e1317431b06b590a/" + model.name,
+              model, 639446688, MODEL_SHA)
+    except (OSError, ValueError, AssertionError, TimeoutError):
+        raise SystemExit("LOCALAI_WINDOWS_VENDOR_INPUTS=FAIL") from None
+    print("LOCALAI_WINDOWS_VENDOR_INPUTS=PASS", flush=True)
+    backends, system, home = root / "backends", root / "system-backends", root / "home"
+    for folder in (backends, system, home):
+        folder.mkdir()
+    gallery = backends / "signed-backend.yaml"
+    gallery.write_text(json.dumps([{"name": "iwxa-verified-cpu-llama-cpp", "alias": "llama-cpp", "uri": "oci://" + BACKEND_REF}]), encoding="utf-8")
+    # LocalAI's pinned file:// parser strips the scheme and checks the
+    # resulting native path against the configured backend root.
+    policy = [{"name": "pinned-localai-release", "url": "file://" + gallery.as_posix(),
+               "verification": {"issuer": ISSUER, "identity": SIGNER, "source_repository": "https://github.com/mudler/LocalAI"}}]
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("IWXA_", "LOCALAI_", "HF_", "HUGGINGFACE_"))}
+    env.update(PYTHONPATH=str(src), HOME=str(home), USERPROFILE=str(home), LOCALAPPDATA=str(home), APPDATA=str(home),
+               TEMP=str(root), TMP=str(root), DO_NOT_TRACK="1", PYTHONDONTWRITEBYTECODE="1")
+    backend_log = root / "backend.log"
+    with backend_log.open("w", encoding="utf-8") as out:
+        result = subprocess.run([str(exe), "backends", "install", "--require-backend-integrity", "--backends-path", str(backends),
+                                 "--backends-system-path", str(system), "--backend-galleries", json.dumps(policy), "iwxa-verified-cpu-llama-cpp"],
+                                cwd=root, env=env, stdout=out, stderr=subprocess.STDOUT, timeout=320)
+    trace = backend_log.read_text(encoding="utf-8", errors="replace")
+    if result.returncode or not any("Image signature verified" in line and BACKEND_REF in line for line in trace.splitlines()):
+        raise SystemExit("LOCALAI_WINDOWS_BACKEND_SIGNATURE_INSTALL=FAIL")
+    print("LOCALAI_WINDOWS_BACKEND_SIGNATURE_INSTALL=PASS", flush=True)
+    env["IWXA_LOCALAI_QUAL_PRIVATE_ROOT"] = str(root)
+    log_path = root / "fixed-proof.log"
+    with log_path.open("w", encoding="utf-8") as log:
+        cp = subprocess.run([sys.executable, str(src / "qualification/agent0616/check_localai_signed_model.py"),
+                             str(exe), str(backends), str(model), str(src / "config/fc3-local-inference-providers.json")],
+                            cwd=src, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=400)
+    observed = set()
+    for line in log_path.read_text(encoding="utf-8", errors="replace").splitlines():
+        if line in MARKERS and line not in observed:
+            observed.add(line)
+            print(line, flush=True)
+    if cp.returncode or observed != MARKERS:
+        raise SystemExit("LOCALAI_WINDOWS_QUALIFICATION=FAIL")
+    print("LOCALAI_WINDOWS_QUALIFICATION=PASS", flush=True)
+
+
+if __name__ == "__main__":
+    {"admit": admit, "qualify": qualify}[sys.argv[1]]()
