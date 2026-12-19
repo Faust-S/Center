@@ -1,0 +1,13 @@
+{
+  "commit": "ade569f5bfa678ddf1afedb656ee242fc78e06d7",
+  "tree": "dbc4281761b4b37e310e17d5a6694761f6e82da1",
+  "publish": false,
+  "installed_gui": false,
+  "schema": "IWXA_WINDOWS_N8N_GOVERNED_REQUEST/1",
+  "node_archive_sha256": "97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc",
+  "sqlite_archive_sha256": "7a55f7adb5fc3126156c56253511ec5ac38110531281ecbafbe71244555e93ce",
+  "npm_lock_sha256": "efd6e3571fc806f9a63ea0d1c083a1d422b4d75a723e90d1562cc66f2bcb7b1b",
+  "scope": "exact-online-and-offline-npm-plus-approved-loopback-arithmetic-and-cold-receipt",
+  "version": "2.50.16",
+  "prepared_sha": "5815938cec5bb37dad49e653468af2aa4a8ed5d7"
+}
