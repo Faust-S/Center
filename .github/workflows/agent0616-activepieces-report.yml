@@ -1,0 +1,54 @@
+name: Agent 0.6.16 Activepieces read-only workflow report and local recovery
+on:
+  push:
+    branches: ['ci/once/agent0616-activepieces-report/**']
+    paths: ['.github/ci-requests/agent0616-activepieces-report.json']
+permissions:
+  contents: read
+concurrency:
+  group: agent0616-activepieces-report
+  cancel-in-progress: false
+jobs:
+  native-linux:
+    if: github.repository == 'Faust-S/Center' && toJSON(github.event.repository.private) == 'false' && github.event.created == false && github.event.deleted == false && github.event.forced == false && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Preserve Git byte identity
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Admit exact request and confirm Linux x64 Docker host
+        run: |
+          python .ci/check_activepieces_report_public.py admit
+          python .ci/check_activepieces_report_public.py preflight
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: 'a2dafb2b020793351e61fcceaa3db9b306bc196d'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-activepieces
+          persist-credentials: false
+          show-progress: false
+      - name: Verify one synthetic report before and after local data recovery
+        run: python .ci/check_activepieces_report_public.py qualify
+      - name: Remove private source and disposable fixtures
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          for suffix in 1 2; do docker rm -f "iwxa-activepieces-$GITHUB_RUN_ID-$suffix" >/dev/null 2>&1 || true; done
+          for suffix in original restored; do docker volume rm "iwxa-activepieces-$GITHUB_RUN_ID-$suffix" >/dev/null 2>&1 || true; done
+          for path in "$GITHUB_WORKSPACE/private-activepieces" "$RUNNER_TEMP/iwxa-activepieces-$GITHUB_RUN_ID"; do
+            if [[ -e "$path" ]]; then rm -rf -- "$path"; fi
+            test ! -e "$path"
+          done
+          echo ACTIVEPIECES_PRIVATE_CLEANUP=PASS
