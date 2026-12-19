@@ -1,0 +1,9 @@
+{
+  "schema": "IWXA_WINDOWS_QWEN_NATIVE_DUAL_PARK_REQUEST/1",
+  "commit": "f792bac0d19afede9faeb11fd343325a490796a0",
+  "tree": "36d863118db13e70bedf1cf8c34b60cf82746023",
+  "scope": "official-qwen-dual-image-park-verified-folder-move-and-restore",
+  "archive": "81234b13006160d5bd6b9ab2d5a072964d38796c83e23ee3395c626cb141458a",
+  "publish": false,
+  "prepared_sha": "dfe0e52c48a4f0374bfdc2b46b2e6f27a0c2f26f"
+}
