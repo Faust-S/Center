@@ -54,7 +54,7 @@ def permitted(url):
     return (p.scheme=="https" and p.netloc in {
         "github.com","release-assets.githubusercontent.com","objects.githubusercontent.com",
         "huggingface.co","cdn-lfs.hf.co","cdn-lfs-us-1.hf.co","cas-bridge.xethub.hf.co",
-        "transfer.xethub.hf.co","cdn-lfs.huggingface.co"
+        "transfer.xethub.hf.co","cdn-lfs.huggingface.co","us.aws.cdn.hf.co"
     } and not p.username and not p.password and not p.fragment)
 
 
@@ -101,10 +101,15 @@ def qualify():
     try:
         fetch("https://github.com/ollama/ollama/releases/download/v0.34.1/"+engine.name,
               engine,1465014498,SHA)
+        print("OLLAMA_EXACT_ENGINE_ZIP=PASS",flush=True)
+    except (OSError, ValueError, AssertionError, TimeoutError):
+        raise SystemExit("OLLAMA_EXACT_ENGINE_ZIP=FAIL") from None
+    try:
         fetch("https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/23749fefcc72300e3a2ad315e1317431b06b590a/"+model.name,
               model,639446688,MODEL_SHA)
     except (OSError, ValueError, AssertionError, TimeoutError):
-        raise SystemExit("OLLAMA_EXACT_UPSTREAM_INPUTS=FAIL") from None
+        raise SystemExit("OLLAMA_EXACT_MODEL_GGUF=FAIL") from None
+    print("OLLAMA_EXACT_MODEL_GGUF=PASS",flush=True)
     print("OLLAMA_EXACT_UPSTREAM_INPUTS=PASS",flush=True)
     env.update(IWXA_AGENT0616_OLLAMA_NATIVE="1",IWXA_AGENT0616_OLLAMA_ZIP=str(engine),
                IWXA_AGENT0616_OLLAMA_GGUF=str(model))
