@@ -1,0 +1,48 @@
+name: Agent 0.6.16 Qwen Code native dual park and no-overwrite restore
+on:
+  push:
+    branches: ['ci/once/agent0616-qwen-dual-park/**']
+    paths: ['.github/ci-requests/agent0616-qwen-dual-park.json']
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.repository == 'Faust-S/Center' && toJSON(github.event.repository.private) == 'false' && github.event.created == false && github.event.deleted == false && github.event.forced == false && github.run_attempt == 1
+    runs-on: windows-2022
+    timeout-minutes: 22
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - name: Preserve Git byte identity
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Admit exact request before accessing the source
+        run: python .ci/check_qwen_dual_park.py admit
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: 'f792bac0d19afede9faeb11fd343325a490796a0'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-qwen-park
+          persist-credentials: false
+          show-progress: false
+      - name: Verify two launch files and safe native folder restoration
+        run: python .ci/check_qwen_dual_park.py qualify
+      - name: Clean private source and fixture
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          foreach($path in @((Join-Path $env:GITHUB_WORKSPACE 'private-qwen-park'),(Join-Path $env:RUNNER_TEMP ("iwxa-qwen-park-" + $env:GITHUB_RUN_ID)))) {
+            if(Test-Path -LiteralPath $path){Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction Stop}
+            if(Test-Path -LiteralPath $path){throw 'QWEN_PARK_PRIVATE_CLEANUP_FAILED'}
+          }
+          Write-Host QWEN_PARK_PRIVATE_CLEANUP=PASS
