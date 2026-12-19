@@ -1,0 +1,174 @@
+name: Public Android SmolVLM vision fixture
+on:
+  push:
+    branches: ['ci/once/public-android-vision-fixtures-dec19']
+    paths: ['.github/workflows/public-android-vision-fixtures.yml']
+permissions: {}
+concurrency:
+  group: public-android-vision-fixtures-dec19
+  cancel-in-progress: false
+jobs:
+  vision:
+    if: github.repository == 'Faust-S/Center'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Evaluate public pinned vision weights and projector on Android
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d "$RUNNER_TEMP/public-vision.XXXXXX")
+          trap 'rm -rf "$tmp"' EXIT
+          exec 3>&1
+          stage=host
+          trap 'printf "Public test stage incomplete: %s\n" "$stage" >&3' ERR
+          mkdir -p "$tmp/source" "$tmp/build"
+          exec >"$tmp/private-console.log" 2>&1
+          test -c /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          test -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
+
+          stage=public-engine
+          upstream=5220a2d4040aa75f52678ebf52d77a0fba85de9f
+          git -C "$tmp/source" init -q
+          timeout 120 git -C "$tmp/source" fetch --no-tags --depth=1 https://github.com/ggml-org/llama.cpp.git "$upstream"
+          git -C "$tmp/source" checkout --detach FETCH_HEAD
+          test "$(git -C "$tmp/source" rev-parse HEAD)" = "$upstream"
+          stage=public-ndk-presence
+          ndk="$ANDROID_HOME/ndk/29.0.14206865"
+          test -f "$ndk/build/cmake/android.toolchain.cmake"
+          stage=public-cmake-configure
+          cmake -S "$tmp/source" -B "$tmp/build" -G Ninja \
+              -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
+              -DANDROID_ABI=x86_64 -DANDROID_PLATFORM=android-33 -DANDROID_STL=c++_static \
+              -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON -DCMAKE_BUILD_TYPE=Release \
+              -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF \
+              -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_SERVER=OFF
+          stage=public-native-compile
+          cmake --build "$tmp/build" --target llama-mtmd-cli -j 4
+          stage=public-native-elf
+          bin="$tmp/build/bin/llama-mtmd-cli"
+          test -x "$bin"
+          "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -lW "$bin" | awk '$1=="LOAD"{if (strtonum($NF)<16384) bad=1;n++} END{exit bad || n==0}'
+          stage=public-vision-inputs
+          curl -fLsS --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 210 --retry 1 'https://huggingface.co/ggml-org/SmolVLM-256M-Instruct-GGUF/resolve/b9e4379657e1450d04d02eec8e345667265b0a00/SmolVLM-256M-Instruct-Q8_0.gguf' -o "$tmp/model.gguf"
+          test "$(stat -c %s "$tmp/model.gguf")" = '175054528'
+          printf '%s  %s\n' '2a31195d3769c0b0fd0a4906201666108834848db768af11de1d2cef7cd35e65' "$tmp/model.gguf" | sha256sum -c -
+          curl -fLsS --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 210 --retry 1 'https://huggingface.co/ggml-org/SmolVLM-256M-Instruct-GGUF/resolve/b9e4379657e1450d04d02eec8e345667265b0a00/mmproj-SmolVLM-256M-Instruct-Q8_0.gguf' -o "$tmp/projector.gguf"
+          test "$(stat -c %s "$tmp/projector.gguf")" = '103769856'
+          printf '%s  %s\n' '7e943f7c53f0382a6fc41b6ee0c2def63ba4fded9ab8ed039cc9e2ab905e0edd' "$tmp/projector.gguf" | sha256sum -c -
+          stage=sdk-image-disk
+          api='system-images;android-35;google_apis_ps16k;x86_64'
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          image="$ANDROID_HOME/system-images/android-35/google_apis_ps16k/x86_64"
+          free_kib=$(df -Pk "$ANDROID_HOME" | awk 'NR == 2 {print $4}')
+          [[ "$free_kib" =~ ^[0-9]+$ && "$free_kib" -ge 7340032 ]]
+          stage=sdk-image-install
+          if timeout 600 "$sdk" --sdk_root="$ANDROID_HOME" --channel=0 --install "$api" </dev/null >"$tmp/sdk.log" 2>&1; then
+            :
+          else
+            sdk_rc=$?
+            if [[ "$sdk_rc" == 124 ]]; then stage=sdk-image-timeout
+            elif grep -Eiq 'licen[cs]e.{0,100}not accepted|not accepted.{0,100}licen[cs]e' "$tmp/sdk.log"; then stage=sdk-image-license
+            elif grep -Eiq 'no space left|not enough (disk )?space' "$tmp/sdk.log"; then stage=sdk-image-disk
+            elif grep -Eiq 'failed to download any source lists|exception while downloading manifest' "$tmp/sdk.log"; then stage=sdk-image-manifest
+            elif grep -Eiq 'failed to find package' "$tmp/sdk.log"; then stage=sdk-image-unlisted
+            elif grep -Eiq 'error while preparing|archive|checksum' "$tmp/sdk.log"; then stage=sdk-image-archive
+            fi
+            false
+          fi
+          stage=sdk-image-files
+          test -s "$image/package.xml" && test -s "$image/system.img" && test -s "$image/source.properties" || false
+          stage=avd-isolation
+          export ANDROID_AVD_HOME="$tmp/avd"
+          mkdir "$ANDROID_AVD_HOME"
+          stage=avd-create
+          printf 'no\n' | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name center_public_python_16k --package "$api"
+          stage=acceleration
+          emulator -accel-check
+          stage=adb-start
+          timeout 25 adb start-server
+          export ANDROID_SERIAL=emulator-5582
+          stage=emulator-renderer
+          gpu_help=$(emulator -help-gpu 2>&1)
+          if grep -Eq '^[[:space:]]+software[[:space:]]' <<<"$gpu_help"; then gpu=software
+          elif grep -Eq '^[[:space:]]+swiftshader_indirect[[:space:]]' <<<"$gpu_help"; then gpu=swiftshader_indirect
+          elif grep -Eq '^[[:space:]]+swiftshader[[:space:]]' <<<"$gpu_help"; then gpu=swiftshader
+          else false
+          fi
+          stage=emulator-config
+          test -s "$ANDROID_AVD_HOME/center_public_python_16k.avd/config.ini"
+          grep -Eq '^image[.]sysdir[.]1[[:space:]]*=[[:space:]]*system-images/android-35/google_apis_ps16k/x86_64/?[[:space:]]*$' "$ANDROID_AVD_HOME/center_public_python_16k.avd/config.ini"
+          stage=emulator-spawn
+          emulator -avd center_public_python_16k -port 5582 -accel on -gpu "$gpu" -no-window -no-audio -no-snapshot -no-boot-anim >"$tmp/emulator.log" 2>&1 &
+          ep=$!
+          trap 'kill "$ep" 2>/dev/null || true; rm -rf "$tmp"' EXIT
+          ready=
+          boot_deadline=$((SECONDS + 360))
+          while (( SECONDS < boot_deadline )); do
+            if ! kill -0 "$ep" 2>/dev/null; then
+              if grep -Eiq '(error|panic|fatal|failed|cannot).{0,65}(OpenGL|EGL|Vulkan|GPU emulation|renderer)' "$tmp/emulator.log"; then stage=emulator-spawn-renderer
+              elif grep -Eiq '(error|panic|fatal|failed|cannot|denied).{0,65}(KVM|hardware acceleration|/dev/kvm)' "$tmp/emulator.log"; then stage=emulator-spawn-kvm
+              elif grep -Eiq 'port .{0,30}(already in use|bound)|address already in use' "$tmp/emulator.log"; then stage=emulator-spawn-port
+              elif grep -Eiq '(cannot|failed to) (find|load|open).{0,65}(system image|kernel|ramdisk|AVD)' "$tmp/emulator.log"; then stage=emulator-spawn-image
+              fi
+              false
+            fi
+            boot=$(timeout 4 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+            if [[ "$boot" == 1 ]]; then ready=1; break; fi
+            sleep 3
+          done
+          stage=emulator-boot-timeout
+          test "$ready" = 1
+          stage=emulator-identity-name
+          test "$(timeout 8 adb emu avd name | sed -n '1p' | tr -d '\r')" = center_public_python_16k
+          stage=emulator-identity-kernel
+          test "$(timeout 8 adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          stage=emulator-identity-abi
+          test "$(timeout 8 adb shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64
+          stage=page-size
+          test "$(adb shell getconf PAGE_SIZE | tr -d '\r')" = 16384
+
+
+          stage=vision-fixtures
+          python3 - "$tmp" <<'PY'
+          import pathlib,struct,sys,zlib
+          root=pathlib.Path(sys.argv[1])
+          size=192
+          def chunk(tag, data):
+              return struct.pack(">I",len(data))+tag+data+struct.pack(">I",zlib.crc32(tag+data)&0xffffffff)
+          for label,color in {"red":(222,22,24),"blue":(25,54,226)}.items():
+              rows=b"".join(b"\0"+b"".join(bytes(color if 28<=x<164 and 28<=y<164 else (245,245,245)) for x in range(size)) for y in range(size))
+              png=b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",size,size,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(rows))+chunk(b"IEND",b"")
+              (root/(label+".png")).write_bytes(png)
+          PY
+          stage=vision-stage
+          remote=$(timeout 15 adb shell mktemp -d /data/local/tmp/center-vision.XXXXXXXX | tr -d '\r')
+          [[ "$remote" =~ ^/data/local/tmp/center-vision[.][A-Za-z0-9]{8}$ ]]
+          trap 'timeout 10 adb shell rm -rf "$remote" >/dev/null 2>&1 || true; kill "$ep" 2>/dev/null || true; rm -rf "$tmp"' EXIT
+          timeout 120 adb push "$bin" "$remote/llama-mtmd-cli"
+          timeout 120 adb push "$tmp/model.gguf" "$remote/model.gguf"
+          timeout 120 adb push "$tmp/projector.gguf" "$remote/projector.gguf"
+          timeout 20 adb shell chmod 700 "$remote/llama-mtmd-cli"
+          for label in red blue; do
+            stage=vision-stage
+            timeout 20 adb push "$tmp/$label.png" "$remote/photo.png"
+            stage=vision-inference
+            timeout 180 adb shell "$remote/llama-mtmd-cli -m $remote/model.gguf --mmproj $remote/projector.gguf --image $remote/photo.png --no-mmproj-offload -ngl 0 -t 4 -c 2048 -n 20 --seed 42 --temp 0 -p 'What color is the large center square? Answer with one English color word.'" >"$tmp/$label.answer" 2>"$tmp/$label.err"
+          done
+          stage=vision-result-quality
+          python3 - "$tmp" <<'PY'
+          import pathlib,re,sys
+          root=pathlib.Path(sys.argv[1])
+          for label,other in (("red","blue"),("blue","red")):
+              answer=(root/(label+".answer")).read_text(encoding="utf-8",errors="strict")
+              answer=re.sub(r"\x1b\[[0-9;]*[A-Za-z]","",answer)
+              if not re.search(r"\b"+label+r"\b",answer,re.I) or re.search(r"\b"+other+r"\b",answer,re.I):
+                  raise SystemExit(1)
+          PY
+          # Only workflow status is public; no generated output or results artifact.
