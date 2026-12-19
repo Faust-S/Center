@@ -11,8 +11,8 @@ from urllib.parse import urlsplit
 import urllib.request
 
 REQ=".github/ci-requests/agent0616-basic-retain.json"
-COMMIT="57ac8a9364793675b0fe488784d288198a3d3418"
-TREE="a93f50c04aa6c4e568b0db635942ae67853ea4c7"
+COMMIT="d5c112301712a7a1a57547d49ac61b2424926f33"
+TREE="d1aab6a8f67d76c615478eed2955a9130b83d4ed"
 ARCHIVE_SHA="2740eeac6ed9b727a3a1002f5a42e74defa3c4cbb9a8b42b11356a07f969cb13"
 MODEL_SHA="9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031"
 ALT_SHA="4da5a55754e47bb062fd4bb31ce654776f1e25901ff77bad6485a0df5e6be2cc"
@@ -123,6 +123,13 @@ def qualify():
         location=re.search(r'(?:^|[\\/])test_agent0616_basic_real_offline_runtime\.py:(\d{1,3})(?::|$)',line.strip())
         if location:
             print("BASIC_NATIVE_LAB_LINE="+location[1],flush=True)
+    for line in native.read_text(encoding="utf-8",errors="replace").splitlines():
+        if re.fullmatch(r"BASIC_NATIVE_INFERENCE_PHASE=(BASELINE|ALTERNATE|AFTER_ROLLBACK)",line):
+            print(line,flush=True)
+        if re.fullmatch(r"BASIC_NATIVE_INFERENCE_CATEGORY=(UNCLASSIFIED|basic_(?:runtime|model)_[a-z_]{1,60})",line):
+            print(line,flush=True)
+        if line=="BASIC_EXPLICIT_ROLLBACK_SELECTION=PASS":
+            print(line,flush=True)
     if not whitelist(native,TOKENS) or result:
         raise SystemExit("BASIC_NATIVE_QUALIFICATION=FAIL")
     print("BASIC_NATIVE_QUALIFICATION=PASS",flush=True)
