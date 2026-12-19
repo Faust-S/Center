@@ -1,11 +1,11 @@
-name: Public Android speech fixtures through the upstream C API
+name: Public Android speech fixtures with official C API and ONNX
 on:
   push:
-    branches: ['ci/once/public-android-audio-capi-dec19']
+    branches: ['ci/once/public-android-shared-capi-dec19']
     paths: ['.github/workflows/public-android-audio-fixtures.yml']
 permissions: {}
 concurrency:
-  group: public-android-audio-capi-dec19
+  group: public-android-shared-capi-dec19
   cancel-in-progress: false
 jobs:
   audio:
@@ -56,14 +56,15 @@ jobs:
           get() { curl -fLsS --proto '=https' --proto-redir '=https' --connect-timeout 20 --max-time 210 --retry 1 "$1" -o "$2"; }
           verify_sha() { printf '%s  %s\n' "$1" "$2" | sha256sum -c -; }
           stage=audio-android-archive
-          get 'https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-android-static-link-onnxruntime.tar.bz2' "$tmp/android.tar.bz2"
-          test "$(stat -c %s "$tmp/android.tar.bz2")" = 36158867
-          verify_sha 'fe4ccf7b36a0cb479724df2f1ba0b8fcf896c12118151ee7a25569565e2fbebb' "$tmp/android.tar.bz2"
+          get 'https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-android.tar.bz2' "$tmp/android.tar.bz2"
+          test "$(stat -c %s "$tmp/android.tar.bz2")" = 47988767
+          verify_sha '2a30b222abae6d5cf544df4a1c27944279449c25dbb9c755097189cb45db1df0' "$tmp/android.tar.bz2"
           tar --no-same-owner -xjf "$tmp/android.tar.bz2" -C "$tmp/toolkit"
           stage=audio-android-abi-assets
           lib=$(find "$tmp/toolkit" -type f -name libsherpa-onnx-c-api.so -path '*/x86_64/*')
           test -f "$lib"
           libdir=$(dirname "$lib")
+          test -f "$libdir/libonnxruntime.so"
           get 'https://raw.githubusercontent.com/k2-fsa/sherpa-onnx/38016c6e0622e90bf417c35e8b47e0eb805af417/sherpa-onnx/c-api/c-api.h' "$tmp/c-api.h"
           test -s "$tmp/c-api.h"
           ndk="$ANDROID_HOME/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64"
