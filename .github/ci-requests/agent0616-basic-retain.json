@@ -1,0 +1,13 @@
+{
+  "schema": "IWXA_WINDOWS_BASIC_RETENTION_REQUEST/1",
+  "commit": "57ac8a9364793675b0fe488784d288198a3d3418",
+  "tree": "a93f50c04aa6c4e568b0db635942ae67853ea4c7",
+  "archive_sha256": "2740eeac6ed9b727a3a1002f5a42e74defa3c4cbb9a8b42b11356a07f969cb13",
+  "alternate_sha256": "4da5a55754e47bb062fd4bb31ce654776f1e25901ff77bad6485a0df5e6be2cc",
+  "model_sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+  "scope": "managed-local-zips-t3-model-retain-restore-and-explicit-rollback",
+  "publish": false,
+  "gui": false,
+  "version": "b11827",
+  "prepared_sha": "e404053648879cffc944fb5d209b65d30607425c"
+}
