@@ -71,13 +71,14 @@ def qualify():
     print("FLINT_PC_EXACT_ARCHIVE=PASS",flush=True)
     env.update(IWXA_AGENT0616_FLINT_ZIP_TEST="1",IWXA_AGENT0616_FLINT_LOCAL_ZIP=str(archive))
     log=root/"core.log"
-    result=process([python,"-m","pytest","-q","-s","--tb=no","--basetemp",root/"native",
+    result=process([python,"-m","pytest","-q","-s","--tb=short","--basetemp",root/"native",
         "tests/test_flint_offline_bundle.py","tests/test_flint_chart_output.py",
         "tests/test_agent0616_flint_user_path.py::test_exact_flint_windows_offline_and_cold_task"],src,env,log,1200)
     lines=log.read_text(encoding="utf-8",errors="replace").splitlines()
     markers=set()
     for line in lines:
-        clean=line.lstrip(".FEs ")
+        match=re.match(r"^[.FEs ]*(FLINT_.*)$",line.strip())
+        clean=match.group(1) if match else ""
         if clean in TOKENS:
             markers.add(clean)
             print(clean,flush=True)
@@ -86,6 +87,9 @@ def qualify():
         if (re.fullmatch(r"FLINT_PREFLIGHT=(ENTER|VERIFIED_NODE|AUTHORITY|OWNER|PREFERENCES|PLAN|CONSENT)",clean)
             or re.fullmatch(r"FLINT_PLAN_BLOCKER=(NONE|professional_flint_shared_node_unavailable|professional_software_folder_unavailable|professional_flint_offline_archive_mismatch|local_only_network_forbidden|windows_required|OTHER)",clean)):
             print(clean,flush=True)
+    for kind in ("ImportError","ModuleNotFoundError","SyntaxError","TypeError","KeyError","AssertionError","FileNotFoundError","AttributeError","RuntimeError","ValueError","ProgramInstallError","CalledProcessError"):
+        if any(re.search(rf"\b{kind}(?=[:(])",line) for line in lines):
+            print("FLINT_TEST_EXCEPTION="+kind,flush=True)
     if result or not (TOKENS-{"FLINT_PC_EXACT_ARCHIVE=PASS"})<=markers:
         raise SystemExit("FLINT_EXACT_CORE_QUALIFICATION=FAIL")
     print("FLINT_EXACT_CORE_QUALIFICATION=PASS",flush=True)
