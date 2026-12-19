@@ -144,10 +144,16 @@ jobs:
           verify_sha '0f61ec8ca69517cb68e24531c5000053b80ab84cf7071cc294571edfae493462' "$tmp/inputs/giga/model.onnx"
           get "$giga/tokens.txt" "$tmp/inputs/giga/tokens.txt"
           verify_sha 'c6a37fab667d53c37e66835c90083808daa116c3993c5e93ce518b5a3896de6e' "$tmp/inputs/giga/tokens.txt"
-          stage=fleurs-tools
-          python3 -m venv "$tmp/venv"
-          "$tmp/venv/bin/pip" --disable-pip-version-check install -q 'pyarrow==22.0.0'
-          command -v ffmpeg
+          stage=fleurs-python-venv
+          python3.12 -m venv "$tmp/venv"
+          stage=fleurs-python-parquet
+          "$tmp/venv/bin/pip" --disable-pip-version-check install -q --only-binary=:all: 'pyarrow==22.0.0'
+          "$tmp/venv/bin/python" -c 'import pyarrow.parquet'
+          stage=fleurs-ffmpeg-wheel
+          printf '%s\n' 'imageio-ffmpeg==0.6.0 --hash=sha256:c7e46fcec401dd990405049d2e2f475e2b397779df2519b544b8aab515195282' >"$tmp/ffmpeg-requirements.txt"
+          "$tmp/venv/bin/pip" --disable-pip-version-check install -q --only-binary=:all: --no-deps --require-hashes -r "$tmp/ffmpeg-requirements.txt"
+          stage=fleurs-ffmpeg-run
+          "$tmp/venv/bin/python" -c 'import imageio_ffmpeg,subprocess; subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-version"],check=True)'
           stage=fleurs-public-test-file
           # Google FLEURS Russian read-speech test split (CC BY 4.0). No clip or transcript is republished.
           get 'https://huggingface.co/datasets/google/fleurs/resolve/8d6448449ef85cacf10301f85c215be519e08061/ru_ru/test-00000-of-00001.parquet' "$tmp/test.parquet"
@@ -156,6 +162,8 @@ jobs:
           "$tmp/venv/bin/python" - "$tmp" <<'PY'
           import hashlib,json,pathlib,re,subprocess,sys,unicodedata,wave
           import pyarrow.parquet as pq
+          from imageio_ffmpeg import get_ffmpeg_exe
+          ffmpeg=get_ffmpeg_exe()
           root=pathlib.Path(sys.argv[1])
           f=pq.ParquetFile(root/"test.parquet")
           assert 12<=f.metadata.num_rows<=4000
@@ -185,7 +193,7 @@ jobs:
               if label in used: continue
               name=f"read-{len(manifest):02d}.wav"
               dst=root/"inputs"/name
-              r=subprocess.run(["ffmpeg","-v","error","-y","-i","pipe:0","-t","20","-f","wav","-ac","1","-ar","16000","-c:a","pcm_s16le",str(dst)],
+              r=subprocess.run([ffmpeg,"-v","error","-y","-i","pipe:0","-t","20","-f","wav","-ac","1","-ar","16000","-c:a","pcm_s16le",str(dst)],
                   input=clips[rank],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=20)
               if r.returncode!=0: continue
               with wave.open(str(dst)) as wav:
