@@ -1,0 +1,29 @@
+name: Public ARM64 Android infrastructure check
+on:
+  push:
+    branches: ['ci/once/public-arm64-android-capability-dec19']
+    paths: ['.github/workflows/public-arm64-android-capability.yml']
+permissions: {}
+concurrency:
+  group: public-arm64-android-capability-dec19
+  cancel-in-progress: false
+jobs:
+  arm64-host:
+    if: github.repository == 'Faust-S/Center'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    steps:
+      - name: Confirm native ARM64 host and examine Android acceleration
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = aarch64
+          printf 'ARM64_HOST=PASS\n'
+          if [[ -c /dev/kvm ]]; then printf 'ANDROID_KVM_DEVICE=PRESENT\n'; else printf 'ANDROID_KVM_DEVICE=ABSENT\n'; fi
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [[ -n "$sdk" && -x "$sdk/emulator/emulator" ]]; then
+            if timeout 25 "$sdk/emulator/emulator" -accel-check >/dev/null 2>&1; then printf 'ANDROID_ACCELERATION=PASS\n'; else printf 'ANDROID_ACCELERATION=UNAVAILABLE\n'; fi
+          else
+            printf 'ANDROID_EMULATOR_BINARY=ABSENT\n'
+          fi
+          # Host infrastructure only: no project checkout, private input, benchmark data, or artifacts.
