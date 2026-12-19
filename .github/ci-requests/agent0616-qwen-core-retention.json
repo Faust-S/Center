@@ -1,0 +1,9 @@
+{
+  "schema": "IWXA_WINDOWS_QWEN_CORE_RETENTION_REQUEST/1",
+  "commit": "af5c3e0ade26e1e00e6b50d66c5ccaf3c2f87525",
+  "tree": "b564352fdff845d3ab45c70badaedc06ac6d502c",
+  "scope": "exact-managed-qwen-acp-closed-retention-and-cold-restore",
+  "archive": "81234b13006160d5bd6b9ab2d5a072964d38796c83e23ee3395c626cb141458a",
+  "publish": false,
+  "prepared_sha": "cb0af43b85b0958c8fbae28bb95ab5c575531d84"
+}
