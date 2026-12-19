@@ -1,0 +1,11 @@
+{
+  "schema": "IWXA_WINDOWS_WORD_ZIP_REQUEST/1",
+  "commit": "792a0acd483d1ce17bc85f4cce246f57a8d9029a",
+  "tree": "c048b1ada642a58025fa1bc86897d56d293cdd62",
+  "archive_sha256": "3b22edc81e81dd03b24086adbaaca1c57076200f4f89aae4edd0cc3551502e6f",
+  "scope": "exact-companion-install-cold-retained-windows-no-com",
+  "publish": false,
+  "installed_gui": false,
+  "native_word_com": false,
+  "prepared_sha": "f17adf39281d02f289e955deac8f189a6bbd23fb"
+}
