@@ -12,6 +12,9 @@ finish() {
   trap - EXIT
   set +e
   if [ "$code" != 0 ]; then printf 'APK_STAGE_INCOMPLETE: %s\n' "$source_stage" >&3; fi
+  if [ "$code" != 0 ] && [ "$source_stage" != full-source-regression ] && [ -s "$root/build.log" ]; then
+    python "$GITHUB_WORKSPACE/.ci/mobile-apk-055-owner/diagnostic-markers.py" "$root/build.log" >&3 2>/dev/null || true
+  fi
   if [[ "$ep" =~ ^[0-9]+$ ]]; then kill "$ep" 2>/dev/null; fi
   exit "$code"
 }
