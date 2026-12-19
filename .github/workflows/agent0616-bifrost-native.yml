@@ -33,7 +33,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: Faust-S/iwxa-personal-agent
-          ref: '9c896cdf2e59a95e12d0ac35ce9e0cdb6c74d6c1'
+          ref: '6d272018c997cbf4fdb241e88ff2ddce7704cb06'
           token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
           path: private-bifrost
           persist-credentials: false

@@ -14,9 +14,9 @@ from urllib.parse import urlsplit
 import urllib.request
 
 REQ=".github/ci-requests/agent0616-bifrost-native.json"
-COMMIT="9c896cdf2e59a95e12d0ac35ce9e0cdb6c74d6c1"
-TREE="3903a5bd9edc3b099e585f57b57369f747be0edb"
-EXPECTED=json.loads(r'''{"schema":"IWXA_WINDOWS_BIFROST_NATIVE_REQUEST/1","commit":"9c896cdf2e59a95e12d0ac35ce9e0cdb6c74d6c1","tree":"3903a5bd9edc3b099e585f57b57369f747be0edb","gateway_sha256":"4990c27284706bef2c6193650b7c6d7dec8b2f086e051ffccdc9aa1d16043feb","pricing_sha256":"63c5c7392802f03d7d004a0140babce141ce17afad87c22c785843e2a081fda5","params_sha256":"c4af97bb2c471e62e16c5a631c918b889167840f129c7b9f155311d9771c6a44","upstream_sha256":"6ddc1b22f4d41c191097cb1474e6ccc64d76f006c2b178cb04c61e64cddc103f","model_sha256":"9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031","scope":"native-loopback-gateway-local-catalog-reinstall","publish":false}''')
+COMMIT="6d272018c997cbf4fdb241e88ff2ddce7704cb06"
+TREE="7f8b24dffb7720634ee2ad9cdf19b45d67d6c975"
+EXPECTED=json.loads(r'''{"schema":"IWXA_WINDOWS_BIFROST_NATIVE_REQUEST/1","commit":"6d272018c997cbf4fdb241e88ff2ddce7704cb06","tree":"7f8b24dffb7720634ee2ad9cdf19b45d67d6c975","gateway_sha256":"4990c27284706bef2c6193650b7c6d7dec8b2f086e051ffccdc9aa1d16043feb","pricing_sha256":"63c5c7392802f03d7d004a0140babce141ce17afad87c22c785843e2a081fda5","params_sha256":"c4af97bb2c471e62e16c5a631c918b889167840f129c7b9f155311d9771c6a44","upstream_sha256":"6ddc1b22f4d41c191097cb1474e6ccc64d76f006c2b178cb04c61e64cddc103f","model_sha256":"9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031","scope":"native-loopback-gateway-local-catalog-reinstall","publish":false}''')
 TOKENS={"BIFROST_NATIVE_GATEWAY_INITIAL_REPLY=PASS","BIFROST_NATIVE_ALIAS_AND_STOPPED_MODEL_REFUSED=PASS","BIFROST_LOCAL_CATALOG_REAL_GATEWAY_REINSTALL=PASS"}
 
 
@@ -135,6 +135,9 @@ def qualify():
         location=re.search(r'check_bifrost_native_catalog_routes\.py", line (\d{1,3}),',line)
         if location:
             print("BIFROST_NATIVE_LAB_LINE="+location[1],flush=True)
+    for line in lines:
+        if re.fullmatch(r"BIFROST_NATIVE_READINESS_CATEGORY=(PRICING_LOCAL_FILE|PARAMETERS_LOCAL_FILE|INVALID_CLI_FLAG|PORT_BUSY|PANIC|PROCESS_EXIT|READINESS_TIMEOUT)",line):
+            print(line,flush=True)
     if not whitelist(native,TOKENS) or result:
         raise SystemExit("BIFROST_NATIVE_QUALIFICATION=FAIL")
     print("BIFROST_NATIVE_QUALIFICATION=PASS",flush=True)
