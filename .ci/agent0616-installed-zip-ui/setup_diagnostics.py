@@ -46,6 +46,7 @@ NESTED_BUILD_ERRORS = {
     "native_candidate_activity_sources_failed": "ACTIVITY_SOURCES",
     "native_candidate_frontend_dependencies_failed": "FRONTEND_DEPENDENCIES",
     "native_candidate_modeling_dependencies_failed": "MODELING_DEPENDENCIES",
+    "native_candidate_frontend_build_failed": "FRONTEND_BUILD",
     "native_candidate_tauri_build_failed": "TAURI_BUILD",
     "native_candidate_rust_test_compile_failed": "RUST_TEST_COMPILE",
     "native_candidate_package_build_failed": "INNER_PACKAGE_BUILD",
@@ -63,6 +64,7 @@ BUILD_BOUNDARIES = (
     ("activity-source-preparation.json", "ACTIVITY_SOURCE_ATTEMPTED"),
     ("native-desktop-dependencies.log", "FRONTEND_DEPS_ATTEMPTED"),
     ("native-modeling-dependencies.log", "MODELING_DEPS_ATTEMPTED"),
+    ("native-desktop-frontend-build.log", "FRONTEND_BUILD_ATTEMPTED"),
     ("native-desktop-build.log", "TAURI_ATTEMPTED"),
     ("native-rust-test-compile.log", "RUST_TEST_ATTEMPTED"),
     ("package-build-only.json", "INNER_PACKAGE_ATTEMPTED"),
@@ -113,6 +115,21 @@ def last_build_boundary(logs):
             return boundary
     return "NOT_OBSERVED"
 
+def compile_failure_kind(logs):
+    frontend = read(logs / "native-desktop-frontend-build.log")
+    if re.search(r"(?m)^.*\berror TS[0-9]{4}: ", frontend):
+        return "TYPESCRIPT"
+    if "MODELING_DESKTOP_BUILD_FAILED:../node_modules/vite/bin/vite.js" in frontend:
+        return "VITE"
+    if "MODELING_DESKTOP_BUILD_FAILED:../node_modules/typescript/bin/tsc" in frontend:
+        return "TYPESCRIPT"
+    native = read(logs / "native-desktop-build.log")
+    if re.search(r"(?m)^error\[E[0-9]{4}\]: ", native):
+        return "RUST_COMPILER"
+    if re.search(r"(?m)^error: linking with ", native):
+        return "WINDOWS_LINKER"
+    return "NOT_OBSERVED"
+
 def diagnostics(out, build_err):
     logs=out/"logs"
     phase=read(logs/"clean-setup-phase.status").strip()
@@ -129,6 +146,7 @@ def diagnostics(out, build_err):
         "SETUP_BUILD_REASON": fixed_error(build_err, BUILD_ERRORS),
         "SETUP_NESTED_BUILD_REASON": nested_build_reason(logs, build_err),
         "SETUP_LAST_BUILD_BOUNDARY": last_build_boundary(logs),
+        "SETUP_COMPILE_FAILURE_KIND": compile_failure_kind(logs),
         "SETUP_ACCEPTANCE_REASON": fixed_error(logs/"public-test-local-stderr.txt", ACCEPT_ERRORS),
         "SETUP_RUNTIME_RECEIPT": status if status in ("PASS","FAIL") else "NOT_OBSERVED",
         "SETUP_RUNTIME_FAILED_PHASE": runtime if status=="FAIL" and runtime in RUNTIME else "NOT_OBSERVED",
@@ -146,7 +164,7 @@ def self_test():
         (witness/"installed-witness.json").write_text('{"status":"FAIL","phase":"CORE_QUERIES","secret":"PRIVATE_LOG"}')
         native.write_text("private_setup_core_local_acceptance_failed\n")
         assert tuple(diagnostics(out,native).values())==(
-            "LOCAL_ACCEPTANCE","INSTALLER_ACCEPTANCE","NOT_OBSERVED","NOT_OBSERVED","WITNESS_EXIT","FAIL","CORE_QUERIES")
+            "LOCAL_ACCEPTANCE","INSTALLER_ACCEPTANCE","NOT_OBSERVED","NOT_OBSERVED","NOT_OBSERVED","WITNESS_EXIT","FAIL","CORE_QUERIES")
         native.write_text(" + throw 'private_setup_core_local_acceptance_failed'\n")
         (witness/"installed-witness.json").write_text('{"status":"FAIL","phase":"PRIVATE_TEST_DATA"}')
         result=diagnostics(out,native)
@@ -161,6 +179,12 @@ def self_test():
         assert "PRIVATE" not in repr(result)
         (logs/"private-build-result.json").write_text(" + throw 'native_candidate_tauri_build_failed'\n")
         assert diagnostics(out,native)["SETUP_NESTED_BUILD_REASON"]=="NOT_OBSERVED"
+        (logs/"native-desktop-frontend-build.log").write_text("private.ts(1,2): error TS2322: PRIVATE_TEST_DATA\n")
+        assert diagnostics(out,native)["SETUP_COMPILE_FAILURE_KIND"]=="TYPESCRIPT"
+        (logs/"native-desktop-frontend-build.log").write_text("unrelated private string\n")
+        (logs/"native-desktop-build.log").write_text("error[E0308]: PRIVATE_TEST_DATA\n")
+        assert diagnostics(out,native)["SETUP_COMPILE_FAILURE_KIND"]=="RUST_COMPILER"
+        assert "PRIVATE" not in repr(diagnostics(out,native))
         native.write_bytes(b"x"*(LIMIT+1))
         assert diagnostics(out,native)["SETUP_BUILD_REASON"]=="NOT_OBSERVED"
         (witness/"installed-witness.json").write_text("not JSON")
