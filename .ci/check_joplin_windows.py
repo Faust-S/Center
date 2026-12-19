@@ -13,7 +13,7 @@ import urllib.request
 REQ=".github/ci-requests/agent0616-joplin-windows.json"
 COMMIT="097c7b83b91b0101748c5688f3b965dc6e8118ac"
 TREE="5adff507971348d254b259d1396b977e3267c2c4"
-SHA="e0c4e11a0c5ae00ff93dfa0ca6172bde49c7399ed85fdd19a6cfbaad0fa247057"
+SHA="e0c4e11a0c5ae00ff93dfa0ca6172bde49c739ed85fdd19a6cfbaad0fa247057"
 EXPECTED={"schema":"IWXA_WINDOWS_JOPLIN_PORTABLE_REQUEST/1","commit":COMMIT,"tree":TREE,"archive_sha256":SHA,
           "scope":"original-portable-authenticated-agent-note-read-and-retention","publish":False,"installed_gui":False,"windows_portable":True}
 TOKENS={
