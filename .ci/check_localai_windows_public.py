@@ -12,8 +12,8 @@ import urllib.request
 
 REQ = ".github/ci-requests/agent0616-localai-signed.json"
 BRANCH = "refs/heads/ci/once/agent0616-localai-signed/"
-COMMIT = "2747aa92a3d8653f80195f789222e294104b6a2f"
-TREE = "1f977168ab42886826b27a3df74bfdb68a8c7704"
+COMMIT = "2bd2d2df260abd8aa091537528cd08908afe8d78"
+TREE = "abdae9c84f22836faa147f62a7805579e9b984f9"
 SERVER_SHA = "3492d92b997dca60fd05d41a2064dca376997622be3820fb9515af862efed8e4"
 MODEL_SHA = "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031"
 BACKEND_REF = "quay.io/go-skynet/local-ai-backends@sha256:82fb0d5a780b54288445784b68731f541430b5e9994faf11013fe7ea7924ee24"
@@ -21,7 +21,7 @@ ISSUER = "https://token.actions.githubusercontent.com"
 SIGNER = "https://github.com/mudler/LocalAI/.github/workflows/backend_build_windows.yml@refs/tags/v5.2.0"
 EXPECTED = {"schema": "IWXA_LOCALAI_SIGNED_WINDOWS_REQUEST/1", "commit": COMMIT, "tree": TREE,
             "server_sha256": SERVER_SHA, "model_sha256": MODEL_SHA, "backend_ref": BACKEND_REF,
-            "purpose": "strict_signed_cpu_agent_inference_and_server_reinstall", "publish": False}
+            "purpose": "strict_official_gallery_signed_cpu_inference_and_server_reinstall", "publish": False}
 MARKERS = {"LOCALAI_AGENT_ACTUAL_CPU_REPLY_FIRST=PASS", "LOCALAI_WRONG_EXPLICIT_MODEL_REFUSED=PASS",
            "LOCALAI_AGENT_ACTUAL_CPU_REPLY_COLD=PASS", "LOCALAI_MODEL_AND_CONFIG_RETAINED=PASS"}
 
@@ -112,11 +112,8 @@ def qualify():
     backends, system, home = root / "backends", root / "system-backends", root / "home"
     for folder in (backends, system, home):
         folder.mkdir()
-    gallery = backends / "signed-backend.yaml"
-    gallery.write_text(json.dumps([{"name": "iwxa-verified-cpu-llama-cpp", "alias": "llama-cpp", "uri": "oci://" + BACKEND_REF}]), encoding="utf-8")
-    # LocalAI's pinned file:// parser strips the scheme and checks the
-    # resulting native path against the configured backend root.
-    policy = [{"name": "pinned-localai-release", "url": "file://" + gallery.as_posix(),
+    gallery_url = "https://raw.githubusercontent.com/mudler/LocalAI/bfb4ca2fdfa29b021ba4c68add3e470ab1cdc2bb/backend/index.yaml"
+    policy = [{"name": "official-pinned-localai", "url": gallery_url,
                "verification": {"issuer": ISSUER, "identity": SIGNER, "source_repository": "https://github.com/mudler/LocalAI"}}]
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("IWXA_", "LOCALAI_", "HF_", "HUGGINGFACE_"))}
     env.update(PYTHONPATH=str(src), HOME=str(home), USERPROFILE=str(home), LOCALAPPDATA=str(home), APPDATA=str(home),
@@ -134,13 +131,16 @@ def qualify():
     backend_log = root / "backend.log"
     with backend_log.open("w", encoding="utf-8") as out:
         result = subprocess.run([str(exe), "backends", "install", "--require-backend-integrity", "--backends-path", str(backends),
-                                 "--backends-system-path", str(system), "--backend-galleries", json.dumps(policy), "iwxa-verified-cpu-llama-cpp"],
+                                 "--backends-system-path", str(system), "--backend-galleries", json.dumps(policy), "windows-llama-cpp"],
                                 cwd=root, env=env, stdout=out, stderr=subprocess.STDOUT, timeout=320)
     trace = backend_log.read_text(encoding="utf-8", errors="replace")
     if result.returncode or not any("Image signature verified" in line and BACKEND_REF in line for line in trace.splitlines()):
         category = backend_category(trace) if result.returncode else "SIGNATURE_MARKER_ABSENT"
         print("LOCALAI_WINDOWS_BACKEND_CATEGORY=" + category, flush=True)
         raise SystemExit("LOCALAI_WINDOWS_BACKEND_SIGNATURE_INSTALL=FAIL")
+    meta = json.loads((backends / "windows-llama-cpp" / "metadata.json").read_bytes())
+    if meta.get("digest") != BACKEND_REF.split("@", 1)[1] or meta.get("gallery_url") != gallery_url:
+        raise SystemExit("LOCALAI_WINDOWS_BACKEND_DIGEST=FAIL")
     print("LOCALAI_WINDOWS_BACKEND_SIGNATURE_INSTALL=PASS", flush=True)
     env["IWXA_LOCALAI_QUAL_PRIVATE_ROOT"] = str(root)
     log_path = root / "fixed-proof.log"
