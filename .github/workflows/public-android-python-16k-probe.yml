@@ -1,11 +1,11 @@
-name: Public Android Python 16 KiB stable-SDK check
+name: Public Android Python 16 KiB isolated emulator check
 on:
   push:
-    branches: ['ci/once/public-android-python-16k-sdk-dec19']
+    branches: ['ci/once/public-android-python-16k-boot-dec19']
     paths: ['.github/workflows/public-android-python-16k-probe.yml']
 permissions: {}
 concurrency:
-  group: public-android-python-16k-sdk-dec19
+  group: public-android-python-16k-boot-dec19
   cancel-in-progress: false
 jobs:
   public-dependency:
@@ -77,26 +77,53 @@ jobs:
           fi
           stage=sdk-image-files
           test -s "$image/package.xml" && test -s "$image/system.img" && test -s "$image/source.properties" || false
+          stage=avd-isolation
+          export ANDROID_AVD_HOME="$tmp/avd"
+          mkdir "$ANDROID_AVD_HOME"
           stage=avd-create
           printf 'no\n' | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name center_public_python_16k --package "$api"
           stage=acceleration
           emulator -accel-check
-          stage=emulator-boot
-          adb start-server
-          emulator -avd center_public_python_16k -port 5582 -accel on -gpu swiftshader -no-window -no-audio -no-snapshot -no-boot-anim >"$tmp/emulator.log" 2>&1 &
+          stage=adb-start
+          timeout 25 adb start-server
+          export ANDROID_SERIAL=emulator-5582
+          stage=emulator-renderer
+          gpu_help=$(emulator -help-gpu 2>&1)
+          if grep -Eq '^[[:space:]]+software[[:space:]]' <<<"$gpu_help"; then gpu=software
+          elif grep -Eq '^[[:space:]]+swiftshader_indirect[[:space:]]' <<<"$gpu_help"; then gpu=swiftshader_indirect
+          elif grep -Eq '^[[:space:]]+swiftshader[[:space:]]' <<<"$gpu_help"; then gpu=swiftshader
+          else false
+          fi
+          stage=emulator-config
+          test -s "$ANDROID_AVD_HOME/center_public_python_16k.avd/config.ini"
+          grep -Eq '^image[.]sysdir[.]1[[:space:]]*=[[:space:]]*system-images/android-35/google_apis_ps16k/x86_64/?[[:space:]]*$' "$ANDROID_AVD_HOME/center_public_python_16k.avd/config.ini"
+          stage=emulator-spawn
+          emulator -avd center_public_python_16k -port 5582 -accel on -gpu "$gpu" -no-window -no-audio -no-snapshot -no-boot-anim >"$tmp/emulator.log" 2>&1 &
           ep=$!
           trap 'kill "$ep" 2>/dev/null || true; rm -rf "$tmp"' EXIT
-          export ANDROID_SERIAL=emulator-5582
           ready=
-          for i in $(seq 1 100); do
-            kill -0 "$ep"
-            test "$(timeout 4 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != 1 || { ready=1; break; }
+          boot_deadline=$((SECONDS + 360))
+          while (( SECONDS < boot_deadline )); do
+            if ! kill -0 "$ep" 2>/dev/null; then
+              if grep -Eiq '(error|panic|fatal|failed|cannot).{0,65}(OpenGL|EGL|Vulkan|GPU emulation|renderer)' "$tmp/emulator.log"; then stage=emulator-spawn-renderer
+              elif grep -Eiq '(error|panic|fatal|failed|cannot|denied).{0,65}(KVM|hardware acceleration|/dev/kvm)' "$tmp/emulator.log"; then stage=emulator-spawn-kvm
+              elif grep -Eiq 'port .{0,30}(already in use|bound)|address already in use' "$tmp/emulator.log"; then stage=emulator-spawn-port
+              elif grep -Eiq '(cannot|failed to) (find|load|open).{0,65}(system image|kernel|ramdisk|AVD)' "$tmp/emulator.log"; then stage=emulator-spawn-image
+              fi
+              false
+            fi
+            boot=$(timeout 4 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+            if [[ "$boot" == 1 ]]; then ready=1; break; fi
             sleep 3
           done
+          stage=emulator-boot-timeout
           test "$ready" = 1
-          test "$(adb emu avd name | head -1 | tr -d '\r')" = center_public_python_16k
-          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
-          test "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64
+          stage=emulator-identity-name
+          test "$(timeout 8 adb emu avd name | sed -n '1p' | tr -d '\r')" = center_public_python_16k
+          stage=emulator-identity-kernel
+          test "$(timeout 8 adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          stage=emulator-identity-abi
+          test "$(timeout 8 adb shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64
           stage=page-size
           test "$(adb shell getconf PAGE_SIZE | tr -d '\r')" = 16384
           stage=runtime
