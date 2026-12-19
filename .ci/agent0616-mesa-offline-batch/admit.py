@@ -6,8 +6,8 @@ import re
 import subprocess
 
 PIN = {
-    "commit": "e8c2288a011244ca3ae755b3f760c845be6f2357",
-    "tree": "b67e2f38b1711c96cd5de9e142346e7cfd2ce8f1",
+    "commit": "226374361c7f38a45f83056e75a5fbd95a15bcdd",
+    "tree": "fcc0cdeb6f28a3cf4d4436a89f45003133cfa7b3",
     "scope": "AGENT0616_WINDOWS_MESA_OFFLINE_BATCH",
     "installed_gui": True,
     "publish": False
