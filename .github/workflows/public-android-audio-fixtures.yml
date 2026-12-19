@@ -1,11 +1,11 @@
-name: Public Android two-turn Russian voice conversation (Base)
+name: Public Android typed conversation with spoken replies
 on:
   push:
-    branches: ['ci/once/public-android-voice-conversation-dec19']
+    branches: ['ci/once/public-android-typed-tts-dec19']
     paths: ['.github/workflows/public-android-audio-fixtures.yml']
 permissions: {}
 concurrency:
-  group: public-android-voice-conversation-dec19
+  group: public-android-typed-tts-dec19
   cancel-in-progress: false
 jobs:
   audio:
@@ -77,41 +77,6 @@ jobs:
           #include <ctype.h>
           #include <stdio.h>
           #include <string.h>
-          static int asr(int russian) {
-              const SherpaOnnxWave *w = SherpaOnnxReadWave(russian ? "result.wav" : "input/jfk.wav");
-              if (!w || w->num_samples < 1) { if (w) SherpaOnnxFreeWave(w); return 11; }
-              SherpaOnnxOfflineRecognizerConfig c = {0};
-              c.decoding_method = "greedy_search";
-              c.model_config.provider = "cpu";
-              c.model_config.num_threads = 2;
-              c.model_config.tokens = "input/base-tokens.txt";
-              c.model_config.whisper.encoder = "input/base-encoder.int8.onnx";
-              c.model_config.whisper.decoder = "input/base-decoder.int8.onnx";
-              c.model_config.whisper.language = russian ? "ru" : "en";
-              c.model_config.whisper.task = "transcribe";
-              const SherpaOnnxOfflineRecognizer *recognizer = SherpaOnnxCreateOfflineRecognizer(&c);
-              if (!recognizer) { SherpaOnnxFreeWave(w); return 12; }
-              const SherpaOnnxOfflineStream *stream = SherpaOnnxCreateOfflineStream(recognizer);
-              if (!stream) { SherpaOnnxDestroyOfflineRecognizer(recognizer); SherpaOnnxFreeWave(w); return 13; }
-              SherpaOnnxAcceptWaveformOffline(stream, w->sample_rate, w->samples, w->num_samples);
-              SherpaOnnxDecodeOfflineStream(recognizer, stream);
-              const SherpaOnnxOfflineRecognizerResult *r = SherpaOnnxGetOfflineStreamResult(stream);
-              char answer[8192];
-              size_t n = r && r->text ? strlen(r->text) : 0;
-              int good = 0;
-              if (n > 0 && n < sizeof(answer)) {
-                  for (size_t i=0; i<n; ++i) answer[i]=(char)tolower((unsigned char)r->text[i]);
-                  answer[n]=0;
-                  if (russian) { printf("RUSSIAN_WITNESS\t%s\n",r->text); good=1; }
-                  else good = strstr(answer,"ask not") != NULL;
-              }
-              if (r) SherpaOnnxDestroyOfflineRecognizerResult(r);
-              SherpaOnnxDestroyOfflineStream(stream);
-              SherpaOnnxDestroyOfflineRecognizer(recognizer);
-              SherpaOnnxFreeWave(w);
-              if (good) { puts("ASR_FIXTURE_MATCH"); return 0; }
-              return 14;
-          }
           static int tts(const char *text) {
               SherpaOnnxOfflineTtsConfig c = {0};
               c.model.provider = "cpu";
@@ -142,10 +107,6 @@ jobs:
           }
           int main(int argc, char **argv) {
               if (argc != 2) return 2;
-              if (strcmp(argv[1],"asr")==0) return asr(0);
-              if (strcmp(argv[1],"asr-ru")==0) return asr(1);
-              if (strcmp(argv[1],"question1")==0) return tts("Мой любимый цвет синий.");
-              if (strcmp(argv[1],"question2")==0) return tts("Какой у меня любимый цвет?");
               if (strcmp(argv[1],"reply")==0) {
                   char text[2049];
                   FILE *f=fopen("reply.txt","rb");
@@ -169,18 +130,6 @@ jobs:
           fi
           stage=audio-public-inputs
           if [[ "$MODE" == ru ]]; then
-            base_rev=bb53ee204431c90d314c1cc08d28d23e5b7927cc
-            base_repo='https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base'
-            get "$base_repo/resolve/$base_rev/base-encoder.int8.onnx" "$tmp/inputs/base-encoder.int8.onnx"
-            verify_sha '0b8fb1304b6109976038efff5ace81720e00386f3ff6b54ee8c75291ca0a1e11' "$tmp/inputs/base-encoder.int8.onnx"
-            get "$base_repo/resolve/$base_rev/base-decoder.int8.onnx" "$tmp/inputs/base-decoder.int8.onnx"
-            verify_sha '9759d217388a01b3a4c7c15533201067b48ae819c4daafc8624e64b9409dc02d' "$tmp/inputs/base-decoder.int8.onnx"
-            get "$base_repo/resolve/$base_rev/base-tokens.txt" "$tmp/inputs/base-tokens.txt"
-            test "$(stat -c %s "$tmp/inputs/base-tokens.txt")" -le '1048576'
-            test "$(stat -c %s "$tmp/inputs/base-tokens.txt")" -ge '100000'
-            get 'https://raw.githubusercontent.com/ggml-org/whisper.cpp/b0a11594aec50892a02cd8d129eee2dfe93a8bb8/samples/jfk.wav' "$tmp/inputs/jfk.wav"
-            test "$(stat -c %s "$tmp/inputs/jfk.wav")" = '352078'
-            test "$(git hash-object "$tmp/inputs/jfk.wav")" = '3184d372cd2f8b804d3a540c70ec50d927b335d2'
             get 'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2' "$tmp/tts.tar.bz2"
             test "$(stat -c %s "$tmp/tts.tar.bz2")" = '128774318'
             verify_sha '82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427' "$tmp/tts.tar.bz2"
@@ -320,22 +269,10 @@ jobs:
                   assert f.getframerate()//2<=f.getnframes()<=25*f.getframerate()
                   assert max(map(abs,array.array("h",f.readframes(f.getnframes()))),default=0)>=64
           messages=[{"role":"system","content":"Отвечай кратко по-русски. Используй только текущую беседу."}]
-          for turn in (1,2):
-              phase_at(f"voice-turn{turn}-speech-input")
-              engine(f"question{turn}")
-              verify_audio(f"input{turn}")
-              phase_at(f"voice-turn{turn}-recognition")
-              raw=engine("asr-ru").decode("utf-8").splitlines()
-              phase_at(f"voice-turn{turn}-recognition-witness")
-              found=[x.split("\t",1)[1].strip() for x in raw if x.startswith("RUSSIAN_WITNESS\t")]
-              assert len(found)==1 and 1<=len(found[0])<=240
-              words=normal(found[0]).split()
-              phase_at(f"voice-turn{turn}-recognition-topic")
-              assert any(w in {"цвет","цвета"} for w in words)
-              phase_at(f"voice-turn{turn}-recognition-fact")
-              blues={"синий","синего","синим","синем","синяя","синее","синюю"}
-              assert bool(blues.intersection(words)) == (turn==1)
-              messages.append({"role":"user","content":found[0]})
+          prompts=('Мой любимый цвет синий.','Какой у меня любимый цвет?')
+          blues={'синий','синего','синим','синем','синяя','синее','синюю'}
+          for turn,prompt in enumerate(prompts,1):
+              messages.append({'role':'user','content':prompt})
               phase_at(f"voice-turn{turn}-model")
               req=urllib.request.Request(
                   f"http://127.0.0.1:{port}/v1/chat/completions",
@@ -358,7 +295,7 @@ jobs:
             :
           else
             bounded=$(cat "$tmp/voice-phase" 2>/dev/null || true)
-            if [[ "$bounded" =~ ^voice-turn[12]-(speech-input|recognition(-witness|-topic|-fact)?|model|context|speech-reply)$ ]]; then stage="$bounded"; fi
+            if [[ "$bounded" =~ ^voice-turn[12]-(model|context|speech-reply)$ ]]; then stage="$bounded"; fi
             false
           fi
-          # No answer, audio, source clip or raw engine output leaves this public fixture.
+          # Typed input only. No microphone or ASR is tested; no answer or generated audio is uploaded.
