@@ -7,8 +7,8 @@ import subprocess
 import sys
 
 REQ=".github/ci-requests/agent0616-flint-preflight.json"
-COMMIT="a51862de2c6212892e87f639b349794797ec0078"
-TREE="eab09f1ce55dda746740a6be190a207a84f9384e"
+COMMIT="8ce754918ebacb322bd7f9e7f536de5e21643eeb"
+TREE="1022e52dee4a9a630425c8120d87cd5bd7f49339"
 SHA="5194931d0c981fa28ddf53dfd73b37f8c52f138ba1065fffc6321378f7371a50"
 EXPECTED={"schema":"IWXA_WINDOWS_FLINT_ZIP_REQUEST/1","commit":COMMIT,"tree":TREE,"archive_sha256":SHA,
           "scope":"exact-core-install-task-cold-retained-maintenance","publish":False,"installed_gui":False}
@@ -72,7 +72,7 @@ def qualify():
     env.update(IWXA_AGENT0616_FLINT_ZIP_TEST="1",IWXA_AGENT0616_FLINT_LOCAL_ZIP=str(archive))
     log=root/"core.log"
     result=process([python,"-m","pytest","-q","-s","--tb=short","--basetemp",root/"native",
-        "tests/test_flint_offline_bundle.py","tests/test_flint_chart_output.py",
+        "tests/test_flint_professional_lifecycle.py","tests/test_flint_offline_bundle.py","tests/test_flint_chart_output.py",
         "tests/test_agent0616_flint_user_path.py::test_exact_flint_windows_offline_and_cold_task"],src,env,log,1200)
     lines=log.read_text(encoding="utf-8",errors="replace").splitlines()
     markers=set()
