@@ -1,4 +1,4 @@
-name: Public Android two-turn Russian voice conversation
+name: Public Android two-turn Russian voice conversation (Base)
 on:
   push:
     branches: ['ci/once/public-android-voice-conversation-dec19']
@@ -84,9 +84,9 @@ jobs:
               c.decoding_method = "greedy_search";
               c.model_config.provider = "cpu";
               c.model_config.num_threads = 2;
-              c.model_config.tokens = "input/tiny-tokens.txt";
-              c.model_config.whisper.encoder = "input/tiny-encoder.int8.onnx";
-              c.model_config.whisper.decoder = "input/tiny-decoder.int8.onnx";
+              c.model_config.tokens = "input/base-tokens.txt";
+              c.model_config.whisper.encoder = "input/base-encoder.int8.onnx";
+              c.model_config.whisper.decoder = "input/base-decoder.int8.onnx";
               c.model_config.whisper.language = russian ? "ru" : "en";
               c.model_config.whisper.task = "transcribe";
               const SherpaOnnxOfflineRecognizer *recognizer = SherpaOnnxCreateOfflineRecognizer(&c);
@@ -169,15 +169,15 @@ jobs:
           fi
           stage=audio-public-inputs
           if [[ "$MODE" == ru ]]; then
-            get 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny/resolve/65176e2deb88badc814a94058666cadccc29b61c/tiny-encoder.int8.onnx' "$tmp/inputs/tiny-encoder.int8.onnx"
-            test "$(stat -c %s "$tmp/inputs/tiny-encoder.int8.onnx")" = '12937772'
-            verify_sha 'd24fb083ae3b1041fc24e97971d60e280c9342201fbb67b0ab428a8b4a51a434' "$tmp/inputs/tiny-encoder.int8.onnx"
-            get 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny/resolve/65176e2deb88badc814a94058666cadccc29b61c/tiny-decoder.int8.onnx' "$tmp/inputs/tiny-decoder.int8.onnx"
-            test "$(stat -c %s "$tmp/inputs/tiny-decoder.int8.onnx")" = '89855401'
-            verify_sha 'd2fece8dd42771f1df975c6c0445770d0c292bf7547c2cae04a6c0cc57540925' "$tmp/inputs/tiny-decoder.int8.onnx"
-            get 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny/resolve/65176e2deb88badc814a94058666cadccc29b61c/tiny-tokens.txt' "$tmp/inputs/tiny-tokens.txt"
-            test "$(stat -c %s "$tmp/inputs/tiny-tokens.txt")" -le '1048576'
-            test "$(git hash-object "$tmp/inputs/tiny-tokens.txt")" = 'a4edf0b719c10d28cd83f8c294449f99ff5d5dc0'
+            base_rev=bb53ee204431c90d314c1cc08d28d23e5b7927cc
+            base_repo='https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base'
+            get "$base_repo/resolve/$base_rev/base-encoder.int8.onnx" "$tmp/inputs/base-encoder.int8.onnx"
+            verify_sha '0b8fb1304b6109976038efff5ace81720e00386f3ff6b54ee8c75291ca0a1e11' "$tmp/inputs/base-encoder.int8.onnx"
+            get "$base_repo/resolve/$base_rev/base-decoder.int8.onnx" "$tmp/inputs/base-decoder.int8.onnx"
+            verify_sha '9759d217388a01b3a4c7c15533201067b48ae819c4daafc8624e64b9409dc02d' "$tmp/inputs/base-decoder.int8.onnx"
+            get "$base_repo/resolve/$base_rev/base-tokens.txt" "$tmp/inputs/base-tokens.txt"
+            test "$(stat -c %s "$tmp/inputs/base-tokens.txt")" -le '1048576'
+            test "$(stat -c %s "$tmp/inputs/base-tokens.txt")" -ge '100000'
             get 'https://raw.githubusercontent.com/ggml-org/whisper.cpp/b0a11594aec50892a02cd8d129eee2dfe93a8bb8/samples/jfk.wav' "$tmp/inputs/jfk.wav"
             test "$(stat -c %s "$tmp/inputs/jfk.wav")" = '352078'
             test "$(git hash-object "$tmp/inputs/jfk.wav")" = '3184d372cd2f8b804d3a540c70ec50d927b335d2'
