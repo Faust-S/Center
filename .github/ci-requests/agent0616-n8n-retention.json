@@ -1,0 +1,13 @@
+{
+  "schema": "IWXA_WINDOWS_N8N_GOVERNED_REQUEST/1",
+  "commit": "b1c22622191d7c6dbcc9bd2042d888fec245b42a",
+  "tree": "6a33a697d64f189518f000eeba37f083ba198d74",
+  "node_archive_sha256": "97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc",
+  "sqlite_archive_sha256": "7a55f7adb5fc3126156c56253511ec5ac38110531281ecbafbe71244555e93ce",
+  "npm_lock_sha256": "efd6e3571fc806f9a63ea0d1c083a1d422b4d75a723e90d1562cc66f2bcb7b1b",
+  "scope": "exact-online-offline-governed-workflow-portable-removal-and-native-profile-restoration",
+  "publish": false,
+  "installed_gui": false,
+  "version": "2.50.16",
+  "prepared_sha": "c7e2b84c8d81fc97cd3a828affebd37648547572"
+}
