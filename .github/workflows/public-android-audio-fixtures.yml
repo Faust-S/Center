@@ -1,17 +1,17 @@
-name: Public Android paired Russian read-speech comparison
+name: Public Android clean and noisy Russian read-speech comparison
 on:
   push:
-    branches: ['ci/once/public-android-russian-read-speech-dec19']
+    branches: ['ci/once/public-android-russian-noise-dec19']
     paths: ['.github/workflows/public-android-audio-fixtures.yml']
 permissions: {}
 concurrency:
-  group: public-android-russian-read-speech-dec19
+  group: public-android-russian-noise-dec19
   cancel-in-progress: false
 jobs:
   audio:
     if: github.repository == 'Faust-S/Center'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
@@ -20,7 +20,7 @@ jobs:
     env:
       MODE: ${{ matrix.mode }}
     steps:
-      - name: Paired FLEURS read-speech comparison on Android guest
+      - name: Paired FLEURS clean and noisy read-speech comparison on Android guest
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -208,6 +208,37 @@ jobs:
           (root/"read-reference.json").write_text(json.dumps(manifest),encoding="utf-8")
           PY
 
+          stage=fleurs-fixed-noise
+          python3 - "$tmp" <<'PY'
+          import array,json,math,pathlib,random,re,sys,wave
+          root=pathlib.Path(sys.argv[1]); rows=json.loads((root/"read-reference.json").read_text())
+          assert len(rows)==12
+          for i,row in enumerate(rows):
+              name=row["name"];assert re.fullmatch(r"read-[0-9]{2}\.wav",name)
+              out=root/"inputs"/name.replace("read-","noise-")
+              with wave.open(str(root/"inputs"/name)) as wav:
+                  assert wav.getframerate()==16000 and wav.getnchannels()==1 and wav.getsampwidth()==2
+                  pcm=array.array("h",wav.readframes(wav.getnframes()))
+              if sys.byteorder!="little": pcm.byteswap()
+              n=len(pcm); assert 32000<=n<=288000
+              signal_power=sum(x*x for x in pcm)/n; assert signal_power>16
+              rng=random.Random(41001+i)
+              # A controlled synthetic mixture, not a recording of a real environment.
+              noise=[rng.gauss(0,1)+0.30*math.sin(2*math.pi*120*k/16000)
+                     +0.12*math.sin(2*math.pi*240*k/16000) for k in range(n)]
+              noise_power=sum(x*x for x in noise)/n
+              scale=math.sqrt(signal_power/(10*noise_power))
+              mixed=[x+scale*y for x,y in zip(pcm,noise)]
+              gain=min(1,30000/max(1,max(map(abs,mixed))))
+              raw=array.array("h",(int(round(gain*y)) for y in mixed))
+              achieved=sum((y-gain*x)**2 for x,y in zip(pcm,raw))
+              reference=sum((gain*x)**2 for x in pcm)
+              assert 9.95<=10*math.log10(reference/achieved)<=10.05
+              if sys.byteorder!="little": raw.byteswap()
+              with wave.open(str(out),"wb") as dst:
+                  dst.setnchannels(1);dst.setsampwidth(2);dst.setframerate(16000);dst.writeframes(raw.tobytes())
+          PY
+
           stage=sdk-image-disk
           api='system-images;android-35;google_apis_ps16k;x86_64'
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
@@ -299,33 +330,39 @@ jobs:
                   p=q
               return p[-1]
           total={}
-          for model in ("tiny","base","giga"):
-              missing=err=0; lat=[]
-              for row in manifest:
-                  name=row["name"];assert re.fullmatch(r"read-[0-9]{2}\.wav",name)
-                  start=time.monotonic(); found=[]
-                  try:
-                      p=subprocess.run(["adb","shell",f"cd {remote} && LD_LIBRARY_PATH={remote}/lib ./audio-cli {model} input/{name}"],capture_output=True,timeout=75)
-                      if p.returncode==0:
-                          found=[words(l.split("\t",1)[1]) for l in p.stdout.decode("utf-8").splitlines() if l.startswith("RUSSIAN_WITNESS\t")]
-                  except (subprocess.TimeoutExpired,UnicodeDecodeError):
-                      pass
-                  lat.append(time.monotonic()-start)
-                  hyp=found[0] if len(found)==1 else []
-                  if not hyp: missing+=1
-                  err+=errors(row["ref"],hyp)
-              total[model]=(missing,err,statistics.median(lat))
-          (root/"asr-stage").write_text("fleurs-decode-coverage")
-          assert total["giga"][0]==0 and all(v[0]<=2 for v in total.values())
-          (root/"asr-stage").write_text("fleurs-paired-quality")
-          assert total["giga"][0]<=min(total["tiny"][0],total["base"][0])
-          assert total["giga"][1]<=min(total["tiny"][1],total["base"][1])
+          for condition in ("clean","noisy"):
+              for model in ("tiny","base","giga"):
+                  missing=err=0; lat=[]
+                  for row in manifest:
+                      name=row["name"];assert re.fullmatch(r"read-[0-9]{2}\.wav",name)
+                      if condition=="noisy": name=name.replace("read-","noise-")
+                      start=time.monotonic(); found=[]
+                      try:
+                          p=subprocess.run(["adb","shell",f"cd {remote} && LD_LIBRARY_PATH={remote}/lib ./audio-cli {model} input/{name}"],capture_output=True,timeout=32)
+                          if p.returncode==0:
+                              found=[words(l.split("\t",1)[1]) for l in p.stdout.decode("utf-8").splitlines() if l.startswith("RUSSIAN_WITNESS\t")]
+                      except (subprocess.TimeoutExpired,UnicodeDecodeError):
+                          pass
+                      lat.append(time.monotonic()-start)
+                      hyp=found[0] if len(found)==1 else []
+                      if not hyp: missing+=1
+                      err+=errors(row["ref"],hyp)
+                  total[(condition,model)]=(missing,err,statistics.median(lat))
+          def check(name,ok):
+              (root/"asr-stage").write_text(name);assert ok
+          clean=[total[("clean",m)] for m in ("tiny","base","giga")]
+          noisy=[total[("noisy",m)] for m in ("tiny","base","giga")]
+          check("fleurs-clean-control",clean[2][0]==0 and all(v[0]<=2 for v in clean) and clean[2][1]<=min(v[1] for v in clean[:2]))
+          check("fleurs-noise-coverage",noisy[2][0]<=2 and all(v[0]<=3 for v in noisy))
+          check("fleurs-noise-comparison",noisy[2][1]<=min(v[1] for v in noisy[:2]))
+          reference_words=sum(len(row["ref"]) for row in manifest)
+          check("fleurs-noise-stability",4*(noisy[2][1]-clean[2][1])<=reference_words)
           # Metrics are computed for the gate inside the runner. No raw or quantified results are published.
           PY
           then
             :
           else
             bounded=$(cat "$tmp/asr-stage" 2>/dev/null || true)
-            case "$bounded" in fleurs-decode-coverage|fleurs-paired-quality) stage="$bounded";; esac
+            case "$bounded" in fleurs-clean-control|fleurs-noise-coverage|fleurs-noise-comparison|fleurs-noise-stability) stage="$bounded";; esac
             false
           fi
