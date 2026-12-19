@@ -47,7 +47,25 @@ cd "$mobile"
 npm ci --no-audit --no-fund
 node -e 'if(+process.versions.node.split(".")[0]!==22)process.exit(1)'
 source_stage=full-source-regression
-npm run check:source
+if ! npm run check:source >"$root/qa.log" 2>&1; then
+  # The public run exposes allowed categories and suite ordinals, not
+  # source test names, raw output, a shell transcript, or input contents.
+  python - "$root/qa.log" "$mobile/scripts/qualify-release.mjs" >&3 <<'PY'
+import pathlib,re,sys
+log=pathlib.Path(sys.argv[1]).read_text(errors="replace")
+gate=pathlib.Path(sys.argv[2]).read_text()
+suites=list(dict.fromkeys(re.findall(r"'((?:qualification|scripts)/[a-zA-Z0-9_./-]+\.(?:mjs|cjs|py))'",gate)))
+found=[]
+for key,n in re.findall(r"(qualification/[a-zA-Z0-9_./-]+\.(?:mjs|cjs|py)):(\d{1,6})",log):
+    if key in suites and (suites.index(key)+1,n) not in found:
+        found.append((suites.index(key)+1,n))
+for index,line in found[:25]: print(f"APK_SOURCE_REF={index}:{line}")
+for kind in ("ReferenceError","SyntaxError","TypeError","AssertionError","ERR_MODULE_NOT_FOUND","ModuleNotFoundError","ENOENT","SOURCE_SUITE_INVENTORY_CHANGED","ACTIVE_CONVERSATION_CHANGED"):
+    if re.search(r"\b"+kind+r"\b",log): print("APK_SOURCE_KIND="+kind)
+for number in re.findall(r"(?m)^# fail (\d+)\s*$",log)[-1:]: print("APK_SOURCE_FAILED_COUNT="+number)
+PY
+  false
+fi
 printf 'SOURCE_REGRESSION=PASS\n' >&3
 source_stage=t3-build
 cd "$src"
