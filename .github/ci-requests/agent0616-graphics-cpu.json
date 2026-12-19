@@ -1,0 +1,12 @@
+{
+  "schema": "IWXA_WINDOWS_GRAPHICS_CPU_REQUEST/1",
+  "commit": "584c5ef34b47d7fda0f4ce6230d94b4953ca0379",
+  "tree": "b0dcee07ca7d9304d09b681d54df83250d411a16",
+  "archive_sha256": "dae8a190227736d987486ab7d7697616ad1dea872f758e5ca550ad7e6692311c",
+  "model_sha256": "4fa0d38905f75ac06eb49a7951b426670021be3018265fd191d2125df9d682f1",
+  "scope": "exact-cpu-offline-install-reviewed-x4-and-cold",
+  "publish": false,
+  "installed_gui": false,
+  "retained_maintenance": false,
+  "prepared_sha": "79fc1af90f964a565738fa8ad42e8903fa7840d3"
+}
