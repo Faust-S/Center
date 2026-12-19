@@ -1,0 +1,11 @@
+{
+  "schema": "IWXA_WINDOWS_GRAPHICS_ONLINE_REQUEST/1",
+  "commit": "a87af03bffeea8d628fadcf768198db38c65d466",
+  "tree": "71c6b75fcfb6983399f632d15289c6bfc6c42849",
+  "archive_sha256": "dae8a190227736d987486ab7d7697616ad1dea872f758e5ca550ad7e6692311c",
+  "scope": "exact-cpu-online-owner-install-and-recheck",
+  "publish": false,
+  "installed_gui": false,
+  "network_engine_install": true,
+  "prepared_sha": "fcff9b5d703bc1eebb84fc5ca101474f946996c3"
+}
