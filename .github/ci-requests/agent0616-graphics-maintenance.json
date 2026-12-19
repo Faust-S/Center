@@ -1,0 +1,12 @@
+{
+  "schema": "IWXA_WINDOWS_GRAPHICS_MAINTENANCE_REQUEST/1",
+  "commit": "be0cd98067b1bd6d92f5ae4c50565ee4f0beb6d2",
+  "tree": "11df951dce96650b2678cfb1b249e5e2e293fdcc",
+  "archive_sha256": "dae8a190227736d987486ab7d7697616ad1dea872f758e5ca550ad7e6692311c",
+  "model_sha256": "4fa0d38905f75ac06eb49a7951b426670021be3018265fd191d2125df9d682f1",
+  "scope": "exact-cpu-reviewed-x4-cold-retained-maintenance",
+  "publish": false,
+  "installed_gui": false,
+  "retained_maintenance": true,
+  "prepared_sha": "c36e8ef4f2d725dd94705239b631914eedb2d851"
+}
