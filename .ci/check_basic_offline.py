@@ -15,7 +15,7 @@ COMMIT="3783a408d109cfb90a5e42f9324675b20cdbe614"
 TREE="6f9f4c98e8d99bbfe51be736a50004265f87b303"
 ARCHIVE_SHA="2740eeac6ed9b727a3a1002f5a42e74defa3c4cbb9a8b42b11356a07f969cb13"
 MODEL_SHA="9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031"
-EXPECTED={"schema":"IWXA_WINDOWS_BASIC_NATIVE_REQUEST/1","commit":COMMIT,"tree":TREE,
+EXPECTED={"schema":"IWXA_WINDOWS_BASIC_OFFLINE_REQUEST/1","commit":COMMIT,"tree":TREE,
           "archive_sha256":ARCHIVE_SHA,"model_sha256":MODEL_SHA,
           "scope":"pinned-managed-local-zip-t3-selected-model-cold",
           "publish":False,"gui":False,"version":"b11827"}
