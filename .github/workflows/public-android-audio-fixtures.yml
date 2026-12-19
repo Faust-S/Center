@@ -1,11 +1,11 @@
-name: Public Android speech model fixtures
+name: Public Android speech model fixtures with bounded diagnostic
 on:
   push:
-    branches: ['ci/once/public-android-audio-fixtures-dec19']
+    branches: ['ci/once/public-android-audio-witness-dec19']
     paths: ['.github/workflows/public-android-audio-fixtures.yml']
 permissions: {}
 concurrency:
-  group: public-android-audio-fixtures-dec19
+  group: public-android-audio-witness-dec19
   cancel-in-progress: false
 jobs:
   audio:
@@ -23,12 +23,25 @@ jobs:
       - name: Android audio model fixture (not application qualification)
         shell: bash
         run: |
-          set -euo pipefail
+          set -Eeuo pipefail
           tmp=$(mktemp -d "$RUNNER_TEMP/public-audio.XXXXXX")
-          trap 'rm -rf "$tmp"' EXIT
           exec 3>&1
           stage=host
-          trap 'printf "Public test stage incomplete: %s\n" "$stage" >&3' ERR
+          ep=''
+          remote=''
+          finish() {
+            rc=$?
+            trap - EXIT
+            set +e
+            if [[ "$rc" != 0 ]]; then printf 'Public test stage incomplete: %s\n' "$stage" >&3; fi
+            if [[ "$remote" =~ ^/data/local/tmp/center-audio[.][A-Za-z0-9]{8}$ ]]; then
+              timeout 10 adb shell rm -rf "$remote" >/dev/null 2>&1
+            fi
+            if [[ "$ep" =~ ^[0-9]+$ ]]; then kill "$ep" 2>/dev/null; fi
+            rm -rf "$tmp"
+            exit "$rc"
+          }
+          trap finish EXIT
           mkdir -p "$tmp/inputs" "$tmp/toolkit"
           exec >"$tmp/private-console.log" 2>&1
           test -c /dev/kvm
@@ -113,7 +126,6 @@ jobs:
           stage=emulator-spawn
           emulator -avd center_public_python_16k -port 5582 -accel on -gpu "$gpu" -no-window -no-audio -no-snapshot -no-boot-anim >"$tmp/emulator.log" 2>&1 &
           ep=$!
-          trap 'kill "$ep" 2>/dev/null || true; rm -rf "$tmp"' EXIT
           ready=
           boot_deadline=$((SECONDS + 360))
           while (( SECONDS < boot_deadline )); do
@@ -152,13 +164,21 @@ jobs:
           cp -a "$tmp/inputs/." "$tmp/transfer/input/"
           remote=$(timeout 15 adb shell mktemp -d /data/local/tmp/center-audio.XXXXXXXX | tr -d '\r')
           [[ "$remote" =~ ^/data/local/tmp/center-audio[.][A-Za-z0-9]{8}$ ]]
-          trap 'timeout 10 adb shell rm -rf "$remote" >/dev/null 2>&1 || true; kill "$ep" 2>/dev/null || true; rm -rf "$tmp"' EXIT
           timeout 150 adb push "$tmp/transfer/." "$remote/"
           timeout 15 adb shell chmod 700 "$remote/audio-cli"
           exec_audio() { timeout 220 adb shell "LD_LIBRARY_PATH=$remote/lib $remote/audio-cli $1"; }
           if [[ "$MODE" == asr ]]; then
             stage=audio-asr-run
-            exec_audio "--num-threads=2 --whisper-language=en --whisper-task=transcribe --tokens=$remote/input/tiny-tokens.txt --whisper-encoder=$remote/input/tiny-encoder.int8.onnx --whisper-decoder=$remote/input/tiny-decoder.int8.onnx $remote/input/jfk.wav" >"$tmp/asr.json" 2>"$tmp/asr.err"
+            if exec_audio "--num-threads=2 --whisper-language=en --whisper-task=transcribe --tokens=$remote/input/tiny-tokens.txt --whisper-encoder=$remote/input/tiny-encoder.int8.onnx --whisper-decoder=$remote/input/tiny-decoder.int8.onnx $remote/input/jfk.wav" >"$tmp/asr.json" 2>"$tmp/asr.err"; then
+              :
+            else
+              rc=$?
+              if [[ "$rc" == 124 ]]; then stage=audio-asr-timeout
+              elif grep -Eqi 'CANNOT LINK EXECUTABLE|cannot locate symbol|library .* not found' "$tmp/asr.err"; then stage=audio-asr-loader
+              elif grep -Eqi 'invalid option|unknown option|unrecognized option' "$tmp/asr.err"; then stage=audio-asr-cli-args
+              fi
+              exit "$rc"
+            fi
             stage=audio-asr-result
             python3 - "$tmp/asr.json" <<'PY'
           import json,pathlib,re,sys
@@ -172,7 +192,16 @@ jobs:
           PY
           else
             stage=audio-tts-run
-            exec_audio "--num-threads=2 --supertonic-duration-predictor=$remote/input/duration_predictor.int8.onnx --supertonic-text-encoder=$remote/input/text_encoder.int8.onnx --supertonic-vector-estimator=$remote/input/vector_estimator.int8.onnx --supertonic-vocoder=$remote/input/vocoder.int8.onnx --supertonic-tts-json=$remote/input/tts.json --supertonic-unicode-indexer=$remote/input/unicode_indexer.bin --supertonic-voice-style=$remote/input/voice.bin --sid=0 --lang=ru --output-filename=$remote/result.wav 'Проверяем диктовку и произношение чисел. Сумма тысяча двести рублей.'" >"$tmp/tts.stdout" 2>"$tmp/tts.stderr"
+            if exec_audio "--num-threads=2 --supertonic-duration-predictor=$remote/input/duration_predictor.int8.onnx --supertonic-text-encoder=$remote/input/text_encoder.int8.onnx --supertonic-vector-estimator=$remote/input/vector_estimator.int8.onnx --supertonic-vocoder=$remote/input/vocoder.int8.onnx --supertonic-tts-json=$remote/input/tts.json --supertonic-unicode-indexer=$remote/input/unicode_indexer.bin --supertonic-voice-style=$remote/input/voice.bin --sid=0 --lang=ru --output-filename=$remote/result.wav 'Проверяем диктовку и произношение чисел. Сумма тысяча двести рублей.'" >"$tmp/tts.stdout" 2>"$tmp/tts.stderr"; then
+              :
+            else
+              rc=$?
+              if [[ "$rc" == 124 ]]; then stage=audio-tts-timeout
+              elif grep -Eqi 'CANNOT LINK EXECUTABLE|cannot locate symbol|library .* not found' "$tmp/tts.stderr"; then stage=audio-tts-loader
+              elif grep -Eqi 'invalid option|unknown option|unrecognized option' "$tmp/tts.stderr"; then stage=audio-tts-cli-args
+              fi
+              exit "$rc"
+            fi
             stage=audio-tts-wav
             timeout 25 adb pull "$remote/result.wav" "$tmp/result.wav"
             python3 - "$tmp/result.wav" <<'PY'
