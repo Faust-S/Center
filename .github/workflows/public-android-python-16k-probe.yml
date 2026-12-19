@@ -1,11 +1,11 @@
-name: Public Android Python 16 KiB direct CPython probe
+name: Public Android Python 16 KiB CPython file witness
 on:
   push:
-    branches: ['ci/once/public-android-python-16k-cpython-dec19']
+    branches: ['ci/once/public-android-python-16k-receipt-dec19']
     paths: ['.github/workflows/public-android-python-16k-probe.yml']
 permissions: {}
 concurrency:
-  group: public-android-python-16k-cpython-dec19
+  group: public-android-python-16k-receipt-dec19
   cancel-in-progress: false
 jobs:
   public-dependency:
@@ -201,6 +201,10 @@ jobs:
             fi
             false
           fi
-          stage=runtime-success-marker
-          tr -d '\r' <"$tmp/runtime.log" | grep -qx 'RPDS_ANDROID_RUNTIME=PASS'
+          stage=runtime-receipt-read
+          timeout 15 adb shell cat "$remote/runtime-receipt.txt" >"$tmp/witness.txt"
+          stage=runtime-receipt-content
+          printf 'RPDS_ANDROID_RUNTIME=PASS\n' >"$tmp/expected.txt"
+          tr -d '\r' <"$tmp/witness.txt" >"$tmp/normalized.txt"
+          cmp -s "$tmp/expected.txt" "$tmp/normalized.txt"
           # Captured stdout goes to disposable runner temp only; no artifacts.

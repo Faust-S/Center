@@ -28,4 +28,9 @@ registry=referencing.Registry().with_resource("urn:iwxa:qa-wheel-probe",resource
 validator=jsonschema.Draft202012Validator({"$ref":"urn:iwxa:qa-wheel-probe"},registry=registry)
 if not validator.is_valid(2) or validator.is_valid(0) or validator.is_valid("2"):
     raise SystemExit("RPDS_ANDROID_RUNTIME=FAIL; reference validation result")
-print("RPDS_ANDROID_RUNTIME=PASS")
+# Android builds can route Python stdout to logcat. Record success only here,
+# after all live assertions, in this run's newly-created private directory.
+receipt = os.path.join(os.path.dirname(os.path.abspath(__file__)), "runtime-receipt.txt")
+with open(receipt, "x", encoding="ascii", newline="\n") as witness:
+    witness.write("RPDS_ANDROID_RUNTIME=PASS\n")
+
