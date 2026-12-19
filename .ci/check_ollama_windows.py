@@ -11,8 +11,8 @@ from urllib.parse import urlsplit
 import urllib.request
 
 REQ=".github/ci-requests/agent0616-ollama-windows.json"
-COMMIT="4070e9526f2dbf203bdc2865c67cb325df6cff77"
-TREE="4516636ff5dbc314f89051b7a1ad9b2e0666ff16"
+COMMIT="9410112a24f86db60edc8b83e7e3b34db0bcbd95"
+TREE="6742eabd9a21ab61a4824e06a8e9bdb70fbc8b84"
 SHA="428c94622a04764b318ddf13a061898edf69e32ffa896f638ed6015fd3f33288"
 EXPECTED={"schema":"IWXA_WINDOWS_OLLAMA_GGUF_REQUEST/1","commit":COMMIT,"tree":TREE,"archive_sha256":SHA,
           "scope":"exact-standalone-loopback-gguf-agent-and-model-retention","publish":False,"installed_gui":False,"windows_setup":False}
@@ -20,6 +20,7 @@ MODEL_SHA="9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031"
 EXPECTED["model_sha256"]=MODEL_SHA
 TOKENS={
     "OLLAMA_WINDOWS_PC_GGUF_AND_REAL_AGENT_REPLY=PASS",
+    "OLLAMA_OWNED_SERVER_STOPPED=PASS",
     "OLLAMA_WINDOWS_RESTART_AND_GGUF_SOURCE_RETENTION=PASS",
 }
 

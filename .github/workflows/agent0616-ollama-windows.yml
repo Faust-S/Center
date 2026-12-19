@@ -33,7 +33,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: Faust-S/iwxa-personal-agent
-          ref: '4070e9526f2dbf203bdc2865c67cb325df6cff77'
+          ref: '9410112a24f86db60edc8b83e7e3b34db0bcbd95'
           token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
           path: private-ollama
           persist-credentials: false
@@ -45,8 +45,13 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
+          $stillPresent=$false
           foreach($path in @((Join-Path $env:GITHUB_WORKSPACE 'private-ollama'),(Join-Path $env:RUNNER_TEMP ("iwxa-ollama-" + $env:GITHUB_RUN_ID)))) {
-            if(Test-Path -LiteralPath $path){Remove-Item -LiteralPath $path -Recurse -Force}
-            if(Test-Path -LiteralPath $path){throw 'OLLAMA_PRIVATE_CLEANUP_FAILED'}
+            for($attempt=0;$attempt -lt 6 -and (Test-Path -LiteralPath $path);$attempt++){
+              try { Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction Stop }
+              catch { Start-Sleep -Seconds 1 }
+            }
+            if(Test-Path -LiteralPath $path){$stillPresent=$true}
           }
+          if($stillPresent){throw 'OLLAMA_PRIVATE_CLEANUP_FAILED'}
           Write-Host OLLAMA_PRIVATE_CLEANUP=PASS
