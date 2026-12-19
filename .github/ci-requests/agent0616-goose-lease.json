@@ -1,0 +1,8 @@
+{
+  "schema": "IWXA_WINDOWS_GOOSE_LEASE_REQUEST/1",
+  "commit": "575b3d103ec8aed176debbd4226a918c9b5a84c4",
+  "tree": "8f5acb9af50ab38f2554e1af7878ec46bbebbd2f",
+  "scope": "native-shared-exclusive-lease-semantics-only",
+  "publish": false,
+  "prepared_sha": "e6620cf29fd8765b46d2cc05345c43a2a0aad56b"
+}
