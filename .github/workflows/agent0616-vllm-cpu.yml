@@ -1,0 +1,52 @@
+name: Agent 0.6.16 vLLM native CPU on Linux
+on:
+  push:
+    branches: ['ci/once/agent0616-vllm-cpu/**']
+    paths: ['.github/ci-requests/agent0616-vllm-cpu.json']
+permissions:
+  contents: read
+concurrency:
+  group: agent0616-vllm-cpu
+  cancel-in-progress: false
+jobs:
+  native-cpu:
+    if: github.repository == 'Faust-S/Center' && toJSON(github.event.repository.private) == 'false' && github.event.created == false && github.event.deleted == false && github.event.forced == false && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 32
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Preserve Git byte identity
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Admit exact request and test real CPU topology and IPC
+        run: |
+          python .ci/check_vllm_public.py admit
+          python .ci/check_vllm_public.py preflight
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: '64b76f1de77f08174aa67f9b2daaade6d83a9c14'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-vllm
+          persist-credentials: false
+          show-progress: false
+      - name: Verify vLLM install, offline reinstall and two Agent replies
+        run: python .ci/check_vllm_public.py qualify
+      - name: Clean private source and disposable fixtures
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          for path in "$GITHUB_WORKSPACE/private-vllm" "$RUNNER_TEMP/iwxa-vllm-$GITHUB_RUN_ID"; do
+            if [[ -e "$path" ]]; then rm -rf -- "$path"; fi
+            test ! -e "$path"
+          done
+          echo VLLM_CPU_PRIVATE_CLEANUP=PASS
