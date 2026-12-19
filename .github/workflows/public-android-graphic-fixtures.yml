@@ -1,11 +1,11 @@
-name: Public Android graphic model fixtures
+name: Public Android standard graphic with guarded SIMD
 on:
   push:
-    branches: ['ci/once/public-android-graphic-fixtures-dec19']
+    branches: ['ci/once/public-android-graphic-simd-dec19']
     paths: ['.github/workflows/public-android-graphic-fixtures.yml']
 permissions: {}
 concurrency:
-  group: public-android-graphic-fixtures-dec19
+  group: public-android-graphic-simd-dec19
   cancel-in-progress: false
 jobs:
   graphic:
@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: [standard, lcm]
+        profile: [standard]
     name: Public Android graphic fixture (${{ matrix.profile }})
     env:
       PROFILE: ${{ matrix.profile }}
@@ -62,7 +62,12 @@ jobs:
             -DANDROID_ABI=x86_64 -DANDROID_PLATFORM=android-33 -DANDROID_STL=c++_static \
             -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON -DCMAKE_BUILD_TYPE=Release \
             -DSD_BUILD_EXAMPLES=ON -DSD_BUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF \
-            -DGGML_OPENMP=OFF -DSD_VULKAN=OFF -DSD_CUDA=OFF
+            -DGGML_OPENMP=OFF -DSD_VULKAN=OFF -DSD_CUDA=OFF \
+            -DGGML_AVX=ON -DGGML_F16C=ON -DGGML_SSE42=ON \
+            -DGGML_AVX2=OFF -DGGML_AVX_VNNI=OFF -DGGML_FMA=OFF -DGGML_BMI2=OFF -DGGML_AVX512=OFF
+          stage=graphic-build-profile
+          for key in GGML_AVX GGML_F16C GGML_SSE42; do grep -qx "$key:BOOL=ON" "$tmp/build/CMakeCache.txt"; done
+          for key in GGML_AVX2 GGML_AVX_VNNI GGML_FMA GGML_BMI2 GGML_AVX512; do grep -qx "$key:BOOL=OFF" "$tmp/build/CMakeCache.txt"; done
           stage=graphic-compile
           cmake --build "$tmp/build" --target sd-cli -j 4
           bin=$(find "$tmp/build" -type f -name sd-cli)
@@ -152,6 +157,14 @@ jobs:
           test "$(adb shell getconf PAGE_SIZE | tr -d '\r')" = 16384
 
 
+          stage=graphic-simd-device
+          timeout 15 adb shell cat /proc/cpuinfo | tr -d '\r' >"$tmp/android-cpuinfo"
+          python3 - "$tmp/android-cpuinfo" <<'PY'
+          import pathlib,sys
+          entries=[set(l.split(":",1)[1].split()) for l in pathlib.Path(sys.argv[1]).read_text().splitlines() if ":" in l and l.split(":",1)[0].strip()=="flags"]
+          if not entries or any(not {"avx","f16c","sse4_2"}.issubset(e) for e in entries):
+              raise SystemExit(1)
+          PY
           stage=graphic-stage
           remote=$(timeout 15 adb shell mktemp -d /data/local/tmp/center-graphic.XXXXXXXX | tr -d '\r')
           [[ "$remote" =~ ^/data/local/tmp/center-graphic[.][A-Za-z0-9]{8}$ ]]
