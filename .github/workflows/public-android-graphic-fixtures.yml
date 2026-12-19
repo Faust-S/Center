@@ -1,0 +1,204 @@
+name: Public Android graphic model fixtures
+on:
+  push:
+    branches: ['ci/once/public-android-graphic-fixtures-dec19']
+    paths: ['.github/workflows/public-android-graphic-fixtures.yml']
+permissions: {}
+concurrency:
+  group: public-android-graphic-fixtures-dec19
+  cancel-in-progress: false
+jobs:
+  graphic:
+    if: github.repository == 'Faust-S/Center'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 44
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [standard, lcm]
+    name: Public Android graphic fixture (${{ matrix.profile }})
+    env:
+      PROFILE: ${{ matrix.profile }}
+    steps:
+      - name: Test pinned public generation profile on disposable Android
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d "$RUNNER_TEMP/public-graphic.XXXXXX")
+          trap 'rm -rf "$tmp"' EXIT
+          exec 3>&1
+          stage=host
+          trap 'printf "Public test stage incomplete: %s\n" "$stage" >&3' ERR
+          mkdir -p "$tmp/source" "$tmp/build"
+          exec >"$tmp/private-console.log" 2>&1
+          test -c /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          test -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
+
+          stage=graphic-source
+          sd='e637c7bccd35aa8841d67fb942ba72918176826c'
+          ggml='eeda9ec48fc84a3df0bb9dcc19ae9053075a2539'
+          git -C "$tmp/source" init -q
+          timeout 100 git -C "$tmp/source" fetch --depth=1 https://github.com/leejet/stable-diffusion.cpp.git "$sd"
+          git -C "$tmp/source" checkout --detach FETCH_HEAD
+          test "$(git -C "$tmp/source" rev-parse HEAD)" = "$sd"
+          test "$(git -C "$tmp/source" rev-parse HEAD^{tree})" = '1e65ac8902d729a62e0720056090d1a498bbec04'
+          test "$(git -C "$tmp/source" ls-tree HEAD ggml | awk '{print $3}')" = "$ggml"
+          git -C "$tmp/source/ggml" init -q
+          timeout 100 git -C "$tmp/source/ggml" fetch --depth=1 https://github.com/leejet/ggml.git "$ggml"
+          git -C "$tmp/source/ggml" checkout --detach FETCH_HEAD
+          test "$(git -C "$tmp/source/ggml" rev-parse HEAD)" = "$ggml"
+          stage=graphic-toolchain
+          ndk="$ANDROID_HOME/ndk/29.0.14206865"
+          test -f "$ndk/build/cmake/android.toolchain.cmake"
+          stage=graphic-configure
+          cmake -S "$tmp/source" -B "$tmp/build" -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=x86_64 -DANDROID_PLATFORM=android-33 -DANDROID_STL=c++_static \
+            -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON -DCMAKE_BUILD_TYPE=Release \
+            -DSD_BUILD_EXAMPLES=ON -DSD_BUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF \
+            -DGGML_OPENMP=OFF -DSD_VULKAN=OFF -DSD_CUDA=OFF
+          stage=graphic-compile
+          cmake --build "$tmp/build" --target sd-cli -j 4
+          bin=$(find "$tmp/build" -type f -name sd-cli)
+          test -x "$bin"
+          stage=graphic-elf
+          "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -lW "$bin" | awk '$1=="LOAD"{if (strtonum($NF)<16384) bad=1;n++} END{exit bad || n==0}'
+          stage=graphic-model
+          curl -fLsS --proto '=https' --proto-redir '=https' --max-time 360 --retry 1 'https://huggingface.co/gpustack/stable-diffusion-v1-5-GGUF/resolve/dcac270609fffc0ce7c7d41a3c0e752721859f7c/stable-diffusion-v1-5-Q4_0.gguf' -o "$tmp/model.gguf"
+          test "$(stat -c %s "$tmp/model.gguf")" = '1747190784'
+          printf '%s  %s\n' 'c2f6e92f9d08d69cc673a1003528ac8199274b3c0eaec88d5fbefe5af67bd42b' "$tmp/model.gguf" | sha256sum -c -
+          if [[ "$PROFILE" == lcm ]]; then
+            stage=graphic-lcm-input
+            curl -fLsS --proto '=https' --proto-redir '=https' --max-time 180 --retry 1 'https://huggingface.co/latent-consistency/lcm-lora-sdv1-5/resolve/a260c1aa72149ce7a22636e834f52f5e2701da7f/pytorch_lora_weights.safetensors' -o "$tmp/lcm-lora-sdv1-5.safetensors"
+            test "$(stat -c %s "$tmp/lcm-lora-sdv1-5.safetensors")" = '134621556'
+            printf '%s  %s\n' '8f90d840e075ff588a58e22c6586e2ae9a6f7922996ee6649a7f01072333afe4' "$tmp/lcm-lora-sdv1-5.safetensors" | sha256sum -c -
+          fi
+          stage=sdk-image-disk
+          api='system-images;android-35;google_apis_ps16k;x86_64'
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          image="$ANDROID_HOME/system-images/android-35/google_apis_ps16k/x86_64"
+          free_kib=$(df -Pk "$ANDROID_HOME" | awk 'NR == 2 {print $4}')
+          [[ "$free_kib" =~ ^[0-9]+$ && "$free_kib" -ge 7340032 ]]
+          stage=sdk-image-install
+          if timeout 600 "$sdk" --sdk_root="$ANDROID_HOME" --channel=0 --install "$api" </dev/null >"$tmp/sdk.log" 2>&1; then
+            :
+          else
+            sdk_rc=$?
+            if [[ "$sdk_rc" == 124 ]]; then stage=sdk-image-timeout
+            elif grep -Eiq 'licen[cs]e.{0,100}not accepted|not accepted.{0,100}licen[cs]e' "$tmp/sdk.log"; then stage=sdk-image-license
+            elif grep -Eiq 'no space left|not enough (disk )?space' "$tmp/sdk.log"; then stage=sdk-image-disk
+            elif grep -Eiq 'failed to download any source lists|exception while downloading manifest' "$tmp/sdk.log"; then stage=sdk-image-manifest
+            elif grep -Eiq 'failed to find package' "$tmp/sdk.log"; then stage=sdk-image-unlisted
+            elif grep -Eiq 'error while preparing|archive|checksum' "$tmp/sdk.log"; then stage=sdk-image-archive
+            fi
+            false
+          fi
+          stage=sdk-image-files
+          test -s "$image/package.xml" && test -s "$image/system.img" && test -s "$image/source.properties" || false
+          stage=avd-isolation
+          export ANDROID_AVD_HOME="$tmp/avd"
+          mkdir "$ANDROID_AVD_HOME"
+          stage=avd-create
+          printf 'no\n' | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name center_public_python_16k --package "$api"
+          stage=acceleration
+          emulator -accel-check
+          stage=adb-start
+          timeout 25 adb start-server
+          export ANDROID_SERIAL=emulator-5582
+          stage=emulator-renderer
+          gpu_help=$(emulator -help-gpu 2>&1)
+          if grep -Eq '^[[:space:]]+software[[:space:]]' <<<"$gpu_help"; then gpu=software
+          elif grep -Eq '^[[:space:]]+swiftshader_indirect[[:space:]]' <<<"$gpu_help"; then gpu=swiftshader_indirect
+          elif grep -Eq '^[[:space:]]+swiftshader[[:space:]]' <<<"$gpu_help"; then gpu=swiftshader
+          else false
+          fi
+          stage=emulator-config
+          test -s "$ANDROID_AVD_HOME/center_public_python_16k.avd/config.ini"
+          grep -Eq '^image[.]sysdir[.]1[[:space:]]*=[[:space:]]*system-images/android-35/google_apis_ps16k/x86_64/?[[:space:]]*$' "$ANDROID_AVD_HOME/center_public_python_16k.avd/config.ini"
+          stage=emulator-spawn
+          emulator -avd center_public_python_16k -port 5582 -accel on -memory 6144 -gpu "$gpu" -no-window -no-audio -no-snapshot -no-boot-anim >"$tmp/emulator.log" 2>&1 &
+          ep=$!
+          trap 'kill "$ep" 2>/dev/null || true; rm -rf "$tmp"' EXIT
+          ready=
+          boot_deadline=$((SECONDS + 360))
+          while (( SECONDS < boot_deadline )); do
+            if ! kill -0 "$ep" 2>/dev/null; then
+              if grep -Eiq '(error|panic|fatal|failed|cannot).{0,65}(OpenGL|EGL|Vulkan|GPU emulation|renderer)' "$tmp/emulator.log"; then stage=emulator-spawn-renderer
+              elif grep -Eiq '(error|panic|fatal|failed|cannot|denied).{0,65}(KVM|hardware acceleration|/dev/kvm)' "$tmp/emulator.log"; then stage=emulator-spawn-kvm
+              elif grep -Eiq 'port .{0,30}(already in use|bound)|address already in use' "$tmp/emulator.log"; then stage=emulator-spawn-port
+              elif grep -Eiq '(cannot|failed to) (find|load|open).{0,65}(system image|kernel|ramdisk|AVD)' "$tmp/emulator.log"; then stage=emulator-spawn-image
+              fi
+              false
+            fi
+            boot=$(timeout 4 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+            if [[ "$boot" == 1 ]]; then ready=1; break; fi
+            sleep 3
+          done
+          stage=emulator-boot-timeout
+          test "$ready" = 1
+          stage=emulator-identity-name
+          test "$(timeout 8 adb emu avd name | sed -n '1p' | tr -d '\r')" = center_public_python_16k
+          stage=emulator-identity-kernel
+          test "$(timeout 8 adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          stage=emulator-identity-abi
+          test "$(timeout 8 adb shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64
+          stage=page-size
+          test "$(adb shell getconf PAGE_SIZE | tr -d '\r')" = 16384
+
+
+          stage=graphic-stage
+          remote=$(timeout 15 adb shell mktemp -d /data/local/tmp/center-graphic.XXXXXXXX | tr -d '\r')
+          [[ "$remote" =~ ^/data/local/tmp/center-graphic[.][A-Za-z0-9]{8}$ ]]
+          trap 'timeout 10 adb shell rm -rf "$remote" >/dev/null 2>&1 || true; kill "$ep" 2>/dev/null || true; rm -rf "$tmp"' EXIT
+          timeout 60 adb push "$bin" "$remote/sd-cli"
+          timeout 300 adb push "$tmp/model.gguf" "$remote/model.gguf"
+          timeout 20 adb shell chmod 700 "$remote/sd-cli"
+          if [[ "$PROFILE" == lcm ]]; then
+            timeout 80 adb push "$tmp/lcm-lora-sdv1-5.safetensors" "$remote/lcm-lora-sdv1-5.safetensors"
+            printf '%s' 'One red apple on a blue plate on a plain white tabletop<lora:lcm-lora-sdv1-5:1>' >"$tmp/prompt.txt"
+            args="--steps 4 --cfg-scale 1 --sampling-method lcm --scheduler lcm --lora-model-dir $remote --lora-apply-mode at_runtime -v"
+          else
+            printf '%s' 'One red apple on a blue plate on a plain white tabletop' >"$tmp/prompt.txt"
+            args="--steps 12 --cfg-scale 7 --sampling-method euler_a --scheduler discrete"
+          fi
+          timeout 25 adb push "$tmp/prompt.txt" "$remote/prompt.txt"
+          stage=graphic-inference
+          timeout 1150 adb shell "$remote/sd-cli -m $remote/model.gguf --prompt-file $remote/prompt.txt --width 512 --height 512 --seed 42 --threads 4 --disable-image-metadata $args -o $remote/result.png" >"$tmp/native.log" 2>&1
+          if [[ "$PROFILE" == lcm ]]; then
+            stage=graphic-lcm-proof
+            grep -Eq '\(834 / 834\) LoRA tensors have been applied.*lcm-lora-sdv1-5[.]safetensors' "$tmp/native.log"
+          fi
+          stage=graphic-png
+          timeout 30 adb pull "$remote/result.png" "$tmp/result.png"
+          python3 - "$tmp/result.png" <<'PY'
+          import pathlib,struct,sys,zlib
+          b=pathlib.Path(sys.argv[1]).read_bytes()
+          assert b[:8]==b"\x89PNG\r\n\x1a\n" and 128 < len(b) < 8*1024*1024
+          assert b[12:16]==b"IHDR" and struct.unpack(">II",b[16:24])==(512,512)
+          p=8
+          compressed=[]
+          ended=False
+          while p+12<=len(b):
+              n,tag=struct.unpack(">I4s",b[p:p+8])
+              assert p+12+n<=len(b)
+              chunk=b[p+8:p+8+n]
+              assert struct.unpack(">I",b[p+8+n:p+12+n])[0]==zlib.crc32(tag+chunk)&0xffffffff
+              if tag==b"IDAT": compressed.append(chunk)
+              if tag==b"IEND":
+                  ended=True
+                  p+=12+n
+                  break
+              p+=12+n
+          assert ended and p==len(b) and compressed
+          obj=zlib.decompressobj()
+          raw=obj.decompress(b"".join(compressed),2*1024*1024)
+          assert obj.eof and len(raw)>512*512 and len(set(raw[::31]))>20
+          PY
+          # An image decodes and LCM applied when selected. No visual quality or phone timing inferred.
+          # Image bytes, prompts and console transcript are not uploaded.
