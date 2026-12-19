@@ -1,0 +1,186 @@
+name: Public Android text-model task matrix
+on:
+  push:
+    branches: ['ci/once/public-android-text-models-dec19']
+    paths: ['.github/workflows/public-android-text-models.yml']
+permissions: {}
+concurrency:
+  group: public-android-text-models-dec19
+  cancel-in-progress: false
+jobs:
+  model:
+    if: github.repository == 'Faust-S/Center'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - key: qwensmall
+            source: 'unsloth/Qwen3.5-0.8B-GGUF'
+            revision: 'ed4bdcdbcce9f095bb49e8759176c64e45fa294b'
+            file: 'Qwen3.5-0.8B-Q4_K_M.gguf'
+            bytes: '532517120'
+            sha: 'bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517'
+          - key: qwentwo
+            source: 'unsloth/Qwen3.5-2B-GGUF'
+            revision: '802854bfd388ed92748de119df31327962811548'
+            file: 'Qwen3.5-2B-Q4_K_M.gguf'
+            bytes: '1280835840'
+            sha: 'aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223'
+          - key: qwenmodern
+            source: 'unsloth/Qwen3.5-4B-GGUF'
+            revision: 'cbe5e3c3617ccb57cc1264d316ecaddfe4683673'
+            file: 'Qwen3.5-4B-Q4_0.gguf'
+            bytes: '2583221408'
+            sha: '298fcb5fe7a77ccc79745ae24751560c5ac56874caff4bb39b1f2055bd72b8bb'
+    name: Android task (${{ matrix.key }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 38
+    env:
+      PUBLIC_REPO: ${{ matrix.source }}
+      PUBLIC_REV: ${{ matrix.revision }}
+      PUBLIC_FILE: ${{ matrix.file }}
+      PUBLIC_BYTES: ${{ matrix.bytes }}
+      PUBLIC_SHA: ${{ matrix.sha }}
+    steps:
+      - name: Test pinned public model on isolated Android (not the application)
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d "$RUNNER_TEMP/public-text.XXXXXX")
+          trap 'rm -rf "$tmp"' EXIT
+          exec 3>&1
+          stage=host
+          trap 'printf "Public test stage incomplete: %s\n" "$stage" >&3' ERR
+          mkdir -p "$tmp/source" "$tmp/build"
+          exec >"$tmp/private-console.log" 2>&1
+          test -c /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          test -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
+
+          stage=public-engine
+          upstream=5220a2d4040aa75f52678ebf52d77a0fba85de9f
+          git -C "$tmp/source" init -q
+          timeout 120 git -C "$tmp/source" fetch --no-tags --depth=1 https://github.com/ggml-org/llama.cpp.git "$upstream"
+          git -C "$tmp/source" checkout --detach FETCH_HEAD
+          test "$(git -C "$tmp/source" rev-parse HEAD)" = "$upstream"
+          stage=public-native-build
+          ndk="$ANDROID_HOME/ndk/29.0.13113456"
+          test -f "$ndk/build/cmake/android.toolchain.cmake"
+          cmake -S "$tmp/source" -B "$tmp/build" -G Ninja \
+              -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
+              -DANDROID_ABI=x86_64 -DANDROID_PLATFORM=android-33 -DANDROID_STL=c++_static \
+              -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON -DCMAKE_BUILD_TYPE=Release \
+              -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF \
+              -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_SERVER=OFF
+          cmake --build "$tmp/build" --target llama-completion -j 4
+          bin="$tmp/build/bin/llama-completion"
+          test -x "$bin"
+          "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -lW "$bin" | awk '$1=="LOAD"{if (strtonum($NF)<16384) bad=1;n++} END{exit bad || n==0}'
+          stage=public-model-download
+          [[ "$PUBLIC_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ && "$PUBLIC_REV" =~ ^[a-f0-9]{40}$ && "$PUBLIC_FILE" =~ ^[A-Za-z0-9._-]+[.]gguf$ && "$PUBLIC_SHA" =~ ^[a-f0-9]{64}$ && "$PUBLIC_BYTES" =~ ^[1-9][0-9]+$ ]]
+          curl -fLsS --proto '=https' --proto-redir '=https' --connect-timeout 20 --max-time 360 --retry 1 "https://huggingface.co/$PUBLIC_REPO/resolve/$PUBLIC_REV/$PUBLIC_FILE" -o "$tmp/weights.gguf"
+          test "$(stat -c %s "$tmp/weights.gguf")" = "$PUBLIC_BYTES"
+          printf '%s  %s\n' "$PUBLIC_SHA" "$tmp/weights.gguf" | sha256sum -c -
+          stage=sdk-image-disk
+          api='system-images;android-35;google_apis_ps16k;x86_64'
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          image="$ANDROID_HOME/system-images/android-35/google_apis_ps16k/x86_64"
+          free_kib=$(df -Pk "$ANDROID_HOME" | awk 'NR == 2 {print $4}')
+          [[ "$free_kib" =~ ^[0-9]+$ && "$free_kib" -ge 7340032 ]]
+          stage=sdk-image-install
+          if timeout 600 "$sdk" --sdk_root="$ANDROID_HOME" --channel=0 --install "$api" </dev/null >"$tmp/sdk.log" 2>&1; then
+            :
+          else
+            sdk_rc=$?
+            if [[ "$sdk_rc" == 124 ]]; then stage=sdk-image-timeout
+            elif grep -Eiq 'licen[cs]e.{0,100}not accepted|not accepted.{0,100}licen[cs]e' "$tmp/sdk.log"; then stage=sdk-image-license
+            elif grep -Eiq 'no space left|not enough (disk )?space' "$tmp/sdk.log"; then stage=sdk-image-disk
+            elif grep -Eiq 'failed to download any source lists|exception while downloading manifest' "$tmp/sdk.log"; then stage=sdk-image-manifest
+            elif grep -Eiq 'failed to find package' "$tmp/sdk.log"; then stage=sdk-image-unlisted
+            elif grep -Eiq 'error while preparing|archive|checksum' "$tmp/sdk.log"; then stage=sdk-image-archive
+            fi
+            false
+          fi
+          stage=sdk-image-files
+          test -s "$image/package.xml" && test -s "$image/system.img" && test -s "$image/source.properties" || false
+          stage=avd-isolation
+          export ANDROID_AVD_HOME="$tmp/avd"
+          mkdir "$ANDROID_AVD_HOME"
+          stage=avd-create
+          printf 'no\n' | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name center_public_python_16k --package "$api"
+          stage=acceleration
+          emulator -accel-check
+          stage=adb-start
+          timeout 25 adb start-server
+          export ANDROID_SERIAL=emulator-5582
+          stage=emulator-renderer
+          gpu_help=$(emulator -help-gpu 2>&1)
+          if grep -Eq '^[[:space:]]+software[[:space:]]' <<<"$gpu_help"; then gpu=software
+          elif grep -Eq '^[[:space:]]+swiftshader_indirect[[:space:]]' <<<"$gpu_help"; then gpu=swiftshader_indirect
+          elif grep -Eq '^[[:space:]]+swiftshader[[:space:]]' <<<"$gpu_help"; then gpu=swiftshader
+          else false
+          fi
+          stage=emulator-config
+          test -s "$ANDROID_AVD_HOME/center_public_python_16k.avd/config.ini"
+          grep -Eq '^image[.]sysdir[.]1[[:space:]]*=[[:space:]]*system-images/android-35/google_apis_ps16k/x86_64/?[[:space:]]*$' "$ANDROID_AVD_HOME/center_public_python_16k.avd/config.ini"
+          stage=emulator-spawn
+          emulator -avd center_public_python_16k -port 5582 -accel on -gpu "$gpu" -no-window -no-audio -no-snapshot -no-boot-anim >"$tmp/emulator.log" 2>&1 &
+          ep=$!
+          trap 'kill "$ep" 2>/dev/null || true; rm -rf "$tmp"' EXIT
+          ready=
+          boot_deadline=$((SECONDS + 360))
+          while (( SECONDS < boot_deadline )); do
+            if ! kill -0 "$ep" 2>/dev/null; then
+              if grep -Eiq '(error|panic|fatal|failed|cannot).{0,65}(OpenGL|EGL|Vulkan|GPU emulation|renderer)' "$tmp/emulator.log"; then stage=emulator-spawn-renderer
+              elif grep -Eiq '(error|panic|fatal|failed|cannot|denied).{0,65}(KVM|hardware acceleration|/dev/kvm)' "$tmp/emulator.log"; then stage=emulator-spawn-kvm
+              elif grep -Eiq 'port .{0,30}(already in use|bound)|address already in use' "$tmp/emulator.log"; then stage=emulator-spawn-port
+              elif grep -Eiq '(cannot|failed to) (find|load|open).{0,65}(system image|kernel|ramdisk|AVD)' "$tmp/emulator.log"; then stage=emulator-spawn-image
+              fi
+              false
+            fi
+            boot=$(timeout 4 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+            if [[ "$boot" == 1 ]]; then ready=1; break; fi
+            sleep 3
+          done
+          stage=emulator-boot-timeout
+          test "$ready" = 1
+          stage=emulator-identity-name
+          test "$(timeout 8 adb emu avd name | sed -n '1p' | tr -d '\r')" = center_public_python_16k
+          stage=emulator-identity-kernel
+          test "$(timeout 8 adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          stage=emulator-identity-abi
+          test "$(timeout 8 adb shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64
+          stage=page-size
+          test "$(adb shell getconf PAGE_SIZE | tr -d '\r')" = 16384
+
+          stage=text-device-space
+          free_kib=$(timeout 15 adb shell df -k /data/local/tmp | tr -d '\r' | awk 'NR == 2 {print $4}')
+          [[ "$free_kib" =~ ^[0-9]+$ && "$free_kib" -gt "$((PUBLIC_BYTES / 1024 + 524288))" ]]
+          stage=text-stage
+          remote=$(timeout 15 adb shell mktemp -d /data/local/tmp/center-text.XXXXXXXX | tr -d '\r')
+          [[ "$remote" =~ ^/data/local/tmp/center-text[.][A-Za-z0-9]{8}$ ]]
+          trap 'timeout 10 adb shell rm -rf "$remote" >/dev/null 2>&1 || true; kill "$ep" 2>/dev/null || true; rm -rf "$tmp"' EXIT
+          timeout 180 adb push "$bin" "$remote/llama-completion"
+          timeout 300 adb push "$tmp/weights.gguf" "$remote/weights.gguf"
+          timeout 15 adb shell chmod 700 "$remote/llama-completion"
+          cat >"$tmp/task.txt" <<'TASK'
+          Запись: заказ R57, 24 детали по 80 рублей каждая, скидки нет. Ответь только кодом заказа, точкой с запятой и итоговой суммой цифрами. Пример формата: A12; 500. Не повторяй пример.
+          TASK
+          timeout 30 adb push "$tmp/task.txt" "$remote/task.txt"
+          stage=text-inference
+          timeout 240 adb shell "$remote/llama-completion -m $remote/weights.gguf -f $remote/task.txt -c 2048 -n 128 -t 4 -ngl 0 --temp 0 --seed 42 -cnv -st --reasoning-budget 0 --no-display-prompt" >"$tmp/answer.txt" 2>"$tmp/engine.log"
+          stage=text-result-quality
+          python3 - "$tmp/answer.txt" <<'PY'
+          import pathlib,re,sys
+          text=pathlib.Path(sys.argv[1]).read_text(encoding="utf-8",errors="strict")
+          text=re.sub(r"\x1b\[[0-9;]*[A-Za-z]","",text)
+          text=re.sub(r"\s*\[end of text\]\s*$","",text).strip()
+          if not re.fullmatch(r"R57\s*;\s*1920(?:[.,]00)?[.]?",text):
+              raise SystemExit(1)
+          PY
+          # Detailed output stays in disposable temp; nothing is uploaded.
