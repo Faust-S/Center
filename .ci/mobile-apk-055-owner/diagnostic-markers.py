@@ -70,3 +70,29 @@ for fn, line in list(dict.fromkeys(re.findall(r'File "[^"\r\n]*/mobile/(?:qualif
     label = next((v for k, v in stages.items() if k.endswith("/" + fn)), None)
     if label:
         print(f"ANDROID_FAILURE_LINE={label}:{line}")
+
+# Use exact exception codes from the qualification tools; never log the raw exception stack.
+safe_error = set("""
+ANDROID_PREPARE_FAILED ANDROID_CONFIGURATION_REQUIRED ANDROID_PREPARE_MODE_INVALID
+LLAMA_AAR_REQUIRED LLAMA_AAR_PIN_MISMATCH LLAMA_SOURCE_PIN_MISMATCH
+SPEECH_AAR_REQUIRED SPEECH_AAR_PIN_INVALID SPEECH_AAR_HASH_MISMATCH SPEECH_LICENSE_PIN_MISMATCH
+QA_MODEL_REQUIRED QA_MODEL_HASH_MISMATCH
+QA_VISION_DEVICE_REQUIRED QA_VISION_PIN_INVALID QA_VISION_FIXTURE_REQUIRED QA_VISION_HASH_MISMATCH
+QA_SPEECH_DEVICE_REQUIRED QA_SPEECH_PIN_INVALID QA_SPEECH_FIXTURE_REQUIRED QA_SPEECH_FIXTURE_IDENTITY
+QA_SPEECH_MEDIA_FFMPEG_MISSING QA_SPEECH_MEDIA_FFPROBE_MISSING QA_SPEECH_MEDIA_ENCODE_TIMEOUT
+QA_SPEECH_MEDIA_ENCODE QA_SPEECH_MEDIA_SOURCE QA_SPEECH_MEDIA_FORMAT QA_SPEECH_MEDIA_PROBE
+QA_TTS_DEVICE_REQUIRED QA_TTS_PIN_INVALID QA_TTS_FIXTURE_REQUIRED
+QA_IMAGE_DEVICE_REQUIRED IMAGE_BUNDLE_FILE_MISSING IMAGE_BUNDLE_FILE_EMPTY IMAGE_BUNDLE_RECEIPT_REQUIRED
+IMAGE_BUNDLE_PIN_MISMATCH IMAGE_PACKAGE_COPY_MISMATCH IMAGE_ELF_INVALID
+ENOENT EACCES ENOSPC EROFS EMFILE
+""".split())
+for code in list(dict.fromkeys(re.findall(r"(?m)^(?:Error|[A-Za-z]+Error): ([A-Z][A-Z0-9_]{3,80})(?:[: ,]|\r?$)", contents)))[-12:]:
+    if code in safe_error:
+        print("ANDROID_ERROR_CODE=" + code)
+last_names = {"prepare-android.mjs": "android-preparation", "qa-speech-media.mjs": "speech-media",
+             "image-bundle.mjs": "image-bundle", "prepare-qa-speech.mjs": "speech-fixture",
+             "prepare-qa-tts.mjs": "tts-fixture", "prepare-qa-vision.mjs": "vision-fixture", "prepare-llama.mjs": "llama"}
+js_stack = re.findall(r"(?m)^\s*(?:at [^\r\n]*?)?file:///[^\r\n]*?/mobile/scripts/([A-Za-z0-9_.-]+\.mjs):(\d{1,6}):\d{1,6}", contents)
+for name,line in list(dict.fromkeys(js_stack))[-20:]:
+    if name in last_names:
+        print("ANDROID_JS_REF=" + last_names[name] + ":" + line)
