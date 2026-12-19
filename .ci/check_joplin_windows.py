@@ -11,13 +11,14 @@ from urllib.parse import urlsplit
 import urllib.request
 
 REQ=".github/ci-requests/agent0616-joplin-windows.json"
-COMMIT="0de94edb0e655de6ba12e65db4d621720dd265e2"
-TREE="09bfcba3eed77e1fa19afa30876cbe530ef8722c"
+COMMIT="dc6a319723757c2eff3ea48fc45ad722fc5ec06d"
+TREE="ccb266a1c2a5947104cf5cdd633e6fa43a9647c7"
 SHA="9b528527bf24c4657c35052309437d2798c2ab38f80e32b66f0dedb8daeb3ec9"
-EXPECTED={"schema":"IWXA_WINDOWS_JOPLIN_SETUP_REQUEST/1","commit":"0de94edb0e655de6ba12e65db4d621720dd265e2","tree":"09bfcba3eed77e1fa19afa30876cbe530ef8722c","archive_sha256":"9b528527bf24c4657c35052309437d2798c2ab38f80e32b66f0dedb8daeb3ec9","scope":"original-explicit-directory-clipper-agent-note-and-profile-retention","publish":False,"installed_gui":False,"windows_portable":False}
+EXPECTED={"schema":"IWXA_WINDOWS_JOPLIN_SETUP_REQUEST/1","commit":"dc6a319723757c2eff3ea48fc45ad722fc5ec06d","tree":"ccb266a1c2a5947104cf5cdd633e6fa43a9647c7","archive_sha256":"9b528527bf24c4657c35052309437d2798c2ab38f80e32b66f0dedb8daeb3ec9","scope":"original-explicit-directory-clipper-agent-note-and-profile-retention","publish":False,"installed_gui":False,"windows_portable":False}
 TOKENS={
     "JOPLIN_WINDOWS_SETUP_VENDOR_INPUT=PASS",
     "JOPLIN_WINDOWS_SETUP_INSTALL=PASS",
+    "JOPLIN_WINDOWS_SETUP_AUTHENTICATED_CONNECTION=PASS",
     "JOPLIN_WINDOWS_SETUP_REAL_AGENT_READ=PASS",
     "JOPLIN_WINDOWS_SETUP_UNINSTALL_RETAINED_PROFILE=PASS",
     "JOPLIN_WINDOWS_SETUP_COLD_REAL_AGENT_READ=PASS",
