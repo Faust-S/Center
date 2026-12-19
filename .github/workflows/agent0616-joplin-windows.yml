@@ -33,7 +33,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: Faust-S/iwxa-personal-agent
-          ref: 'dc6a319723757c2eff3ea48fc45ad722fc5ec06d'
+          ref: '2b3187654499c11e1ce0b15f94d3a10473c4124a'
           token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
           path: private-joplin
           persist-credentials: false

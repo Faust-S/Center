@@ -11,10 +11,10 @@ from urllib.parse import urlsplit
 import urllib.request
 
 REQ=".github/ci-requests/agent0616-joplin-windows.json"
-COMMIT="dc6a319723757c2eff3ea48fc45ad722fc5ec06d"
-TREE="ccb266a1c2a5947104cf5cdd633e6fa43a9647c7"
+COMMIT="2b3187654499c11e1ce0b15f94d3a10473c4124a"
+TREE="c17850f8b37a48c8faf56f9a70f6bdbc197d020a"
 SHA="9b528527bf24c4657c35052309437d2798c2ab38f80e32b66f0dedb8daeb3ec9"
-EXPECTED={"schema":"IWXA_WINDOWS_JOPLIN_SETUP_REQUEST/1","commit":"dc6a319723757c2eff3ea48fc45ad722fc5ec06d","tree":"ccb266a1c2a5947104cf5cdd633e6fa43a9647c7","archive_sha256":"9b528527bf24c4657c35052309437d2798c2ab38f80e32b66f0dedb8daeb3ec9","scope":"original-explicit-directory-clipper-agent-note-and-profile-retention","publish":False,"installed_gui":False,"windows_portable":False}
+EXPECTED={"schema":"IWXA_WINDOWS_JOPLIN_SETUP_REQUEST/1","commit":"2b3187654499c11e1ce0b15f94d3a10473c4124a","tree":"c17850f8b37a48c8faf56f9a70f6bdbc197d020a","archive_sha256":"9b528527bf24c4657c35052309437d2798c2ab38f80e32b66f0dedb8daeb3ec9","scope":"original-explicit-directory-clipper-agent-note-and-profile-retention","publish":False,"installed_gui":False,"windows_portable":False}
 TOKENS={
     "JOPLIN_WINDOWS_SETUP_VENDOR_INPUT=PASS",
     "JOPLIN_WINDOWS_SETUP_INSTALL=PASS",
@@ -112,6 +112,9 @@ def qualify():
     lines=log.read_text(encoding="utf-8",errors="replace").splitlines()
     witnessed=set()
     for line in lines:
+        category=re.fullmatch(r"JOPLIN_WINDOWS_SETUP_SEED_(FOLDER|NOTE)_HTTP=[1-5][0-9]{2}",line.strip())
+        if category:
+            print(category[0],flush=True)
         location=re.search(r"(?:^|[\\/])test_agent0616_joplin_windows_setup\.py:(\d{1,3})(?::|$)",line.strip())
         if location:
             print("JOPLIN_LAB_ASSERTION_LINE="+location[1],flush=True)
