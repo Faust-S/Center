@@ -36,6 +36,38 @@ BUILD_ERRORS = {
     "private_setup_core_local_acceptance_not_confirmed": "ACCEPTANCE_READBACK",
     "private_setup_core_rollback_failed": "ROLLBACK",
 }
+NESTED_BUILD_ERRORS = {
+    "native_candidate_stub_compile_failed": "SETUP_STUB_COMPILE",
+    "native_candidate_test_python_failed": "TEST_PYTHON_BOOTSTRAP",
+    "native_candidate_desktop_source_stage_failed": "DESKTOP_SOURCE_STAGE",
+    "native_candidate_modeling_stage_failed": "MODELING_SOURCE_STAGE",
+    "native_candidate_u04_sources_failed": "U04_SOURCES",
+    "native_candidate_u04_stage_failed": "U04_STAGE",
+    "native_candidate_activity_sources_failed": "ACTIVITY_SOURCES",
+    "native_candidate_frontend_dependencies_failed": "FRONTEND_DEPENDENCIES",
+    "native_candidate_modeling_dependencies_failed": "MODELING_DEPENDENCIES",
+    "native_candidate_tauri_build_failed": "TAURI_BUILD",
+    "native_candidate_rust_test_compile_failed": "RUST_TEST_COMPILE",
+    "native_candidate_package_build_failed": "INNER_PACKAGE_BUILD",
+    "native_candidate_package_identity_mismatch": "INNER_PACKAGE_IDENTITY",
+    "native_candidate_setup_build_failed": "SETUP_BUNDLE_BUILD",
+}
+BUILD_BOUNDARIES = (
+    ("native-setup-build.json", "SETUP_STUB_ATTEMPTED"),
+    ("test-python-bootstrap.log", "TEST_PYTHON_ATTEMPTED"),
+    ("native-desktop-source-stage.json", "DESKTOP_SOURCE_ATTEMPTED"),
+    ("native-desktop-icon.json", "DESKTOP_ICON_ATTEMPTED"),
+    ("native-modeling-stage.json", "MODELING_SOURCE_ATTEMPTED"),
+    ("u04-source-preparation.json", "U04_SOURCE_ATTEMPTED"),
+    ("u04-stage.json", "U04_STAGE_ATTEMPTED"),
+    ("activity-source-preparation.json", "ACTIVITY_SOURCE_ATTEMPTED"),
+    ("native-desktop-dependencies.log", "FRONTEND_DEPS_ATTEMPTED"),
+    ("native-modeling-dependencies.log", "MODELING_DEPS_ATTEMPTED"),
+    ("native-desktop-build.log", "TAURI_ATTEMPTED"),
+    ("native-rust-test-compile.log", "RUST_TEST_ATTEMPTED"),
+    ("package-build-only.json", "INNER_PACKAGE_ATTEMPTED"),
+    ("setup-build.json", "SETUP_BUNDLE_ATTEMPTED"),
+)
 ACCEPT_ERRORS = {
     "SETUP_LOCAL_PACKAGE_MISSING": "SETUP_PACKAGE_MISSING",
     "SETUP_LOCAL_ACTIVATION_INVALID": "FIRST_INSTALL",
@@ -67,6 +99,20 @@ def fixed_error(path, table):
     return next((label for code,label in table.items()
                  if re.search(r"(?m)^"+re.escape(code)+r"[ \t]*\r?$",message)), "NOT_OBSERVED")
 
+def nested_build_reason(logs, build_err):
+    for path in (build_err, logs / "private-build-result.json"):
+        value = fixed_error(path, NESTED_BUILD_ERRORS)
+        if value != "NOT_OBSERVED":
+            return value
+    return "NOT_OBSERVED"
+
+def last_build_boundary(logs):
+    for filename, boundary in reversed(BUILD_BOUNDARIES):
+        item = logs / filename
+        if not item.is_symlink() and item.is_file():
+            return boundary
+    return "NOT_OBSERVED"
+
 def diagnostics(out, build_err):
     logs=out/"logs"
     phase=read(logs/"clean-setup-phase.status").strip()
@@ -81,6 +127,8 @@ def diagnostics(out, build_err):
     return {
         "SETUP_CLEAN_PHASE": phase if phase in CLEAN else "NOT_OBSERVED",
         "SETUP_BUILD_REASON": fixed_error(build_err, BUILD_ERRORS),
+        "SETUP_NESTED_BUILD_REASON": nested_build_reason(logs, build_err),
+        "SETUP_LAST_BUILD_BOUNDARY": last_build_boundary(logs),
         "SETUP_ACCEPTANCE_REASON": fixed_error(logs/"public-test-local-stderr.txt", ACCEPT_ERRORS),
         "SETUP_RUNTIME_RECEIPT": status if status in ("PASS","FAIL") else "NOT_OBSERVED",
         "SETUP_RUNTIME_FAILED_PHASE": runtime if status=="FAIL" and runtime in RUNTIME else "NOT_OBSERVED",
@@ -98,12 +146,21 @@ def self_test():
         (witness/"installed-witness.json").write_text('{"status":"FAIL","phase":"CORE_QUERIES","secret":"PRIVATE_LOG"}')
         native.write_text("private_setup_core_local_acceptance_failed\n")
         assert tuple(diagnostics(out,native).values())==(
-            "LOCAL_ACCEPTANCE","INSTALLER_ACCEPTANCE","WITNESS_EXIT","FAIL","CORE_QUERIES")
+            "LOCAL_ACCEPTANCE","INSTALLER_ACCEPTANCE","NOT_OBSERVED","NOT_OBSERVED","WITNESS_EXIT","FAIL","CORE_QUERIES")
         native.write_text(" + throw 'private_setup_core_local_acceptance_failed'\n")
         (witness/"installed-witness.json").write_text('{"status":"FAIL","phase":"PRIVATE_TEST_DATA"}')
         result=diagnostics(out,native)
         assert result["SETUP_BUILD_REASON"]==result["SETUP_RUNTIME_FAILED_PHASE"]=="NOT_OBSERVED"
         assert "PRIVATE" not in repr(result)
+        (logs/"native-desktop-dependencies.log").write_text("count=10 token=PRIVATE_TEST_DATA")
+        (logs/"native-desktop-build.log").write_text("path=PRIVATE_TEST_DATA")
+        (logs/"private-build-result.json").write_text("native_candidate_tauri_build_failed\n")
+        result=diagnostics(out,native)
+        assert result["SETUP_NESTED_BUILD_REASON"]=="TAURI_BUILD"
+        assert result["SETUP_LAST_BUILD_BOUNDARY"]=="TAURI_ATTEMPTED"
+        assert "PRIVATE" not in repr(result)
+        (logs/"private-build-result.json").write_text(" + throw 'native_candidate_tauri_build_failed'\n")
+        assert diagnostics(out,native)["SETUP_NESTED_BUILD_REASON"]=="NOT_OBSERVED"
         native.write_bytes(b"x"*(LIMIT+1))
         assert diagnostics(out,native)["SETUP_BUILD_REASON"]=="NOT_OBSERVED"
         (witness/"installed-witness.json").write_text("not JSON")
