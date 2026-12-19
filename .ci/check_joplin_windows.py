@@ -1,4 +1,4 @@
-"""Exact Joplin Portable Windows Windows qualification. No private code or artifacts are published."""
+"""Exact original Joplin Windows Setup qualification; fixed markers only."""
 import hashlib
 import json
 import os
@@ -11,15 +11,16 @@ from urllib.parse import urlsplit
 import urllib.request
 
 REQ=".github/ci-requests/agent0616-joplin-windows.json"
-COMMIT="3d80079183d068ddcb697610d11c22d1d6daea0f"
-TREE="7e3b3b5dedd1c3157677ea6c5160fd3b715fe166"
-SHA="e0c4e11a0c5ae00ff93dfa0ca6172bde49c739ed85fdd19a6cfbaad0fa247057"
-EXPECTED={"schema":"IWXA_WINDOWS_JOPLIN_PORTABLE_REQUEST/1","commit":COMMIT,"tree":TREE,"archive_sha256":SHA,
-          "scope":"original-portable-authenticated-agent-note-read-and-retention","publish":False,"installed_gui":False,"windows_portable":True}
+COMMIT="c487fd40500078e0f3684dd86b3ecc6665021eb8"
+TREE="a2eeee412f46ab50d29d65e764f38eaf96ea8145"
+SHA="9b528527bf24c4657c35052309437d2798c2ab38f80e32b66f0dedb8daeb3ec9"
+EXPECTED={"schema":"IWXA_WINDOWS_JOPLIN_SETUP_REQUEST/1","commit":"c487fd40500078e0f3684dd86b3ecc6665021eb8","tree":"a2eeee412f46ab50d29d65e764f38eaf96ea8145","archive_sha256":"9b528527bf24c4657c35052309437d2798c2ab38f80e32b66f0dedb8daeb3ec9","scope":"original-user-install-clipper-agent-note-and-profile-retention","publish":False,"installed_gui":False,"windows_portable":False}
 TOKENS={
-    "JOPLIN_WINDOWS_PORTABLE_CLIPPER_READY=PASS",
-    "JOPLIN_REAL_AGENT_CONNECT_SEARCH_AND_READ=PASS",
-    "JOPLIN_WINDOWS_PORTABLE_COLD_NOTE_RETENTION=PASS",
+    "JOPLIN_WINDOWS_SETUP_VENDOR_INPUT=PASS",
+    "JOPLIN_WINDOWS_SETUP_INSTALL=PASS",
+    "JOPLIN_WINDOWS_SETUP_REAL_AGENT_READ=PASS",
+    "JOPLIN_WINDOWS_SETUP_UNINSTALL_RETAINED_PROFILE=PASS",
+    "JOPLIN_WINDOWS_SETUP_COLD_REAL_AGENT_READ=PASS",
 }
 
 
@@ -95,25 +96,22 @@ def qualify():
     if process([python,"-m","pip","install","--disable-pip-version-check","-r","requirements.txt",
                 "-r","requirements-ci.txt"],src,env,root/"deps.log",480):
         raise SystemExit("JOPLIN_CI_DEPENDENCIES=FAIL")
-    setup=root/"JoplinPortable.exe"
+    setup=root/"Joplin-Setup-3.7.24.exe"
     try:
         fetch("https://github.com/laurent22/joplin/releases/download/v3.7.24/"+setup.name,
-              setup,368718896,SHA)
+              setup,368947560,SHA)
     except (OSError, ValueError, AssertionError, TimeoutError):
-        raise SystemExit("JOPLIN_EXACT_PORTABLE=FAIL") from None
-    print("JOPLIN_EXACT_PORTABLE=PASS",flush=True)
-    env.update(IWXA_AGENT0616_JOPLIN_WINDOWS="1",IWXA_AGENT0616_JOPLIN_PORTABLE=str(setup))
+        raise SystemExit("JOPLIN_EXACT_SETUP=FAIL") from None
+    print("JOPLIN_EXACT_SETUP=PASS",flush=True)
+    env.update(IWXA_AGENT0616_JOPLIN_SETUP="1",IWXA_AGENT0616_JOPLIN_SETUP_EXE=str(setup))
     log=root/"core.log"
     result=process([python,"-m","pytest","-q","-s","--tb=short","--basetemp",root/"native",
-                    "tests/test_agent0616_joplin_windows_portable.py::test_joplin_portable_windows_real_agent_read"],
+                    "tests/test_agent0616_joplin_windows_setup.py::test_joplin_setup_windows_real_agent_read"],
                    src,env,log,1600)
     lines=log.read_text(encoding="utf-8",errors="replace").splitlines()
     witnessed=set()
     for line in lines:
-        phase=re.search(r"(?<![A-Z0-9_])(JOPLIN_(?:NATIVE_PHASE=LAUNCH_OWNED|PORTABLE_LAUNCHER_EXIT_KIND=(?:OK|NONZERO)|PORTABLE_PROFILE_DB=(?:PRESENT|ABSENT)))$",line.strip())
-        if phase:
-            print(phase[1],flush=True)
-        location=re.search(r"(?:^|[\\/])test_agent0616_joplin_windows_portable\.py:(\d{1,3})(?::|$)",line.strip())
+        location=re.search(r"(?:^|[\\/])test_agent0616_joplin_windows_setup\.py:(\d{1,3})(?::|$)",line.strip())
         if location:
             print("JOPLIN_LAB_ASSERTION_LINE="+location[1],flush=True)
         match=re.search(r"(?<![A-Z0-9_])(JOPLIN_[A-Z0-9_]+=PASS)$",line.strip())
@@ -124,8 +122,8 @@ def qualify():
         if any(re.search(rf"\b{kind}(?=[:(])",line) for line in lines):
             print("JOPLIN_TEST_EXCEPTION="+kind,flush=True)
     if result or not TOKENS<=witnessed:
-        raise SystemExit("JOPLIN_WINDOWS_PORTABLE_QUALIFICATION=FAIL")
-    print("JOPLIN_WINDOWS_PORTABLE_QUALIFICATION=PASS",flush=True)
+        raise SystemExit("JOPLIN_WINDOWS_SETUP_QUALIFICATION=FAIL")
+    print("JOPLIN_WINDOWS_SETUP_QUALIFICATION=PASS",flush=True)
 
 
 if __name__=="__main__":

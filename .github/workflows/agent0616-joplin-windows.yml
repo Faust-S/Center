@@ -1,4 +1,4 @@
-name: Agent 0.6.16 Joplin Windows Portable and authenticated Agent note proof
+name: Agent 0.6.16 Joplin Windows Setup and authenticated Agent note proof
 on:
   push:
     branches: ['ci/once/agent0616-joplin-windows/**']
@@ -33,12 +33,12 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: Faust-S/iwxa-personal-agent
-          ref: '3d80079183d068ddcb697610d11c22d1d6daea0f'
+          ref: 'c487fd40500078e0f3684dd86b3ecc6665021eb8'
           token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
           path: private-joplin
           persist-credentials: false
           show-progress: false
-      - name: Run only exact Joplin original portable launch, local note read and restart
+      - name: Run only exact Joplin original Setup, local note read and reinstall
         run: python .ci/check_joplin_windows.py qualify
       - name: Clean private source and plaintext fixture
         if: always()
