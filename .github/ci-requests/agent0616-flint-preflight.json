@@ -1,0 +1,10 @@
+{
+  "schema": "IWXA_WINDOWS_FLINT_ZIP_REQUEST/1",
+  "commit": "93210eb06e410c483e2b86a942579ec19bfe0f60",
+  "tree": "773e58bd8cfc5401319db05e019211a1c1ca42aa",
+  "archive_sha256": "5194931d0c981fa28ddf53dfd73b37f8c52f138ba1065fffc6321378f7371a50",
+  "scope": "exact-core-install-task-cold-retained-maintenance",
+  "publish": false,
+  "installed_gui": false,
+  "prepared_sha": "8a9336583ac2a0f66864671b99fdaa6aee4f9854"
+}
