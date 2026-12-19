@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 REQUEST=".github/ci-requests/agent0616-qwen-core-retention.json"
-EXPECTED=json.loads(r'''{"schema":"IWXA_WINDOWS_QWEN_CORE_RETENTION_REQUEST/1","commit":"fa5c5463e51c8c7efe6d98f7a8727bbe14b47df3","tree":"beaff6d8d340fff415cc7cd7c4be1a3106ed7444","scope":"exact-managed-qwen-acp-closed-retention-and-cold-restore","archive":"81234b13006160d5bd6b9ab2d5a072964d38796c83e23ee3395c626cb141458a","publish":false}''')
+EXPECTED=json.loads(r'''{"schema":"IWXA_WINDOWS_QWEN_CORE_RETENTION_REQUEST/1","commit":"af5c3e0ade26e1e00e6b50d66c5ccaf3c2f87525","tree":"b564352fdff845d3ab45c70badaedc06ac6d502c","scope":"exact-managed-qwen-acp-closed-retention-and-cold-restore","archive":"81234b13006160d5bd6b9ab2d5a072964d38796c83e23ee3395c626cb141458a","publish":false}''')
 
 def git(*args,cwd=None):
     return subprocess.check_output(["git",*args],cwd=cwd,text=True,stderr=subprocess.DEVNULL).strip()
@@ -68,7 +68,7 @@ def qualify():
         rc=subprocess.run([sys.executable,"-B","-m","pytest","-q","-s","--tb=short","--basetemp",str(root/"fixture"),
             "tests/test_qwen_managed_retention_windows.py"],cwd=src,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=600).returncode
     lines=(root/"result.log").read_text(encoding="utf-8",errors="replace").splitlines()
-    expected={"QWEN_CORE_REJECTS_REMOVE_DURING_REAL_ACP=PASS","QWEN_REAL_CORE_REMOVE_RETENTION=PASS","QWEN_REAL_CORE_RESTORE_AND_ACP=PASS"}
+    expected={"QWEN_CORE_REJECTS_REMOVE_DURING_REAL_ACP=PASS","QWEN_REAL_CORE_REMOVE_RETENTION=PASS","QWEN_REAL_CORE_RESTORE_AND_PROFILE=PASS","QWEN_REAL_CORE_RESTORE_AND_ACP=PASS"}
     for line in lines:
         if line in expected:
             print(line,flush=True)
