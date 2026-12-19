@@ -1,0 +1,57 @@
+name: Agent 0.6.16 n8n Windows governed local workflow and pinned npm
+on:
+  push:
+    branches: ['ci/once/agent0616-n8n-governed/**']
+    paths: ['.github/ci-requests/agent0616-n8n-governed.json']
+permissions:
+  contents: read
+concurrency:
+  group: agent0616-n8n-governed
+  cancel-in-progress: false
+jobs:
+  native:
+    if: github.repository == 'Faust-S/Center' && toJSON(github.event.repository.private) == 'false' && github.event.created == false && github.event.deleted == false && github.event.forced == false && github.run_attempt == 1
+    runs-on: windows-2022
+    timeout-minutes: 55
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Preserve Git byte identity
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Admit exact request before accessing the source
+        run: python .ci/check_n8n_governed.py admit
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: 'ade569f5bfa678ddf1afedb656ee242fc78e06d7'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-n8n
+          persist-credentials: false
+          show-progress: false
+      - name: Run only exact n8n exact online and offline npm and approved local workflow
+        run: python .ci/check_n8n_governed.py qualify
+      - name: Clean private source and plaintext fixture
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $stillPresent=$false
+          foreach($path in @((Join-Path $env:GITHUB_WORKSPACE 'private-n8n'),(Join-Path $env:RUNNER_TEMP ("iwxa-n8n-" + $env:GITHUB_RUN_ID)))) {
+            for($attempt=0;$attempt -lt 12 -and (Test-Path -LiteralPath $path);$attempt++){
+              try { Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction Stop }
+              catch { Start-Sleep -Seconds 1 }
+            }
+            if(Test-Path -LiteralPath $path){$stillPresent=$true}
+          }
+          if($stillPresent){throw 'N8N_GOVERNED_PRIVATE_CLEANUP_FAILED'}
+          Write-Host N8N_GOVERNED_PRIVATE_CLEANUP=PASS
