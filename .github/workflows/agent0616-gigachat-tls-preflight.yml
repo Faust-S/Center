@@ -1,0 +1,42 @@
+name: GigaChat TLS preflight with pinned Windows Python
+on:
+  push:
+    branches: ['ci/once/agent0616-gigachat-tls-preflight/**']
+    paths: ['.github/ci-requests/agent0616-gigachat-tls-preflight.json']
+permissions:
+  contents: read
+jobs:
+  windows:
+    if: github.repository == 'Faust-S/Center' && github.event.repository.full_name == 'Faust-S/Center' && github.event.created == false && github.event.deleted == false && github.event.forced == false && github.run_attempt == 1
+    runs-on: windows-2022
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Run pinned Python with default Windows trust
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $prefix='refs/heads/ci/once/agent0616-gigachat-tls-preflight/'
+          $p=@(git rev-list --parents -n 1 HEAD)[0].Split(' ')
+          if($p.Count -ne 2 -or ($prefix+$p[1]) -cne $env:GITHUB_REF){throw 'PREFLIGHT_REF_INVALID'}
+          $request='.github/ci-requests/agent0616-gigachat-tls-preflight.json'
+          $changed=@(git diff-tree --no-commit-id --name-status -r $p[1] HEAD)
+          if($changed.Count -ne 1 -or $changed[0] -cne ("A"+[char]9+$request)){throw 'PREFLIGHT_REQUEST_SCOPE'}
+          $result=Get-Content -LiteralPath $request -Raw | ConvertFrom-Json
+          if($result.scope -cne 'GIGACHAT_TLS_ONLY' -or $result.prepared_sha -cne $p[1]){throw 'PREFLIGHT_REQUEST_VALUE'}
+          $root=Join-Path $env:RUNNER_TEMP 'iwxa-gigachat-tls-preflight'
+          New-Item -ItemType Directory -Path $root | Out-Null
+          try {
+            $archive=Join-Path $root 'python.zip'
+            & curl.exe --fail --silent --show-error --proto '=https' --max-time 100 --max-filesize 11009825 --output $archive 'https://www.python.org/ftp/python/3.13.15/python-3.13.15-embed-amd64.zip'
+            if($LASTEXITCODE -ne 0){throw 'WINDOWS_PYTHON_PACKAGE_UNAVAILABLE'}
+            if((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'd1f04d990aee1253d8569e8e5104e30fa9f5fa830899f14843448872d936a2cf'){throw 'WINDOWS_PYTHON_PACKAGE_MISMATCH'}
+            $out=Join-Path $root 'python'
+            Expand-Archive -LiteralPath $archive -DestinationPath $out
+            $py=Join-Path $out 'python.exe'
+            & $py -B (Join-Path $env:GITHUB_WORKSPACE '.ci/agent0616-gigachat-tls-preflight/preflight.py')
+            if($LASTEXITCODE -ne 0){throw 'TLS_PREFLIGHT_NOT_COMPLETED'}
+          } finally {Remove-Item -LiteralPath $root -Force -Recurse}
