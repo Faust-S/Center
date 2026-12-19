@@ -1,0 +1,12 @@
+{
+  "commit": "9410112a24f86db60edc8b83e7e3b34db0bcbd95",
+  "tree": "6742eabd9a21ab61a4824e06a8e9bdb70fbc8b84",
+  "publish": false,
+  "installed_gui": false,
+  "schema": "IWXA_WINDOWS_OLLAMA_GGUF_REQUEST/1",
+  "archive_sha256": "428c94622a04764b318ddf13a061898edf69e32ffa896f638ed6015fd3f33288",
+  "model_sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+  "scope": "exact-standalone-loopback-gguf-agent-and-model-retention",
+  "windows_setup": false,
+  "prepared_sha": "678bbb1773d5fd9db8d4ddfabadb5bc0db031abb"
+}
