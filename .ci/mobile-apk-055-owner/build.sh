@@ -1,0 +1,169 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+umask 077
+root="$RUNNER_TEMP/mobile-owner-055"
+src="$root/source"
+mobile="$src/mobile"
+source_stage=host
+ep=''
+exec 3>&1
+finish() {
+  code=$?
+  trap - EXIT
+  set +e
+  if [ "$code" != 0 ]; then printf 'APK_STAGE_INCOMPLETE: %s\n' "$source_stage" >&3; fi
+  if [[ "$ep" =~ ^[0-9]+$ ]]; then kill "$ep" 2>/dev/null; fi
+  exit "$code"
+}
+trap finish EXIT
+exec >"$root/build.log" 2>&1
+test -d "$src/.git" && test -d "$root/t3-source/.git"
+test "$(git -C "$src" rev-parse HEAD)" = "$PIN"
+test "$(git -C "$src" rev-parse 'HEAD^{tree}')" = "$TREE"
+test -z "$(git -C "$src" status --porcelain)"
+export JAVA_HOME="$JAVA_HOME_21_X64"
+export ANDROID_SDK_ROOT="$ANDROID_HOME"
+export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+export GRADLE_USER_HOME="$root/gradle"
+export ANDROID_AVD_HOME="$root/avd"
+export npm_config_cache="$root/npm-cache"
+export PYTHONNOUSERSITE=1
+test -x "$ANDROID_HOME/platform-tools/adb"
+test -c /dev/kvm
+sudo chgrp "$(id -gn)" /dev/kvm
+sudo chmod g+rw /dev/kvm
+test -r /dev/kvm && test -w /dev/kvm
+mkdir -p "$GRADLE_USER_HOME/init.d" "$ANDROID_AVD_HOME"
+get() { curl -fLsS --proto '=https' --proto-redir '=https' --connect-timeout 20 --max-time 240 --retry 1 "$1" -o "$2"; }
+verify_sha() { printf '%s  %s\n' "$1" "$2" | sha256sum -c -; }
+source_stage=host-python
+python -m venv "$root/venv"
+export VIRTUAL_ENV="$root/venv"
+export PATH="$VIRTUAL_ENV/bin:$PATH"
+python -c 'import sys;assert sys.version_info[:2]==(3,13)'
+python -m pip --disable-pip-version-check install --no-cache-dir -r "$src/requirements.txt" 'pytest==9.0.2' 'cryptography==46.0.4' 'cibuildwheel==4.2.1'
+source_stage=node-lock
+cd "$mobile"
+npm ci --no-audit --no-fund
+node -e 'if(+process.versions.node.split(".")[0]!==22)process.exit(1)'
+source_stage=full-source-regression
+npm run check:source
+printf 'SOURCE_REGRESSION=PASS\n' >&3
+source_stage=t3-build
+cd "$src"
+python mobile/scripts/prepare-original-t3.py "$root/t3-source" "$root/t3"
+export IWXA_MOBILE_T3_BUILD_ROOT="$root/t3"
+export IWXA_MOBILE_T3_REQUIRED=1
+source_stage=sdk-packages
+ndk=$(node -p "require('./mobile/native/llama-source.json').ndk")
+cmake=$(node -p "require('./mobile/native/llama-source.json').cmake")
+imgndk=$(node -p "require('./mobile/native/image-source.json').qa.ndk")
+[[ "$ndk" =~ ^[0-9.]+$ && "$cmake" =~ ^[0-9.]+$ && "$imgndk" =~ ^[0-9.]+$ ]]
+image='system-images;android-35;google_apis_ps16k;x86_64'
+printf 'y\n%.0s' {1..100} >"$root/sdk-replies"
+sdk=(sdkmanager --install --channel=3 "platforms;android-36" "build-tools;36.0.0" "ndk;$ndk" "cmake;$cmake")
+if [[ "$imgndk" != "$ndk" ]]; then sdk+=("ndk;$imgndk"); fi
+timeout 1200 "${sdk[@]}" <"$root/sdk-replies"
+timeout 900 sdkmanager --install --channel=0 emulator "$image" <"$root/sdk-replies"
+source_stage=python-wheelhouse
+cd "$root"
+mkdir -p wheels/x86 wheels/pure wheelhouse
+w='rpds_py-2026.5.1-cp313-cp313-android_24_x86_64.whl'
+get "https://raw.githubusercontent.com/Faust-S/Center/03def8bdf6850a464d606eb5ede60fb8c3ba4c8f/public-inputs/$w" "$root/wheels/x86/$w"
+verify_sha '71cf692d73fcd5c5116fc70a71c2c4263ddcd7e46fac208cd1057a1708c17072' "$root/wheels/x86/$w"
+cat >"$root/pure.txt" <<'PINS'
+attrs==26.1.0 --hash=sha256:c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309
+jsonschema==4.26.0 --hash=sha256:d489f15263b8d200f8387e64b4c3a75f06629559fb73deb8fdfb525f2dab50ce
+jsonschema-specifications==2025.9.1 --hash=sha256:98802fee3a11ee76ecaca44429fda8a41bff98b00a0f2838151b113f210cc6fe
+pypdf==6.21.4 --hash=sha256:33e4fb41ca352810eb4e9838aa0d82d6888a5f8bf682f43e99cce5faa666255c
+referencing==0.37.0 --hash=sha256:381329a9f99628c9069361716891d34ad94af76e461dcb0335825aecc7692231
+PINS
+python -m pip --disable-pip-version-check download --require-hashes --no-deps --only-binary=:all: --dest wheels/pure -r "$root/pure.txt"
+public='https://raw.githubusercontent.com/Faust-S/Center/47298b8d3cee840628230a9120ead0a8e869fb45/.ci/android-python-dependency'
+get "$public/fetch.py" "$root/fetch.py"
+get "$public/verify.py" "$root/verify.py"
+source_stage=arm-wheel-build
+python "$root/fetch.py"
+export CIBW_TEST_SKIP='*'
+export CIBW_ENVIRONMENT_ANDROID="RUSTFLAGS='-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,-z,common-page-size=16384'"
+python -m cibuildwheel --only cp313-android_arm64_v8a --output-dir wheelhouse upstream/rpds_py-2026.5.1
+python "$root/verify.py" arm64_v8a
+mkdir wheels/arm
+mv wheelhouse/*.whl wheelhouse/receipt.json wheels/arm/
+cp "wheels/x86/$w" wheelhouse/
+# This exact x86 public wheel already passed native 16 KiB runtime in Center 50494120839.
+python "$root/verify.py" x86_64
+mv wheelhouse/receipt.json wheels/x86/receipt.json
+rm "wheelhouse/$w"
+source_stage=arm-wheel-elf
+python - "$root/wheels/arm" <<'PY'
+from pathlib import Path
+import struct, sys, zipfile
+wheel,=Path(sys.argv[1]).glob("*.whl")
+with zipfile.ZipFile(wheel) as z:
+    name,=(n for n in z.namelist() if n.startswith("rpds/") and n.endswith(".so"))
+    data=z.read(name)
+phoff=struct.unpack_from("<Q",data,32)[0]
+entsize,num=struct.unpack_from("<HH",data,54)
+load=0
+for i in range(num):
+    t,flags,off,virt,_,filesz,memsz,align=struct.unpack_from("<IIQQQQQQ",data,phoff+i*entsize)
+    if t==1:
+        assert align>=16384 and off%16384==virt%16384
+        load+=1
+assert load>0
+PY
+export IWXA_MOBILE_PYTHON_WHEELHOUSE="$root/wheels"
+export IWXA_MOBILE_PYTHON_REQUIRED=1
+source_stage=android-assembly
+cd "$mobile"
+npm run qualify:release -- --assemble-device --fetch-public-inputs --local-image --local-vision --local-speech --local-tts
+apk="$mobile/android/app/build/outputs/apk/debug/app-debug.apk"
+testapk="$mobile/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+test -s "$apk" && test -s "$testapk"
+source_stage=apk-signature-and-abis
+"$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"
+"$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$testapk"
+python - "$apk" <<'PY'
+import sys,zipfile
+with zipfile.ZipFile(sys.argv[1]) as z:
+    names=set(z.namelist())
+    assert {"assets/public/app.js","assets/iwxa-original-python-core.zip","lib/arm64-v8a/libpython3.13.so","lib/x86_64/libpython3.13.so"}<=names
+PY
+printf 'APK_ASSEMBLED=PASS\n' >&3
+source_stage=emulator-boot
+printf 'no\n' | avdmanager create avd -n iwxa_mobile_ci -k "$image" --force
+adb start-server
+emulator -avd iwxa_mobile_ci -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 6144 -cores 4 >"$root/emulator.log" 2>&1 &
+ep=$!
+timeout 240 adb wait-for-device
+boot=0
+for tick in $(seq 1 90); do
+  if [[ "$(timeout 5 adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]]; then boot=1; break; fi
+  kill -0 "$ep"
+  sleep 3
+done
+test "$boot" = 1
+test "$(timeout 8 adb emu avd name | sed -n '1p' | tr -d '\r')" = iwxa_mobile_ci
+test "$(adb shell getconf PAGE_SIZE | tr -d '\r')" = 16384
+source_stage=install-exact-artifacts
+timeout 180 adb install "$apk"
+timeout 180 adb install "$testapk"
+adb shell pm path ru.iwxa.agent.mobile
+adb shell pm path ru.iwxa.agent.mobile.test
+source_stage=installed-main-suite
+npm run qualify:release -- --installed-only --local-vision --local-speech --local-tts
+for phase in native-vision-only native-speech-only native-tts-only native-voice-dialogue-only navigation-draft-only; do
+  source_stage="installed-$phase"
+  adb shell pm clear ru.iwxa.agent.mobile | grep -qx Success
+  python qualification/installed-t3-route.py "$ANDROID_HOME/platform-tools/adb" "--$phase"
+done
+for phase in device device-fast device-edit; do
+  source_stage="graphics-$phase"
+  adb shell pm clear ru.iwxa.agent.mobile | grep -qx Success
+  python qualification/image_qualification.py "$phase" "$ANDROID_HOME/platform-tools/adb" .native-inputs/iwxa-image
+done
+printf 'INSTALLED_QA_SELECTED_ROUTES=PASS\n' >&3
+source_stage=seal-verified-apk
+python "$GITHUB_WORKSPACE/.ci/mobile-apk-055-owner/seal.py" "$apk" "$testapk" "$RUNNER_TEMP/mobile-apk-055-encrypted"
+printf 'ENCRYPTED_APK_READY=PASS\n' >&3

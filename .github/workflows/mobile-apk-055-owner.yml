@@ -1,0 +1,48 @@
+name: Android 0.5.5 verified encrypted APK delivery
+on:
+  push:
+    branches: ['ci/once/mobile-apk-055-encrypted-dec19']
+    paths: ['.github/workflows/mobile-apk-055-owner.yml']
+permissions:
+  contents: read
+concurrency:
+  group: mobile-apk-055-encrypted-dec19
+  cancel-in-progress: false
+jobs:
+  apk:
+    if: github.repository == 'Faust-S/Center' && github.event.created == false && github.event.forced == false && github.event.deleted == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      PIN: '290e4c89c8be993b12a8c5fa0b0c0238e1b38212'
+      TREE: 'c3514403db7fa46f9792d63df00300ed9c30dd52'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check out exact source with existing access, without persisting credentials
+        shell: bash
+        env:
+          IWXA_EXISTING_READ: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: bash .ci/mobile-apk-055-owner/checkout.sh checkout
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13'
+      - name: Build and install the exact candidate, qualify it, and seal the result
+        shell: bash
+        run: bash .ci/mobile-apk-055-owner/build.sh
+      - name: Upload only the encrypted APK envelope
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: iwxa-mobile-agent-0.5.5-tested-encrypted
+          path: ${{ runner.temp }}/mobile-apk-055-encrypted/IWXA-Mobile-Agent-0.5.5-test.apk.iwxae
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Remove temporary checkouts, plaintext installers and logs
+        if: always()
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP/mobile-owner-055" "$RUNNER_TEMP/mobile-apk-055-encrypted"
