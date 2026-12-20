@@ -256,11 +256,308 @@ done
 test "$boot" = 1
 test "$(timeout 8 adb emu avd name | sed -n '1p' | tr -d '\r')" = iwxa_mobile_ci
 test "$(adb shell getconf PAGE_SIZE | tr -d '\r')" = 16384
-source_stage=install-exact-artifacts
-timeout 180 adb install "$apk"
-timeout 180 adb install "$testapk"
-adb shell pm path ru.iwxa.agent.mobile
-adb shell pm path ru.iwxa.agent.mobile.test
+install_witness() {
+  local kind="$1" file="$2" package="$3" code=0 reason note
+  case "$kind" in APP|TEST) ;; *) return 2 ;; esac
+  source_stage="install-exact-$kind"
+  note="$root/install-$kind.private.log"
+  printf 'ANDROID_INSTALL_%s=START\n' "$kind" >&3
+  timeout 180 adb install "$file" >"$note" 2>&1 || code=$?
+  if [ "$code" -ne 0 ]; then
+    reason=UNKNOWN
+    if [ "$code" = 124 ]; then reason=TIMEOUT
+    elif grep -Eiq 'device offline|no devices|device .*not found|transport error|closed connection' "$note"; then reason=TRANSPORT
+    elif grep -Eq 'INSTALL_FAILED_INSUFFICIENT_STORAGE' "$note"; then reason=STORAGE
+    elif grep -Eq 'INSTALL_FAILED_NO_MATCHING_ABIS|INSTALL_FAILED_CPU_ABI_INCOMPATIBLE' "$note"; then reason=ABI
+    elif grep -Eq 'INSTALL_PARSE_FAILED_|INSTALL_FAILED_INVALID_APK' "$note"; then reason=INVALID_APK
+    elif grep -Eq 'INSTALL_FAILED_UPDATE_INCOMPATIBLE|INSTALL_PARSE_FAILED_INCONSISTENT_CERTIFICATES' "$note"; then reason=SIGNATURE
+    elif grep -Eq 'INSTALL_FAILED_ALREADY_EXISTS|INSTALL_FAILED_VERSION_DOWNGRADE' "$note"; then reason=EXISTING_PACKAGE
+    elif grep -Eq 'INSTALL_FAILED_TEST_ONLY' "$note"; then reason=TEST_ONLY
+    elif grep -Eq 'INSTALL_FAILED_[A-Z0-9_]+' "$note"; then reason=PACKAGE_MANAGER
+    fi
+    printf 'ANDROID_INSTALL_%s=%s\n' "$kind" "$reason" >&3
+    return "$code"
+  fi
+  if ! timeout 20 adb shell pm path "$package" | tr -d '\r' | grep -Eq '^package:/[^[:cntrl:]]+\.apk
+source_stage=installed-main-suite
+main_result=0
+main_log="$root/installed-main.log"
+IWXA_OWNER_CATALOG_SEPARATE=1 npm run qualify:release -- --installed-only --local-vision --local-speech --local-tts >"$main_log" 2>&1 || main_result=$?
+if [ "$main_result" = 0 ]; then
+  printf 'INSTALLED_MAIN_SUITE=PASS\n' >&3
+else
+  printf 'INSTALLED_MAIN_SUITE=FAIL\n' >&3
+  main_markers="$root/installed-main.markers"
+  python "$GITHUB_WORKSPACE/.ci/mobile-apk-055-owner/diagnostic-markers.py" "$main_log" "$mobile/android/app/build/outputs/androidTest-results/connected" installed-main-suite >"$main_markers" 2>/dev/null || true
+  cat "$main_markers" >&3
+  timeout 15 adb logcat -d -b crash >"$root/installed-main.crash.private.log" 2>&1 || true
+  for signature in SIGSEGV SIGABRT SIGBUS SIGILL OutOfMemoryError; do
+    if grep -qw "$signature" "$root/installed-main.crash.private.log"; then
+      printf 'ANDROID_MAIN_CRASH_SIGNATURE=%s\n' "$signature" >&3
+    fi
+  done
+fi
+# The catalog invocation is mandatory, not a skip: it uses real weights from
+# the existing pinned catalog, in the same installed candidate, on the emulator.
+# No physical-device performance claim is made.
+source_stage=installed-catalog-fetch
+catalog_model="$root/catalog-owner-model.gguf"
+catalog_filename='10000000-0000-4000-8000-000000000001_qwen2.5-0.5b-instruct-q4_k_m.gguf'
+catalog_url='https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/6dd44a1fb35d11b5d1b28902876ce3cc9e882d0e/qwen2.5-0.5b-instruct-q4_k_m.gguf'
+catalog_digest='74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db'
+catalog_bytes=491400032
+verified=0
+for variant in '' '?download=true'; do
+  rm -f "$catalog_model.part"
+  if ! get "$catalog_url$variant" "$catalog_model.part"; then
+    printf 'INSTALLED_REAL_CATALOG_INPUT=TRANSPORT_FAIL\n' >&3
+  elif [[ "$(stat -c %s "$catalog_model.part")" != "$catalog_bytes" ]]; then
+    printf 'INSTALLED_REAL_CATALOG_INPUT=HOST_SIZE_FAIL\n' >&3
+  elif ! verify_sha "$catalog_digest" "$catalog_model.part"; then
+    printf 'INSTALLED_REAL_CATALOG_INPUT=HOST_SHA_FAIL\n' >&3
+  else
+    mv "$catalog_model.part" "$catalog_model"
+    verified=1
+    break
+  fi
+done
+rm -f "$catalog_model.part"
+test "$verified" = 1
+printf 'INSTALLED_REAL_CATALOG_INPUT=HOST_VERIFIED\n' >&3
+source_stage=installed-catalog-reinstall
+# Gradle connected instrumentation owns its app installations and may remove
+# them at teardown. Reinstall the exact already verified APK pair before
+# the separate mandatory real model test. Do not rely on prior app state.
+timeout 180 adb install -r "$apk"
+timeout 180 adb install -r "$testapk"
+timeout 20 adb shell pm path ru.iwxa.agent.mobile | grep -q '^package:'
+timeout 20 adb shell pm path ru.iwxa.agent.mobile.test | grep -q '^package:'
+printf 'INSTALLED_REAL_CATALOG_INPUT=EXACT_APK_REINSTALLED\n' >&3
+source_stage=installed-catalog-clear
+timeout 45 adb shell pm clear ru.iwxa.agent.mobile | tr -d '\r' | grep -qx Success
+source_stage=installed-catalog-stage
+test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+source_stage=installed-catalog-device-temp
+catalog_remote="$(timeout 30 adb shell 'mktemp -d /data/local/tmp/center-owner-model.XXXXXXXX' | tr -d '\r')"
+[[ "$catalog_remote" =~ ^/data/local/tmp/center-owner-model\.[[:alnum:]]{8}$ ]]
+source_stage=installed-catalog-push
+timeout 300 adb push "$catalog_model" "$catalog_remote/weights.gguf"
+source_stage=installed-catalog-app-copy
+timeout 240 adb shell -T "run-as ru.iwxa.agent.mobile sh -c 'umask 077; mkdir -p no_backup/gguf && cat > no_backup/gguf/$catalog_filename' < '$catalog_remote/weights.gguf'"
+timeout 30 adb shell rm -rf "$catalog_remote"
+catalog_remote=''
+printf 'INSTALLED_REAL_CATALOG_INPUT=DEVICE_STAGED\n' >&3
+source_stage=installed-catalog-device-size
+catalog_device_bytes="$(timeout 60 adb shell run-as ru.iwxa.agent.mobile stat -c %s "no_backup/gguf/$catalog_filename" | tr -d '\r')"
+test "$catalog_device_bytes" = "$catalog_bytes"
+source_stage=installed-catalog-device-sha
+catalog_sha="$(timeout 90 adb shell run-as ru.iwxa.agent.mobile sha256sum "no_backup/gguf/$catalog_filename" | tr -d '\r' | cut -d ' ' -f 1)"
+test "$catalog_sha" = "$catalog_digest"
+rm -f "$catalog_model"
+printf 'INSTALLED_REAL_CATALOG_INPUT=DEVICE_VERIFIED\n' >&3
+source_stage=installed-real-catalog
+catalog_result=0
+catalog_report="$root/installed-real-catalog.private.log"
+timeout 1300 adb shell am instrument -w -r -e class 'ru.iwxa.agent.mobile.InstalledRouteTest#installedCatalogTextModel' -e iwxaCatalogKey light -e iwxaCatalogMode compact ru.iwxa.agent.mobile.test/androidx.test.runner.AndroidJUnitRunner > "$catalog_report" 2>&1 || catalog_result=$?
+if [ "$catalog_result" = 0 ] && grep -Eq '^OK \(1 test\)[[:space:]]*$' "$catalog_report" && grep -Eq '^INSTRUMENTATION_CODE: -1[[:space:]]*$' "$catalog_report" && grep -Eq '^INSTRUMENTATION_STATUS: iwxa_catalog_product_cpu=PASS[[:space:]]*$' "$catalog_report"; then
+  printf 'INSTALLED_REAL_CATALOG=PASS\n' >&3
+else
+  printf 'INSTALLED_REAL_CATALOG=FAIL\n' >&3
+  grep -Eo '(CATALOG_[A-Z_]{3,50}|INSTRUMENTATION_FAILED|Process crashed)' "$catalog_report" | sort -u | head -15 >&3 || true
+  catalog_result=1
+fi
+adb shell pm clear ru.iwxa.agent.mobile | grep -qx Success
+if [ "$main_result" != 0 ]; then
+  # Additional observation only; the original mandatory suite never becomes green here.
+  if test -s "$root/installed-main.markers"; then
+    source_stage=installed-clean-ui-diagnostic
+    # Repeat only the two unchanged UI witnesses seen in the latest failed
+    # run, each from cleared app data. These never override the mandatory result.
+    for testcase in installedMobileUsability installedHistoryBackUsability; do
+      adb shell pm clear ru.iwxa.agent.mobile | grep -qx Success
+      case "$testcase" in
+        installedMobileUsability) diagnostic=HISTORY_BACK ;;
+        installedHistoryBackUsability) diagnostic=NESTED_OPEN ;;
+        *) exit 1 ;;
+      esac
+      ui_note="$root/isolated-$diagnostic.private.log"
+      ui_result=0
+      timeout 360 adb shell am instrument -w -r -e class "ru.iwxa.agent.mobile.InstalledRouteTest#$testcase" ru.iwxa.agent.mobile.test/androidx.test.runner.AndroidJUnitRunner >"$ui_note" 2>&1 || ui_result=$?
+      if [ "$ui_result" = 0 ] && grep -Eq '^OK \(1 test\)[[:space:]]*$' "$ui_note" && grep -Eq '^INSTRUMENTATION_CODE: -1[[:space:]]*$' "$ui_note"; then
+        printf 'ANDROID_ISOLATED_UI_%s=PASS\n' "$diagnostic" >&3
+      else
+        printf 'ANDROID_ISOLATED_UI_%s=FAIL\n' "$diagnostic" >&3
+        tr -d '\r' <"$ui_note" | grep -E '^INSTRUMENTATION_STATUS: iwxa_route_stage=UX_[A-Z0-9_]{1,48}
+      fi
+    done
+    adb shell pm clear ru.iwxa.agent.mobile | grep -qx Success
+    timeout 15 adb logcat -c -b crash >/dev/null 2>&1 || true
+    source_stage=installed-native-fixture-diagnostic
+    fixture_stage_lines() {
+      tr -d '\r' | grep -E '^INSTRUMENTATION_STATUS: iwxa_route_stage=LLAMA_[A-Z0-9_]{1,48}$' | sed 's/^INSTRUMENTATION_STATUS: iwxa_route_stage=/ANDROID_FIXTURE_STAGE=/'
+    }
+    fixture_passed() {
+      grep -Eq '^OK \(1 test\)[[:space:]]*$' "$1" && grep -Eq '^INSTRUMENTATION_CODE: -1[[:space:]]*$' "$1"
+    }
+    fixture_example="$root/fixture-format-example.private.log"
+    for newline in '\n' '\r\n'; do
+      printf '%s%b%s%b%s%b' 'INSTRUMENTATION_STATUS: iwxa_route_stage=LLAMA_LOAD' "$newline" 'OK (1 test)' "$newline" 'INSTRUMENTATION_CODE: -1' "$newline" >"$fixture_example"
+      test "$(fixture_stage_lines <"$fixture_example")" = ANDROID_FIXTURE_STAGE=LLAMA_LOAD
+      fixture_passed "$fixture_example"
+      printf '%s%b%s%b%s%b' 'INSTRUMENTATION_STATUS: iwxa_route_stage=LLAMA_LOAD not-allowed' "$newline" 'FAILURES!!!' "$newline" 'INSTRUMENTATION_CODE: -1' "$newline" >"$fixture_example"
+      if fixture_passed "$fixture_example" || fixture_stage_lines <"$fixture_example" >/dev/null; then exit 1; fi
+    done
+    fixture_log="$root/installed-native-fixture.private.log"
+    fixture_result=0
+    timeout 1450 adb shell am instrument -w -r -e class 'ru.iwxa.agent.mobile.InstalledRouteTest#originalLlamaGeneratesFromInstalledApp' ru.iwxa.agent.mobile.test/androidx.test.runner.AndroidJUnitRunner >"$fixture_log" 2>&1 || fixture_result=$?
+    if [ "$fixture_result" = 0 ] && fixture_passed "$fixture_log"; then
+      printf 'INSTALLED_FIXTURE_DIAGNOSTIC=PASS\n' >&3
+    else
+      printf 'INSTALLED_FIXTURE_DIAGNOSTIC=FAIL\n' >&3
+      fixture_stage_lines <"$fixture_log" | tail -5 >&3 || true
+      timeout 15 adb logcat -d -b crash >"$root/installed-fixture.crash.private.log" 2>&1 || true
+      for signature in SIGSEGV SIGABRT SIGBUS SIGILL OutOfMemoryError; do
+        if grep -qw "$signature" "$root/installed-fixture.crash.private.log"; then
+          printf 'ANDROID_FIXTURE_CRASH_SIGNATURE=%s\n' "$signature" >&3
+        fi
+      done
+    fi
+  fi
+  source_stage=installed-main-suite
+  exit "$main_result"
+fi
+if [ "$catalog_result" != 0 ]; then exit "$catalog_result"; fi
+for phase in native-vision-only native-speech-only native-tts-only native-voice-dialogue-only navigation-draft-only; do
+  source_stage="installed-$phase"
+  adb shell pm clear ru.iwxa.agent.mobile | grep -qx Success
+  python qualification/installed-t3-route.py "$ANDROID_HOME/platform-tools/adb" "--$phase"
+done
+for phase in device device-fast device-edit; do
+  source_stage="graphics-$phase"
+  adb shell pm clear ru.iwxa.agent.mobile | grep -qx Success
+  python qualification/image_qualification.py "$phase" "$ANDROID_HOME/platform-tools/adb" .native-inputs/iwxa-image
+done
+printf 'INSTALLED_QA_SELECTED_ROUTES=PASS\n' >&3
+source_stage=seal-verified-apk
+python "$GITHUB_WORKSPACE/.ci/mobile-apk-055-owner/seal.py" "$apk" "$testapk" "$RUNNER_TEMP/mobile-apk-055-encrypted"
+printf 'ENCRYPTED_APK_READY=PASS\n' >&3
+ | tail -1 | sed "s/^INSTRUMENTATION_STATUS: iwxa_route_stage=/ANDROID_ISOLATED_UI_${diagnostic}_STAGE=/" >&3 || true
+        tr -d '\r' <"$ui_note" | grep -E '^INSTRUMENTATION_STATUS: iwxa_history_tap_evidence=UX_(FILES_PORTRAIT|PLUS_CONFIRMED_OPEN):(NO_TRUSTED_CLICK|TRUSTED_TARGET|TRUSTED_OTHER|NO_OBSERVATION)
+      fi
+    done
+    adb shell pm clear ru.iwxa.agent.mobile | grep -qx Success
+    timeout 15 adb logcat -c -b crash >/dev/null 2>&1 || true
+    source_stage=installed-native-fixture-diagnostic
+    fixture_stage_lines() {
+      tr -d '\r' | grep -E '^INSTRUMENTATION_STATUS: iwxa_route_stage=LLAMA_[A-Z0-9_]{1,48}$' | sed 's/^INSTRUMENTATION_STATUS: iwxa_route_stage=/ANDROID_FIXTURE_STAGE=/'
+    }
+    fixture_passed() {
+      grep -Eq '^OK \(1 test\)[[:space:]]*$' "$1" && grep -Eq '^INSTRUMENTATION_CODE: -1[[:space:]]*$' "$1"
+    }
+    fixture_example="$root/fixture-format-example.private.log"
+    for newline in '\n' '\r\n'; do
+      printf '%s%b%s%b%s%b' 'INSTRUMENTATION_STATUS: iwxa_route_stage=LLAMA_LOAD' "$newline" 'OK (1 test)' "$newline" 'INSTRUMENTATION_CODE: -1' "$newline" >"$fixture_example"
+      test "$(fixture_stage_lines <"$fixture_example")" = ANDROID_FIXTURE_STAGE=LLAMA_LOAD
+      fixture_passed "$fixture_example"
+      printf '%s%b%s%b%s%b' 'INSTRUMENTATION_STATUS: iwxa_route_stage=LLAMA_LOAD not-allowed' "$newline" 'FAILURES!!!' "$newline" 'INSTRUMENTATION_CODE: -1' "$newline" >"$fixture_example"
+      if fixture_passed "$fixture_example" || fixture_stage_lines <"$fixture_example" >/dev/null; then exit 1; fi
+    done
+    fixture_log="$root/installed-native-fixture.private.log"
+    fixture_result=0
+    timeout 1450 adb shell am instrument -w -r -e class 'ru.iwxa.agent.mobile.InstalledRouteTest#originalLlamaGeneratesFromInstalledApp' ru.iwxa.agent.mobile.test/androidx.test.runner.AndroidJUnitRunner >"$fixture_log" 2>&1 || fixture_result=$?
+    if [ "$fixture_result" = 0 ] && fixture_passed "$fixture_log"; then
+      printf 'INSTALLED_FIXTURE_DIAGNOSTIC=PASS\n' >&3
+    else
+      printf 'INSTALLED_FIXTURE_DIAGNOSTIC=FAIL\n' >&3
+      fixture_stage_lines <"$fixture_log" | tail -5 >&3 || true
+      timeout 15 adb logcat -d -b crash >"$root/installed-fixture.crash.private.log" 2>&1 || true
+      for signature in SIGSEGV SIGABRT SIGBUS SIGILL OutOfMemoryError; do
+        if grep -qw "$signature" "$root/installed-fixture.crash.private.log"; then
+          printf 'ANDROID_FIXTURE_CRASH_SIGNATURE=%s\n' "$signature" >&3
+        fi
+      done
+    fi
+  fi
+  source_stage=installed-main-suite
+  exit "$main_result"
+fi
+if [ "$catalog_result" != 0 ]; then exit "$catalog_result"; fi
+for phase in native-vision-only native-speech-only native-tts-only native-voice-dialogue-only navigation-draft-only; do
+  source_stage="installed-$phase"
+  adb shell pm clear ru.iwxa.agent.mobile | grep -qx Success
+  python qualification/installed-t3-route.py "$ANDROID_HOME/platform-tools/adb" "--$phase"
+done
+for phase in device device-fast device-edit; do
+  source_stage="graphics-$phase"
+  adb shell pm clear ru.iwxa.agent.mobile | grep -qx Success
+  python qualification/image_qualification.py "$phase" "$ANDROID_HOME/platform-tools/adb" .native-inputs/iwxa-image
+done
+printf 'INSTALLED_QA_SELECTED_ROUTES=PASS\n' >&3
+source_stage=seal-verified-apk
+python "$GITHUB_WORKSPACE/.ci/mobile-apk-055-owner/seal.py" "$apk" "$testapk" "$RUNNER_TEMP/mobile-apk-055-encrypted"
+printf 'ENCRYPTED_APK_READY=PASS\n' >&3
+ | tail -1 | sed "s/^INSTRUMENTATION_STATUS: iwxa_history_tap_evidence=/ANDROID_ISOLATED_UI_${diagnostic}_TAP=/" >&3 || true
+      fi
+    done
+    adb shell pm clear ru.iwxa.agent.mobile | grep -qx Success
+    timeout 15 adb logcat -c -b crash >/dev/null 2>&1 || true
+    source_stage=installed-native-fixture-diagnostic
+    fixture_stage_lines() {
+      tr -d '\r' | grep -E '^INSTRUMENTATION_STATUS: iwxa_route_stage=LLAMA_[A-Z0-9_]{1,48}$' | sed 's/^INSTRUMENTATION_STATUS: iwxa_route_stage=/ANDROID_FIXTURE_STAGE=/'
+    }
+    fixture_passed() {
+      grep -Eq '^OK \(1 test\)[[:space:]]*$' "$1" && grep -Eq '^INSTRUMENTATION_CODE: -1[[:space:]]*$' "$1"
+    }
+    fixture_example="$root/fixture-format-example.private.log"
+    for newline in '\n' '\r\n'; do
+      printf '%s%b%s%b%s%b' 'INSTRUMENTATION_STATUS: iwxa_route_stage=LLAMA_LOAD' "$newline" 'OK (1 test)' "$newline" 'INSTRUMENTATION_CODE: -1' "$newline" >"$fixture_example"
+      test "$(fixture_stage_lines <"$fixture_example")" = ANDROID_FIXTURE_STAGE=LLAMA_LOAD
+      fixture_passed "$fixture_example"
+      printf '%s%b%s%b%s%b' 'INSTRUMENTATION_STATUS: iwxa_route_stage=LLAMA_LOAD not-allowed' "$newline" 'FAILURES!!!' "$newline" 'INSTRUMENTATION_CODE: -1' "$newline" >"$fixture_example"
+      if fixture_passed "$fixture_example" || fixture_stage_lines <"$fixture_example" >/dev/null; then exit 1; fi
+    done
+    fixture_log="$root/installed-native-fixture.private.log"
+    fixture_result=0
+    timeout 1450 adb shell am instrument -w -r -e class 'ru.iwxa.agent.mobile.InstalledRouteTest#originalLlamaGeneratesFromInstalledApp' ru.iwxa.agent.mobile.test/androidx.test.runner.AndroidJUnitRunner >"$fixture_log" 2>&1 || fixture_result=$?
+    if [ "$fixture_result" = 0 ] && fixture_passed "$fixture_log"; then
+      printf 'INSTALLED_FIXTURE_DIAGNOSTIC=PASS\n' >&3
+    else
+      printf 'INSTALLED_FIXTURE_DIAGNOSTIC=FAIL\n' >&3
+      fixture_stage_lines <"$fixture_log" | tail -5 >&3 || true
+      timeout 15 adb logcat -d -b crash >"$root/installed-fixture.crash.private.log" 2>&1 || true
+      for signature in SIGSEGV SIGABRT SIGBUS SIGILL OutOfMemoryError; do
+        if grep -qw "$signature" "$root/installed-fixture.crash.private.log"; then
+          printf 'ANDROID_FIXTURE_CRASH_SIGNATURE=%s\n' "$signature" >&3
+        fi
+      done
+    fi
+  fi
+  source_stage=installed-main-suite
+  exit "$main_result"
+fi
+if [ "$catalog_result" != 0 ]; then exit "$catalog_result"; fi
+for phase in native-vision-only native-speech-only native-tts-only native-voice-dialogue-only navigation-draft-only; do
+  source_stage="installed-$phase"
+  adb shell pm clear ru.iwxa.agent.mobile | grep -qx Success
+  python qualification/installed-t3-route.py "$ANDROID_HOME/platform-tools/adb" "--$phase"
+done
+for phase in device device-fast device-edit; do
+  source_stage="graphics-$phase"
+  adb shell pm clear ru.iwxa.agent.mobile | grep -qx Success
+  python qualification/image_qualification.py "$phase" "$ANDROID_HOME/platform-tools/adb" .native-inputs/iwxa-image
+done
+printf 'INSTALLED_QA_SELECTED_ROUTES=PASS\n' >&3
+source_stage=seal-verified-apk
+python "$GITHUB_WORKSPACE/.ci/mobile-apk-055-owner/seal.py" "$apk" "$testapk" "$RUNNER_TEMP/mobile-apk-055-encrypted"
+printf 'ENCRYPTED_APK_READY=PASS\n' >&3
+; then
+    printf 'ANDROID_INSTALL_%s=PACKAGE_NOT_VERIFIED\n' "$kind" >&3
+    return 1
+  fi
+  printf 'ANDROID_INSTALL_%s=PASS\n' "$kind" >&3
+}
+install_witness APP "$apk" ru.iwxa.agent.mobile
+install_witness TEST "$testapk" ru.iwxa.agent.mobile.test
 source_stage=installed-main-suite
 main_result=0
 main_log="$root/installed-main.log"
