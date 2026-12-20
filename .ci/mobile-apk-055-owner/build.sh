@@ -535,17 +535,20 @@ if [ "$main_result" != 0 ]; then
   # Additional observation only; the original mandatory suite never becomes green here.
   if test -s "$root/installed-main.markers"; then
     source_stage=installed-clean-ui-diagnostic
-    # Repeat only the two unchanged UI witnesses seen in the latest failed
-    # run, each from cleared app data. These never override the mandatory result.
-    for testcase in installedMobileUsability installedHistoryBackUsability; do
+    # Replay the observed files/history failures from cleared app data.
+    # Isolated outcomes never override the mandatory result.
+    for testcase in installedFilesUsability installedMobileUsability installedHistoryBackUsability; do
       adb shell pm clear ru.iwxa.agent.mobile | grep -qx Success
       case "$testcase" in
+        installedFilesUsability) diagnostic=FILES ;;
         installedMobileUsability) diagnostic=HISTORY_BACK ;;
         installedHistoryBackUsability) diagnostic=NESTED_OPEN ;;
         *) exit 1 ;;
       esac
       ui_note="$root/isolated-$diagnostic.private.log"
       ui_result=0
+      ui_crash_fresh=0
+      if timeout 15 adb logcat -c -b crash >/dev/null 2>&1; then ui_crash_fresh=1; fi
       timeout 360 adb shell am instrument -w -r -e class "ru.iwxa.agent.mobile.InstalledRouteTest#$testcase" ru.iwxa.agent.mobile.test/androidx.test.runner.AndroidJUnitRunner >"$ui_note" 2>&1 || ui_result=$?
       if [ "$ui_result" = 0 ] && grep -Eq '^OK \(1 test\)[[:space:]]*$' "$ui_note" && grep -Eq '^INSTRUMENTATION_CODE: -1[[:space:]]*$' "$ui_note"; then
         printf 'ANDROID_ISOLATED_UI_%s=PASS\n' "$diagnostic" >&3
@@ -554,6 +557,12 @@ if [ "$main_result" != 0 ]; then
         tr -d '\r' <"$ui_note" | grep -E '^INSTRUMENTATION_STATUS: iwxa_route_stage=UX_[A-Z0-9_]{1,48}$' | tail -1 | sed "s/^INSTRUMENTATION_STATUS: iwxa_route_stage=/ANDROID_ISOLATED_UI_${diagnostic}_STAGE=/" >&3 || true
         tr -d '\r' <"$ui_note" | grep -E '^INSTRUMENTATION_STATUS: iwxa_history_tap_evidence=UX_(FILES_PORTRAIT|PLUS_CONFIRMED_OPEN):(NO_TRUSTED_CLICK|TRUSTED_TARGET|TRUSTED_OTHER|NO_OBSERVATION)$' | tail -1 | sed "s/^INSTRUMENTATION_STATUS: iwxa_history_tap_evidence=/ANDROID_ISOLATED_UI_${diagnostic}_TAP=/" >&3 || true
         tr -d '\r' <"$ui_note" | grep -E '^INSTRUMENTATION_STATUS: iwxa_history_pointer_evidence=UX_(FILES_PORTRAIT|PLUS_CONFIRMED_OPEN):(NO_POINTER|DOWN_TARGET|DOWN_OTHER|UP_TARGET|UP_OTHER|CANCELLED)$' | tail -1 | sed "s/^INSTRUMENTATION_STATUS: iwxa_history_pointer_evidence=/ANDROID_ISOLATED_UI_${diagnostic}_POINTER=/" >&3 || true
+        tr -d '\r' <"$ui_note" | grep -E '^INSTRUMENTATION_STATUS: iwxa_history_window_touch=UX_(FILES_PORTRAIT|PLUS_CONFIRMED_OPEN):(NO_WINDOW_TOUCH|DOWN_IN_WEBVIEW|DOWN_OUTSIDE_WEBVIEW|UP_FROM_WEBVIEW|UP_OUTSIDE_WEBVIEW|WINDOW_CANCELLED)$' | tail -1 | sed "s/^INSTRUMENTATION_STATUS: iwxa_history_window_touch=/ANDROID_ISOLATED_UI_${diagnostic}_WINDOW_TOUCH=/" >&3 || true
+        if [ "$ui_crash_fresh" = 1 ]; then
+          ui_crash="$root/isolated-$diagnostic.crash.private.log"
+          timeout 15 adb logcat -d -b crash >"$ui_crash" 2>&1 || true
+          python "$GITHUB_WORKSPACE/.ci/mobile-apk-055-owner/crash-category.py" "$ui_crash" 2>/dev/null | sed "s/^ANDROID_MAIN_CRASH_MODULE=/ANDROID_ISOLATED_UI_${diagnostic}_CRASH_MODULE=/" >&3 || true
+        fi
       fi
     done
     adb shell pm clear ru.iwxa.agent.mobile | grep -qx Success
