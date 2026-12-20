@@ -129,11 +129,39 @@ python -m pip --disable-pip-version-check download --require-hashes --no-deps --
 public='https://raw.githubusercontent.com/Faust-S/Center/47298b8d3cee840628230a9120ead0a8e869fb45/.ci/android-python-dependency'
 get "$public/fetch.py" "$root/fetch.py"
 get "$public/verify.py" "$root/verify.py"
-source_stage=arm-wheel-build
-python "$root/fetch.py"
+retry_arm_public_download() {
+  local log="$root/arm-public-attempt.log" attempt rc
+  for attempt in 1 2 3; do
+    if "$@" >"$log" 2>&1; then
+      cat "$log"
+      return 0
+    else
+      rc=$?
+    fi
+    cat "$log"
+    if [ "$attempt" -eq 3 ] || \
+      grep -Eiq 'UPSTREAM_SOURCE_|hash mismatch|checksum (mismatch|failed)|HTTP(Error| status)[: ]+(400|401|403|404)|status code (400|401|403|404)\b' "$log" || \
+      ! grep -Eiq 'timed out|timeout was reached|connection reset|temporary failure|remote end closed|remote disconnected|status code (429|5[0-9][0-9])\b|HTTP(Error| status)[: ]+(429|5[0-9][0-9])\b|failed to download.*(429|50[0234])\b' "$log"; then
+      return "$rc"
+    fi
+    printf 'ANDROID_PUBLIC_NETWORK_RETRY=%s\n' "$attempt" >&3
+    sleep "$((15 * attempt))"
+  done
+}
+source_stage=arm-wheel-source-fetch
+retry_arm_public_download python "$root/fetch.py"
+source_stage=arm-wheel-compile
 export CIBW_TEST_SKIP='*'
-export CIBW_ENVIRONMENT_ANDROID="RUSTFLAGS='-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,-z,common-page-size=16384'"
-python -m cibuildwheel --only cp313-android_arm64_v8a --output-dir wheelhouse upstream/rpds_py-2026.5.1
+export CIBW_ENVIRONMENT_ANDROID="CARGO_NET_RETRY=4 RUSTFLAGS='-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,-z,common-page-size=16384'"
+compile_arm_wheel() {
+  local output
+  output=$(mktemp -d "$root/arm-wheel-output.XXXXXXXX") || return "$?"
+  python -m cibuildwheel --only cp313-android_arm64_v8a --output-dir "$output" upstream/rpds_py-2026.5.1 || return "$?"
+  local wheels=("$output"/*.whl)
+  test "${#wheels[@]}" = 1 && test -f "${wheels[0]}" && mv -- "${wheels[0]}" wheelhouse/
+}
+retry_arm_public_download compile_arm_wheel
+source_stage=arm-wheel-verify
 python "$root/verify.py" arm64_v8a
 mkdir wheels/arm
 mv wheelhouse/*.whl wheelhouse/receipt.json wheels/arm/
