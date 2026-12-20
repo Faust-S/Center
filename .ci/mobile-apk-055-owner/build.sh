@@ -200,12 +200,13 @@ adb shell pm path ru.iwxa.agent.mobile
 adb shell pm path ru.iwxa.agent.mobile.test
 source_stage=installed-main-suite
 main_result=0
-IWXA_OWNER_CATALOG_SEPARATE=1 npm run qualify:release -- --installed-only --local-vision --local-speech --local-tts || main_result=$?
+main_log="$root/installed-main.log"
+IWXA_OWNER_CATALOG_SEPARATE=1 npm run qualify:release -- --installed-only --local-vision --local-speech --local-tts >"$main_log" 2>&1 || main_result=$?
 if [ "$main_result" = 0 ]; then
   printf 'INSTALLED_MAIN_SUITE=PASS\n' >&3
 else
   printf 'INSTALLED_MAIN_SUITE=FAIL\n' >&3
-  python "$GITHUB_WORKSPACE/.ci/mobile-apk-055-owner/diagnostic-markers.py" "$root/build.log" "$mobile/android/app/build/outputs/androidTest-results/connected" installed-main-suite >&3 2>/dev/null || true
+  python "$GITHUB_WORKSPACE/.ci/mobile-apk-055-owner/diagnostic-markers.py" "$main_log" "$mobile/android/app/build/outputs/androidTest-results/connected" installed-main-suite >&3 2>/dev/null || true
 fi
 # The catalog invocation is mandatory, not a skip: it uses real weights from
 # the existing pinned catalog, in the same installed candidate, on the emulator.
