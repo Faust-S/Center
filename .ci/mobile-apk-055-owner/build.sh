@@ -335,7 +335,29 @@ fi
 adb shell pm clear ru.iwxa.agent.mobile | grep -qx Success
 if [ "$main_result" != 0 ]; then
   # Additional observation only; the original mandatory suite never becomes green here.
-  if grep -Eq '^ANDROID_INSTALLED_FAILURE=1:8:' "$root/installed-main.markers"; then
+  if test -s "$root/installed-main.markers"; then
+    source_stage=installed-clean-ui-diagnostic
+    # Repeat only the two unchanged UI witnesses seen in the latest failed
+    # run, each from cleared app data. These never override the mandatory result.
+    for testcase in installedMobileUsability installedHistoryBackUsability; do
+      adb shell pm clear ru.iwxa.agent.mobile | grep -qx Success
+      case "$testcase" in
+        installedMobileUsability) diagnostic=HISTORY_BACK ;;
+        installedHistoryBackUsability) diagnostic=NESTED_OPEN ;;
+        *) exit 1 ;;
+      esac
+      ui_note="$root/isolated-$diagnostic.private.log"
+      ui_result=0
+      timeout 360 adb shell am instrument -w -r -e class "ru.iwxa.agent.mobile.InstalledRouteTest#$testcase" ru.iwxa.agent.mobile.test/androidx.test.runner.AndroidJUnitRunner >"$ui_note" 2>&1 || ui_result=$?
+      if [ "$ui_result" = 0 ] && grep -Eq '^OK \(1 test\)[[:space:]]*$' "$ui_note" && grep -Eq '^INSTRUMENTATION_CODE: -1[[:space:]]*$' "$ui_note"; then
+        printf 'ANDROID_ISOLATED_UI_%s=PASS\n' "$diagnostic" >&3
+      else
+        printf 'ANDROID_ISOLATED_UI_%s=FAIL\n' "$diagnostic" >&3
+        tr -d '\r' <"$ui_note" | grep -E '^INSTRUMENTATION_STATUS: iwxa_route_stage=UX_[A-Z0-9_]{1,48}$' | tail -1 | sed "s/^INSTRUMENTATION_STATUS: iwxa_route_stage=/ANDROID_ISOLATED_UI_${diagnostic}_STAGE=/" >&3 || true
+      fi
+    done
+    adb shell pm clear ru.iwxa.agent.mobile | grep -qx Success
+    timeout 15 adb logcat -c -b crash >/dev/null 2>&1 || true
     source_stage=installed-native-fixture-diagnostic
     fixture_stage_lines() {
       tr -d '\r' | grep -E '^INSTRUMENTATION_STATUS: iwxa_route_stage=LLAMA_[A-Z0-9_]{1,48}$' | sed 's/^INSTRUMENTATION_STATUS: iwxa_route_stage=/ANDROID_FIXTURE_STAGE=/'
