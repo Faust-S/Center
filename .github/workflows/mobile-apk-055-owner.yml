@@ -14,8 +14,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
-      PIN: '1230466612c3665b40dd93457c95a5e4a3f55240'
-      TREE: 'a07e78a0d4eaf2a9b91ad04d029e39a21b7fe269'
+      PIN: 'a418ecd657cedf62ea9b8f6d57d6e326525f8e2c'
+      TREE: '12448d819fa1099292f948a352f7c6af8139c136'
     steps:
       - name: Restore exact public Android Python archive
         id: public-python-cache

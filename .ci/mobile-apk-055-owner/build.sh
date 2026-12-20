@@ -550,7 +550,7 @@ if [ "$main_result" != 0 ]; then
       ui_result=0
       ui_crash_fresh=0
       if timeout 15 adb logcat -c -b crash >/dev/null 2>&1; then ui_crash_fresh=1; fi
-      timeout 360 adb shell am instrument -w -r -e class "ru.iwxa.agent.mobile.InstalledRouteTest#$testcase" ru.iwxa.agent.mobile.test/androidx.test.runner.AndroidJUnitRunner >"$ui_note" 2>&1 || ui_result=$?
+      timeout 360 adb shell am instrument -w -r -e iwxaHistoryTouchWitness true -e class "ru.iwxa.agent.mobile.InstalledRouteTest#$testcase" ru.iwxa.agent.mobile.test/androidx.test.runner.AndroidJUnitRunner >"$ui_note" 2>&1 || ui_result=$?
       if [ "$ui_result" = 0 ] && grep -Eq '^OK \(1 test\)[[:space:]]*$' "$ui_note" && grep -Eq '^INSTRUMENTATION_CODE: -1[[:space:]]*$' "$ui_note"; then
         printf 'ANDROID_ISOLATED_UI_%s=PASS\n' "$diagnostic" >&3
       else
