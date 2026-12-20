@@ -250,7 +250,67 @@ export IWXA_MOBILE_PYTHON_WHEELHOUSE="$root/wheels"
 export IWXA_MOBILE_PYTHON_REQUIRED=1
 source_stage=android-assembly
 cd "$mobile"
-npm run qualify:release -- --assemble-device --fetch-public-inputs --local-image --local-vision --local-speech --local-tts
+run_owner_assembly() {
+  local output="$root/assembly-attempt.private.log" summary="$root/gradle-configuration-summary.private.log"
+  local rc=0 waited=0 status
+  while true; do
+    rc=0
+    npm run qualify:release -- --assemble-device --fetch-public-inputs --local-image --local-vision --local-speech --local-tts >"$output" 2>&1 || rc=$?
+    cat "$output"
+    if [ "$rc" = 0 ]; then return 0; fi
+    python - "$output" >"$summary" <<'PY'
+from pathlib import Path
+from urllib.parse import urlsplit
+import re, sys
+text = Path(sys.argv[1]).read_text(errors="replace")[-4_000_000:]
+phase = "ANDROID_GRADLE_CONFIGURATION_STARTED"
+if phase not in text:
+    print("ANDROID_GRADLE_CONFIG_OBSERVATION=NOT_REACHED")
+    raise SystemExit
+text = text.rsplit(phase, 1)[-1]
+if "ANDROID_GRADLE_CONFIGURATION_PASS" in text:
+    print("ANDROID_GRADLE_CONFIG_OBSERVATION=PASSED_EARLIER")
+    raise SystemExit
+print("ANDROID_GRADLE_CONFIG_OBSERVATION=FAILED")
+fail = text.split("What went wrong:",1)[-1]
+fail = fail.split("* Try:",1)[0]
+hosts=set()
+for raw in re.findall(r"https://[^\s'\"<>()]+",fail):
+    try:
+        h=urlsplit(raw).hostname
+    except ValueError:
+        continue
+    if h in {"dl.google.com","maven.google.com"}: hosts.add("GOOGLE_MAVEN")
+    elif h in {"repo.maven.apache.org","repo1.maven.org"}: hosts.add("MAVEN_CENTRAL")
+    elif h=="plugins.gradle.org": hosts.add("GRADLE_PLUGINS")
+    elif h in {"services.gradle.org","downloads.gradle.org"}: hosts.add("GRADLE_DISTRIBUTION")
+    else: hosts.add("OTHER")
+for h in sorted(hosts):
+    print("ANDROID_GRADLE_CONFIG_REMOTE="+h)
+codes=set(re.findall(r"(?:status(?:\s+code)?|received|response(?:\s+code)?|HTTP(?:\s+Error)?)[^0-9\r\n]{0,16}(4\d\d|5\d\d)\b",fail,re.I))
+for status in sorted(codes):
+    print("ANDROID_GRADLE_CONFIG_HTTP="+status)
+transport=re.search(r"read timed out|connect timed out|connection reset|temporary failure|remote end closed",fail,re.I)
+if transport:
+    print("ANDROID_GRADLE_CONFIG_TRANSPORT=TRANSIENT")
+permanent=bool(re.search(r"sha256|checksum|certificate|PKIX|SSLHandshake|host key",fail,re.I))
+if not permanent and not (codes-{"408","429","500","502","503","504"}) and (codes or transport):
+    retry=[int(n) for n in re.findall(r"(?mi)^[ \t]*Retry-After:[ \t]*(\d{1,6})[ \t]*$",fail)]
+    delay=max([120 if "429" in codes else 45]+retry)
+    if delay <= 900:
+        print("ANDROID_GRADLE_CONFIG_RETRY="+str(delay))
+    else:
+        print("ANDROID_GRADLE_CONFIG_RETRY_DEFERRED=1")
+PY
+    grep -E '^ANDROID_GRADLE_CONFIG_(OBSERVATION=(NOT_REACHED|PASSED_EARLIER|FAILED)|REMOTE=(GOOGLE_MAVEN|MAVEN_CENTRAL|GRADLE_PLUGINS|GRADLE_DISTRIBUTION|OTHER)|HTTP=[45][0-9]{2}|TRANSPORT=TRANSIENT|RETRY_DEFERRED=1)$' "$summary" >&3 || true
+    status="$(sed -nE 's/^ANDROID_GRADLE_CONFIG_RETRY=([0-9]{1,3})$/\1/p' "$summary")"
+    if [[ "$waited" = 1 || ! "$status" =~ ^[0-9]{1,3}$ ]]; then return "$rc"; fi
+    printf 'ANDROID_GRADLE_CONFIG_RETRY=%s\n' "$status" >&3
+    waited=1
+    sleep "$status"
+  done
+}
+run_owner_assembly
 apk="$mobile/android/app/build/outputs/apk/debug/app-debug.apk"
 testapk="$mobile/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
 test -s "$apk" && test -s "$testapk"
