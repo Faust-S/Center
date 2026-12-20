@@ -439,6 +439,8 @@ install_witness TEST "$testapk" ru.iwxa.agent.mobile.test
 source_stage=installed-main-suite
 main_result=0
 main_log="$root/installed-main.log"
+main_crash_fresh=0
+if timeout 15 adb logcat -c -b crash >/dev/null 2>&1; then main_crash_fresh=1; fi
 IWXA_OWNER_CATALOG_SEPARATE=1 npm run qualify:release -- --installed-only --local-vision --local-speech --local-tts >"$main_log" 2>&1 || main_result=$?
 if [ "$main_result" = 0 ]; then
   printf 'INSTALLED_MAIN_SUITE=PASS\n' >&3
@@ -448,6 +450,11 @@ else
   python "$GITHUB_WORKSPACE/.ci/mobile-apk-055-owner/diagnostic-markers.py" "$main_log" "$mobile/android/app/build/outputs/androidTest-results/connected" installed-main-suite >"$main_markers" 2>/dev/null || true
   cat "$main_markers" >&3
   timeout 15 adb logcat -d -b crash >"$root/installed-main.crash.private.log" 2>&1 || true
+  if [ "$main_crash_fresh" = 1 ]; then
+    python "$GITHUB_WORKSPACE/.ci/mobile-apk-055-owner/crash-category.py" "$root/installed-main.crash.private.log" >&3 2>/dev/null || true
+  else
+    printf 'ANDROID_MAIN_CRASH_MODULE=BUFFER_NOT_ISOLATED\n' >&3
+  fi
   for signature in SIGSEGV SIGABRT SIGBUS SIGILL OutOfMemoryError; do
     if grep -qw "$signature" "$root/installed-main.crash.private.log"; then
       printf 'ANDROID_MAIN_CRASH_SIGNATURE=%s\n' "$signature" >&3
@@ -546,6 +553,7 @@ if [ "$main_result" != 0 ]; then
         printf 'ANDROID_ISOLATED_UI_%s=FAIL\n' "$diagnostic" >&3
         tr -d '\r' <"$ui_note" | grep -E '^INSTRUMENTATION_STATUS: iwxa_route_stage=UX_[A-Z0-9_]{1,48}$' | tail -1 | sed "s/^INSTRUMENTATION_STATUS: iwxa_route_stage=/ANDROID_ISOLATED_UI_${diagnostic}_STAGE=/" >&3 || true
         tr -d '\r' <"$ui_note" | grep -E '^INSTRUMENTATION_STATUS: iwxa_history_tap_evidence=UX_(FILES_PORTRAIT|PLUS_CONFIRMED_OPEN):(NO_TRUSTED_CLICK|TRUSTED_TARGET|TRUSTED_OTHER|NO_OBSERVATION)$' | tail -1 | sed "s/^INSTRUMENTATION_STATUS: iwxa_history_tap_evidence=/ANDROID_ISOLATED_UI_${diagnostic}_TAP=/" >&3 || true
+        tr -d '\r' <"$ui_note" | grep -E '^INSTRUMENTATION_STATUS: iwxa_history_pointer_evidence=UX_(FILES_PORTRAIT|PLUS_CONFIRMED_OPEN):(NO_POINTER|DOWN_TARGET|DOWN_OTHER|UP_TARGET|UP_OTHER|CANCELLED)$' | tail -1 | sed "s/^INSTRUMENTATION_STATUS: iwxa_history_pointer_evidence=/ANDROID_ISOLATED_UI_${diagnostic}_POINTER=/" >&3 || true
       fi
     done
     adb shell pm clear ru.iwxa.agent.mobile | grep -qx Success
