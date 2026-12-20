@@ -129,6 +129,24 @@ python -m pip --disable-pip-version-check download --require-hashes --no-deps --
 public='https://raw.githubusercontent.com/Faust-S/Center/47298b8d3cee840628230a9120ead0a8e869fb45/.ci/android-python-dependency'
 get "$public/fetch.py" "$root/fetch.py"
 get "$public/verify.py" "$root/verify.py"
+arm_public_error_markers() {
+  local log="$1"
+  for code in 400 401 403 404 408 429 500 502 503 504; do
+    if grep -Eiq "(HTTP(Error| status| code)?|response|status|returned error)[^0-9]{0,12}$code\b|$code (Client|Server|Error|Too Many)" "$log"; then
+      printf 'ANDROID_ARM_HTTP_STATUS=%s\n' "$code" >&3
+    fi
+  done
+  local pattern marker
+  while IFS=' ' read -r marker pattern; do
+    if grep -Eiq "$pattern" "$log"; then printf 'ANDROID_ARM_REMOTE=%s\n' "$marker" >&3; fi
+  done <<'PATTERNS'
+GITHUB_RELEASE release-assets\.githubusercontent\.com|github\.com/[^/ ]+/[^/ ]+/releases
+CARGO index\.crates\.io|static\.crates\.io|crates\.io
+PYPI pypi\.org|files\.pythonhosted\.org
+ANDROID_SDK dl\.google\.com
+RUST static\.rust-lang\.org
+PATTERNS
+}
 retry_arm_public_download() {
   local log="$root/arm-public-attempt.log" attempt rc
   for attempt in 1 2 3; do
@@ -139,9 +157,10 @@ retry_arm_public_download() {
       rc=$?
     fi
     cat "$log"
+    arm_public_error_markers "$log"
     if [ "$attempt" -eq 3 ] || \
-      grep -Eiq 'UPSTREAM_SOURCE_|hash mismatch|checksum (mismatch|failed)|HTTP(Error| status)[: ]+(400|401|403|404)|status code (400|401|403|404)\b' "$log" || \
-      ! grep -Eiq 'timed out|timeout was reached|connection reset|temporary failure|remote end closed|remote disconnected|status code (429|5[0-9][0-9])\b|HTTP(Error| status)[: ]+(429|5[0-9][0-9])\b|failed to download.*(429|50[0234])\b' "$log"; then
+      grep -Eiq 'UPSTREAM_SOURCE_|hash mismatch|checksum (mismatch|failed)|(HTTP(Error| status| code)?|response|status|returned error)[^0-9]{0,12}(400|401|403|404)\b' "$log" || \
+      ! grep -Eiq 'timed out|timeout was reached|connection reset|temporary failure|remote end closed|remote disconnected|failed to resolve|could not resolve|network is unreachable|connection refused|empty reply from server|(HTTP(Error| status| code)?|response|status|returned error)[^0-9]{0,12}(408|429|5[0-9][0-9])\b|failed to download.*(429|50[0234])\b' "$log"; then
       return "$rc"
     fi
     printf 'ANDROID_PUBLIC_NETWORK_RETRY=%s\n' "$attempt" >&3
