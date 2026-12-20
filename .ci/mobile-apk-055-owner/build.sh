@@ -315,6 +315,13 @@ apk="$mobile/android/app/build/outputs/apk/debug/app-debug.apk"
 testapk="$mobile/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
 test -s "$apk" && test -s "$testapk"
 source_stage=apk-signature-and-abis
+apk_build_sha="$(sha256sum "$apk" | cut -d ' ' -f 1)"
+testapk_build_sha="$(sha256sum "$testapk" | cut -d ' ' -f 1)"
+[[ "$apk_build_sha" =~ ^[0-9a-f]{64}$ && "$testapk_build_sha" =~ ^[0-9a-f]{64}$ ]]
+assert_apk_pair_unchanged(){
+  test "$(sha256sum "$apk" | cut -d ' ' -f 1)" = "$apk_build_sha"
+  test "$(sha256sum "$testapk" | cut -d ' ' -f 1)" = "$testapk_build_sha"
+}
 "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"
 "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$testapk"
 python - "$apk" <<'PY'
@@ -376,6 +383,16 @@ printf 'ANDROID_EMULATOR_AVD=VERIFIED\n' >&3
 source_stage=emulator-required-page-size
 test "$(timeout 8 adb -s "$ANDROID_SERIAL" shell getconf PAGE_SIZE | tr -d '\r')" = 16384
 printf 'ANDROID_EMULATOR_16K=PASS\n' >&3
+installed_package_matches() {
+  local package="$1" expected="$2" answer path actual
+  case "$package" in ru.iwxa.agent.mobile|ru.iwxa.agent.mobile.test) ;; *) return 2;; esac
+  [[ "$expected" =~ ^[a-f0-9]{64}$ ]] || return 2
+  answer="$(timeout 20 adb shell pm path "$package" | tr -d '\r')" || return 1
+  [[ "$answer" =~ ^package:/data/app/[A-Za-z0-9_./=+~-]+/base\.apk$ ]] || return 1
+  path="${answer#package:}"
+  actual="$(timeout 75 adb shell sha256sum "$path" | tr -d '\r' | cut -d ' ' -f 1)" || return 1
+  [[ "$actual" = "$expected" ]]
+}
 install_witness() {
   local kind="$1" file="$2" package="$3" note size digest remote_size remote_digest args="" code=0 reason=UNKNOWN
   case "$kind" in APP|TEST) ;; APP_REINSTALL|TEST_REINSTALL) args="-r";; *) return 2;; esac
@@ -407,9 +424,10 @@ install_witness() {
   fi
   printf 'ANDROID_INSTALL_%s=DEVICE_BYTES_VERIFIED\n' "$kind" >&3
   source_stage="install-exact-$kind"
-  # Android PackageManager receives the exact staged bytes via device-local
-  # stdin. No grant, signature override, test-only override or downgrade flag.
-  timeout 180 adb shell -T "pm install $args -S $size < '$install_remote/package.apk'" >"$note" 2>&1 || code=$?
+  # PackageManager opens the already hash-verified local APK by path. This
+  # avoids an adb/shell stdin stream, without special install privileges.
+  printf 'ANDROID_INSTALL_%s=STAGED_FILE_PATH\n' "$kind" >&3
+  timeout 180 adb shell -T pm install $args "$install_remote/package.apk" >"$note" 2>&1 || code=$?
   if [ "$code" -ne 0 ] || ! tr -d '\r' <"$note" | grep -qx Success; then
     if [ "$code" = 124 ]; then reason=TIMEOUT
     elif grep -Eiq 'device offline|no devices|device .*not found|transport error|closed connection' "$note"; then reason=TRANSPORT
@@ -425,10 +443,11 @@ install_witness() {
     printf 'ANDROID_INSTALL_%s=%s\n' "$kind" "$reason" >&3
     return "$((code == 0 ? 1 : code))"
   fi
-  if ! timeout 20 adb shell pm path "$package" | tr -d '\r' | grep -Eq '^package:/[^[:cntrl:]]+\.apk$'; then
-    printf 'ANDROID_INSTALL_%s=PACKAGE_NOT_VERIFIED\n' "$kind" >&3
+  if ! installed_package_matches "$package" "$digest"; then
+    printf 'ANDROID_INSTALL_%s=INSTALLED_BYTES_NOT_VERIFIED\n' "$kind" >&3
     return 1
   fi
+  printf 'ANDROID_INSTALL_%s=INSTALLED_BYTES_VERIFIED\n' "$kind" >&3
   timeout 20 adb shell rm -f "$install_remote/package.apk"
   timeout 20 adb shell rmdir "$install_remote"
   install_remote=''
@@ -442,6 +461,13 @@ main_log="$root/installed-main.log"
 main_crash_fresh=0
 if timeout 15 adb logcat -c -b crash >/dev/null 2>&1; then main_crash_fresh=1; fi
 IWXA_OWNER_CATALOG_SEPARATE=1 npm run qualify:release -- --installed-only --local-vision --local-speech --local-tts >"$main_log" 2>&1 || main_result=$?
+apk_identity_changed=0
+if assert_apk_pair_unchanged; then
+  printf 'ANDROID_APK_IDENTITY_AFTER_CONNECTED=PASS\n' >&3
+else
+  printf 'ANDROID_APK_IDENTITY_AFTER_CONNECTED=CHANGED\n' >&3
+  apk_identity_changed=1
+fi
 if [ "$main_result" = 0 ]; then
   printf 'INSTALLED_MAIN_SUITE=PASS\n' >&3
 else
@@ -492,10 +518,8 @@ source_stage=installed-catalog-reinstall
 # Gradle connected instrumentation owns its app installations and may remove
 # them at teardown. Reinstall the exact already verified APK pair before
 # the separate mandatory real model test. Do not rely on prior app state.
-timeout 180 adb install -r "$apk"
-timeout 180 adb install -r "$testapk"
-timeout 20 adb shell pm path ru.iwxa.agent.mobile | grep -q '^package:'
-timeout 20 adb shell pm path ru.iwxa.agent.mobile.test | grep -q '^package:'
+install_witness APP_REINSTALL "$apk" ru.iwxa.agent.mobile
+install_witness TEST_REINSTALL "$testapk" ru.iwxa.agent.mobile.test
 printf 'INSTALLED_REAL_CATALOG_INPUT=EXACT_APK_REINSTALLED\n' >&3
 source_stage=installed-catalog-clear
 timeout 45 adb shell pm clear ru.iwxa.agent.mobile | tr -d '\r' | grep -qx Success
@@ -618,5 +642,12 @@ for phase in device device-fast device-edit; do
 done
 printf 'INSTALLED_QA_SELECTED_ROUTES=PASS\n' >&3
 source_stage=seal-verified-apk
+test "$apk_identity_changed" = 0
+assert_apk_pair_unchanged
+installed_package_matches ru.iwxa.agent.mobile "$apk_build_sha"
+installed_package_matches ru.iwxa.agent.mobile.test "$testapk_build_sha"
+"$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"
+"$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$testapk"
+printf 'ANDROID_APK_IDENTITY_BEFORE_SEAL=PASS\n' >&3
 python "$GITHUB_WORKSPACE/.ci/mobile-apk-055-owner/seal.py" "$apk" "$testapk" "$RUNNER_TEMP/mobile-apk-055-encrypted"
 printf 'ENCRYPTED_APK_READY=PASS\n' >&3
