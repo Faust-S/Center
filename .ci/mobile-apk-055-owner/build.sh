@@ -241,21 +241,58 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     assert {"assets/public/app.js","assets/iwxa-original-python-core.zip","lib/arm64-v8a/libpython3.13.so","lib/x86_64/libpython3.13.so"}<=names
 PY
 printf 'APK_ASSEMBLED=PASS\n' >&3
-source_stage=emulator-boot
+source_stage=emulator-create-avd
 printf 'no\n' | avdmanager create avd -n iwxa_mobile_ci -k "$image" --force
-adb start-server
-emulator -avd iwxa_mobile_ci -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 6144 -cores 4 >"$root/emulator.log" 2>&1 &
+printf 'ANDROID_EMULATOR_AVD=CREATED\n' >&3
+source_stage=emulator-adb-server
+timeout 45 adb start-server
+source_stage=emulator-start
+export ANDROID_SERIAL=emulator-5554
+emulator -avd iwxa_mobile_ci -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 6144 -cores 4 >"$root/emulator.log" 2>&1 &
 ep=$!
-timeout 240 adb wait-for-device
+printf 'ANDROID_EMULATOR_PROCESS=STARTED\n' >&3
+source_stage=emulator-transport
+ready=0
 boot=0
-for tick in $(seq 1 90); do
-  if [[ "$(timeout 5 adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]]; then boot=1; break; fi
-  kill -0 "$ep"
+until_time=$((SECONDS + 520))
+while [ "$SECONDS" -lt "$until_time" ]; do
+  if ! kill -0 "$ep" 2>/dev/null; then
+    reason=PROCESS_EXITED
+    if grep -Eiq 'no space left|insufficient disk|not enough disk' "$root/emulator.log"; then reason=HOST_STORAGE
+    elif grep -Eiq 'KVM.*(permission denied|not available)|acceleration.*not supported' "$root/emulator.log"; then reason=HOST_ACCELERATION
+    elif grep -Eiq 'address already in use|port.*already in use' "$root/emulator.log"; then reason=HOST_PORT
+    fi
+    printf 'ANDROID_EMULATOR_PROCESS=%s\n' "$reason" >&3
+    exit 1
+  fi
+  transport="$(timeout 8 adb -s "$ANDROID_SERIAL" get-state 2>/dev/null | tr -d '\r' || true)"
+  if [ "$transport" = device ]; then
+    if [ "$ready" = 0 ]; then
+      printf 'ANDROID_EMULATOR_TRANSPORT=READY\n' >&3
+      ready=1
+    fi
+    source_stage=emulator-android-readiness
+    property="$(timeout 8 adb -s "$ANDROID_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+    if [ "$property" = 1 ]; then
+      boot=1
+      printf 'ANDROID_EMULATOR_ANDROID=READY\n' >&3
+      break
+    fi
+  fi
   sleep 3
 done
-test "$boot" = 1
-test "$(timeout 8 adb emu avd name | sed -n '1p' | tr -d '\r')" = iwxa_mobile_ci
-test "$(adb shell getconf PAGE_SIZE | tr -d '\r')" = 16384
+if [ "$boot" != 1 ]; then
+  if [ "$ready" = 0 ]; then printf 'ANDROID_EMULATOR_TRANSPORT=TIMEOUT\n' >&3
+  else printf 'ANDROID_EMULATOR_ANDROID=TIMEOUT\n' >&3
+  fi
+  exit 1
+fi
+source_stage=emulator-exact-avd
+test "$(timeout 8 adb -s "$ANDROID_SERIAL" emu avd name | sed -n '1p' | tr -d '\r')" = iwxa_mobile_ci
+printf 'ANDROID_EMULATOR_AVD=VERIFIED\n' >&3
+source_stage=emulator-required-page-size
+test "$(timeout 8 adb -s "$ANDROID_SERIAL" shell getconf PAGE_SIZE | tr -d '\r')" = 16384
+printf 'ANDROID_EMULATOR_16K=PASS\n' >&3
 install_witness() {
   local kind="$1" file="$2" package="$3" code=0 reason note
   case "$kind" in APP|TEST) ;; *) return 2 ;; esac
