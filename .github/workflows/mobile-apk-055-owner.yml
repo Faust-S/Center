@@ -17,6 +17,42 @@ jobs:
       PIN: 'dd32f74e74c8da5d00b2671d1f0c0bb1ad730f91'
       TREE: '3db16ad462921dfe1d8e309cd3f4ba00632ae44f'
     steps:
+      - name: Restore exact public Android Python archive
+        id: public-python-cache
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: ${{ runner.temp }}/iwxa-public-cibw/python-3.13.15-aarch64-linux-android.tar.gz
+          key: iwxa-public-python-android-arm64-a51d1e153f68f1c40f612a5431e9f79870d993da795173b3d27564e42b056271
+      - name: Verify pinned public dependency before private checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          dir="$RUNNER_TEMP/iwxa-public-cibw"
+          path="$dir/python-3.13.15-aarch64-linux-android.tar.gz"
+          mkdir -m 700 -p "$dir"
+          if test -e "$path"; then
+            test -f "$path" && test ! -L "$path"
+            echo ANDROID_PUBLIC_CPYTHON_CACHE=PRESENT
+          else
+            tmp="$(mktemp "$dir/archive.XXXXXXXX")"
+            trap 'rm -f -- "$tmp"' EXIT
+            code="$(curl --silent --show-error --proto '=https' --max-time 120 --max-filesize 80000000 --output "$tmp" --write-out '%{http_code}' 'https://repo.maven.apache.org/maven2/com/chaquo/python/python/3.13.15/python-3.13.15-aarch64-linux-android.tar.gz' 2>/dev/null || true)"
+            if ! [[ "$code" =~ ^[0-9]{3}$ ]]; then code=000; fi
+            printf 'ANDROID_PUBLIC_CPYTHON_HTTP=%s\n' "$code"
+            test "$code" = 200
+            printf '%s  %s\n' 'a51d1e153f68f1c40f612a5431e9f79870d993da795173b3d27564e42b056271' "$tmp" | sha256sum -c --status
+            mv -- "$tmp" "$path"
+          fi
+          printf '%s  %s\n' 'a51d1e153f68f1c40f612a5431e9f79870d993da795173b3d27564e42b056271' "$path" | sha256sum -c --status
+          echo ANDROID_PUBLIC_CPYTHON_SHA256=PASS
+      - name: Cache only the public verified archive
+        if: steps.public-python-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: ${{ runner.temp }}/iwxa-public-cibw/python-3.13.15-aarch64-linux-android.tar.gz
+          key: iwxa-public-python-android-arm64-a51d1e153f68f1c40f612a5431e9f79870d993da795173b3d27564e42b056271
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
