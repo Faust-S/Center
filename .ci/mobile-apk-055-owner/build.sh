@@ -163,8 +163,24 @@ retry_arm_public_download() {
       ! grep -Eiq 'timed out|timeout was reached|connection reset|temporary failure|remote end closed|remote disconnected|failed to resolve|could not resolve|network is unreachable|connection refused|empty reply from server|(HTTP(Error| status| code)?|response|status|returned error)[^0-9]{0,12}(408|429|5[0-9][0-9])\b|failed to download.*(429|50[0234])\b' "$log"; then
       return "$rc"
     fi
+    local delay retry_after
+    delay=$((15 * attempt))
+    if grep -Eiq '(HTTP(Error| status| code)?|response|status|returned error)[^0-9]{0,12}429\b' "$log"; then
+      # Rate limits are not ordinary transient transport failures.
+      # Honor an explicit Retry-After if it fits the job's retry budget.
+      delay=$((120 * attempt))
+      retry_after=$(sed -nE 's/^[[:space:]]*([Rr]etry-[Aa]fter):[[:space:]]*([0-9]{1,6}).*$/\2/p' "$log" | sort -nr | head -n 1)
+      if [ -n "$retry_after" ]; then
+        if [ "$((10#$retry_after))" -gt 900 ]; then
+          printf 'ANDROID_RATE_LIMIT_DEFERRED=1\n' >&3
+          return "$rc"
+        fi
+        if [ "$((10#$retry_after))" -gt "$delay" ]; then delay=$((10#$retry_after)); fi
+      fi
+    fi
     printf 'ANDROID_PUBLIC_NETWORK_RETRY=%s\n' "$attempt" >&3
-    sleep "$((15 * attempt))"
+    printf 'ANDROID_PUBLIC_RETRY_DELAY=%s\n' "$delay" >&3
+    sleep "$delay"
   done
 }
 source_stage=arm-wheel-source-fetch
