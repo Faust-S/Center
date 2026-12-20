@@ -537,12 +537,13 @@ if [ "$main_result" != 0 ]; then
     source_stage=installed-clean-ui-diagnostic
     # Replay the observed files/history failures from cleared app data.
     # Isolated outcomes never override the mandatory result.
-    for testcase in installedFilesUsability installedMobileUsability installedHistoryBackUsability; do
+    for testcase in installedFilesUsability installedMobileUsability installedHistoryBackUsability embeddedBrowserOpensAndCloses; do
       adb shell pm clear ru.iwxa.agent.mobile | grep -qx Success
       case "$testcase" in
         installedFilesUsability) diagnostic=FILES ;;
         installedMobileUsability) diagnostic=HISTORY_BACK ;;
         installedHistoryBackUsability) diagnostic=NESTED_OPEN ;;
+        embeddedBrowserOpensAndCloses) diagnostic=BROWSER_TABS ;;
         *) exit 1 ;;
       esac
       ui_note="$root/isolated-$diagnostic.private.log"
@@ -558,6 +559,9 @@ if [ "$main_result" != 0 ]; then
         tr -d '\r' <"$ui_note" | grep -E '^INSTRUMENTATION_STATUS: iwxa_history_tap_evidence=UX_(FILES_PORTRAIT|PLUS_CONFIRMED_OPEN):(NO_TRUSTED_CLICK|TRUSTED_TARGET|TRUSTED_OTHER|NO_OBSERVATION)$' | tail -1 | sed "s/^INSTRUMENTATION_STATUS: iwxa_history_tap_evidence=/ANDROID_ISOLATED_UI_${diagnostic}_TAP=/" >&3 || true
         tr -d '\r' <"$ui_note" | grep -E '^INSTRUMENTATION_STATUS: iwxa_history_pointer_evidence=UX_(FILES_PORTRAIT|PLUS_CONFIRMED_OPEN):(NO_POINTER|DOWN_TARGET|DOWN_OTHER|UP_TARGET|UP_OTHER|CANCELLED)$' | tail -1 | sed "s/^INSTRUMENTATION_STATUS: iwxa_history_pointer_evidence=/ANDROID_ISOLATED_UI_${diagnostic}_POINTER=/" >&3 || true
         tr -d '\r' <"$ui_note" | grep -E '^INSTRUMENTATION_STATUS: iwxa_history_window_touch=UX_(FILES_PORTRAIT|PLUS_CONFIRMED_OPEN):(NO_WINDOW_TOUCH|DOWN_IN_WEBVIEW|DOWN_OUTSIDE_WEBVIEW|UP_FROM_WEBVIEW|UP_OUTSIDE_WEBVIEW|WINDOW_CANCELLED)$' | tail -1 | sed "s/^INSTRUMENTATION_STATUS: iwxa_history_window_touch=/ANDROID_ISOLATED_UI_${diagnostic}_WINDOW_TOUCH=/" >&3 || true
+        if [ "$diagnostic" = BROWSER_TABS ]; then
+          grep -Eo 'NATIVE_BROWSER_(CLOSE_NOT_FOUND|NEW_TAB|TAB_COUNT|TAB_LIST|TAB_CLOSE)' "$ui_note" | sort -u | sed 's/^/ANDROID_ISOLATED_UI_BROWSER_STAGE=/' >&3 || true
+        fi
         if [ "$ui_crash_fresh" = 1 ]; then
           ui_crash="$root/isolated-$diagnostic.crash.private.log"
           timeout 15 adb logcat -d -b crash >"$ui_crash" 2>&1 || true
