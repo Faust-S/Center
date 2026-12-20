@@ -6,6 +6,7 @@ src="$root/source"
 mobile="$src/mobile"
 source_stage=host
 ep=''
+catalog_remote=''
 exec 3>&1
 finish() {
   code=$?
@@ -15,6 +16,7 @@ finish() {
   if [ "$code" != 0 ] && [ "$source_stage" != full-source-regression ] && [ -s "$root/build.log" ]; then
     python "$GITHUB_WORKSPACE/.ci/mobile-apk-055-owner/diagnostic-markers.py" "$root/build.log" "$mobile/android/app/build/outputs/androidTest-results/connected" "$source_stage" >&3 2>/dev/null || true
   fi
+  if [[ "$catalog_remote" =~ ^/data/local/tmp/center-owner-model\.[[:alnum:]]{8}$ ]]; then timeout 20 adb shell rm -rf "$catalog_remote" 2>/dev/null; fi
   if [[ "$ep" =~ ^[0-9]+$ ]]; then kill "$ep" 2>/dev/null; fi
   exit "$code"
 }
@@ -199,21 +201,58 @@ adb shell pm path ru.iwxa.agent.mobile.test
 source_stage=installed-main-suite
 main_result=0
 IWXA_OWNER_CATALOG_SEPARATE=1 npm run qualify:release -- --installed-only --local-vision --local-speech --local-tts || main_result=$?
+if [ "$main_result" = 0 ]; then
+  printf 'INSTALLED_MAIN_SUITE=PASS\n' >&3
+else
+  printf 'INSTALLED_MAIN_SUITE=FAIL\n' >&3
+  python "$GITHUB_WORKSPACE/.ci/mobile-apk-055-owner/diagnostic-markers.py" "$root/build.log" "$mobile/android/app/build/outputs/androidTest-results/connected" installed-main-suite >&3 2>/dev/null || true
+fi
 # The catalog invocation is mandatory, not a skip: it uses real weights from
 # the existing pinned catalog, in the same installed candidate, on the emulator.
 # No physical-device performance claim is made.
-source_stage=installed-real-catalog
+source_stage=installed-catalog-fetch
 catalog_model="$root/catalog-owner-model.gguf"
 catalog_filename='10000000-0000-4000-8000-000000000001_qwen2.5-0.5b-instruct-q4_k_m.gguf'
-get 'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/6dd44a1fb35d11b5d1b28902876ce3cc9e882d0e/qwen2.5-0.5b-instruct-q4_k_m.gguf' "$catalog_model"
-test "$(stat -c %s "$catalog_model")" = 491400032
-verify_sha '74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db' "$catalog_model"
-adb shell pm clear ru.iwxa.agent.mobile | grep -qx Success
+catalog_url='https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/6dd44a1fb35d11b5d1b28902876ce3cc9e882d0e/qwen2.5-0.5b-instruct-q4_k_m.gguf'
+catalog_digest='74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db'
+catalog_bytes=491400032
+verified=0
+for variant in '' '?download=true'; do
+  rm -f "$catalog_model.part"
+  if ! get "$catalog_url$variant" "$catalog_model.part"; then
+    printf 'INSTALLED_REAL_CATALOG_INPUT=TRANSPORT_FAIL\n' >&3
+  elif [[ "$(stat -c %s "$catalog_model.part")" != "$catalog_bytes" ]]; then
+    printf 'INSTALLED_REAL_CATALOG_INPUT=HOST_SIZE_FAIL\n' >&3
+  elif ! verify_sha "$catalog_digest" "$catalog_model.part"; then
+    printf 'INSTALLED_REAL_CATALOG_INPUT=HOST_SHA_FAIL\n' >&3
+  else
+    mv "$catalog_model.part" "$catalog_model"
+    verified=1
+    break
+  fi
+done
+rm -f "$catalog_model.part"
+test "$verified" = 1
+printf 'INSTALLED_REAL_CATALOG_INPUT=HOST_VERIFIED\n' >&3
+source_stage=installed-catalog-stage
+adb shell pm clear ru.iwxa.agent.mobile | tr -d '\r' | grep -qx Success
 test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
-timeout 240 adb exec-in run-as ru.iwxa.agent.mobile sh -c "'umask 077; mkdir -p no_backup/gguf && cat > no_backup/gguf/$catalog_filename'" < "$catalog_model"
-catalog_sha="$(timeout 60 adb shell run-as ru.iwxa.agent.mobile sha256sum "no_backup/gguf/$catalog_filename" | tr -d '\r' | cut -d ' ' -f 1)"
-test "$catalog_sha" = '74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db'
+catalog_remote="$(timeout 30 adb shell 'mktemp -d /data/local/tmp/center-owner-model.XXXXXXXX' | tr -d '\r')"
+[[ "$catalog_remote" =~ ^/data/local/tmp/center-owner-model\.[[:alnum:]]{8}$ ]]
+timeout 300 adb push "$catalog_model" "$catalog_remote/weights.gguf"
+timeout 240 adb shell -T "run-as ru.iwxa.agent.mobile sh -c 'umask 077; mkdir -p no_backup/gguf && cat > no_backup/gguf/$catalog_filename' < '$catalog_remote/weights.gguf'"
+timeout 30 adb shell rm -rf "$catalog_remote"
+catalog_remote=''
+printf 'INSTALLED_REAL_CATALOG_INPUT=DEVICE_STAGED\n' >&3
+source_stage=installed-catalog-device-size
+catalog_device_bytes="$(timeout 60 adb shell run-as ru.iwxa.agent.mobile stat -c %s "no_backup/gguf/$catalog_filename" | tr -d '\r')"
+test "$catalog_device_bytes" = "$catalog_bytes"
+source_stage=installed-catalog-device-sha
+catalog_sha="$(timeout 90 adb shell run-as ru.iwxa.agent.mobile sha256sum "no_backup/gguf/$catalog_filename" | tr -d '\r' | cut -d ' ' -f 1)"
+test "$catalog_sha" = "$catalog_digest"
 rm -f "$catalog_model"
+printf 'INSTALLED_REAL_CATALOG_INPUT=DEVICE_VERIFIED\n' >&3
+source_stage=installed-real-catalog
 catalog_result=0
 catalog_report="$root/installed-real-catalog.private.log"
 timeout 1300 adb shell am instrument -w -r -e class 'ru.iwxa.agent.mobile.InstalledRouteTest#installedCatalogTextModel' -e iwxaCatalogKey light -e iwxaCatalogMode compact ru.iwxa.agent.mobile.test/androidx.test.runner.AndroidJUnitRunner > "$catalog_report" 2>&1 || catalog_result=$?
