@@ -263,12 +263,25 @@ done
 rm -f "$catalog_model.part"
 test "$verified" = 1
 printf 'INSTALLED_REAL_CATALOG_INPUT=HOST_VERIFIED\n' >&3
+source_stage=installed-catalog-reinstall
+# Gradle connected instrumentation owns its app installations and may remove
+# them at teardown. Reinstall the exact already verified APK pair before
+# the separate mandatory real model test. Do not rely on prior app state.
+timeout 180 adb install -r "$apk"
+timeout 180 adb install -r "$testapk"
+timeout 20 adb shell pm path ru.iwxa.agent.mobile | grep -q '^package:'
+timeout 20 adb shell pm path ru.iwxa.agent.mobile.test | grep -q '^package:'
+printf 'INSTALLED_REAL_CATALOG_INPUT=EXACT_APK_REINSTALLED\n' >&3
+source_stage=installed-catalog-clear
+timeout 45 adb shell pm clear ru.iwxa.agent.mobile | tr -d '\r' | grep -qx Success
 source_stage=installed-catalog-stage
-adb shell pm clear ru.iwxa.agent.mobile | tr -d '\r' | grep -qx Success
 test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+source_stage=installed-catalog-device-temp
 catalog_remote="$(timeout 30 adb shell 'mktemp -d /data/local/tmp/center-owner-model.XXXXXXXX' | tr -d '\r')"
 [[ "$catalog_remote" =~ ^/data/local/tmp/center-owner-model\.[[:alnum:]]{8}$ ]]
+source_stage=installed-catalog-push
 timeout 300 adb push "$catalog_model" "$catalog_remote/weights.gguf"
+source_stage=installed-catalog-app-copy
 timeout 240 adb shell -T "run-as ru.iwxa.agent.mobile sh -c 'umask 077; mkdir -p no_backup/gguf && cat > no_backup/gguf/$catalog_filename' < '$catalog_remote/weights.gguf'"
 timeout 30 adb shell rm -rf "$catalog_remote"
 catalog_remote=''
