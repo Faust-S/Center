@@ -7,6 +7,7 @@ mobile="$src/mobile"
 source_stage=host
 ep=''
 catalog_remote=''
+install_remote=''
 exec 3>&1
 finish() {
   code=$?
@@ -17,6 +18,10 @@ finish() {
     python "$GITHUB_WORKSPACE/.ci/mobile-apk-055-owner/diagnostic-markers.py" "$root/build.log" "$mobile/android/app/build/outputs/androidTest-results/connected" "$source_stage" >&3 2>/dev/null || true
   fi
   if [[ "$catalog_remote" =~ ^/data/local/tmp/center-owner-model\.[[:alnum:]]{8}$ ]]; then timeout 20 adb shell rm -rf "$catalog_remote" 2>/dev/null; fi
+  if [[ "$install_remote" =~ ^/data/local/tmp/center-owner-install\.[[:alnum:]]{8}$ ]]; then
+    timeout 20 adb shell rm -f "$install_remote/package.apk" >/dev/null 2>&1 || true
+    timeout 20 adb shell rmdir "$install_remote" >/dev/null 2>&1 || true
+  fi
   if [[ "$ep" =~ ^[0-9]+$ ]]; then kill "$ep" 2>/dev/null; fi
   exit "$code"
 }
@@ -312,31 +317,61 @@ source_stage=emulator-required-page-size
 test "$(timeout 8 adb -s "$ANDROID_SERIAL" shell getconf PAGE_SIZE | tr -d '\r')" = 16384
 printf 'ANDROID_EMULATOR_16K=PASS\n' >&3
 install_witness() {
-  local kind="$1" file="$2" package="$3" code=0 reason note
-  case "$kind" in APP|TEST) ;; *) return 2 ;; esac
-  source_stage="install-exact-$kind"
+  local kind="$1" file="$2" package="$3" note size digest remote_size remote_digest args="" code=0 reason=UNKNOWN
+  case "$kind" in APP|TEST) ;; APP_REINSTALL|TEST_REINSTALL) args="-r";; *) return 2;; esac
+  source_stage="apk-device-transfer-$kind"
   note="$root/install-$kind.private.log"
-  printf 'ANDROID_INSTALL_%s=START\n' "$kind" >&3
-  timeout 180 adb install "$file" >"$note" 2>&1 || code=$?
+  test -s "$file"
+  size="$(stat -c %s "$file")"
+  [[ "$size" =~ ^[1-9][0-9]{0,10}$ ]]
+  digest="$(sha256sum "$file" | cut -d ' ' -f 1)"
+  [[ "$digest" =~ ^[a-f0-9]{64}$ ]]
+  install_remote="$(timeout 30 adb shell 'umask 077; mktemp -d /data/local/tmp/center-owner-install.XXXXXXXX' | tr -d '\r')"
+  [[ "$install_remote" =~ ^/data/local/tmp/center-owner-install\.[[:alnum:]]{8}$ ]]
+  printf 'ANDROID_INSTALL_%s=TRANSFER_START\n' "$kind" >&3
+  timeout 180 adb push "$file" "$install_remote/package.apk" >"$note" 2>&1 || code=$?
   if [ "$code" -ne 0 ]; then
-    reason=UNKNOWN
-    if [ "$code" = 124 ]; then reason=TIMEOUT
-    elif grep -Eiq 'device offline|no devices|device .*not found|transport error|closed connection' "$note"; then reason=TRANSPORT
-    elif grep -Eq 'INSTALL_FAILED_INSUFFICIENT_STORAGE' "$note"; then reason=STORAGE
-    elif grep -Eq 'INSTALL_FAILED_NO_MATCHING_ABIS|INSTALL_FAILED_CPU_ABI_INCOMPATIBLE' "$note"; then reason=ABI
-    elif grep -Eq 'INSTALL_PARSE_FAILED_|INSTALL_FAILED_INVALID_APK' "$note"; then reason=INVALID_APK
-    elif grep -Eq 'INSTALL_FAILED_UPDATE_INCOMPATIBLE|INSTALL_PARSE_FAILED_INCONSISTENT_CERTIFICATES' "$note"; then reason=SIGNATURE
-    elif grep -Eq 'INSTALL_FAILED_ALREADY_EXISTS|INSTALL_FAILED_VERSION_DOWNGRADE' "$note"; then reason=EXISTING_PACKAGE
-    elif grep -Eq 'INSTALL_FAILED_TEST_ONLY' "$note"; then reason=TEST_ONLY
-    elif grep -Eq 'INSTALL_FAILED_[A-Z0-9_]+' "$note"; then reason=PACKAGE_MANAGER
+    if [ "$code" = 124 ]; then reason=TRANSFER_TIMEOUT
+    elif grep -Eiq 'no space left|insufficient storage' "$note"; then reason=TRANSFER_STORAGE
+    else reason=TRANSFER_FAILED
     fi
     printf 'ANDROID_INSTALL_%s=%s\n' "$kind" "$reason" >&3
     return "$code"
+  fi
+  source_stage="apk-device-hash-$kind"
+  remote_size="$(timeout 45 adb shell stat -c %s "$install_remote/package.apk" | tr -d '\r')"
+  remote_digest="$(timeout 75 adb shell sha256sum "$install_remote/package.apk" | tr -d '\r' | cut -d ' ' -f 1)"
+  if [[ "$remote_size" != "$size" || "$remote_digest" != "$digest" ]]; then
+    printf 'ANDROID_INSTALL_%s=TRANSFER_DIGEST_MISMATCH\n' "$kind" >&3
+    return 1
+  fi
+  printf 'ANDROID_INSTALL_%s=DEVICE_BYTES_VERIFIED\n' "$kind" >&3
+  source_stage="install-exact-$kind"
+  # Android PackageManager receives the exact staged bytes via device-local
+  # stdin. No grant, signature override, test-only override or downgrade flag.
+  timeout 180 adb shell -T "pm install $args -S $size < '$install_remote/package.apk'" >"$note" 2>&1 || code=$?
+  if [ "$code" -ne 0 ] || ! tr -d '\r' <"$note" | grep -qx Success; then
+    if [ "$code" = 124 ]; then reason=TIMEOUT
+    elif grep -Eiq 'device offline|no devices|device .*not found|transport error|closed connection' "$note"; then reason=TRANSPORT
+    elif grep -Ei 'INSTALL_FAILED_INSUFFICIENT_STORAGE|no space left' "$note" >/dev/null; then reason=STORAGE
+    elif grep -Eq 'INSTALL_FAILED_NO_MATCHING_ABIS|INSTALL_FAILED_CPU_ABI_INCOMPATIBLE' "$note"; then reason=ABI
+    elif grep -Eq 'INSTALL_FAILED_UPDATE_INCOMPATIBLE|INSTALL_PARSE_FAILED_INCONSISTENT_CERTIFICATES' "$note"; then reason=SIGNATURE
+    elif grep -Eq 'INSTALL_PARSE_FAILED_|INSTALL_FAILED_INVALID_APK' "$note"; then reason=INVALID_APK
+    elif grep -Eq 'INSTALL_FAILED_ALREADY_EXISTS|INSTALL_FAILED_VERSION_DOWNGRADE' "$note"; then reason=EXISTING_PACKAGE
+    elif grep -q 'INSTALL_FAILED_TEST_ONLY' "$note"; then reason=TEST_ONLY
+    elif grep -Eq 'INSTALL_FAILED_[A-Z0-9_]+' "$note"; then reason=PACKAGE_MANAGER
+    elif grep -Eiq 'failed to (read|open|write)|broken pipe|file not found|permission denied' "$note"; then reason=INPUT_STREAM
+    fi
+    printf 'ANDROID_INSTALL_%s=%s\n' "$kind" "$reason" >&3
+    return "$((code == 0 ? 1 : code))"
   fi
   if ! timeout 20 adb shell pm path "$package" | tr -d '\r' | grep -Eq '^package:/[^[:cntrl:]]+\.apk$'; then
     printf 'ANDROID_INSTALL_%s=PACKAGE_NOT_VERIFIED\n' "$kind" >&3
     return 1
   fi
+  timeout 20 adb shell rm -f "$install_remote/package.apk"
+  timeout 20 adb shell rmdir "$install_remote"
+  install_remote=''
   printf 'ANDROID_INSTALL_%s=PASS\n' "$kind" >&3
 }
 install_witness APP "$apk" ru.iwxa.agent.mobile
