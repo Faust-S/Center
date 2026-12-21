@@ -1,0 +1,12 @@
+{
+  "schema": "IWXA_VOICE_WINDOWS_CPU/1",
+  "commit": "e58463cab55ec3dc412a8720cdfa16ad86be5a1b",
+  "tree": "883747a3694d4a8c53abbec34032e8e1d428abde",
+  "zip_sha256": "753a44d0817f2f2d3585a6240d5e359d8334407a78ba45855645e050a755d7dd",
+  "gigaam_revision": "180301a192bb45bc2b2ca122e0d4aab24ffe7a96",
+  "wav_sha256": "e037e1c40496079b172cf8fb4042b4ce5b12dfc8002aaab8b8b3edf1a6ce3aad",
+  "scope": "isolated_offline_windows_cpu_strict_synthetic_only",
+  "publish": false,
+  "desktop_gui": false,
+  "prepared_sha": "5b28e66767470a9e5096044c52daa5b12986b7c1"
+}
