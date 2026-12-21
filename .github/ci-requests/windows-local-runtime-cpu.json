@@ -1,0 +1,7 @@
+{
+  "purpose": "public_upstream_windows_cpu_smoke",
+  "no_secrets": true,
+  "no_artifact_upload": true,
+  "data": "synthetic",
+  "run": "20261221-a"
+}
