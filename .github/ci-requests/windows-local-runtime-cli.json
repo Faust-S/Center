@@ -1,0 +1,5 @@
+{
+  "run": "20261221-a",
+  "data": "public_inputs_and_synthetic_cases_only",
+  "purpose": "cli_transport_and_model_response_separately"
+}
