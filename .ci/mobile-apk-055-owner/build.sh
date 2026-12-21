@@ -249,6 +249,19 @@ PY
 export IWXA_MOBILE_PYTHON_WHEELHOUSE="$root/wheels"
 export IWXA_MOBILE_PYTHON_REQUIRED=1
 source_stage=android-assembly
+# Keep the original connected suite, selectors and all delivery gates.
+# Each installed test receives a fresh instrumentation process and app data.
+cat > "$GRADLE_USER_HOME/init.d/owner-isolation.gradle" <<'GRADLE'
+gradle.beforeProject { p ->
+    if (p.path == ':app') {
+        p.pluginManager.withPlugin('com.android.application') {
+            p.android.defaultConfig.testInstrumentationRunnerArguments(['clearPackageData':'true', 'iwxaHistoryTouchWitness':'true'])
+            p.android.testOptions.execution = 'ANDROIDX_TEST_ORCHESTRATOR'
+            p.dependencies.add('androidTestUtil', 'androidx.test:orchestrator:1.6.1')
+        }
+    }
+}
+GRADLE
 cd "$mobile"
 run_owner_assembly() {
   local output="$root/assembly-attempt.private.log" summary="$root/gradle-configuration-summary.private.log"
@@ -642,6 +655,22 @@ for phase in device device-fast device-edit; do
 done
 printf 'INSTALLED_QA_SELECTED_ROUTES=PASS\n' >&3
 source_stage=seal-verified-apk
+# One-time public delivery recipient for this run.
+recipient="$GITHUB_WORKSPACE/.ci/mobile-apk-055-owner/owner.pub.pem"
+cat > "$recipient" <<'PEM'
+-----BEGIN PUBLIC KEY-----
+MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAw2luFRycQltp3A3dJNkv
+T4aHeeKbGzFPUdpuubZhmcmW8OHI27d5YTCJpFawLsgOXBN3dJF8yGWsENnIqp2o
+AAUfylSk0rz42/2ACE1f1kt+1XENMYDih+VE7Z8cFNoCrf8eyFobQ4JZRQu68kt2
+G1FBdDY5OlZ4u2ejumTwBbNpIWGNh/pugAAV9Y/2qoFdu4KxGKIprtnJklTHF3Fn
+CkmwDfn2zLSPg8Jm26xr2VqUpYdDsHqSWHvzgcLIwqGQRikaKVMWnWlqGzg4Umn5
+kS8jpPNhrj2LUmMtAyLd6UG26BoArfx5kOdRaazJnsQj4HM29/FizCw0vJmpw5XN
+cf4+CbtoM7C3Ik9hUzQ3XP0RwSb0KpxJ5XpqdjTacVA3l/eAv30FMdge6OGPTK8z
+alyf4BMnG7HOnW7GTErJb7MDii4GWGb+tQx1egH5SHBVpTdCWeTID7nD+DibXTER
+ha1nOEmVVOxTqp7fGTxoT3SzaPt9B+G0DuLF9hlMC935AgMBAAE=
+-----END PUBLIC KEY-----
+PEM
+verify_sha '6fb6459fbbfcee534505a42536dc605e9cd1c20bec51e0fada286e27abda0381' "$recipient"
 test "$apk_identity_changed" = 0
 assert_apk_pair_unchanged
 installed_package_matches ru.iwxa.agent.mobile "$apk_build_sha"
