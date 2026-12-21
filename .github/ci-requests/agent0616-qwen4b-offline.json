@@ -1,0 +1,11 @@
+{
+  "schema": "IWXA_QWEN4B_OFFLINE/1",
+  "commit": "e3e56325541a6f82da3aea0d5ef0afe38a8a0052",
+  "tree": "da32c76891cd77eb4f298250bbab8ff72ef660e8",
+  "archive_sha256": "4da5a55754e47bb062fd4bb31ce654776f1e25901ff77bad6485a0df5e6be2cc",
+  "model_sha256": "8cdb57cbb880d313736a9bc4e3d3d2485f145b5e19cf33783746e753e82641fc",
+  "scope": "windows_cpu_local_zip_real_core_restart_deselect",
+  "publish": false,
+  "desktop_gui": false,
+  "prepared_sha": "074485fd0288ec1bf4d535a6fe1c47d779b9ce68"
+}
