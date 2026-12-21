@@ -26,11 +26,12 @@ finish() {
   exit "$code"
 }
 trap finish EXIT
-exec >"$root/build.log" 2>&1
+case "$1" in assemble|qualify) phase="$1" ;; *) exit 2 ;; esac
+exec >>"$root/build.log" 2>&1
 test -d "$src/.git" && test -d "$root/t3-source/.git"
 test "$(git -C "$src" rev-parse HEAD)" = "$PIN"
 test "$(git -C "$src" rev-parse 'HEAD^{tree}')" = "$TREE"
-test -z "$(git -C "$src" status --porcelain)"
+if [ "$phase" = assemble ]; then test -z "$(git -C "$src" status --porcelain)"; fi
 export JAVA_HOME="$JAVA_HOME_21_X64"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
 export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
@@ -46,6 +47,8 @@ test -r /dev/kvm && test -w /dev/kvm
 mkdir -p "$GRADLE_USER_HOME/init.d" "$ANDROID_AVD_HOME"
 get() { curl -fLsS --proto '=https' --proto-redir '=https' --connect-timeout 20 --max-time 240 --retry 1 "$1" -o "$2"; }
 verify_sha() { printf '%s  %s\n' "$1" "$2" | sha256sum -c -; }
+image='system-images;android-35;google_apis_ps16k;x86_64'
+if [ "$phase" = assemble ]; then
 source_stage=media-build-tools
 if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
   timeout 300 sudo apt-get -o Acquire::Retries=2 update
@@ -111,7 +114,6 @@ ndk=$(node -p "require('./mobile/native/llama-source.json').ndk")
 cmake=$(node -p "require('./mobile/native/llama-source.json').cmake")
 imgndk=$(node -p "require('./mobile/native/image-source.json').qa.ndk")
 [[ "$ndk" =~ ^[0-9.]+$ && "$cmake" =~ ^[0-9.]+$ && "$imgndk" =~ ^[0-9.]+$ ]]
-image='system-images;android-35;google_apis_ps16k;x86_64'
 printf 'y\n%.0s' {1..100} >"$root/sdk-replies"
 sdk=(sdkmanager --install --channel=3 "platforms;android-36" "build-tools;36.0.0" "ndk;$ndk" "cmake;$cmake")
 if [[ "$imgndk" != "$ndk" ]]; then sdk+=("ndk;$imgndk"); fi
@@ -324,6 +326,14 @@ PY
   done
 }
 run_owner_assembly
+else
+  source_stage=resume-qualification
+  export VIRTUAL_ENV="$root/venv"
+  export PATH="$VIRTUAL_ENV/bin:$PATH"
+  export IWXA_MOBILE_T3_BUILD_ROOT="$root/t3" IWXA_MOBILE_T3_REQUIRED=1
+  export IWXA_MOBILE_PYTHON_WHEELHOUSE="$root/wheels" IWXA_MOBILE_PYTHON_REQUIRED=1
+  cd "$mobile"
+fi
 apk="$mobile/android/app/build/outputs/apk/debug/app-debug.apk"
 testapk="$mobile/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
 test -s "$apk" && test -s "$testapk"
@@ -344,6 +354,48 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     assert {"assets/public/app.js","assets/iwxa-original-python-core.zip","lib/arm64-v8a/libpython3.13.so","lib/x86_64/libpython3.13.so"}<=names
 PY
 printf 'APK_ASSEMBLED=PASS\n' >&3
+if [ "$phase" = assemble ]; then
+source_stage=seal-owner-debug-apk
+assert_apk_pair_unchanged
+# One-time public delivery recipient for this run.
+recipient="$GITHUB_WORKSPACE/.ci/mobile-apk-055-owner/owner.pub.pem"
+cat > "$recipient" <<'PEM'
+-----BEGIN PUBLIC KEY-----
+MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAqGs3NbNW/zkSh0QIAl8E
+P1jR/bqPcoJiqWYcC1q05CBsO4ktKowroGk3ZYcGELakpX85OmJgMLy41oRvaDjR
+QWZ/+nVxxk/HY1M0tZSAoCMI6ciNTSY2bi1k/PpwLFYNQelN4KTKtEvCGinMQ8K0
+94TCfhKpVmGhGHpFf5HP3wzHymkf0OqaXDvS1Y00PuPSTvSkgt7JtTRZjaW7LLd+
+8ravDG5JqjvPzMlO/VcZAyQTtCphhXmw/nMraSN+y2tyorr2St3O+TQdWMzvdy/7
+EhYrbwAQC4iw71KMge/LUr4k1R4OA/gln0IAshclDzMW0i30WJEmInpUbl12bz7A
+Nt718Eaxt3CFkdPn5SWBlztwEALO4QZvAE3nEqIGlKsMLS26RKjSNBswTDBBLyWI
+hl7z9Rd4GuN6NnXm1wNrTkxJL6TLhZWFKRRanoNas4HwhpydbK8QZM83N0QytToe
+kTOMQlcoNoJ7SBAZKwkWTvEB6K7Gq0v1gTc9x+d1q1WpAgMBAAE=
+-----END PUBLIC KEY-----
+PEM
+verify_sha 'a47a519dc4ddcbc7e55d8b327eb3e4d65c43bbfff8b2a57411e27748b2aa19e8' "$recipient"
+python "$GITHUB_WORKSPACE/.ci/mobile-apk-055-owner/seal.py" "$apk" "$testapk" "$RUNNER_TEMP/mobile-apk-055-encrypted"
+sealed_path="$RUNNER_TEMP/mobile-apk-055-encrypted/IWXA-Mobile-Agent-0.5.5-test.apk.iwxae"
+sealed_sha="$(sha256sum "$sealed_path" | cut -d ' ' -f 1)"
+[[ "$sealed_sha" =~ ^[0-9a-f]{64}$ ]]
+assert_apk_pair_unchanged
+printf '%s %s %s\n' "$apk_build_sha" "$testapk_build_sha" "$sealed_sha" >"$root/owner-identities"
+printf 'APK_CIPHER_SHA256=%s\n' "$sealed_sha" >&3
+printf 'APK_BYTES=%s\n' "$(stat -c %s "$apk")" >&3
+printf 'OWNER_DEBUG_ENVELOPE=READY\n' >&3
+exit 0
+fi
+source_stage=check-original-pair
+read -r expected_app expected_test sealed_sha <"$root/owner-identities"
+test "$expected_app" = "$apk_build_sha"
+test "$expected_test" = "$testapk_build_sha"
+[[ "$sealed_sha" =~ ^[0-9a-f]{64}$ ]]
+sealed_path="$RUNNER_TEMP/mobile-apk-055-encrypted/IWXA-Mobile-Agent-0.5.5-test.apk.iwxae"
+verify_sha "$sealed_sha" "$sealed_path"
+printf 'ANDROID_APK_IDENTITY_BEFORE_DEVICE=PASS\n' >&3
+# Release host memory used by the build before starting the virtual device.
+if [ -x "$mobile/android/gradlew" ]; then
+  (cd "$mobile/android" && timeout 45 ./gradlew --stop) || true
+fi
 source_stage=emulator-create-avd
 printf 'no\n' | avdmanager create avd -n iwxa_mobile_ci -k "$image" --force
 printf 'ANDROID_EMULATOR_AVD=CREATED\n' >&3
@@ -396,6 +448,35 @@ printf 'ANDROID_EMULATOR_AVD=VERIFIED\n' >&3
 source_stage=emulator-required-page-size
 test "$(timeout 8 adb -s "$ANDROID_SERIAL" shell getconf PAGE_SIZE | tr -d '\r')" = 16384
 printf 'ANDROID_EMULATOR_16K=PASS\n' >&3
+# A boot property alone does not prove PackageManager is accepting commands.
+# Require 30 seconds of consecutive successful reads on the same system_server.
+wait_for_package_service() {
+  local deadline=$((SECONDS+240)) pid='' previous='' stable=0
+  while ((SECONDS < deadline)); do
+    kill -0 "$ep" 2>/dev/null || return 1
+    if pid="$(timeout 8 adb -s "$ANDROID_SERIAL" shell pidof system_server | tr -d '\r')" &&
+       [[ "$pid" =~ ^[1-9][0-9]*$ ]] &&
+       timeout 10 adb -s "$ANDROID_SERIAL" shell cmd package path android | tr -d '\r' | grep -Eq '^package:/[^[:cntrl:]]+\.apk$' &&
+       timeout 10 adb -s "$ANDROID_SERIAL" shell cmd activity get-current-user | tr -d '\r' | grep -qx 0; then
+      if [[ "$pid" != "$previous" ]]; then
+        previous="$pid"
+        stable=$SECONDS
+      elif ((SECONDS-stable >= 30)); then
+        return 0
+      fi
+    else
+      previous=''
+    fi
+    sleep 3
+  done
+  return 1
+}
+source_stage=emulator-package-service
+if ! wait_for_package_service; then
+  printf 'ANDROID_PACKAGE_SERVICE=UNAVAILABLE\n' >&3
+  exit 1
+fi
+printf 'ANDROID_PACKAGE_SERVICE=STABLE\n' >&3
 installed_package_matches() {
   local package="$1" expected="$2" answer path actual
   case "$package" in ru.iwxa.agent.mobile|ru.iwxa.agent.mobile.test) ;; *) return 2;; esac
@@ -442,7 +523,9 @@ install_witness() {
   printf 'ANDROID_INSTALL_%s=STAGED_FILE_PATH\n' "$kind" >&3
   timeout 180 adb shell -T pm install $args "$install_remote/package.apk" >"$note" 2>&1 || code=$?
   if [ "$code" -ne 0 ] || ! tr -d '\r' <"$note" | grep -qx Success; then
-    if [ "$code" = 124 ]; then reason=TIMEOUT
+    if [ "$code" = 20 ]; then reason=SERVICE_UNAVAILABLE
+    elif [ "$code" = 224 ]; then reason=SERVICE_DISCONNECTED
+    elif [ "$code" = 124 ]; then reason=TIMEOUT
     elif grep -Eiq 'device offline|no devices|device .*not found|transport error|closed connection' "$note"; then reason=TRANSPORT
     elif grep -Ei 'INSTALL_FAILED_INSUFFICIENT_STORAGE|no space left' "$note" >/dev/null; then reason=STORAGE
     elif grep -Eq 'INSTALL_FAILED_NO_MATCHING_ABIS|INSTALL_FAILED_CPU_ABI_INCOMPATIBLE' "$note"; then reason=ABI
@@ -654,29 +737,13 @@ for phase in device device-fast device-edit; do
   python qualification/image_qualification.py "$phase" "$ANDROID_HOME/platform-tools/adb" .native-inputs/iwxa-image
 done
 printf 'INSTALLED_QA_SELECTED_ROUTES=PASS\n' >&3
-source_stage=seal-verified-apk
-# One-time public delivery recipient for this run.
-recipient="$GITHUB_WORKSPACE/.ci/mobile-apk-055-owner/owner.pub.pem"
-cat > "$recipient" <<'PEM'
------BEGIN PUBLIC KEY-----
-MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAw2luFRycQltp3A3dJNkv
-T4aHeeKbGzFPUdpuubZhmcmW8OHI27d5YTCJpFawLsgOXBN3dJF8yGWsENnIqp2o
-AAUfylSk0rz42/2ACE1f1kt+1XENMYDih+VE7Z8cFNoCrf8eyFobQ4JZRQu68kt2
-G1FBdDY5OlZ4u2ejumTwBbNpIWGNh/pugAAV9Y/2qoFdu4KxGKIprtnJklTHF3Fn
-CkmwDfn2zLSPg8Jm26xr2VqUpYdDsHqSWHvzgcLIwqGQRikaKVMWnWlqGzg4Umn5
-kS8jpPNhrj2LUmMtAyLd6UG26BoArfx5kOdRaazJnsQj4HM29/FizCw0vJmpw5XN
-cf4+CbtoM7C3Ik9hUzQ3XP0RwSb0KpxJ5XpqdjTacVA3l/eAv30FMdge6OGPTK8z
-alyf4BMnG7HOnW7GTErJb7MDii4GWGb+tQx1egH5SHBVpTdCWeTID7nD+DibXTER
-ha1nOEmVVOxTqp7fGTxoT3SzaPt9B+G0DuLF9hlMC935AgMBAAE=
------END PUBLIC KEY-----
-PEM
-verify_sha '6fb6459fbbfcee534505a42536dc605e9cd1c20bec51e0fada286e27abda0381' "$recipient"
+source_stage=verify-tested-envelope
+verify_sha "$sealed_sha" "$sealed_path"
 test "$apk_identity_changed" = 0
 assert_apk_pair_unchanged
 installed_package_matches ru.iwxa.agent.mobile "$apk_build_sha"
 installed_package_matches ru.iwxa.agent.mobile.test "$testapk_build_sha"
 "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"
 "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$testapk"
-printf 'ANDROID_APK_IDENTITY_BEFORE_SEAL=PASS\n' >&3
-python "$GITHUB_WORKSPACE/.ci/mobile-apk-055-owner/seal.py" "$apk" "$testapk" "$RUNNER_TEMP/mobile-apk-055-encrypted"
+printf 'ANDROID_APK_IDENTITY_AFTER_QUALIFICATION=PASS\n' >&3
 printf 'ENCRYPTED_APK_READY=PASS\n' >&3
