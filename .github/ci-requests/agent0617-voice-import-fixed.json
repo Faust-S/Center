@@ -1,0 +1,10 @@
+{
+  "schema": "IWXA_VOICE_WINDOWS_CPU/1",
+  "commit": "e58463cab55ec3dc412a8720cdfa16ad86be5a1b",
+  "tree": "883747a3694d4a8c53abbec34032e8e1d428abde",
+  "zip_sha256": "753a44d0817f2f2d3585a6240d5e359d8334407a78ba45855645e050a755d7dd",
+  "scope": "isolated_offline_windows_cpu_import_only",
+  "publish": false,
+  "desktop_gui": false,
+  "prepared_sha": "fcb376198d01b9943f62908499454403ae3b82fd"
+}
