@@ -581,3 +581,8 @@ body{padding:11px;background:#172238}
 .v8-result-progress dt{font-size:11px;color:#526d8b;overflow-wrap:anywhere}
 .v8-result-progress dd{margin:4px 0 0;display:flex;align-items:flex-start;gap:5px;font-size:12px;font-weight:600;color:#284466;overflow-wrap:anywhere}
 .v8-result-progress dd>i{margin-top:3px}
+
+/* Keep the native Workspace return action above the child while scrolled. */
+.v8-app .main .top:has([data-testid="d3-return-to-review"]){
+  position:sticky;top:0;z-index:5;background:#f1f6fc;
+}
