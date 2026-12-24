@@ -1,0 +1,115 @@
+name: Agent 0.6.19 protected Core large model recheck
+on:
+  push:
+    branches: ['ci/once/agent0619-advice-protected-core-recheck/**']
+    paths: ['.github/ci-requests/agent0619-advice-protected-core-recheck.json']
+permissions:
+  contents: read
+concurrency:
+  group: agent0619-protected-core-single
+  cancel-in-progress: false
+jobs:
+  protected-core:
+    if: github.repository == 'Faust-S/Center' && github.event.repository.private == false && github.event.created == false && github.event.deleted == false && github.event.forced == false && github.run_attempt == 1
+    runs-on: windows-2022
+    timeout-minutes: 65
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          path: delivery-owner
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.15'
+      - name: Admit single exact request
+        working-directory: delivery-owner
+        shell: pwsh
+        run: python .ci/agent0619-advice-protected-core-recheck/admit.py
+      - name: Prepare isolated checkout
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+          New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'iwxa0619-core-qa') -ErrorAction Stop | Out-Null
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: 'b3cb127e92dbf5165b26aefeb8dc8330ba2d7b0d'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-agent
+          persist-credentials: false
+          show-progress: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22.16.0'
+      - name: Verify identity and prepare exact managed Mesa bundle
+        working-directory: private-agent
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if ((git rev-parse HEAD) -cne 'b3cb127e92dbf5165b26aefeb8dc8330ba2d7b0d' -or (git rev-parse 'HEAD^{tree}') -cne '1c1e848a2f546f8ab6b3425453c98047a3eb6c8c' -or @(git status --porcelain --untracked-files=all).Count -ne 0) { throw 'EXACT_PRIVATE_SOURCE=FAILED' }
+          Write-Host EXACT_PRIVATE_SOURCE=PASS
+          $qa=Join-Path $env:RUNNER_TEMP 'iwxa0619-core-qa'
+          $bundles=Join-Path $qa 'b'
+          New-Item -ItemType Directory -Path $bundles | Out-Null
+          python -m venv (Join-Path $qa 'venv') *> (Join-Path $qa 'private-venv.log')
+          if($LASTEXITCODE -ne 0){throw 'QA_VENV=FAILED'}
+          $py=Join-Path $qa 'venv/Scripts/python.exe'
+          & $py -m pip install --disable-pip-version-check -r requirements.txt -r requirements-ci.txt 'mesa==3.5.2' 'pywinauto==0.6.9' *> (Join-Path $qa 'private-dependencies.log')
+          if($LASTEXITCODE -ne 0){throw 'QA_DEPENDENCIES=FAILED'}
+          & $py -m pip check *> (Join-Path $qa 'private-pip-check.log')
+          if($LASTEXITCODE -ne 0){throw 'QA_DEPENDENCIES=CONFLICT'}
+          Write-Host QA_DEPENDENCIES=PASS
+          & $py -B tools/qualify_mesa_offline_fixture.py (Join-Path $bundles 'Mesa-3.5.2-win-x64.zip') (Join-Path $qa 'cache') *> (Join-Path $qa 'private-fixture.log')
+          if($LASTEXITCODE -ne 0){throw 'EXACT_MESA_FIXTURE=FAILED'}
+          Write-Host EXACT_MESA_FIXTURE=PASS
+      - name: Exact large-source and original preview regression
+        working-directory: private-agent
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $qa=Join-Path $env:RUNNER_TEMP 'iwxa0619-core-qa'
+          $py=Join-Path $qa 'venv/Scripts/python.exe'
+          $log=Join-Path $qa 'private-preview-regression.log'
+          & $py -B -m pytest -q --tb=no -p no:cacheprovider tests/test_large_authored_package_model.py tests/test_w155_package_modeling_preview.py tests/test_iwxa_working_package_preview.py *> $log
+          $code=$LASTEXITCODE
+          $body=Get-Content -LiteralPath $log -Raw
+          if($code -ne 0 -or $body -notmatch '[0-9]+ passed' -or $body -match '[0-9]+ skipped'){throw 'STATIC_TYPED_REGRESSION=NOT_PASSED'}
+          Write-Host STATIC_TYPED_REGRESSION=PASS
+      - name: Protected Core scenarios and cold readback
+        working-directory: private-agent
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $qa=Join-Path $env:RUNNER_TEMP 'iwxa0619-core-qa'
+          $env:IWXA_TEST_OFFLINE_BUNDLES=Join-Path $qa 'b'
+          $env:IWXA_ADVICE_CORE_QUALIFICATION='1'
+          $py=Join-Path $qa 'venv/Scripts/python.exe'
+          $log=Join-Path $qa 'private-tests.log'
+          & $py -B -m pytest -q -s --tb=no -p no:cacheprovider tests/test_advice_mesa_protected_core.py *> $log
+          $code=$LASTEXITCODE
+          $body=Get-Content -LiteralPath $log -Raw
+          $safe=@('T3_INSTALL_STARTED MESA_MODEL_V1','T3_INSTALLED MESA_MODEL_V1','ADVICE_CORE_STAGE_CONNECTED','ADVICE_CORE_STAGE_REOPEN_START','ADVICE_CORE_STAGE_REOPEN_VERIFIED','IWXA_ADVICE_CORE_T3_MESA_5_148_1770_COLD_PASS')
+          foreach($i in 1..5){foreach($phase in @('START','SAVED','PREVIEW','PREPARED','EXECUTED','VERIFIED')){$safe+=('ADVICE_CORE_STAGE_'+$i+'_'+$phase)}}
+          foreach($marker in $safe){
+            if($body -match ('(?m)^[.]*'+[regex]::Escape($marker)+'\r?$')){Write-Host $marker}
+          }
+          if($code -ne 0 -or !$body.Contains('IWXA_ADVICE_CORE_T3_MESA_5_148_1770_COLD_PASS') -or $body -notmatch '2 passed' -or $body -match '[0-9]+ skipped'){throw 'PROTECTED_CORE_SCENARIOS=NOT_PASSED'}
+          Write-Host PROTECTED_CORE_SCENARIOS=PASS
+      - name: Clear disposable private files
+        if: always()
+        shell: pwsh
+        run: |
+          $qa=Join-Path $env:RUNNER_TEMP 'iwxa0619-core-qa'
+          $private=Join-Path $env:GITHUB_WORKSPACE 'private-agent'
+          foreach($path in @($qa,$private)){
+            if(Test-Path -LiteralPath $path){Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction Stop}
+            if(Test-Path -LiteralPath $path){throw 'PRIVATE_CLEANUP=FAILED'}
+          }
+          Write-Host PRIVATE_CLEANUP=PASS
+
