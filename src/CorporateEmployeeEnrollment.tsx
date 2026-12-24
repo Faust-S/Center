@@ -342,6 +342,11 @@ export default function CorporateEmployeeEnrollment({session,contacts,preferredC
  const workspaceRightsAvailable=session.d3EmployeeWorkspaceRightsAvailable===true;
  const contactSelected=contacts.some(x=>x.id===contact);
  const personOk=ID.test(personId)&&personId!==session.actorId;
+ const identityOnly=session.workspaceId==='iwxa-sou-test';
+ const registration=credentialReceipt?.identityRegistration;
+ const registered=identityOnly&&session.organizationId==='iwxa'&&
+   registration?.organizationId===session.organizationId&&registration.workspaceId===session.workspaceId&&
+   registration.profile==='IDENTITY_ONLY'&&registration.grantsIssued===0&&registration.webAccessIssued===false;
  const credentialOk=credentialReceipt?.state==='ORIGINAL_PROOF_CREDENTIAL_ADMITTED'&&
    credentialReceipt.employeePersonId===personId&&
    credentialReceipt.credentialKeyId===keyId&&
@@ -867,7 +872,11 @@ export default function CorporateEmployeeEnrollment({session,contacts,preferredC
    {credentialAttempted&&!credentialOk&&<p className="notice subdued">
       Исход подтверждения ключа неизвестен. Не отправляйте запись повторно.
       Используйте только «Проверить исходный ключ».</p>}
-   {credentialOk&&<div className="nested-form" data-testid="d3-employee-key-admitted">
+   {credentialOk&&identityOnly&&<p role="status" data-testid="sou-identity-only">
+     {registered?'Сотрудник зарегистрирован в испытательной области СОУ. Права исполнителя и экспорт не выдавались. Доступ SOU_READ проверяется отдельно.':
+       'Ключ подтверждён. Для проверки регистрации перечитайте его в совместимом T3.'}
+   </p>}
+   {credentialOk&&!identityOnly&&<div className="nested-form" data-testid="d3-employee-key-admitted">
     <p>Публичный PROOF-ключ подтверждён оригинальным Kernel. Права ещё не выданы.</p>
     <button data-testid="d3-employee-begin" disabled={busy||!!enrollmentChallenge||enrollmentAttempted||enrolled}
       onClick={()=>void run('Создана исходная проверка сотрудника без выдачи прав.',async()=>{
