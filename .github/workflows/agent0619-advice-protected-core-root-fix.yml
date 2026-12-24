@@ -1,0 +1,140 @@
+name: Agent 0.6.19 protected Core workspace root fix
+on:
+  push:
+    branches: ['ci/once/agent0619-advice-protected-core-root-fix/**']
+    paths: ['.github/ci-requests/agent0619-advice-protected-core-root-fix.json']
+permissions:
+  contents: read
+concurrency:
+  group: agent0619-protected-core-single
+  cancel-in-progress: false
+jobs:
+  protected-core:
+    if: github.repository == 'Faust-S/Center' && github.event.repository.private == false && github.event.created == false && github.event.deleted == false && github.event.forced == false && github.run_attempt == 1
+    runs-on: windows-2022
+    timeout-minutes: 65
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          path: delivery-owner
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.15'
+      - name: Admit single exact request
+        working-directory: delivery-owner
+        shell: pwsh
+        run: python .ci/agent0619-advice-protected-core-root-fix/admit.py
+      - name: Prepare isolated checkout
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+          New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'iwxa0619-core-qa') -ErrorAction Stop | Out-Null
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: '0879a0f67eee49eeb1b9db28ea67922f48717465'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-agent
+          persist-credentials: false
+          show-progress: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22.16.0'
+      - name: Verify identity and prepare exact managed Mesa bundle
+        working-directory: private-agent
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if ((git rev-parse HEAD) -cne '0879a0f67eee49eeb1b9db28ea67922f48717465' -or (git rev-parse 'HEAD^{tree}') -cne '72943c506b3c6eeccf98a12495f1794482b817fc' -or @(git status --porcelain --untracked-files=all).Count -ne 0) { throw 'EXACT_PRIVATE_SOURCE=FAILED' }
+          Write-Host EXACT_PRIVATE_SOURCE=PASS
+          $qa=Join-Path $env:RUNNER_TEMP 'iwxa0619-core-qa'
+          $bundles=Join-Path $qa 'b'
+          New-Item -ItemType Directory -Path $bundles | Out-Null
+          python -m venv (Join-Path $qa 'venv') *> (Join-Path $qa 'private-venv.log')
+          if($LASTEXITCODE -ne 0){throw 'QA_VENV=FAILED'}
+          $py=Join-Path $qa 'venv/Scripts/python.exe'
+          & $py -m pip install --disable-pip-version-check -r requirements.txt -r requirements-ci.txt 'mesa==3.5.2' 'pywinauto==0.6.9' *> (Join-Path $qa 'private-dependencies.log')
+          if($LASTEXITCODE -ne 0){throw 'QA_DEPENDENCIES=FAILED'}
+          & $py -m pip check *> (Join-Path $qa 'private-pip-check.log')
+          if($LASTEXITCODE -ne 0){throw 'QA_DEPENDENCIES=CONFLICT'}
+          Write-Host QA_DEPENDENCIES=PASS
+          & $py -B tools/qualify_mesa_offline_fixture.py (Join-Path $bundles 'Mesa-3.5.2-win-x64.zip') (Join-Path $qa 'cache') *> (Join-Path $qa 'private-fixture.log')
+          if($LASTEXITCODE -ne 0){throw 'EXACT_MESA_FIXTURE=FAILED'}
+          Write-Host EXACT_MESA_FIXTURE=PASS
+      - name: Exact large-source and original preview regression
+        working-directory: private-agent
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $qa=Join-Path $env:RUNNER_TEMP 'iwxa0619-core-qa'
+          $py=Join-Path $qa 'venv/Scripts/python.exe'
+          $log=Join-Path $qa 'private-preview-regression.log'
+          & $py -B -m pytest -q --tb=no -p no:cacheprovider tests/test_modeling_workspace.py tests/test_large_authored_package_model.py tests/test_w155_package_modeling_preview.py tests/test_iwxa_working_package_preview.py *> $log
+          $code=$LASTEXITCODE
+          $body=Get-Content -LiteralPath $log -Raw
+          if($code -ne 0 -or $body -notmatch '[0-9]+ passed' -or $body -match '[0-9]+ skipped'){throw 'STATIC_TYPED_REGRESSION=NOT_PASSED'}
+          Write-Host STATIC_TYPED_REGRESSION=PASS
+          & $py -B -m pytest -q --tb=no -p no:cacheprovider tests/test_modeling_host_workspace_root.py -k 'not staged_workspace_link' *> (Join-Path $qa 'private-workspace-root-test.log')
+          if($LASTEXITCODE -ne 0){throw 'WORKSPACE_ROOT_UNIT=FAILED'}
+          $rootBody=Get-Content -LiteralPath (Join-Path $qa 'private-workspace-root-test.log') -Raw
+          if($rootBody -notmatch '4 passed' -or $rootBody -match '[0-9]+ skipped'){throw 'WORKSPACE_ROOT_UNIT=FAILED'}
+          Write-Host WORKSPACE_ROOT_UNIT=PASS
+      - name: Protected Core scenarios and cold readback
+        working-directory: private-agent
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $qa=Join-Path $env:RUNNER_TEMP 'iwxa0619-core-qa'
+          $env:IWXA_TEST_OFFLINE_BUNDLES=Join-Path $qa 'b'
+          $env:IWXA_ADVICE_CORE_QUALIFICATION='1'
+          $py=Join-Path $qa 'venv/Scripts/python.exe'
+          $log=Join-Path $qa 'private-tests.log'
+          & $py -B -m pytest -q -s --tb=no -p no:cacheprovider tests/test_advice_mesa_protected_core.py *> $log
+          $code=$LASTEXITCODE
+          $body=Get-Content -LiteralPath $log -Raw
+          $safe=@('T3_INSTALL_STARTED MESA_MODEL_V1','T3_INSTALLED MESA_MODEL_V1','ADVICE_CORE_STAGE_CONNECTED','ADVICE_CORE_STAGE_REOPEN_START','ADVICE_CORE_STAGE_REOPEN_VERIFIED','IWXA_ADVICE_CORE_T3_MESA_5_148_1770_COLD_PASS')
+          $categories=@('ACKNOWLEDGED','AUTHORITY_REQUIRED','CLI_CANCELLED','CLI_EXECUTION_FAILED','CLI_INPUT_INVALID','CLI_OUTPUT_ENCODING_UNSUPPORTED','CLI_OUTPUT_TOO_LARGE','CLI_TIMED_OUT','CONNECTION_LOST','CONNECTION_SUPERSEDED','EXECUTED','EXECUTION_FAILED','FAILED','INPUT_REQUIRED','INSTALLATION_MISMATCH','NONE','OTHER','PORT_PROTOCOL_ERROR','SUCCEEDED','T3_CONNECTION_CHANGED','T3_ISOLATION_UNAVAILABLE','T3_MESA_SCOPE_CHANGED','UNKNOWN','modeling_approved_source_unavailable','modeling_result_not_verified','modeling_source_not_in_accepted_task','u01_execution_work_area_changed','working_package_modeling_accepted_source_invalid','working_package_modeling_execution_workspace_changed','working_package_operation_accepted_source_invalid')
+          foreach($i in 1..5){
+            foreach($phase in @('START','SAVED','PREVIEW','PREPARED','APPROVED','EXECUTE_START','PORT_ENTER','NATIVE_ENTER','PORT_RETURN','EXECUTE_RETURN','EXECUTED','VERIFIED')){$safe+=('ADVICE_CORE_STAGE_'+$i+'_'+$phase)}
+            foreach($phase in @('APPROVAL','EXECUTE','PORT','NATIVE','NATIVE_STATUS','NATIVE_EFFECT','RECEIPT_STATUS','RECEIPT_EFFECT')){
+              foreach($category in $categories){$safe+=('ADVICE_CORE_DIAG_'+$i+'_'+$phase+'_'+$category)}
+            }
+          }
+          foreach($i in 1..5){
+            foreach($category in @('PYTHON_EXIT_1','ACCESS_VIOLATION','DLL_NOT_FOUND','DLL_INIT_FAILED','OTHER_EXIT')){$safe+=('ADVICE_CORE_CHILD_'+$i+'_EXIT_'+$category)}
+            foreach($category in @('EMPTY','UNCLASSIFIED','SQLITE_OPEN','SQLITE_READONLY','SQLITE_IO','SQLITE_LOCKED','SQLITE_OTHER','SQLITE_IMPORT','DLL_IMPORT','IMPORT_OTHER','PERMISSION','FILE_NOT_FOUND','OS_ERROR','ASSERTION','VALUE','TYPE','ATTRIBUTE','RUNTIME','OTHER_EXCEPTION')){$safe+=('ADVICE_CORE_CHILD_'+$i+'_STDERR_'+$category)}
+          }
+          foreach($i in 1..5){
+            foreach($category in @('NO_FRAME','COMMAND','MODEL_SOURCE','MODEL_WORKSPACE','MODEL_ARTIFACT','MODEL_ADAPTER','MESA','NUMPY','PANDAS','TQDM','STDLIB_TEMPFILE','STDLIB_PATHLIB','STDLIB_SHUTIL','STDLIB_MULTIPROCESSING','STDLIB_SQLITE','STDLIB_IMPORT','STDLIB_SOCKET','STDLIB_OS','STDLIB_NTPATH','STDLIB_CONTEXTLIB','STDLIB_IO','OTHER')){
+              $safe+=('ADVICE_CORE_CHILD_'+$i+'_FRAME_'+$category)
+              $safe+=('ADVICE_CORE_CHILD_'+$i+'_CALLER_'+$category)
+            }
+            foreach($category in @('NO_FRAME','MKDIR','TEMP_DIRECTORY','TEMP_DEFAULT','OPEN','READ','WRITE','REMOVE','RENAME','CONNECT','LOCK','IMPORT','STAT','BATCH','CONSTRUCT','REALPATH','ITERDIR','SNAPSHOT_INPUT','APPROVED_MODEL','EXECUTE_REQUEST','OUTPUT_DIR','WORKSPACE','WRITE_JSON','OTHER')){$safe+=('ADVICE_CORE_CHILD_'+$i+'_OPERATION_'+$category)}
+            foreach($category in @('ACCESS_DENIED','SHARING_VIOLATION','PRIVILEGE_NOT_HELD','OPERATION_NOT_PERMITTED','UNSPECIFIED')){$safe+=('ADVICE_CORE_CHILD_'+$i+'_PERMISSION_CODE_'+$category)}
+            foreach($category in @('ARTIFACT_OTHER','BUDGET_OUTPUT_DIRECTORY','DIGEST_OPEN','DIGEST_READ','INPUT_DIRECTORY','INPUT_TEMP','JSON_DIRECTORY_RESOLVE','JSON_ENCODE','JSON_FLUSH','JSON_NEWLINE','JSON_OPEN','JSON_PATH_CHECK','JSON_READ','JSON_READ_OPEN','JSON_REMOVE','JSON_WRITE','NO_ARTIFACT','OUTPUT_LIST','OUTPUT_PATH_CHECK','OUTPUT_RESOLVE','PATH_LSTAT','SNAPSHOT_OPEN_PAIR','SNAPSHOT_READ','SNAPSHOT_REMOVE','SNAPSHOT_SOURCE_PATH','SNAPSHOT_WRITE','WORK_CLEANUP','WORK_CLEANUP_PATH','WORK_CLEANUP_REMOVE','WORK_CONSTRUCT','WORK_CWD','WORK_MKDIR','WORK_PARENT_RESOLVE','WORK_PATH_CHECK','WORK_HOST_ROOT')){$safe+=('ADVICE_CORE_CHILD_'+$i+'_ARTIFACT_SITE_'+$category)}
+          }
+          foreach($line in ($body -split '\r?\n')){
+            $marker=$line -creplace '^[.]*',''
+            if($safe -ccontains $marker){Write-Host $marker}
+          }
+          if($code -ne 0 -or !$body.Contains('IWXA_ADVICE_CORE_T3_MESA_5_148_1770_COLD_PASS') -or $body -notmatch '4 passed' -or $body -match '[0-9]+ skipped'){throw 'PROTECTED_CORE_SCENARIOS=NOT_PASSED'}
+          Write-Host PROTECTED_CORE_SCENARIOS=PASS
+      - name: Clear disposable private files
+        if: always()
+        shell: pwsh
+        run: |
+          $qa=Join-Path $env:RUNNER_TEMP 'iwxa0619-core-qa'
+          $private=Join-Path $env:GITHUB_WORKSPACE 'private-agent'
+          foreach($path in @($qa,$private)){
+            if(Test-Path -LiteralPath $path){Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction Stop}
+            if(Test-Path -LiteralPath $path){throw 'PRIVATE_CLEANUP=FAILED'}
+          }
+          Write-Host PRIVATE_CLEANUP=PASS
+
