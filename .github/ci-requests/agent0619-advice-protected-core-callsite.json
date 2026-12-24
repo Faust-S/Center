@@ -1,0 +1,8 @@
+{
+  "prepared_sha": "d7369f8faa3c84e6e521f8a4c03dde1a63c2eba6",
+  "commit": "02afe0d28b279c6ab6599b348e214bf5155892e0",
+  "tree": "087d2b93b010c7b503ed2bf90b6de7ebd8d96fcb",
+  "scope": "AGENT0619_PROTECTED_CORE_CALLSITE",
+  "publish": false,
+  "reason": "ARTIFACT_CALLSITE_RECHECK"
+}
