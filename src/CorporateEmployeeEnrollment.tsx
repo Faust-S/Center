@@ -342,6 +342,7 @@ export default function CorporateEmployeeEnrollment({session,contacts,preferredC
  const workspaceRightsAvailable=session.d3EmployeeWorkspaceRightsAvailable===true;
  const contactSelected=contacts.some(x=>x.id===contact);
  const personOk=ID.test(personId)&&personId!==session.actorId;
+ const [souProof,setSouProof]=useState<{person:string;key:string;value:string}|null>(null);
  const identityOnly=session.workspaceId==='iwxa-sou-test';
  const registration=credentialReceipt?.identityRegistration;
  const registered=identityOnly&&session.organizationId==='iwxa'&&
@@ -876,6 +877,18 @@ export default function CorporateEmployeeEnrollment({session,contacts,preferredC
      {registered?'Сотрудник зарегистрирован в испытательной области СОУ. Права исполнителя и экспорт не выдавались. Доступ SOU_READ проверяется отдельно.':
        'Ключ подтверждён. Для проверки регистрации перечитайте его в совместимом T3.'}
    </p>}
+   {registered&&credentialOk&&<div>
+     <button disabled={busy} onClick={()=>void run('Привязка подписана для проверки издателем. Доступ не выдавался.',async()=>{
+       setSouProof(null);
+       const result=await execute('d3EmployeeSouBinding',{employeePersonId:personId,credentialKeyId:keyId,confirmed:true});
+       if(result?.binding?.subject!==personId||result.binding.credential!==keyId||
+          result.binding.workspace!==session.workspaceId||result.binding.profile!=='SOU_READ'||!result.proof)
+         throw Error('SOU_BINDING_INVALID');
+       setSouProof({person:personId,key:keyId,value:JSON.stringify(result)});
+     })}>Подписать привязку СОУ для Фау2</button>
+     {souProof?.person===personId&&souProof?.key===keyId&&<textarea readOnly rows={2}
+       aria-label="Подписанная привязка СОУ на 60 секунд" value={souProof.value}/>}
+   </div>}
    {credentialOk&&!identityOnly&&<div className="nested-form" data-testid="d3-employee-key-admitted">
     <p>Публичный PROOF-ключ подтверждён оригинальным Kernel. Права ещё не выданы.</p>
     <button data-testid="d3-employee-begin" disabled={busy||!!enrollmentChallenge||enrollmentAttempted||enrolled}

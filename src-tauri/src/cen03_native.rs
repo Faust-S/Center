@@ -275,7 +275,7 @@ fn check_bound_request(input:&Value,operation:&str)->Result<(),String>{
               return Err("CEN_D3_EMPLOYEE_ORIGINAL_PROOF_REQUIRED".into());
           }
       },
-      "d3EmployeeCredentialRead"|"d3EmployeeBegin"=>{
+      "d3EmployeeCredentialRead"|"d3EmployeeSouBinding"|"d3EmployeeBegin"=>{
           if !input["employeePersonId"].as_str().is_some_and(t3::valid_identifier)||
              !input["credentialKeyId"].as_str().is_some_and(t3::valid_identifier) {
               return Err("CEN_D3_EMPLOYEE_KEY_IDENTIFIERS_REQUIRED".into());
@@ -758,7 +758,7 @@ fn exact_kernel_apply_capability(view:&Value,operation:&str)->bool{
         "d3EmployeeBootstrapProfile"|
         "d3EmployeeCredentialBegin"|"d3EmployeeCredentialCancel"|
         "d3EmployeeCredentialAdmit"|
-        "d3EmployeeCredentialRead"|"d3EmployeeBegin"|
+        "d3EmployeeCredentialRead"|"d3EmployeeSouBinding"|"d3EmployeeBegin"|
         "d3EmployeeCancel"|"d3EmployeeComplete"|
         "d3EmployeeRead"|"d3EmployeeExportInvite"=>
             snapshot["d3EmployeeEnrollmentAvailable"]==true,
@@ -2931,6 +2931,17 @@ pub async fn center_corporate_action(
         if answer!=rfd::MessageDialogResult::Yes{
             return Err("CEN_D3_EMPLOYEE_REGISTRY_HUMAN_CANCELLED".into());
         }
+    }
+    if operation=="d3EmployeeSouBinding" {
+        if app.get_webview(SIGNED_WORKSPACE_WEBVIEW).is_none() || input["confirmed"]!=true {
+            return Err("SOU_BINDING_SESSION_REQUIRED".into());
+        }
+        let who=input["employeePersonId"].as_str().unwrap_or("");
+        let answer=rfd::MessageDialog::new()
+            .set_title("IWXA T3 — СОУ")
+            .set_description(&format!("Подписать привязку {} к iwxa / iwxa-sou-test для проверки издателем Фау2? Только SOU_READ, без выдачи гранта.",who))
+            .set_buttons(rfd::MessageButtons::YesNo).show();
+        if answer!=rfd::MessageDialogResult::Yes{return Err("SOU_BINDING_CANCELLED".into());}
     }
     if operation=="d3EmployeeCredentialAdmit"{
         let who=input["employeePersonId"].as_str().unwrap_or("");
