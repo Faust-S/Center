@@ -275,6 +275,9 @@ fn check_bound_request(input:&Value,operation:&str)->Result<(),String>{
               return Err("CEN_D3_EMPLOYEE_ORIGINAL_PROOF_REQUIRED".into());
           }
       },
+      "d3EmployeeSouProfile"=>{
+          if input["confirmed"]!=true{return Err("SOU_PROFILE_CONFIRM_REQUIRED".into());}
+      },
       "d3EmployeeCredentialRead"|"d3EmployeeSouBinding"|"d3EmployeeBegin"=>{
           if !input["employeePersonId"].as_str().is_some_and(t3::valid_identifier)||
              !input["credentialKeyId"].as_str().is_some_and(t3::valid_identifier) {
@@ -755,6 +758,8 @@ fn exact_kernel_apply_capability(view:&Value,operation:&str)->bool{
         "d3EmployeeWorkspaceGrantIssue"|"d3EmployeeWorkspaceGrantReadback"=>
             snapshot["d3EmployeeEnrollmentAvailable"]==true&&
             snapshot["d3EmployeeWorkspaceRightsAvailable"]==true,
+        "d3EmployeeSouProfile"=>snapshot["d3EmployeeRegistryReadbackAvailable"]==true&&
+          snapshot["organizationId"]=="iwxa"&&snapshot["workspaceId"]=="iwxa-sou-test",
         "d3EmployeeBootstrapProfile"|
         "d3EmployeeCredentialBegin"|"d3EmployeeCredentialCancel"|
         "d3EmployeeCredentialAdmit"|
@@ -2933,6 +2938,15 @@ pub async fn center_corporate_action(
         if answer!=rfd::MessageDialogResult::Yes{
             return Err("CEN_D3_EMPLOYEE_REGISTRY_HUMAN_CANCELLED".into());
         }
+    }
+    if operation=="d3EmployeeSouProfile" {
+        if app.get_webview(SIGNED_WORKSPACE_WEBVIEW).is_none() || input["confirmed"]!=true {
+            return Err("SOU_PROFILE_SESSION_REQUIRED".into());
+        }
+        let answer=rfd::MessageDialog::new().set_title("IWXA — профиль СОУ")
+            .set_description("Однократно сменить профиль существующей iwxa / iwxa-sou-test с generic на organization после резервирования записи? Разрешение на 10 минут. Без изменения прав сотрудника. Откат согласуется отдельно.")
+            .set_buttons(rfd::MessageButtons::YesNo).show();
+        if answer!=rfd::MessageDialogResult::Yes{return Err("SOU_PROFILE_CANCELLED".into());}
     }
     if operation=="d3EmployeeSouBinding" {
         if app.get_webview(SIGNED_WORKSPACE_WEBVIEW).is_none() || input["confirmed"]!=true {

@@ -686,6 +686,12 @@ export default function CorporateEmployeeEnrollment({session,contacts,preferredC
  });
  return <section className="nested-form" data-testid="d3-independent-employee" tabIndex={-1}>
   <h3>Независимый сотрудник организации</h3>
+  {identityOnly&&session.organizationId==='iwxa'&&registryRead&&
+    <button disabled={busy} onClick={()=>void run('Профиль organization подтверждён повторным чтением. Права сотрудника не менялись.',async()=>{
+      const r=await execute('d3EmployeeSouProfile',{confirmed:true});
+      if(!r?.originalReadback||r.workspace!=='iwxa-sou-test'||r.profile!=='organization'||!r.eventId)
+        throw Error('SOU_PROFILE_READBACK_REQUIRED');
+    })}>Сменить профиль iwxa-sou-test на organization</button>}
   <p className="muted">Подписывает только оригинальный T3 в доверенном Host. Сотрудник подтверждает
    собственный Ed25519-ключ в установленном Agent; руководитель никогда не получает закрытый ключ.
    Черновик контакта и лицензия Publisher не являются полномочиями.</p>
