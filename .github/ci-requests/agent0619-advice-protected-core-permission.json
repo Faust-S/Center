@@ -1,0 +1,8 @@
+{
+  "prepared_sha": "9722d378369c87e7e12b66e8cea1df6d95d9fb4b",
+  "commit": "fe29f4a28d4d589bd1a84e7388ecb5146bc47fb6",
+  "tree": "966a6ae9e7dc0b94a6784f66032abc8bd31627c0",
+  "scope": "AGENT0619_PROTECTED_CORE_PERMISSION",
+  "publish": false,
+  "reason": "PERMISSION_LOCATION_RECHECK"
+}
