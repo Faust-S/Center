@@ -1,0 +1,8 @@
+{
+  "prepared_sha": "2f04b8149d585fbc71d3d2ec147b7cc085154030",
+  "commit": "0879a0f67eee49eeb1b9db28ea67922f48717465",
+  "tree": "72943c506b3c6eeccf98a12495f1794482b817fc",
+  "scope": "AGENT0619_PROTECTED_CORE_ROOT_FIX",
+  "publish": false,
+  "reason": "WORKSPACE_ROOT_FIX_RECHECK"
+}
