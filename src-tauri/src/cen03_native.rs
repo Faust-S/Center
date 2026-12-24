@@ -2852,11 +2852,13 @@ pub async fn center_corporate_action(
     if !t3::admin_d3_availability(&app,&organization_id){
         return Err("CEN_D3_ORIGINAL_OWNER_NOT_BUNDLED".into());
     }
+    let mut sou_employee = false;
     if operation.starts_with("d3Employee"){
         // Exactly one live private original employee authority is required.
         // Unsupported builds fail before any signed write reaches the owner.
         let state=original_owner_call(&app,&organization_id,"state",Value::Null)?;
         let current=supported_state(&state,&organization_id,"D3_STATE")?;
+        sou_employee=organization_id=="iwxa" && current["snapshot"]["workspaceId"]=="iwxa-sou-test";
         if !exact_kernel_apply_capability(&current,&operation)||
            (operation=="d3EmployeeExportInvite"&&input["includeManagementRights"]==true&&
             current["snapshot"]["d3EmployeeManagementRightsAvailable"]!=true){
@@ -2962,8 +2964,10 @@ pub async fn center_corporate_action(
         let key=input["credentialKeyId"].as_str().unwrap_or("");
         let answer=rfd::MessageDialog::new()
             .set_title("IWXA T3: выдать полномочия сотруднику")
-            .set_description(&format!(
-                "Выдать сотруднику {} (PROOF {}) отдельные оригинальные ACTION work.prepare и DATA package.export только для подписанной Workspace организации? Экспорт к iwxa.atlas, права руководителя и issuer не выдаются. Оригинальный Kernel сохраняет Object/Event и signed STATUS. После отправки повторная выдача запрещена.",who,key))
+            .set_description(if sou_employee {
+                format!("Выдать сотруднику {} в iwxa / iwxa-sou-test только DATA workspace.read на 24 часа без импорта, экспорта, записи и продления?",who)
+            } else { format!(
+                "Выдать сотруднику {} (PROOF {}) отдельные оригинальные ACTION work.prepare и DATA package.export только для подписанной Workspace организации? Экспорт к iwxa.atlas, права руководителя и issuer не выдаются. Оригинальный Kernel сохраняет Object/Event и signed STATUS. После отправки повторная выдача запрещена.",who,key) })
             .set_buttons(rfd::MessageButtons::YesNo)
             .set_level(rfd::MessageLevel::Warning)
             .show();

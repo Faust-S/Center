@@ -347,7 +347,15 @@ export default function CorporateEmployeeEnrollment({session,contacts,preferredC
  const registration=credentialReceipt?.identityRegistration;
  const registered=identityOnly&&session.organizationId==='iwxa'&&
    registration?.organizationId===session.organizationId&&registration.workspaceId===session.workspaceId&&
-   registration.profile==='IDENTITY_ONLY'&&registration.grantsIssued===0&&registration.webAccessIssued===false;
+   ((registration.profile==='IDENTITY_ONLY'&&registration.grantsIssued===0)||
+    (registration.profile==='SOU_READ'&&registration.grantsIssued===1))&&registration.webAccessIssued===false;
+ const souMember=registered&&registration.profile==='SOU_READ';
+ const souCold=identityOnly&&enrollmentReceipt?.profile==='SOU_READ'&&
+   enrollmentReceipt.state==='ORIGINAL_GRANTS_ACTIVE'&&enrollmentReceipt.originalReadback===true&&
+   enrollmentReceipt.employeePersonId===personId&&enrollmentReceipt.enrollmentId===recoveryEnrollmentId&&
+   enrollmentReceipt.credential?.publicKeyRef===keyId&&enrollmentReceipt.membership?.workspaceId===session.workspaceId&&
+   enrollmentReceipt.organizationId==='iwxa'&&enrollmentReceipt.grants?.length===1&&
+   enrollmentReceipt.grants[0]===enrollmentReceipt.readGrant?.payload?.id;
  const credentialOk=credentialReceipt?.state==='ORIGINAL_PROOF_CREDENTIAL_ADMITTED'&&
    credentialReceipt.employeePersonId===personId&&
    credentialReceipt.credentialKeyId===keyId&&
@@ -623,7 +631,7 @@ export default function CorporateEmployeeEnrollment({session,contacts,preferredC
      throw Error('CEN_D3_EMPLOYEE_ORIGINAL_KEY_READBACK_REQUIRED');
    setCredentialReceipt(cold);
  });
- const confirmEnrollment=()=>run('Оригинальные ACTION/DATA и signed STATUS перечитаны из Kernel.',async()=>{
+ const confirmEnrollment=()=>run(identityOnly?'Подтверждено только чтение СОУ.':'Оригинальные ACTION/DATA и signed STATUS перечитаны из Kernel.',async()=>{
    if(!credentialOk||!enrollmentChallenge||enrollmentAttempted)
      throw Error('CEN_D3_EMPLOYEE_ENROLLMENT_CHALLENGE_REQUIRED');
    const employeeProof=readEmployeeChallengeProof(enrollmentProof,keyId,enrollmentChallenge.challenge);
@@ -649,6 +657,11 @@ export default function CorporateEmployeeEnrollment({session,contacts,preferredC
       cold.originalReadback!==true||cold.employeePersonId!==personId||
       cold.enrollmentId!==enrollmentChallenge.enrollmentId)
      throw Error('CEN_D3_EMPLOYEE_ORIGINAL_ENROLLMENT_READBACK_HOLD');
+   if(identityOnly){
+     if(cold.profile!=='SOU_READ'||cold.grants?.length!==1||cold.workGrant||cold.exportGrant)
+       throw Error('SOU_READ_HOLD');
+     await readCredential();
+   }
    setEnrollmentReceipt(cold);
  });
  const readEnrollment=()=>run('Прочитана исходная квитанция без повторной выдачи прав.',async()=>{
@@ -874,10 +887,18 @@ export default function CorporateEmployeeEnrollment({session,contacts,preferredC
       Исход подтверждения ключа неизвестен. Не отправляйте запись повторно.
       Используйте только «Проверить исходный ключ».</p>}
    {credentialOk&&identityOnly&&<p role="status" data-testid="sou-identity-only">
-     {registered?'Сотрудник зарегистрирован в испытательной области СОУ. Права исполнителя и экспорт не выдавались. Доступ SOU_READ проверяется отдельно.':
+     {souMember?'Подтверждено членство только для чтения СОУ. Веб-доступ проверяется отдельно.':registered?'Сотрудник зарегистрирован в испытательной области СОУ. Права исполнителя и экспорт не выдавались. Доступ SOU_READ проверяется отдельно.':
        'Ключ подтверждён. Для проверки регистрации перечитайте его в совместимом T3.'}
    </p>}
-   {registered&&credentialOk&&<div>
+   {souMember&&credentialOk&&<div>
+     {souCold&&<button disabled={busy} onClick={()=>void run('Подписанное приглашение СОУ сохранено. Доставка проверяется отдельно.',async()=>{
+       const result=await execute('d3EmployeeExportInvite',{employeePersonId:personId,enrollmentId:recoveryEnrollmentId});
+       if(result?.status==='CANCELLED')return false;
+       if(result?.profile!=='SOU_READ'||result?.employeePersonId!==personId||
+          result.enrollmentId!==recoveryEnrollmentId||result.workspaceId!==session.workspaceId||
+          result.originalKernelReadback!==true||result.originalSigned!==true||result.invitationDelivered!==false)
+         throw Error('SOU_INVITE_HOLD');
+     })}>Сохранить приглашение СОУ для чтения</button>}
      <button disabled={busy} onClick={()=>void run('Привязка подписана для проверки издателем. Доступ не выдавался.',async()=>{
        setSouProof(null);
        const result=await execute('d3EmployeeSouBinding',{employeePersonId:personId,credentialKeyId:keyId,confirmed:true});
@@ -889,9 +910,10 @@ export default function CorporateEmployeeEnrollment({session,contacts,preferredC
      {souProof?.person===personId&&souProof?.key===keyId&&<textarea readOnly rows={2}
        aria-label="Подписанная привязка СОУ на 60 секунд" value={souProof.value}/>}
    </div>}
-   {credentialOk&&!identityOnly&&<div className="nested-form" data-testid="d3-employee-key-admitted">
-    <p>Публичный PROOF-ключ подтверждён оригинальным Kernel. Права ещё не выданы.</p>
-    <button data-testid="d3-employee-begin" disabled={busy||!!enrollmentChallenge||enrollmentAttempted||enrolled}
+   {credentialOk&&(!identityOnly||registered)&&<div className="nested-form" data-testid="d3-employee-key-admitted">
+    {identityOnly?<p>СОУ · workspace.read на 24 часа без записи и экспорта.</p>:
+      <p>Публичный PROOF-ключ подтверждён оригинальным Kernel. Права ещё не выданы.</p>}
+    <button data-testid="d3-employee-begin" disabled={busy||!!enrollmentChallenge||enrollmentAttempted||enrolled||souMember||souCold}
       onClick={()=>void run('Создана исходная проверка сотрудника без выдачи прав.',async()=>{
        const result=await execute('d3EmployeeBegin',{
          employeePersonId:personId,credentialKeyId:keyId});
@@ -899,6 +921,8 @@ export default function CorporateEmployeeEnrollment({session,contacts,preferredC
           result.credentialKeyId!==keyId||!result.request||!result.challenge||
           result.signed!==false||result.member!==false)
          throw Error('CEN_D3_EMPLOYEE_ENROLLMENT_CHALLENGE_INVALID');
+       if(identityOnly&&(result.request.action!=='workspace.read'||result.request.purpose!=='workspace.read'||
+          result.request.resource!=='iwxa-sou-test'||result.request.principalId!=='iwxa'))throw Error('SOU_SCOPE');
        setEnrollmentChallenge(result);
        setRecoveryEnrollmentId(result.enrollmentId);
       })}>2. Запросить подтверждение сотрудника</button>
@@ -927,7 +951,7 @@ export default function CorporateEmployeeEnrollment({session,contacts,preferredC
      <div className="actions">
       <button data-testid="d3-employee-complete" disabled={busy||enrollmentAttempted||
         !enrollmentProofReady} onClick={()=>void confirmEnrollment()}>
-        Выдать ACTION/DATA и перечитать STATUS</button>
+        {identityOnly?'Подтвердить только чтение на сутки':'Выдать ACTION/DATA и перечитать STATUS'}</button>
       <button className="secondary" data-testid="d3-employee-cancel"
         disabled={busy||enrollmentAttempted}
         onClick={()=>void run('Неподписанное подключение отменено без выдачи грантов.',async()=>{
@@ -948,7 +972,7 @@ export default function CorporateEmployeeEnrollment({session,contacts,preferredC
     {enrollmentAttempted&&!enrolled&&<p className="notice subdued">
        Ответ после записи мог потеряться. Не выдавайте grants повторно.
        Выполните исходный readEnrollment.</p>}
-    {enrolled&&<div data-testid="d3-employee-enrolled">
+    {!identityOnly&&enrolled&&<div data-testid="d3-employee-enrolled">
      <p>Подтверждены отдельные ACTION work.prepare и DATA package.export.
         Получатель не получает ключ issuer или полномочия руководителя.
         Доставка приглашения не подтверждена.</p>
