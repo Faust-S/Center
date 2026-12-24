@@ -1,0 +1,8 @@
+{
+  "prepared_sha": "8b6d7c1dd62abf68d8a3f3739f1f3b8b10b0bf75",
+  "commit": "2625c39d7d02806b0b54f8eef757b4ecb0de4929",
+  "tree": "c6992eb1939dc4b9a82c441a06951873eec13f2c",
+  "scope": "AGENT0619_PROTECTED_CORE_WORKSPACE",
+  "publish": false,
+  "reason": "MODEL_WORKSPACE_RECHECK"
+}
