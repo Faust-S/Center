@@ -1,0 +1,199 @@
+name: Agent 0.6.19 protected Core SQLite snapshot
+on:
+  push:
+    branches: ['ci/once/agent0619-advice-sqlite-protected-core/**']
+    paths: ['.github/ci-requests/agent0619-advice-sqlite-protected-core.json']
+permissions:
+  contents: read
+concurrency:
+  group: agent0619-protected-core-single
+  cancel-in-progress: false
+jobs:
+  protected-core:
+    if: github.repository == 'Faust-S/Center' && github.event.repository.private == false && github.event.created == false && github.event.deleted == false && github.event.forced == false && github.run_attempt == 1
+    runs-on: windows-2022
+    timeout-minutes: 65
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          path: delivery-owner
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.15'
+      - name: Admit single exact request
+        working-directory: delivery-owner
+        shell: pwsh
+        run: python .ci/agent0619-advice-sqlite-protected-core/admit.py
+      - name: Prepare isolated checkout
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+          New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'iwxa0619-core-qa') -ErrorAction Stop | Out-Null
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: '469e80ae22b9153412ec348c4fb38c29cbfe02da'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-agent
+          persist-credentials: false
+          show-progress: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/advice-logistics
+          ref: '765968cb1a42c99167d3e98373300b62f317a84a'
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+          path: private-advice
+          persist-credentials: false
+          show-progress: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /research/eurasia_logistics/civil_retail_integrated_case.py
+            /research/eurasia_logistics/commercial_order_native_binding.py
+            /research/eurasia_logistics/mesa_model.py
+            /research/eurasia_logistics/core.py
+            /research/eurasia_logistics/commercial_parent_channel_projection.py
+            /research/eurasia_logistics/commercial_order_receipt_shadow.py
+            /research/eurasia_logistics/closed_packet_coupling.py
+            /research/eurasia_logistics/quality_receipt_projection.py
+            /research/eurasia_logistics/replenishment_shadow_events.py
+            /research/eurasia_logistics/ru_grain_replenishment_probe.py
+            /research/eurasia_logistics/ru_grain_stock_geography_probe.py
+            /research/eurasia_logistics/ru_grain_inventory_scope.py
+            /research/eurasia_logistics/shadow_receipt_sqlite.py
+            /research/eurasia_logistics/voyage_prefix_contract.py
+            /research/eurasia_logistics/pallet_prefix_contract.py
+            /research/eurasia_logistics/commercial_service_fee_guarantee.py
+            /research/eurasia_logistics/commercial_service_fee_packet.py
+            /research/eurasia_logistics/commercial_loyalty_rights.py
+            /research/eurasia_logistics/input_snapshot.py
+            /research/eurasia_logistics/pa_civil_retail_integrated_carrier.py
+            /research/eurasia_logistics/pa_civil_retail_snapshot_carrier.py
+            /research/eurasia_logistics/package_pa_sqlite_snapshot.py
+            /research/eurasia_logistics/package_pa_mesa_carrier.py
+            /research/eurasia_logistics/data_snapshot/catalog-65710258ded7762e303a703be90ff63be9a4df914abdfd4a95c7eee310a025f4.json
+            /research/eurasia_logistics/data_snapshot/advice-logistics-65710258ded7762e303a703be90ff63be9a4df914abdfd4a95c7eee310a025f4.sqlite3
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify exact Advice edition and create disposable input pair
+        working-directory: private-advice
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if ((git rev-parse HEAD) -cne '765968cb1a42c99167d3e98373300b62f317a84a' -or (git rev-parse 'HEAD^{tree}') -cne 'b5ce443cf47e756bc7bbba2872349fe934961bdc' -or @(git status --porcelain --untracked-files=all).Count -ne 0) { throw 'EXACT_ADVICE_SOURCE=FAILED' }
+          Write-Host EXACT_ADVICE_SOURCE=PASS
+          $qa=Join-Path $env:RUNNER_TEMP 'iwxa0619-core-qa'
+          $inputDir=Join-Path $qa 'inputs'
+          New-Item -ItemType Directory -Path $inputDir | Out-Null
+          $catalogSha='65710258ded7762e303a703be90ff63be9a4df914abdfd4a95c7eee310a025f4'
+          $catalog=Join-Path $PWD ('research/eurasia_logistics/data_snapshot/catalog-'+$catalogSha+'.json')
+          $database=Join-Path $PWD ('research/eurasia_logistics/data_snapshot/advice-logistics-'+$catalogSha+'.sqlite3')
+          if((Get-FileHash -LiteralPath $catalog -Algorithm SHA256).Hash.ToLowerInvariant() -cne $catalogSha -or (Get-FileHash -LiteralPath $database -Algorithm SHA256).Hash.ToLowerInvariant() -cne '9f2a336a2eb36e7656d042edf269f09d55730555293d0f8afba7d52140c5d6e4'){throw 'EXACT_ADVICE_DATABASE=FAILED'}
+          Write-Host EXACT_ADVICE_DATABASE=PASS
+          python -B -m research.eurasia_logistics.package_pa_sqlite_snapshot (Join-Path $inputDir 'data.iwxa') --catalog $catalog --sha256 $catalogSha *> (Join-Path $qa 'private-data-build.log')
+          if($LASTEXITCODE -ne 0){throw 'ADVICE_SQLITE_CARRIERS=FAILED'}
+          python -B -m research.eurasia_logistics.pa_civil_retail_snapshot_carrier (Join-Path $inputDir 'model.iwxa') --catalog $catalog --sha256 $catalogSha *> (Join-Path $qa 'private-model-build.log')
+          if($LASTEXITCODE -ne 0){throw 'ADVICE_SQLITE_CARRIERS=FAILED'}
+          if((Get-FileHash -LiteralPath (Join-Path $inputDir 'data.iwxa') -Algorithm SHA256).Hash.ToLowerInvariant() -cne '3054d41f59a66e3fa2df6d1f777f09e67e860b373a1f4475625282ce9e7e3c82' -or (Get-FileHash -LiteralPath (Join-Path $inputDir 'model.iwxa') -Algorithm SHA256).Hash.ToLowerInvariant() -cne '4a31baf51260756ff1647a25b74c8f557208e025da3dc5d1f181279e162ccc92'){throw 'ADVICE_SQLITE_CARRIERS=FAILED'}
+          Write-Host ADVICE_SQLITE_CARRIERS=PASS
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.15'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22.16.0'
+      - name: Verify identity and prepare exact managed Mesa bundle
+        working-directory: private-agent
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if ((git rev-parse HEAD) -cne '469e80ae22b9153412ec348c4fb38c29cbfe02da' -or (git rev-parse 'HEAD^{tree}') -cne '117495da9e0c73b9104de3230c87a0b1c1fea98d' -or @(git status --porcelain --untracked-files=all).Count -ne 0) { throw 'EXACT_PRIVATE_SOURCE=FAILED' }
+          Write-Host EXACT_PRIVATE_SOURCE=PASS
+          $qa=Join-Path $env:RUNNER_TEMP 'iwxa0619-core-qa'
+          $bundles=Join-Path $qa 'b'
+          New-Item -ItemType Directory -Path $bundles | Out-Null
+          python -m venv (Join-Path $qa 'venv') *> (Join-Path $qa 'private-venv.log')
+          if($LASTEXITCODE -ne 0){throw 'QA_VENV=FAILED'}
+          $py=Join-Path $qa 'venv/Scripts/python.exe'
+          & $py -m pip install --disable-pip-version-check -r requirements.txt -r requirements-ci.txt 'mesa==3.5.2' 'pywinauto==0.6.9' *> (Join-Path $qa 'private-dependencies.log')
+          if($LASTEXITCODE -ne 0){throw 'QA_DEPENDENCIES=FAILED'}
+          & $py -m pip check *> (Join-Path $qa 'private-pip-check.log')
+          if($LASTEXITCODE -ne 0){throw 'QA_DEPENDENCIES=CONFLICT'}
+          Write-Host QA_DEPENDENCIES=PASS
+          & $py -B tools/qualify_mesa_offline_fixture.py (Join-Path $bundles 'Mesa-3.5.2-win-x64.zip') (Join-Path $qa 'cache') *> (Join-Path $qa 'private-fixture.log')
+          if($LASTEXITCODE -ne 0){throw 'EXACT_MESA_FIXTURE=FAILED'}
+          Write-Host EXACT_MESA_FIXTURE=PASS
+      - name: Exact large-source and original preview regression
+        working-directory: private-agent
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $qa=Join-Path $env:RUNNER_TEMP 'iwxa0619-core-qa'
+          $py=Join-Path $qa 'venv/Scripts/python.exe'
+          $log=Join-Path $qa 'private-preview-regression.log'
+          & $py -B -m pytest -q --tb=no -p no:cacheprovider tests/test_modeling_workspace.py tests/test_large_authored_package_model.py tests/test_w155_package_modeling_preview.py tests/test_iwxa_working_package_preview.py *> $log
+          $code=$LASTEXITCODE
+          $body=Get-Content -LiteralPath $log -Raw
+          if($code -ne 0 -or $body -notmatch '[0-9]+ passed' -or $body -match '[0-9]+ skipped'){throw 'STATIC_TYPED_REGRESSION=NOT_PASSED'}
+          Write-Host STATIC_TYPED_REGRESSION=PASS
+          & $py -B -m pytest -q --tb=no -p no:cacheprovider tests/test_modeling_host_workspace_root.py -k 'not staged_workspace_link' *> (Join-Path $qa 'private-workspace-root-test.log')
+          if($LASTEXITCODE -ne 0){throw 'WORKSPACE_ROOT_UNIT=FAILED'}
+          $rootBody=Get-Content -LiteralPath (Join-Path $qa 'private-workspace-root-test.log') -Raw
+          if($rootBody -notmatch '4 passed' -or $rootBody -match '[0-9]+ skipped'){throw 'WORKSPACE_ROOT_UNIT=FAILED'}
+          Write-Host WORKSPACE_ROOT_UNIT=PASS
+          & $py -B -m pytest -q --tb=no -p no:cacheprovider tests/test_modeling_sqlite_snapshot_input.py tests/test_modeling_sqlite_intent.py *> (Join-Path $qa 'private-sqlite-unit.log')
+          if($LASTEXITCODE -ne 0){throw 'SQLITE_BINDING_UNIT=FAILED'}
+          $sqliteBody=Get-Content -LiteralPath (Join-Path $qa 'private-sqlite-unit.log') -Raw
+          if($sqliteBody -notmatch '13 passed' -or $sqliteBody -match '[0-9]+ skipped'){throw 'SQLITE_BINDING_UNIT=FAILED'}
+          Write-Host SQLITE_BINDING_UNIT=PASS
+          node --test desktop/tests/modeling-sqlite-snapshot.test.mjs *> (Join-Path $qa 'private-sqlite-desktop-unit.log')
+          if($LASTEXITCODE -ne 0){throw 'SQLITE_DESKTOP_UNIT=FAILED'}
+          Write-Host SQLITE_DESKTOP_UNIT=PASS
+      - name: Protected Core selected SQLite and cold readback
+        working-directory: private-agent
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $qa=Join-Path $env:RUNNER_TEMP 'iwxa0619-core-qa'
+          $env:IWXA_TEST_OFFLINE_BUNDLES=Join-Path $qa 'b'
+          $env:IWXA_ADVICE_SQLITE_FIXTURES=Join-Path $qa 'inputs'
+          $env:IWXA_ADVICE_SQLITE_QUALIFICATION='1'
+          $py=Join-Path $qa 'venv/Scripts/python.exe'
+          $log=Join-Path $qa 'private-sqlite-core.log'
+          & $py -B -m pytest -q -s --tb=no -p no:cacheprovider tests/test_advice_sqlite_protected_core.py *> $log
+          $code=$LASTEXITCODE
+          $body=Get-Content -LiteralPath $log -Raw
+          $safe=@('T3_INSTALL_STARTED MESA_MODEL_V1','T3_INSTALLED MESA_MODEL_V1','ADVICE_SQLITE_STAGE_FIXTURES_VERIFIED','ADVICE_SQLITE_STAGE_CONNECTED','ADVICE_SQLITE_STAGE_TAMPER_REFUSED','ADVICE_SQLITE_STAGE_PREVIEW','ADVICE_SQLITE_STAGE_PREPARED','ADVICE_SQLITE_STAGE_APPROVED','ADVICE_SQLITE_STAGE_NATIVE_ENTER','ADVICE_SQLITE_STAGE_EXECUTED','ADVICE_SQLITE_STAGE_VERIFIED','ADVICE_SQLITE_STAGE_REOPEN_VERIFIED','IWXA_ADVICE_SQLITE_CORE_18_180_26_7118_COLD_PASS')
+          foreach($category in @('PYTHON_EXIT_1','ACCESS_VIOLATION','DLL_NOT_FOUND','DLL_INIT_FAILED','OTHER_EXIT')){$safe+=('ADVICE_SQLITE_CHILD_EXIT_'+$category)}
+          foreach($category in @('EMPTY','UNCLASSIFIED','SQLITE_OPEN','SQLITE_READONLY','SQLITE_IO','SQLITE_LOCKED','SQLITE_OTHER','SQLITE_IMPORT','DLL_IMPORT','IMPORT_OTHER','PERMISSION','FILE_NOT_FOUND','OS_ERROR','ASSERTION','VALUE','TYPE','ATTRIBUTE','RUNTIME','OTHER_EXCEPTION')){$safe+=('ADVICE_SQLITE_CHILD_STDERR_'+$category)}
+          foreach($category in @('NO_FRAME','COMMAND','MODEL_SOURCE','MODEL_WORKSPACE','MODEL_ARTIFACT','MODEL_ADAPTER','MESA','NUMPY','PANDAS','TQDM','STDLIB_TEMPFILE','STDLIB_PATHLIB','STDLIB_SHUTIL','STDLIB_MULTIPROCESSING','STDLIB_SQLITE','STDLIB_IMPORT','STDLIB_SOCKET','STDLIB_OS','STDLIB_NTPATH','STDLIB_CONTEXTLIB','STDLIB_IO','OTHER')){$safe+=('ADVICE_SQLITE_CHILD_FRAME_'+$category)}
+          foreach($category in @('NO_FRAME','COMMAND','MODEL_SOURCE','MODEL_WORKSPACE','MODEL_ARTIFACT','MODEL_ADAPTER','MESA','NUMPY','PANDAS','TQDM','STDLIB_TEMPFILE','STDLIB_PATHLIB','STDLIB_SHUTIL','STDLIB_MULTIPROCESSING','STDLIB_SQLITE','STDLIB_IMPORT','STDLIB_SOCKET','STDLIB_OS','STDLIB_NTPATH','STDLIB_CONTEXTLIB','STDLIB_IO','OTHER')){$safe+=('ADVICE_SQLITE_CHILD_CALLER_'+$category)}
+          foreach($category in @('NO_FRAME','MKDIR','TEMP_DIRECTORY','TEMP_DEFAULT','OPEN','READ','WRITE','REMOVE','RENAME','CONNECT','LOCK','IMPORT','STAT','BATCH','CONSTRUCT','REALPATH','ITERDIR','SNAPSHOT_INPUT','APPROVED_MODEL','EXECUTE_REQUEST','OUTPUT_DIR','WORKSPACE','WRITE_JSON','OTHER')){$safe+=('ADVICE_SQLITE_CHILD_OPERATION_'+$category)}
+          foreach($category in @('ACCESS_DENIED','SHARING_VIOLATION','PRIVILEGE_NOT_HELD','OPERATION_NOT_PERMITTED','UNSPECIFIED')){$safe+=('ADVICE_SQLITE_CHILD_PERMISSION_CODE_'+$category)}
+          foreach($category in @('ARTIFACT_OTHER','BUDGET_OUTPUT_DIRECTORY','DIGEST_OPEN','DIGEST_READ','INPUT_DIRECTORY','INPUT_TEMP','JSON_DIRECTORY_RESOLVE','JSON_ENCODE','JSON_FLUSH','JSON_NEWLINE','JSON_OPEN','JSON_PATH_CHECK','JSON_READ','JSON_READ_OPEN','JSON_REMOVE','JSON_WRITE','NO_ARTIFACT','OUTPUT_LIST','OUTPUT_PATH_CHECK','OUTPUT_RESOLVE','PATH_LSTAT','SNAPSHOT_OPEN_PAIR','SNAPSHOT_READ','SNAPSHOT_REMOVE','SNAPSHOT_SOURCE_PATH','SNAPSHOT_WRITE','WORK_CLEANUP','WORK_CLEANUP_PATH','WORK_CLEANUP_REMOVE','WORK_CONSTRUCT','WORK_CWD','WORK_MKDIR','WORK_PARENT_RESOLVE','WORK_PATH_CHECK','WORK_HOST_ROOT')){$safe+=('ADVICE_SQLITE_CHILD_ARTIFACT_SITE_'+$category)}
+          foreach($line in ($body -split '\r?\n')){
+            $marker=$line -creplace '^[.]*',''
+            if($safe -ccontains $marker){Write-Host $marker}
+          }
+          if($code -ne 0 -or !$body.Contains('IWXA_ADVICE_SQLITE_CORE_18_180_26_7118_COLD_PASS') -or $body -notmatch '1 passed' -or $body -match '[0-9]+ skipped'){throw 'PROTECTED_SQLITE_SCENARIO=NOT_PASSED'}
+          Write-Host PROTECTED_SQLITE_SCENARIO=PASS
+      - name: Clear disposable private files
+        if: always()
+        shell: pwsh
+        run: |
+          $qa=Join-Path $env:RUNNER_TEMP 'iwxa0619-core-qa'
+          $private=Join-Path $env:GITHUB_WORKSPACE 'private-agent'
+          $advice=Join-Path $env:GITHUB_WORKSPACE 'private-advice'
+          foreach($path in @($qa,$private,$advice)){
+            if(Test-Path -LiteralPath $path){Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction Stop}
+            if(Test-Path -LiteralPath $path){throw 'PRIVATE_CLEANUP=FAILED'}
+          }
+          Write-Host PRIVATE_CLEANUP=PASS
+
