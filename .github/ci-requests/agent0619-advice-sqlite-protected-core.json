@@ -1,0 +1,11 @@
+{
+  "prepared_sha": "6e5218e8d01a5768546e5839c22e907c9e7fba6a",
+  "commit": "469e80ae22b9153412ec348c4fb38c29cbfe02da",
+  "tree": "117495da9e0c73b9104de3230c87a0b1c1fea98d",
+  "advice_commit": "765968cb1a42c99167d3e98373300b62f317a84a",
+  "advice_tree": "b5ce443cf47e756bc7bbba2872349fe934961bdc",
+  "database_sha256": "9f2a336a2eb36e7656d042edf269f09d55730555293d0f8afba7d52140c5d6e4",
+  "scope": "AGENT0619_ADVICE_SQLITE_PROTECTED_CORE",
+  "publish": false,
+  "reason": "EXACT_SQLITE_BINDING_RECHECK"
+}
