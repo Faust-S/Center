@@ -1,0 +1,28 @@
+name: Public browser UI primitives qualification
+on:
+  push:
+    branches: ['ci/once/mobile-public-dom/*']
+    paths: ['.github/ci-requests/mobile-public-dom.json']
+permissions:
+  contents: read
+jobs:
+  browser:
+    if: ${{ github.event.created == false && github.event.deleted == false && github.event.forced == false }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Real Chromium on independent public fixture
+        run: |
+          set -euo pipefail
+          test "${GITHUB_REF##*/}" = "$(git rev-parse HEAD^)"
+          test "$(git diff-tree --no-commit-id --name-status -r HEAD^ HEAD)" = $'A\t.github/ci-requests/mobile-public-dom.json'
+          npm install --prefix "$RUNNER_TEMP/browser-fixture" --no-audit --no-fund --ignore-scripts playwright-core@1.56.1
+          export CHROMIUM_EXECUTABLE="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          node .ci/mobile-public-dom/fixture.mjs "$RUNNER_TEMP/browser-fixture/node_modules/playwright-core/index.mjs"
