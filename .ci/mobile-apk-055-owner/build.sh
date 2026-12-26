@@ -361,20 +361,20 @@ assert_apk_pair_unchanged
 recipient="$GITHUB_WORKSPACE/.ci/mobile-apk-055-owner/owner.pub.pem"
 cat > "$recipient" <<'PEM'
 -----BEGIN PUBLIC KEY-----
-MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAqGs3NbNW/zkSh0QIAl8E
-P1jR/bqPcoJiqWYcC1q05CBsO4ktKowroGk3ZYcGELakpX85OmJgMLy41oRvaDjR
-QWZ/+nVxxk/HY1M0tZSAoCMI6ciNTSY2bi1k/PpwLFYNQelN4KTKtEvCGinMQ8K0
-94TCfhKpVmGhGHpFf5HP3wzHymkf0OqaXDvS1Y00PuPSTvSkgt7JtTRZjaW7LLd+
-8ravDG5JqjvPzMlO/VcZAyQTtCphhXmw/nMraSN+y2tyorr2St3O+TQdWMzvdy/7
-EhYrbwAQC4iw71KMge/LUr4k1R4OA/gln0IAshclDzMW0i30WJEmInpUbl12bz7A
-Nt718Eaxt3CFkdPn5SWBlztwEALO4QZvAE3nEqIGlKsMLS26RKjSNBswTDBBLyWI
-hl7z9Rd4GuN6NnXm1wNrTkxJL6TLhZWFKRRanoNas4HwhpydbK8QZM83N0QytToe
-kTOMQlcoNoJ7SBAZKwkWTvEB6K7Gq0v1gTc9x+d1q1WpAgMBAAE=
+MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAmEh77V83+XSSB3CSg8+Q
+SKM/G89pgq9/yRUrV2fC2i0r7l/6wURJ+3krcJyQzteT+vsT2RxtzVXpsQyc+GKK
+KtJlO6YP7DfMdZoZEz0sRuu3PjxVHDE46x+kT+JKecedJsQfon9cQ4KEwOv+rdf5
+YO6AXNugR4YuLJpX2xBZNW6dEW+DbN0lY4DtHxwPbAm+DP9jOX47p8aEGEUu5c3y
+os8bQuLRi2ew5a/Rjq+eIM9KtD2WgHwRYwnoQA32QS0OtMfVA3wxK67mIis+Vuy+
+tf4hYeq97rLepixjxVygDONOf2EeAfH5Y2uBTMntyrOpmL5e29MdaHFVZXU17+jp
+BH4M0ppOFexADM8vqsKvbZvTUfQhK+PdHGgAOlccW230OVzS97UOoNPHoCRS37k+
+Xto9szhHkixoaS0fFJA2jHyT0J51yzymsIk8dnlXou8KTO9txH6yHFXMi8q8/Rb5
+qfdtxoxWYHtdCHQKkGVRIxt5pwBibehNJW3a8fdxcEoPAgMBAAE=
 -----END PUBLIC KEY-----
 PEM
-verify_sha 'a47a519dc4ddcbc7e55d8b327eb3e4d65c43bbfff8b2a57411e27748b2aa19e8' "$recipient"
+verify_sha '70cd99f14471574a0ba938a0700ea9d70e84a6f78c87c9d2ca791406cbd80360' "$recipient"
 python "$GITHUB_WORKSPACE/.ci/mobile-apk-055-owner/seal.py" "$apk" "$testapk" "$RUNNER_TEMP/mobile-apk-055-encrypted"
-sealed_path="$RUNNER_TEMP/mobile-apk-055-encrypted/IWXA-Mobile-Agent-0.5.5-test.apk.iwxae"
+sealed_path="$RUNNER_TEMP/mobile-apk-055-encrypted/IWXA-Mobile-Agent-0.5.6-dev.12-test.apk.iwxae"
 sealed_sha="$(sha256sum "$sealed_path" | cut -d ' ' -f 1)"
 [[ "$sealed_sha" =~ ^[0-9a-f]{64}$ ]]
 assert_apk_pair_unchanged
@@ -389,7 +389,7 @@ read -r expected_app expected_test sealed_sha <"$root/owner-identities"
 test "$expected_app" = "$apk_build_sha"
 test "$expected_test" = "$testapk_build_sha"
 [[ "$sealed_sha" =~ ^[0-9a-f]{64}$ ]]
-sealed_path="$RUNNER_TEMP/mobile-apk-055-encrypted/IWXA-Mobile-Agent-0.5.5-test.apk.iwxae"
+sealed_path="$RUNNER_TEMP/mobile-apk-055-encrypted/IWXA-Mobile-Agent-0.5.6-dev.12-test.apk.iwxae"
 verify_sha "$sealed_sha" "$sealed_path"
 printf 'ANDROID_APK_IDENTITY_BEFORE_DEVICE=PASS\n' >&3
 # Release host memory used by the build before starting the virtual device.
