@@ -1,0 +1,27 @@
+name: Public mobile tooling performance fixture
+on:
+  push:
+    branches: ['ci/once/mobile-public-perf/*']
+    paths: ['.github/ci-requests/mobile-public-perf.json']
+permissions:
+  contents: read
+jobs:
+  public-tooling:
+    if: ${{ github.event.created == false && github.event.deleted == false && github.event.forced == false }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Public synthetic bundle experiment
+        run: |
+          set -euo pipefail
+          test "${GITHUB_REF##*/}" = "$(git rev-parse HEAD^)"
+          test "$(git diff-tree --no-commit-id --name-status -r HEAD^ HEAD)" = $'A\t.github/ci-requests/mobile-public-perf.json'
+          npm install --prefix "$RUNNER_TEMP/tooling" --no-audit --no-fund --ignore-scripts esbuild@0.28.0
+          node .ci/mobile-public-perf/fixture.mjs "$RUNNER_TEMP/tooling/node_modules/esbuild/lib/main.js"
