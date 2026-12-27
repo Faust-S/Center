@@ -1,0 +1,199 @@
+name: Agent 0.6.21 installed witness with Qwen finite diagnostics and resumed pinned weights (without original T3)
+on:
+  push:
+    branches:
+      - 'ci/once/agent0621-windows-witness/853a78a02d11e62c8a7c6f0375b024e6635ff6a3'
+permissions:
+  contents: read
+concurrency:
+  group: agent0621-windows-native
+  cancel-in-progress: false
+jobs:
+  windows-native:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: 853a78a02d11e62c8a7c6f0375b024e6635ff6a3
+          path: private-product
+          persist-credentials: false
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/Center
+          ref: 029c43c203cb2198e5ede8d482a3ffcdd9256c33
+          path: pinned-center
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.15'
+      - name: Verify empty diagnostic handling
+        shell: pwsh
+        run: |
+          $file=Join-Path $env:RUNNER_TEMP 'agent0621-empty-diagnostic.txt'
+          [System.IO.File]::WriteAllText($file,'')
+          $raw=[string](Get-Content -LiteralPath $file -Raw)
+          if([regex]::Matches($raw,'SETUP_LOCAL_NATIVE_FAILED_[A-Z]+').Count -ne 0){throw 'EMPTY_DIAGNOSTIC_PARSE_FAILURE'}
+          Remove-Item -LiteralPath $file
+          Write-Host 'AGENT0621_EMPTY_DIAGNOSTIC_PASS'
+      - name: Verify all pinned native witness dependencies before building
+        shell: pwsh
+        run: |
+          $root=(Resolve-Path 'private-product').Path
+          $work=Join-Path $env:RUNNER_TEMP 'agent0621-locked-witness'
+          $log=Join-Path $env:RUNNER_TEMP 'agent0621-witness-preflight.log'
+          python -B (Join-Path $root 'qualification/agent0621/windows_modeling_witness_preflight.py') --repo $root --work $work *> $log
+          $code=$LASTEXITCODE
+          $allow='^(AGENT0621_WITNESS_LOCKED_WHEELS=[0-9]{1,3}|AGENT0621_WITNESS_WHEELHOUSE_VERIFIED|AGENT0621_WITNESS_RUST4PM_MESA_SIMPY_SOLARA_READY|AGENT0621_WITNESS_PREFLIGHT_FAILURE_STAGE=(MANIFEST|VENV|DOWNLOAD|VERIFY|INSTALL|NATIVE_IMPORTS))$'
+          foreach($line in Get-Content -LiteralPath $log) {if($line -cmatch $allow){Write-Host $line}}
+          if($code -ne 0 -or !(Select-String -LiteralPath $log -Pattern '^AGENT0621_WITNESS_RUST4PM_MESA_SIMPY_SOLARA_READY$' -Quiet)) { throw 'NATIVE_WITNESS_PREFLIGHT_FAILED' }
+          $p=(Get-Content -LiteralPath (Join-Path $work 'python-path.txt') -Raw).Trim()
+          if(!(Test-Path -LiteralPath $p -PathType Leaf)){throw 'WITNESS_INTERPRETER_MISSING'}
+          Add-Content -LiteralPath $env:GITHUB_ENV -Value "IWXA_AGENT065_MODELING_PYTHON=$p"
+          Add-Content -LiteralPath $env:GITHUB_PATH -Value (Split-Path -Parent $p)
+      - name: Existing native Setup builder and installed witness
+        shell: pwsh
+        env:
+          IWXA_AGENT06_QUALIFICATION_SCOPE: PERSONAL_RELEASE
+        run: |
+          $expected=[IO.Path]::GetFullPath($env:IWXA_AGENT065_MODELING_PYTHON)
+          $actual=[IO.Path]::GetFullPath((Get-Command python.exe -ErrorAction Stop).Source)
+          if($expected -ine $actual){throw 'WITNESS_INTERPRETER_PATH_MISMATCH'}
+          Write-Host 'AGENT0621_WITNESS_PATH_VERIFIED'
+          $root = (Resolve-Path 'private-product').Path
+          $center = (Resolve-Path 'pinned-center').Path
+          $output = Join-Path $env:RUNNER_TEMP 'agent0621-native-candidate'
+          $cache = Join-Path $env:RUNNER_TEMP 'agent0621-native-cache'
+          $log = Join-Path $env:RUNNER_TEMP 'agent0621-private-native.log'
+          $ps = Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
+          & $ps -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $root 'tools/build_setup_core_windows_candidate.ps1') -CenterRoot $center -CenterCommit 029c43c203cb2198e5ede8d482a3ffcdd9256c33 -ReleaseCacheRoot $cache -OutputRoot $output *> $log
+          $code = $LASTEXITCODE
+          $setup = Join-Path $output 'IWXA-Private-SetupCore-Candidate.exe'
+          if (Test-Path -LiteralPath $setup -PathType Leaf) {
+            $proof = Join-Path $output 'logs/private-setup-core-build.json'
+            if (Test-Path -LiteralPath $proof -PathType Leaf) {
+              try {
+                $r = Get-Content -LiteralPath $proof -Raw | ConvertFrom-Json
+                $h = (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant()
+                if ($r.status -ceq 'BUILT_UNQUALIFIED' -and $r.private_source_commit -ceq '853a78a02d11e62c8a7c6f0375b024e6635ff6a3' -and $r.setup_sha256 -ceq $h -and $r.version -ceq '0.6.21') {
+                  Write-Host 'AGENT0621_PLAIN_SETUP_BUILT_UNQUALIFIED'
+                  Write-Host ('AGENT0621_SETUP_SHA256='+$h)
+                }
+              } catch { Write-Host 'AGENT0621_SETUP_BUILD_RECEIPT_UNREADABLE' }
+            }
+          }
+          $phase = Join-Path $output 'logs/clean-setup-phase.status'
+          if (Test-Path -LiteralPath $phase -PathType Leaf) {
+            $p = ([string](Get-Content -LiteralPath $phase -Raw)).Trim()
+            if ($p -cmatch '^(LOCAL_ACCEPTANCE|LOCAL_ACCEPTANCE_READBACK|NATIVE_RUNTIME_READBACK|ROLLBACK|ROLLBACK_READBACK|FINAL_RECEIPT)$') { Write-Host ('AGENT0621_SETUP_LAST_PHASE='+$p) }
+          }
+          function Print-SafeAcceptance([string]$sandbox,[string]$stdout,[string]$stderr) {
+            $safeCodes = @('SETUP_LOCAL_WINDOWS_REQUIRED','SETUP_LOCAL_PRODUCT_ID_INVALID','SETUP_LOCAL_SOURCE_SHA_INVALID','SETUP_LOCAL_PACKAGE_MISSING','SETUP_LOCAL_SANDBOX_CANNOT_BE_IN_SOURCE_TREE','SETUP_LOCAL_SANDBOX_CANNOT_BE_VOLUME_ROOT','SETUP_LOCAL_SANDBOX_MUST_NOT_EXIST','SETUP_LOCAL_EXISTING_PRODUCT_MUST_NOT_BE_REPLACED','SETUP_LOCAL_OPERATION_TIMEOUT','SETUP_LOCAL_PRODUCT_IDENTITY_INVALID','SETUP_LOCAL_SOURCE_IDENTITY_INVALID','SETUP_LOCAL_ACTIVATION_INVALID','SETUP_LOCAL_ON_DISK_IDENTITY_INVALID','SETUP_LOCAL_LOCATION_READBACK_INVALID','SETUP_LOCAL_WITNESS_FILE_MISSING','SETUP_LOCAL_WITNESS_TIMEOUT','SETUP_LOCAL_WITNESS_EXIT_FAILED','SETUP_LOCAL_WITNESS_RECEIPT_MISSING','SETUP_LOCAL_WITNESS_READBACK_INVALID','SETUP_LOCAL_REPAIR_NOT_ACTIVATED','SETUP_LOCAL_REPAIR_READBACK_INVALID','SETUP_LOCAL_REPAIR_CONFIRM_OR_USER_DATA_LOST','SETUP_LOCAL_UNINSTALL_OR_DATA_LOSS','SETUP_LOCAL_OWNED_INSTALLATION_REQUIRES_INSPECTION','SETUP_AGENT_BACKGROUND_PROCESS_STILL_RUNNING','SETUP_APP_STILL_RUNNING','SETUP_DISK_PACKAGE_SIZE_UNKNOWN','SETUP_DISK_VOLUME_UNAVAILABLE','SETUP_ENTRYPOINT_MISSING','SETUP_ENTRYPOINT_NOT_STAGED','SETUP_EXTRACTED_SIZE_EXCEEDED','SETUP_FILES_INVALID','SETUP_FILE_IDENTITY_INVALID','SETUP_FILE_LENGTH_INVALID','SETUP_FIRST_INSTALL_DATA_COPY_CANCELLED','SETUP_FIRST_INSTALL_DATA_COPY_INCOMPLETE','SETUP_FIRST_INSTALL_DATA_PATH_OVERLAP','SETUP_FIRST_INSTALL_DATA_READBACK_MISMATCH','SETUP_FIRST_INSTALL_DATA_SOURCE_NOT_FOUND','SETUP_INSTALL_ALREADY_EXISTS','SETUP_INSTALL_ALREADY_RUNNING','SETUP_INSTALL_AUTHORITY_MISSING','SETUP_INSTALL_DIR_MUST_BE_SIMPLE','SETUP_INSTALL_ROOT_INVALID','SETUP_INSTALL_ROOT_LINK','SETUP_INSTALL_ROOT_PARENT_FILE','SETUP_INSTALL_ROOT_SYSTEM_FOLDER','SETUP_INSTALL_ROOT_VOLUME_ROOT','SETUP_LAYOUT_INVALID','SETUP_LEGACY_BINARY_UNTRUSTED','SETUP_LEGACY_DOWNGRADE_BLOCKED','SETUP_LEGACY_RESTORE_DEFAULT_BEFORE_UNINSTALL','SETUP_LEGACY_STATE_CHANGED','SETUP_LEGACY_WEBVIEW2_MISSING','SETUP_LOCATIONS_AUTHORITY_MISSING','SETUP_LOCATIONS_NOT_SPECIFIED','SETUP_LOCATIONS_SCHEMA_INVALID','SETUP_LOCATIONS_STARTUP_MODE_INVALID','SETUP_MANIFEST_HASH_INVALID','SETUP_MANIFEST_SCHEMA_INVALID','SETUP_OWNERSHIP_MISMATCH','SETUP_OWNERSHIP_RECEIPT_INVALID','SETUP_OWNERSHIP_RECEIPT_MISSING','SETUP_PACKAGE_CHANGED_DURING_STAGE','SETUP_PACKAGE_HASH_INVALID','SETUP_PACKAGE_MISSING','SETUP_PERSONAL_STORAGE_USER_UNAVAILABLE','SETUP_POST_OWNED_PRODUCT_MISMATCH','SETUP_POST_UNINSTALL_MANAGED_FILES_REMAIN','SETUP_POST_UNINSTALL_REGISTRY_REMAINS','SETUP_PRODUCT_IDENTITY_INVALID','SETUP_PRODUCT_SCHEMA_INVALID','SETUP_PROGRAM_RELOCATION_REQUIRES_REINSTALL','SETUP_RECEIPT_DUPLICATE_FILE','SETUP_RECEIPT_FILES_INVALID','SETUP_RECEIPT_FILE_INVALID','SETUP_RECEIPT_ROOT_ESCAPE','SETUP_REGION_TRUNCATED','SETUP_RELATIVE_PATH_INVALID','SETUP_REQUIREMENTS_INVALID','SETUP_RESERVED_FILE_COLLISION','SETUP_RESOURCE_HEADER_INVALID','SETUP_RESOURCE_LOCK_FAILED','SETUP_RESOURCE_SIZE_INVALID','SETUP_SETTINGS_READBACK_MISMATCH','SETUP_SOURCE_IDENTITY_INVALID','SETUP_STAGING_ESCAPE','SETUP_STAGING_ROOT_NOT_EMPTY_OR_UNTRUSTED','SETUP_STARTUP_SHORTCUT_CONFLICT','SETUP_STARTUP_SHORTCUT_STAGE_INVALID','SETUP_START_MENU_FOLDER_UNAVAILABLE','SETUP_START_MENU_SHORTCUT_CONFLICT','SETUP_START_MENU_SHORTCUT_STAGE_INVALID','SETUP_STORAGE_COPY_READBACK_FAILED','SETUP_STORAGE_FILE_LINK_FORBIDDEN','SETUP_STORAGE_INVALID_SIZE','SETUP_STORAGE_LOCATIONS_OVERLAP','SETUP_STORAGE_MOVE_OVERLAPS_OLD_LOCATION','SETUP_STORAGE_OWNER_CHANGED','SETUP_STORAGE_SOURCE_LINK_FORBIDDEN','SETUP_STORAGE_STAGE_CONFLICT','SETUP_STORAGE_TARGET_LINK_FORBIDDEN','SETUP_STORAGE_TARGET_NOT_EMPTY_OR_EXISTS','SETUP_STORAGE_VOLUME_UNAVAILABLE','SETUP_STUB_HASH_INVALID','SETUP_UNINSTALL_CATEGORY_INVALID','SETUP_UNINSTALL_CLEANUP_INVALID_INPUT','SETUP_UNINSTALL_CLEANUP_NOT_OWNED','SETUP_UNINSTALL_CLEANUP_NOT_STARTED','SETUP_UNINSTALL_CLEANUP_POWERSHELL_MISSING','SETUP_UNINSTALL_COMPLETION_UNEXPECTED','SETUP_UNINSTALL_DATA_CLEANUP_INCOMPLETE','SETUP_UNINSTALL_LINK_FORBIDDEN','SETUP_UNINSTALL_OTHER_PRODUCT_STORAGE','SETUP_UNINSTALL_OWNED_FILE_REPLACED_BY_DIRECTORY','SETUP_UNINSTALL_PARENT_LINK_FORBIDDEN','SETUP_UNINSTALL_PARENT_NOT_DIRECTORY','SETUP_UNINSTALL_PARENT_STILL_RUNNING','SETUP_UNINSTALL_READONLY_FILE','SETUP_UNINSTALL_RESUME_AUTHORITY_MISSING','SETUP_UNINSTALL_RESUME_MANAGED_FILES_REMAIN','SETUP_UNINSTALL_ROOT_LINK_FORBIDDEN','SETUP_UNINSTALL_SELECTION_INVALID','SETUP_UNINSTALL_SHARED_STORAGE_PROTECTED','SETUP_UNINSTALL_STORAGE_APP_OVERLAP','SETUP_UNINSTALL_STORAGE_LINK_FORBIDDEN','SETUP_UNINSTALL_STORAGE_PATHS_OVERLAP','SETUP_UNINSTALL_STORAGE_VOLUME_UNAVAILABLE','SETUP_UNINSTALL_USER_FOLDER_PROTECTED','SETUP_UNINSTALL_WORKER_FAILED','SETUP_UNINSTALL_WRONG_EXECUTABLE','SETUP_UPGRADE_PENDING_RESOLUTION','SETUP_WINDOWS_SHORTCUT_SERVICE_MISSING','SETUP_ZIP_ENTRY_EXPANSION','SETUP_ZIP_ENTRY_HASH_INVALID','SETUP_ZIP_ENTRY_LENGTH_INVALID','SETUP_ZIP_ENTRY_UNKNOWN','SETUP_ZIP_FILE_COUNT_INVALID','SETUP_ZIP_LINK_FORBIDDEN','SETUP_ZIP_REGION_OUT_OF_BOUNDS')
+            $safePhases = @('SHORTCUT_READBACK','OFFICE_EDIT_BUNDLE','COLD_GUI_BOOT','FIRST_CORE','CORE_QUERIES','INSTALLED_PROGRAM_ZIP_UI','MESA_OFFLINE_BATCH','MESA_OFFLINE_BATCH_COLD','DRAFT_CREATE','GUI_DRAFT_EDIT','GUI_DRAFT_READBACK','GUI_HARNESS_MODES','HARNESS_COLD_RESTART','HARNESS_COLD_GUI','HARNESS_COLD_CORE_READBACK','HARNESS_CLEAN_STOP','HARNESS_MODE_RECEIPT','QWEN_EXECUTE','COLD_RESTART','COLD_CORE_QUERIES','GUI_DRAFT_REOPEN','QWEN_COLD_IMPORT','GUI_RESULT','GUI_TASK_SUBMIT','GUI_TASK_RESULT','GUI_TASK_REVIEW','GUI_TASK_REVIEW_READBACK','GUI_COLD_RESTART','GUI_COLD_IMPORT','PERSONAL_LOCAL_MODE','PERSONAL_GUI_OPEN','PERSONAL_ORIGINAL_READBACK','PERSONAL_COMPLETE_STOP','PERSONAL_COLD_START','PERSONAL_COLD_GUI','PERSONAL_COLD_READBACK','MODELING_EXECUTE','MODELING_COLD_RESTART','MODELING_COLD_READBACK','MODELING_GUI','MODELING_AFTER_GUI_READBACK','MODELING_LIVE_EXECUTE','MODELING_LIVE_RESTART','MODELING_LIVE_READBACK','CLEAN_STOP','WITNESS_RECEIPT')
+            $safeStates = @('VERIFIED','READY_FOR_FIRST_INSTALL','ARCHITECTURE_UNSUPPORTED','UPGRADE_RECOVERY_REQUIRED','EXISTING_INSTALLATION','INSTALL_ROOT_NOT_EMPTY','LEGACY_INSTALLATION','START_MENU_SHORTCUT_CONFLICT','WEBVIEW2_MISSING','INSTALLED_NOT_LAUNCHED','OWNED_FILES_VERIFIED','LOCATIONS_VERIFIED','REPAIRED_BACKUP_RETAINED','UPGRADE_CONFIRMED_OLD_RELEASE_REMOVED','UNINSTALLED_USER_DATA_PRESERVED','PASS','FAIL')
+            foreach ($name in @('identity','preflight','installed','verified','locations-readback','installed-witness','repair','verified-after-repair','confirmed','removed')) {
+              $path=Join-Path $sandbox ($name+'.json')
+              if (Test-Path -LiteralPath $path -PathType Leaf) {
+                try {
+                  $r=Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
+                  if ([string]$r.status -cin $safeStates) { Write-Host ('AGENT0621_LOCAL_RECEIPT_'+$name.ToUpperInvariant().Replace('-','_')+'='+[string]$r.status) }
+                  if ([string]$r.reason -cin $safeCodes) { Write-Host ('AGENT0621_LOCAL_REASON='+[string]$r.reason) }
+                  if ($name -ceq 'installed-witness' -and [string]$r.phase -cin $safePhases) { Write-Host ('AGENT0621_WITNESS_PHASE='+[string]$r.phase) }
+                  if ($name -ceq 'installed-witness') {
+                    if ([string]$r.phase -ceq 'QWEN_EXECUTE') {
+                      $qwenCodes=@('PROOF_EXISTS','DOWNLOAD_MODE','CORE_NOT_READY','PREFS_READBACK','PREFS_NOT_CONFIRMED','RUNTIME_PLAN','MODEL_PLAN','MODEL_DOWNLOAD','MODEL_NOT_READY','INFERENCE','TASK_SUBMIT','TASK_STOPPED','TASK_TIMEOUT','RESULT_READBACK','REVIEW_READBACK','EXCHANGE_EXPORT','MODEL_PROCESS_FAILED','MODEL_FINAL_OUTPUT_UNAVAILABLE','MODEL_TRANSCRIPT_FRAME_CHANGED','MODEL_REASONING_MARKERS_INVALID','MODEL_REASONING_UNFINISHED','MODEL_FINAL_OUTPUT_EMPTY','MODEL_DOWNLOAD_TRANSPORT','MODEL_DOWNLOAD_RANGE','MODEL_DOWNLOAD_SIZE','MODEL_DOWNLOAD_DIGEST','MODEL_DOWNLOAD_STORAGE','MODEL_DOWNLOAD_STAGING','MODEL_DOWNLOAD_DISK','MODEL_DOWNLOAD_REDIRECT','RUNTIME_DOWNLOAD_TRANSPORT','RUNTIME_DOWNLOAD_DIGEST','RUNTIME_DOWNLOAD_SIZE','MODEL_PIN_CHANGED','MODEL_DIGEST_CHANGED','MODEL_COMPONENT_CHANGED','MODEL_CONTEXT_INSUFFICIENT','MODEL_CONTEXT_BUDGET','MODEL_BINDING_CHANGED','MODEL_RESPONSE_IDENTITY','NONTHINKING_NOT_DURABLE','REVISION_UNAVAILABLE','WORKSPACE_NOT_SELECTED','TASK_IDENTITY_CHANGED','TASK_MODEL_CHANGED','EXCHANGE_PREVIEW','EXCHANGE_INSPECT','MODEL_CLI_ARGUMENT_INVALID','MODEL_CLI_INPUT_UNAVAILABLE','MODEL_LOAD_FAILED','MODEL_CLI_EXIT_1','MODEL_CLI_EXIT_2','MODEL_NATIVE_MEMORY_UNAVAILABLE','MODEL_NATIVE_DEPENDENCY_UNAVAILABLE','MODEL_NATIVE_INSTRUCTION_UNSUPPORTED','MODEL_NATIVE_CRASH','MODEL_TIMED_OUT','MODEL_ALREADY_BUSY','MODEL_EFFORT_INVALID','MODEL_START_FAILED','MODEL_TOKEN_LIMIT_INVALID','MODEL_BINARY_CHANGED','MODEL_PROMPT_INVALID','OTHER_RUNTIME','OTHER_HTTP','OTHER_NETWORK','OTHER_TIMEOUT','OTHER_VALUE','OTHER_KEY','OTHER_TYPE','OTHER_OS','HTTP_400','HTTP_401','HTTP_403','HTTP_404','HTTP_409','HTTP_422','HTTP_429','HTTP_500','HTTP_502','HTTP_503','HTTP_504','OTHER')
+                      $qwenOperations=@('UI_PREFS_READ','UI_PREFS_SAVE','RUNTIME_PLAN','RUNTIME_INSTALL','MODEL_PLAN','MODEL_DOWNLOAD','MODEL_SELECT','MODEL_CONTROL','PROVIDER_LIMITS','PROVIDER_SWITCH','MODEL_STATUS','MODEL_TRY','WORK_AREAS','TASK_SUBMIT','TASK_POLL','TASK_READ','TASKS_READ','HUMAN_REVIEW','EXCHANGE_PREVIEW','EXCHANGE_EXPORT','EXCHANGE_INSPECT','SNAPSHOT')
+                      if ([string]$r.failure_code -cin $qwenCodes) {Write-Host ('AGENT0621_QWEN_FAILURE_CODE='+[string]$r.failure_code)}
+                      if ([string]$r.last_operation -cin $qwenOperations) {Write-Host ('AGENT0621_QWEN_LAST_OPERATION='+[string]$r.last_operation)}
+                    }
+                    if ([string]$r.phase -ceq 'MODELING_GUI') {
+                      $guiPhases=@('BOOT','MESA_HISTORY','SIMPY_HISTORY','PROOF','PROGRAMS','PROGRAMS_PROFILE_MENU','PROGRAMS_OPEN','PROGRAMS_MODELING_OPEN','BPMN_REVIEW','DMN_REVIEW','RUST4PM_RESULT','RUST4PM_INSPECTION','PROPEL_GRAPH','MESA_RESULT','SIMPY_RESULT','RECEIPT','RECEIPT_HASH','RECEIPT_WRITE','RECEIPT_READBACK','RECEIPT_COMPLETE','MESA_TITLE','MESA_COUNT','MESA_POSITION','MESA_VALUE','MESA_NEXT','MESA_PREVIOUS','SIMPY_TITLE','SIMPY_COUNT','SIMPY_POSITION','SIMPY_VALUE','SIMPY_NEXT','SIMPY_PREVIOUS')
+                      $guiFailures=@('GUI_START_FAILED','GUI_TIMEOUT','GUI_EXIT_FAILED','GUI_RECEIPT_MISSING','GUI_RECEIPT_INVALID','GUI_CLOSE_FAILED')+$guiPhases
+                      if ([string]$r.failure_code -cin $guiFailures) {Write-Host ('AGENT0621_MODELING_GUI_FAILURE_CODE='+[string]$r.failure_code)}
+                      if ([string]$r.last_gui_phase -cin $guiPhases) {Write-Host ('AGENT0621_MODELING_GUI_LAST_PHASE='+[string]$r.last_gui_phase)}
+                    }
+                    $modelCodes=@('MODEL_DOCUMENT_FOLDER_SCOPE','MODEL_DOCUMENT_FOLDER_CONNECT','MODEL_DOCUMENT_FOLDER_READBACK','MODELING_DOCUMENT_PERSONAL_FILES_REQUIRED','MODELING_DOCUMENT_WORKSPACE_CHANGED','MODELING_DOCUMENT_TASK_WORKSPACE_CHANGED','MODELING_DOCUMENT_BINDING_CHANGED','MODELING_DOCUMENT_BINDING_INVALID','MODELING_DOCUMENT_DESTINATION_EXISTS','MODELING_DOCUMENT_BASE_CHANGED','MODELING_DOCUMENT_WRITE_LIMIT','MODELING_DOCUMENT_REVISION_CHANGED','MODELING_DOCUMENT_EXISTING_TASK_CONFLICT','MODELING_DOCUMENT_PATH_INVALID','MODELING_DOCUMENT_WRITE_MODE_INVALID','MODELING_DOCUMENT_UTF8_REQUIRED','MODELING_DOCUMENT_SIZE_INVALID','MODELING_DOCUMENT_NAMESPACE_INVALID','MODELING_DOCUMENT_XML_INVALID','MODELING_DOCUMENT_XML_UNSAFE','MESA_LIVE_JOB','MESA_LIVE_COMPLETION','MESA_LIVE_HISTORY','MESA_LIVE_RECEIPT','MESA_LIVE_MEASUREMENTS','MESA_LIVE_GUI_TIMEOUT','MESA_LIVE_GUI_LIVE_BOOT','MESA_LIVE_GUI_LIVE_NAVIGATION','MESA_LIVE_GUI_LIVE_OPEN','MESA_LIVE_GUI_LIVE_MODE_READBACK','MESA_LIVE_GUI_LIVE_OPEN_WAIT','MESA_LIVE_GUI_LIVE_OPEN_HWND','MESA_LIVE_GUI_LIVE_OPEN_INPUT','MESA_LIVE_GUI_LIVE_OPEN_READBACK','MESA_LIVE_GUI_LIVE_OPEN_REJECTED','MESA_LIVE_GUI_LIVE_WINDOW','MESA_LIVE_GUI_LIVE_PAGE_READY','MESA_LIVE_GUI_LIVE_INITIAL_TIME','MESA_LIVE_GUI_LIVE_STEP_1_INPUT','MESA_LIVE_GUI_LIVE_STEP_1_READBACK','MESA_LIVE_GUI_LIVE_STEP_2_INPUT','MESA_LIVE_GUI_LIVE_STEP_2_READBACK','MESA_LIVE_GUI_LIVE_FINISH_INPUT','MESA_LIVE_GUI_LIVE_STEP_1','MESA_LIVE_GUI_LIVE_STEP_2','MESA_LIVE_GUI_LIVE_FINISH','MESA_LIVE_GUI_LIVE_RECEIPT','MESA_LIVE_GUI_LIVE_RECEIPT_HASH','MESA_LIVE_GUI_LIVE_RECEIPT_WRITE','MESA_LIVE_GUI_LIVE_RECEIPT_READBACK','MESA_LIVE_GUI_LIVE_RECEIPT_COMPLETE','MESA_LIVE_GUI_RECEIPT','MESA_LIVE_COMPLETION_TIMEOUT','MESA_LIVE_PROOF','MESA_LIVE_COLD_CHANGED','MODEL_DOCUMENT_STATUS','MODEL_DOCUMENT_FILES_OWNER','MODEL_DOCUMENT_EARLY_WRITE','MODEL_DOCUMENT_FILE_BYTES','MODEL_DOCUMENT_NEW_INTENT','MODEL_DOCUMENT_PREPARATION','MODEL_DOCUMENT_RECOVERY','MODEL_DOCUMENT_WRITE_RECEIPT','MODEL_DOCUMENT_PROOF','MODEL_DOCUMENT_COLD_TASK','INTERACTION_ENVELOPE','INTERACTION_REVISION','INTERACTION_ACK','PROGRAM_HISTORY','RESULT_FILES','RESULT_FILE_DIGEST','RUST4PM_MEASUREMENTS','RUST4PM_VARIANTS','MESA_MEASUREMENTS','SIMPY_MEASUREMENTS','PROGRAM_UNKNOWN','RESULT_DIGEST','RESULT_IDENTITY','NATIVE_OBSERVATION','RESULT_SOURCE','ARTIFACT_CATALOGUE','ARTIFACT_SET','ARTIFACT_DESCRIPTOR','ARTIFACT_PAGE','ARTIFACT_OFFSET','ARTIFACT_BYTES','PROCESS_DRILLDOWN','PROGRAM_DISCOVERY','PROGRAM_CONNECTION','SOLARA_DEPENDENCY_ADMISSION','TASK_DRAFT','TASK_DRAFT_READBACK','EARLY_EXECUTION','EXECUTION_RECEIPT','PROOF_CATALOGUE','COLD_OUTPUT_CHANGED','COLD_RECEIPT_CHANGED','WINDOWS_REQUIRED','EXTERNAL_INTERPRETER_REQUIRED','INSTALLED_OWNER_REQUIRED','LOCAL_SESSION_REQUIRED','PROOF_EXISTS','PROOF_SCHEMA','OWNER_OR_ENVIRONMENT','DESKTOP_PROJECTION_DEPENDENCY','DESKTOP_PROJECTION','T3_MODE_READBACK','T3_MODE_RESTORE','HTTP_400','HTTP_401','HTTP_403','HTTP_404','HTTP_409','HTTP_422','HTTP_429','HTTP_500','HTTP_503','HTTP_OTHER')
+                    $modelOps=@('STATUS','UI_PREFERENCES','UI_PREFERENCES_UPDATE','PUBLIC_PROGRAMS','PROVIDER_SWITCH','PUBLIC_PROGRAM_CONNECT','PUBLIC_PROGRAM_TASK_DRAFT','PUBLIC_PROGRAM_TASK_STATUS','REVIEW_TASK','TOOL_PREPARE','TOOL_APPROVE','TOOL_EXECUTE','PUBLIC_PROGRAM_RESULT','PUBLIC_MODELING_RESULT_ARTIFACTS','PUBLIC_MODELING_PROCESS_INSPECTION','PUBLIC_MODELING_DOCUMENT_STATUS','PUBLIC_MODELING_DOCUMENT_DRAFT','TOOL_READ','AUTOMATION_CREATE','AUTOMATION_JOBS','PROVIDER_CONNECTION_CONFIGURE')
+                    if ([string]$r.failure_code -cin $modelCodes) {Write-Host ('AGENT0621_MODELING_FAILURE_CODE='+[string]$r.failure_code)}
+                    if ([string]$r.last_operation -cin $modelOps) {Write-Host ('AGENT0621_MODELING_LAST_OPERATION='+[string]$r.last_operation)}
+                  }
+                } catch { Write-Host 'AGENT0621_LOCAL_RECEIPT_UNREADABLE' }
+              }
+            }
+            $modelStatus=Join-Path $sandbox 'installed-modeling.status'
+            if(Test-Path -LiteralPath $modelStatus -PathType Leaf){
+              foreach($line in Get-Content -LiteralPath $modelStatus) {
+                if($line -cmatch '^(INSTALLED_MODELING_(R4PM|MESA|SIMPY)=PASS|AGENT_INSTALLED_MODELING_EXECUTE_PASS)$'){Write-Host $line}
+              }
+            }
+            foreach ($file in @($stdout,$stderr)) {
+              if (!(Test-Path -LiteralPath $file -PathType Leaf)) { continue }
+              $raw=[string](Get-Content -LiteralPath $file -Raw)
+              foreach ($known in $safeCodes) {
+                if ($raw -cmatch ('(?<![A-Za-z0-9_])'+[regex]::Escape($known)+'(?![A-Za-z0-9_])')) { Write-Host ('AGENT0621_LOCAL_CODE='+$known) }
+              }
+              foreach ($m in [regex]::Matches($raw,'SETUP_LOCAL_NATIVE_FAILED_(--(?:inspect-file|preflight-file|install-locations-file|verify-installed-file|locations-file|repair-file|confirm-upgrade-file|uninstall-file))_')) { Write-Host ('AGENT0621_LOCAL_NATIVE_OPERATION='+$m.Groups[1].Value) }
+            }
+          }
+          $sandbox=Join-Path $output 'temporary-installed-fixture'
+          $stdout=Join-Path $output 'logs/public-test-local-result.txt'
+          $stderr=Join-Path $output 'logs/public-test-local-stderr.txt'
+          Print-SafeAcceptance $sandbox $stdout $stderr
+          # A missing prerequisite is not a reason to bypass Setup's own gate.
+          # Only on an exact WEBVIEW2_MISSING receipt, invoke Setup's existing
+          # verified Microsoft installation route and retry the same binary,
+          # in a fresh disposable fixture without an existing product.
+          $preflight=Join-Path $sandbox 'preflight.json'
+          if ($code -ne 0 -and (Test-Path -LiteralPath $setup -PathType Leaf) -and (Test-Path -LiteralPath $preflight -PathType Leaf)) {
+            $pre=Get-Content -LiteralPath $preflight -Raw|ConvertFrom-Json
+            if ($pre.status -ceq 'WEBVIEW2_MISSING' -and !(Test-Path 'HKCU:\Software\IWXA\SetupCore\Products\iwxa.personal-agent')) {
+              $runtimeReceipt=Join-Path $output 'verified-webview2.json'
+              $argsList='--ensure-webview2-file "'+$runtimeReceipt+'"'
+              $proc=Start-Process -FilePath $setup -ArgumentList $argsList -WindowStyle Hidden -PassThru
+              try { if (!$proc.WaitForExit(240000)) { Stop-Process -Id $proc.Id -Force;throw 'WEBVIEW2_PREREQUISITE_TIMEOUT' };$runtimeExit=$proc.ExitCode } finally {$proc.Dispose()}
+              if ($runtimeExit -ne 0 -or !(Test-Path -LiteralPath $runtimeReceipt -PathType Leaf)) { throw 'WEBVIEW2_PREREQUISITE_FAILED' }
+              $runtimeResult=Get-Content -LiteralPath $runtimeReceipt -Raw|ConvertFrom-Json
+              if ($runtimeResult.status -cnotin @('WEBVIEW2_INSTALLED_VERIFIED','WEBVIEW2_ALREADY_INSTALLED')) { throw 'WEBVIEW2_PREREQUISITE_UNVERIFIED' }
+              Write-Host 'AGENT0621_WEBVIEW2_PREREQUISITE_VERIFIED'
+              $retry=Join-Path $output 'retry-installed-fixture'
+              $retryOut=Join-Path $output 'logs/retry-local-result.txt'
+              $retryErr=Join-Path $output 'logs/retry-local-stderr.txt'
+              & $ps -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $center 'installer/windows/qualify-local-bundle.ps1') -Setup $setup -ProductId 'iwxa.personal-agent' -SandboxRoot $retry -SourceCommit 853a78a02d11e62c8a7c6f0375b024e6635ff6a3 -WitnessScript (Join-Path $root 'tools/qualify_setup_core_runtime.ps1') -WitnessTimeoutSeconds 3600 > $retryOut 2> $retryErr
+              $retryExit=$LASTEXITCODE
+              Print-SafeAcceptance $retry $retryOut $retryErr
+              if ($retryExit -ne 0) { throw 'NATIVE_SETUP_RETRY_FAILED' }
+              $rt=Get-Content -LiteralPath (Join-Path $retry 'installed-witness.json') -Raw|ConvertFrom-Json
+              if ($rt.status -cne 'PASS' -or $rt.installed_native_modeling_verified -ne $true -or $rt.installed_native_modeling_gui_verified -ne $true -or $rt.installed_native_modeling_cold_readback_verified -ne $true -or $rt.installed_native_modeling_live_verified -ne $true) { throw 'NATIVE_SETUP_RETRY_WITNESS_UNVERIFIED' }
+              $txt=Get-Content -LiteralPath $retryOut -Raw
+              if ($txt -notmatch 'IWXA_SETUP_LOCAL_NATIVE_INSTALL_AND_PRESERVE_PASS' -or $txt -notmatch 'IWXA_SETUP_LOCAL_REPAIR_AND_CONFIRM_PASS' -or $txt -notmatch 'IWXA_SETUP_LOCAL_RUNTIME_WITNESS_PASS') { throw 'NATIVE_SETUP_RETRY_RECEIPT_UNVERIFIED' }
+              Write-Host 'AGENT0621_SAME_SETUP_INSTALL_REPAIR_UNINSTALL_MODELING_PASS'
+              # Separate same-version rollback using the original owner probe.
+              $py=(Get-Content -LiteralPath (Join-Path $output 'build/test-python/current-python.txt') -Raw).Trim()
+              $roll=Join-Path $output 'retry-rollback-fixture'
+              & $py -B (Join-Path $root 'tools/qualify_setup_core_rollback.py') --setup $setup --sandbox-root $roll --source-commit 853a78a02d11e62c8a7c6f0375b024e6635ff6a3 *> (Join-Path $output 'logs/retry-rollback.log')
+              if ($LASTEXITCODE -ne 0) {throw 'NATIVE_SETUP_RETRY_ROLLBACK_FAILED'}
+              $rp=Get-Content -LiteralPath (Join-Path $roll 'rollback-witness.json') -Raw|ConvertFrom-Json
+              if ($rp.status -cne 'PASS' -or $rp.source_commit -cne '853a78a02d11e62c8a7c6f0375b024e6635ff6a3' -or $rp.rollback_restored_previous -ne $true -or $rp.installed_file_identity_after_rollback -ne $true -or $rp.uninstall_preserved_user_data -ne $true) {throw 'NATIVE_SETUP_RETRY_ROLLBACK_UNVERIFIED'}
+              Write-Host 'AGENT0621_PLAIN_SETUP_INSTALLED_MODELING_AND_ROLLBACK_PASS'
+              exit 0
+            }
+          }
+          if ($code -ne 0) {
+            $allowed = '(private_setup_(?:native_product_package_build_failed|core_package_build_failed|core_local_acceptance_failed|core_installed_runtime_not_verified|core_installed_modeling_not_verified|core_rollback_failed|core_expected_agent06_consistent_version|witness_modeling_receipt_preflight_failed)|native_candidate_(?:frontend_build_failed|tauri_build_failed|rust_test_compile_failed|package_build_failed|modeling_stage_failed|u04_sources_failed|activity_sources_failed))'
+            foreach ($file in @($log,(Join-Path $output 'logs/native-candidate.json'))) {
+              if (Test-Path -LiteralPath $file -PathType Leaf) {
+                $raw = [string](Get-Content -LiteralPath $file -Raw)
+                foreach ($m in [regex]::Matches($raw,$allowed)) { Write-Host ('AGENT0621_SETUP_FAILURE='+$m.Value) }
+              }
+            }
+            throw 'PROTECTED_NATIVE_SETUP_WITNESS_FAILED'
+          }
+          $r = Get-Content -LiteralPath $log -Raw | ConvertFrom-Json
+          if ($r.status -cne 'PRIVATE_NATIVE_WINDOW_CORE_REPAIR_UNINSTALL_PASS' -or $r.source_commit -cne '853a78a02d11e62c8a7c6f0375b024e6635ff6a3' -or $r.version -cne '0.6.21' -or $r.installed_native_modeling_verified -ne $true -or $r.installed_native_modeling_gui_verified -ne $true -or $r.installed_native_modeling_cold_readback_verified -ne $true -or $r.installed_native_modeling_live_verified -ne $true -or $r.native_same_version_repair_rollback_accepted -ne $true) { throw 'PROTECTED_NATIVE_SETUP_WITNESS_UNVERIFIED' }
+          Write-Host 'AGENT0621_PLAIN_SETUP_INSTALLED_MODELING_AND_ROLLBACK_PASS'
+      # No T3 inputs or private artifacts; no upload, no cache, no raw private diagnostics published.
