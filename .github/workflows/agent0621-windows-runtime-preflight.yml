@@ -1,0 +1,44 @@
+name: Agent 0.6.21 protected Windows runtime preflight
+on:
+  push:
+    branches:
+      - 'ci/once/agent0621-windows-preflight/55ce2e0e26e2432d861ac9c7c522a2a24e525648'
+permissions:
+  contents: read
+concurrency:
+  group: agent0621-windows-preflight
+  cancel-in-progress: false
+jobs:
+  windows-runtime:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check existence of narrow source permission
+        shell: pwsh
+        env:
+          PRIVATE_SOURCE_TOKEN: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:PRIVATE_SOURCE_TOKEN)) { throw 'PRIVATE_READ_UNAVAILABLE' }
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: 55ce2e0e26e2432d861ac9c7c522a2a24e525648
+          path: private-product
+          persist-credentials: false
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Protected runtime and source preflight
+        shell: pwsh
+        run: |
+          $root = (Resolve-Path 'private-product').Path
+          $work = Join-Path $env:RUNNER_TEMP 'iwxa0621-runtime-preflight'
+          $log = Join-Path $env:RUNNER_TEMP 'private-agent0621-preflight.log'
+          & pwsh -NoProfile -NonInteractive -File (Join-Path $root 'qualification/agent0621/windows_runtime_preflight.ps1') -RepoRoot $root -WorkRoot $work *> $log
+          $code = $LASTEXITCODE
+          $allowed = '^(AGENT0621_MANAGED_CP313_ARROW_AND_CORE_READY|AGENT0621_MANAGED_WINDOWS_CAPSULE_READY|AGENT0621_CAPSULE_SHA256=[a-f0-9]{64}|AGENT0621_WINDOWS_TYPESCRIPT_READY|AGENT0621_WINDOWS_RUNTIME_PREFLIGHT_PASS|AGENT0621_WINDOWS_PREFLIGHT_FAILURE_STAGE=(BOOTSTRAP|WHEELHOUSE|DEPENDENCIES|NATIVE_CORE_AND_ARROW|CAPSULE|DESKTOP_TYPECHECK))$'
+          foreach ($line in Get-Content -LiteralPath $log) { if ($line -cmatch $allowed) { Write-Host $line } }
+          if ($code -ne 0) { throw 'PROTECTED_PREFLIGHT_FAILED' }
+          if (-not (Select-String -LiteralPath $log -Pattern '^AGENT0621_WINDOWS_RUNTIME_PREFLIGHT_PASS$' -Quiet)) { throw 'PROTECTED_PREFLIGHT_UNVERIFIED' }
+      # No artifact upload, no cache, no publication of private code or logs.
