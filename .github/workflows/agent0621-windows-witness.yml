@@ -107,73 +107,7 @@ jobs:
             $modelStatus=Join-Path $sandbox 'installed-modeling.status'
             if(Test-Path -LiteralPath $modelStatus -PathType Leaf){
               foreach($line in Get-Content -LiteralPath $modelStatus) {
-                if($line -cmatch '^(INSTALLED_MODELING_(R4PM|MESA|SIMPY)=PASS|AGENT_INSTALLED_MODELING_EXECUTE_PASS)
-              if (!(Test-Path -LiteralPath $file -PathType Leaf)) { continue }
-              $raw=Get-Content -LiteralPath $file -Raw
-              foreach ($known in $safeCodes) {
-                if ($raw -cmatch ('(?<![A-Za-z0-9_])'+[regex]::Escape($known)+'(?![A-Za-z0-9_])')) { Write-Host ('AGENT0621_LOCAL_CODE='+$known) }
-              }
-              foreach ($m in [regex]::Matches($raw,'SETUP_LOCAL_NATIVE_FAILED_(--(?:inspect-file|preflight-file|install-locations-file|verify-installed-file|locations-file|repair-file|confirm-upgrade-file|uninstall-file))_')) { Write-Host ('AGENT0621_LOCAL_NATIVE_OPERATION='+$m.Groups[1].Value) }
-            }
-          }
-          $sandbox=Join-Path $output 'temporary-installed-fixture'
-          $stdout=Join-Path $output 'logs/public-test-local-result.txt'
-          $stderr=Join-Path $output 'logs/public-test-local-stderr.txt'
-          Print-SafeAcceptance $sandbox $stdout $stderr
-          # A missing prerequisite is not a reason to bypass Setup's own gate.
-          # Only on an exact WEBVIEW2_MISSING receipt, invoke Setup's existing
-          # verified Microsoft installation route and retry the same binary,
-          # in a fresh disposable fixture without an existing product.
-          $preflight=Join-Path $sandbox 'preflight.json'
-          if ($code -ne 0 -and (Test-Path -LiteralPath $setup -PathType Leaf) -and (Test-Path -LiteralPath $preflight -PathType Leaf)) {
-            $pre=Get-Content -LiteralPath $preflight -Raw|ConvertFrom-Json
-            if ($pre.status -ceq 'WEBVIEW2_MISSING' -and !(Test-Path 'HKCU:\Software\IWXA\SetupCore\Products\iwxa.personal-agent')) {
-              $runtimeReceipt=Join-Path $output 'verified-webview2.json'
-              $argsList='--ensure-webview2-file "'+$runtimeReceipt+'"'
-              $proc=Start-Process -FilePath $setup -ArgumentList $argsList -WindowStyle Hidden -PassThru
-              try { if (!$proc.WaitForExit(240000)) { Stop-Process -Id $proc.Id -Force;throw 'WEBVIEW2_PREREQUISITE_TIMEOUT' };$runtimeExit=$proc.ExitCode } finally {$proc.Dispose()}
-              if ($runtimeExit -ne 0 -or !(Test-Path -LiteralPath $runtimeReceipt -PathType Leaf)) { throw 'WEBVIEW2_PREREQUISITE_FAILED' }
-              $runtimeResult=Get-Content -LiteralPath $runtimeReceipt -Raw|ConvertFrom-Json
-              if ($runtimeResult.status -cnotin @('WEBVIEW2_INSTALLED_VERIFIED','WEBVIEW2_ALREADY_INSTALLED')) { throw 'WEBVIEW2_PREREQUISITE_UNVERIFIED' }
-              Write-Host 'AGENT0621_WEBVIEW2_PREREQUISITE_VERIFIED'
-              $retry=Join-Path $output 'retry-installed-fixture'
-              $retryOut=Join-Path $output 'logs/retry-local-result.txt'
-              $retryErr=Join-Path $output 'logs/retry-local-stderr.txt'
-              & $ps -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $center 'installer/windows/qualify-local-bundle.ps1') -Setup $setup -ProductId 'iwxa.personal-agent' -SandboxRoot $retry -SourceCommit 2829a2a8aadef873f319da36b8eb36249aeedc97 -WitnessScript (Join-Path $root 'tools/qualify_setup_core_runtime.ps1') -WitnessTimeoutSeconds 3600 > $retryOut 2> $retryErr
-              $retryExit=$LASTEXITCODE
-              Print-SafeAcceptance $retry $retryOut $retryErr
-              if ($retryExit -ne 0) { throw 'NATIVE_SETUP_RETRY_FAILED' }
-              $rt=Get-Content -LiteralPath (Join-Path $retry 'installed-witness.json') -Raw|ConvertFrom-Json
-              if ($rt.status -cne 'PASS' -or $rt.installed_native_modeling_verified -ne $true -or $rt.installed_native_modeling_gui_verified -ne $true -or $rt.installed_native_modeling_cold_readback_verified -ne $true -or $rt.installed_native_modeling_live_verified -ne $true) { throw 'NATIVE_SETUP_RETRY_WITNESS_UNVERIFIED' }
-              $txt=Get-Content -LiteralPath $retryOut -Raw
-              if ($txt -notmatch 'IWXA_SETUP_LOCAL_NATIVE_INSTALL_AND_PRESERVE_PASS' -or $txt -notmatch 'IWXA_SETUP_LOCAL_REPAIR_AND_CONFIRM_PASS' -or $txt -notmatch 'IWXA_SETUP_LOCAL_RUNTIME_WITNESS_PASS') { throw 'NATIVE_SETUP_RETRY_RECEIPT_UNVERIFIED' }
-              Write-Host 'AGENT0621_SAME_SETUP_INSTALL_REPAIR_UNINSTALL_MODELING_PASS'
-              # Separate same-version rollback using the original owner probe.
-              $py=(Get-Content -LiteralPath (Join-Path $output 'build/test-python/current-python.txt') -Raw).Trim()
-              $roll=Join-Path $output 'retry-rollback-fixture'
-              & $py -B (Join-Path $root 'tools/qualify_setup_core_rollback.py') --setup $setup --sandbox-root $roll --source-commit 2829a2a8aadef873f319da36b8eb36249aeedc97 *> (Join-Path $output 'logs/retry-rollback.log')
-              if ($LASTEXITCODE -ne 0) {throw 'NATIVE_SETUP_RETRY_ROLLBACK_FAILED'}
-              $rp=Get-Content -LiteralPath (Join-Path $roll 'rollback-witness.json') -Raw|ConvertFrom-Json
-              if ($rp.status -cne 'PASS' -or $rp.source_commit -cne '2829a2a8aadef873f319da36b8eb36249aeedc97' -or $rp.rollback_restored_previous -ne $true -or $rp.installed_file_identity_after_rollback -ne $true -or $rp.uninstall_preserved_user_data -ne $true) {throw 'NATIVE_SETUP_RETRY_ROLLBACK_UNVERIFIED'}
-              Write-Host 'AGENT0621_PLAIN_SETUP_INSTALLED_MODELING_AND_ROLLBACK_PASS'
-              exit 0
-            }
-          }
-          if ($code -ne 0) {
-            $allowed = '(private_setup_(?:native_product_package_build_failed|core_package_build_failed|core_local_acceptance_failed|core_installed_runtime_not_verified|core_installed_modeling_not_verified|core_rollback_failed|core_expected_agent06_consistent_version|witness_modeling_receipt_preflight_failed)|native_candidate_(?:frontend_build_failed|tauri_build_failed|rust_test_compile_failed|package_build_failed|modeling_stage_failed|u04_sources_failed|activity_sources_failed))'
-            foreach ($file in @($log,(Join-Path $output 'logs/native-candidate.json'))) {
-              if (Test-Path -LiteralPath $file -PathType Leaf) {
-                $raw = Get-Content -LiteralPath $file -Raw
-                foreach ($m in [regex]::Matches($raw,$allowed)) { Write-Host ('AGENT0621_SETUP_FAILURE='+$m.Value) }
-              }
-            }
-            throw 'PROTECTED_NATIVE_SETUP_WITNESS_FAILED'
-          }
-          $r = Get-Content -LiteralPath $log -Raw | ConvertFrom-Json
-          if ($r.status -cne 'PRIVATE_NATIVE_WINDOW_CORE_REPAIR_UNINSTALL_PASS' -or $r.source_commit -cne '2829a2a8aadef873f319da36b8eb36249aeedc97' -or $r.version -cne '0.6.21' -or $r.installed_native_modeling_verified -ne $true -or $r.installed_native_modeling_gui_verified -ne $true -or $r.installed_native_modeling_cold_readback_verified -ne $true -or $r.installed_native_modeling_live_verified -ne $true -or $r.native_same_version_repair_rollback_accepted -ne $true) { throw 'PROTECTED_NATIVE_SETUP_WITNESS_UNVERIFIED' }
-          Write-Host 'AGENT0621_PLAIN_SETUP_INSTALLED_MODELING_AND_ROLLBACK_PASS'
-      # No T3 inputs or private artifacts; no upload, no cache, no raw private diagnostics published.
-){Write-Host $line}
+                if($line -cmatch '^(INSTALLED_MODELING_(R4PM|MESA|SIMPY)=PASS|AGENT_INSTALLED_MODELING_EXECUTE_PASS)$'){Write-Host $line}
               }
             }
             foreach ($file in @($stdout,$stderr)) {
