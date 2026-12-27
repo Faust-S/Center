@@ -1,0 +1,85 @@
+name: Agent 0.6.21 protected managed coupled model (Core witness)
+on:
+  push:
+    branches:
+      - 'ci/once/agent0621-protected-coupled/c47e9ff9f601ce3e68423380c29942314efa3474'
+permissions:
+  contents: read
+concurrency:
+  group: agent0621-protected-coupled
+  cancel-in-progress: false
+jobs:
+  protected-coupled:
+    runs-on: windows-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: c47e9ff9f601ce3e68423380c29942314efa3474
+          path: private-product
+          persist-credentials: false
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.15'
+      - name: Verify exact private revision and prepare only locked public engine bundles
+        shell: pwsh
+        run: |
+          $root=(Resolve-Path 'private-product').Path
+          if((& git -C $root rev-parse HEAD) -cne 'c47e9ff9f601ce3e68423380c29942314efa3474' -or (& git -C $root rev-parse 'HEAD^{tree}') -cne 'e7f0702cd413ae42dc31bb92ba5f4a837e8af89c'){throw 'PROTECTED_SOURCE_REVISION_MISMATCH'}
+          Write-Host 'AGENT0621_PROTECTED_SOURCE_TREE_VERIFIED'
+          $work=Join-Path $env:RUNNER_TEMP 'agent0621-protected-coupled'
+          $cache=Join-Path $work 'publisher'
+          $bundles=Join-Path $work 'bundles'
+          $log=Join-Path $env:RUNNER_TEMP 'agent0621-protected-bundles-private.log'
+          python -B (Join-Path $root 'tools/reproduce_managed_modeling_bundles.py') --repo $root --cache $cache --output $bundles --program mesa --program simpy --fetch *> $log
+          $code=$LASTEXITCODE
+          if($code -ne 0){throw 'PROTECTED_LOCKED_BUNDLE_REPRODUCTION_FAILED'}
+          $mesa=Join-Path $bundles 'Mesa-3.5.2-win-x64.zip'
+          $simpy=Join-Path $bundles 'simpy.zip'
+          $wheel=Join-Path $cache 'simpy-4.1.2-py3-none-any.whl'
+          if((Get-FileHash -LiteralPath $mesa -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'a00e7c306662ba1998adb358cd6e3da3fdb50fb8561930f341df5789f9bb5f50' -or
+             (Get-FileHash -LiteralPath $simpy -Algorithm SHA256).Hash.ToLowerInvariant() -cne '39312a491f431a749387b9a4bf9e7b29573c995ae5424c6217d8ccae952f8c15' -or
+             (Get-FileHash -LiteralPath $wheel -Algorithm SHA256).Hash.ToLowerInvariant() -cne '43071f84b6512c9b4fcb33ef057f240ccb1d1f3b263f9b4f9229d072e310b372'){throw 'PROTECTED_LOCKED_BUNDLE_HASH_MISMATCH'}
+          Write-Host 'AGENT0621_PROTECTED_LOCKED_BUNDLES_VERIFIED'
+          Add-Content -LiteralPath $env:GITHUB_ENV -Value "IWXA_TEST_OFFLINE_BUNDLES=$bundles"
+          Add-Content -LiteralPath $env:GITHUB_ENV -Value "IWXA_T3_SIMPY_WHEEL=$wheel"
+      - name: Install only Core qualification dependencies, not external Mesa
+        shell: pwsh
+        run: |
+          $root=(Resolve-Path 'private-product').Path
+          $log=Join-Path $env:RUNNER_TEMP 'agent0621-protected-core-dependencies-private.log'
+          python -m pip install --no-input -r (Join-Path $root 'requirements.txt') pytest==9.0.2 cryptography==50.0.2 *> $log
+          if($LASTEXITCODE -ne 0){throw 'PROTECTED_CORE_DEPENDENCIES_FAILED'}
+          python -I -c "import importlib.util;assert importlib.util.find_spec('mesa') is None and importlib.util.find_spec('simpy') is None" *> $log
+          if($LASTEXITCODE -ne 0){throw 'PROTECTED_EXTERNAL_ENGINE_ALREADY_PRESENT'}
+          Write-Host 'AGENT0621_PROTECTED_CLEAN_CORE_ENVIRONMENT'
+      - name: Original managed Mesa install and actual LPAC coupled calculation
+        shell: pwsh
+        env:
+          IWXA_TEST_COUPLED_T3: '1'
+          IWXA_TEST_MESA_DISCOVERY: clean
+          IWXA_TEST_SHORT_PROFILE: '1'
+        run: |
+          $root=(Resolve-Path 'private-product').Path
+          $env:PYTHONPATH=$root
+          $log=Join-Path $env:RUNNER_TEMP 'agent0621-protected-coupled-private.log'
+          Push-Location $root
+          try {
+            python -B -m pytest -q -s --tb=short tests/test_coupled_protected_windows.py *> $log
+            $code=$LASTEXITCODE
+          } finally {Pop-Location}
+          $allow='^(T3_INSTALL_STARTED MESA_MODEL_V1|T3_INSTALLED MESA_MODEL_V1|AGENT0621_PROTECTED_INSTALL_READBACK_PASS|AGENT0621_PROTECTED_COUPLED_CATALOG_PASS|AGENT0621_PROTECTED_COUPLED_SOURCE_PASS|AGENT0621_PROTECTED_CONNECTED_PASS|AGENT0621_PROTECTED_DEPENDENCY_(?:MESA|SIMPY)=(?:MATCH|MISSING|VERSION_MISMATCH|UNVERIFIED|PACKAGED|PACKAGED_UNVERIFIED|PACKAGED_INCOMPATIBLE|PACKAGED_DEPENDENCY_MISMATCH|PACKAGED_CONFLICT|ABSENT)|AGENT0621_PROTECTED_COUPLED_DEPENDENCIES_PASS|AGENT0621_PROTECTED_TASK_DRAFT_PASS|AGENT0621_PROTECTED_WRONG_SCOPE_DENIAL_PASS|AGENT0621_PROTECTED_WORKER_RETURNED|AGENT0621_PROTECTED_COUPLED_ACTUAL_LPAC_PASS)$'
+          foreach($line in Get-Content -LiteralPath $log) {if($line -cmatch $allow){Write-Host $line}}
+          if($code -ne 0) {
+            foreach($line in Get-Content -LiteralPath $log) {
+              if($line -cmatch '^(?:tests[\\/])?(test_coupled_protected_windows|test_offline_managed_program_t3)\.py:(\d{1,5}):') {
+                Write-Host ('AGENT0621_PROTECTED_TEST_LOCATION='+$Matches[1]+':'+$Matches[2])
+              }
+            }
+          }
+          if($code -ne 0 -or !(Select-String -LiteralPath $log -Pattern '^AGENT0621_PROTECTED_COUPLED_ACTUAL_LPAC_PASS$' -Quiet)){throw 'PROTECTED_COUPLED_WITNESS_NOT_PASSED'}
