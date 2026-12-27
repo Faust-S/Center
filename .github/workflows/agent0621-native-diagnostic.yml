@@ -1,0 +1,40 @@
+name: Agent 0.6.21 ordinary native CLI and server diagnosis
+on:
+  push:
+    branches:
+      - 'ci/once/agent0621-native-diagnostic/f849d946273990c9e767324bcd643e7fc6703fea'
+permissions:
+  contents: read
+concurrency:
+  group: agent0621-windows-native-diagnostic
+  cancel-in-progress: false
+jobs:
+  native-runtime:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: f849d946273990c9e767324bcd643e7fc6703fea
+          path: private-product
+          persist-credentials: false
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.15'
+      - name: Verify private revision and run only finite native diagnostics
+        shell: pwsh
+        run: |
+          $root=(Resolve-Path 'private-product').Path
+          if((& git -C $root rev-parse HEAD) -cne 'f849d946273990c9e767324bcd643e7fc6703fea' -or (& git -C $root rev-parse 'HEAD^{tree}') -cne '4b2120cf975341fd57d85bb859c1ce6fdd010207'){throw 'NATIVE_DIAG_SOURCE_MISMATCH'}
+          $env:PYTHONPATH=$root
+          $log=Join-Path $env:RUNNER_TEMP 'agent-native-diagnostic-private.log'
+          $work=Join-Path $env:RUNNER_TEMP 'agent-native-diagnostic'
+          try {
+            python -B (Join-Path $root 'qualification/agent0621/windows_basic_runtime_diagnostic.py') --work $work *> $log
+            $code=$LASTEXITCODE
+            $safe='^(AGENT0621_NATIVE_DIAG_WEIGHTS_VERIFIED|AGENT0621_NATIVE_DIAG_RUNTIME=(B11827|B11836)|AGENT0621_NATIVE_DIAG_CASE=(B11827|B11836)_(CLI512_A|CLI512_B|CLI128|SERVER512):(PASS|BUSY|TIMEOUT|OUTPUT_INVALID|OUTPUT_EMPTY|TRANSCRIPT_INVALID|REASONING_INVALID|REASONING_UNFINISHED|NATIVE_CRASH|NATIVE_INSTRUCTION|NATIVE_DEPENDENCY|NATIVE_MEMORY|GENERATION_FAILED|SERVER_GENERATION_FAILED|SERVER_OUTPUT_TRUNCATED|SERVER_FINISH_INVALID|SERVER_START_EXIT|SERVER_HTTP_REJECTED|SERVER_UNAVAILABLE|SERVER_STOPPED|UNVERIFIED|OTHER|NATIVE_EXIT_[0-9A-F]{8})|AGENT0621_NATIVE_DIAG_STAGE_FAILURE=(WINDOWS|WEIGHTS|RUNTIME_B11827|RUNTIME_B11836)|AGENT0621_NATIVE_DIAG_COMPLETE)$'
+            foreach($line in Get-Content -LiteralPath $log){if($line -cmatch $safe){Write-Host $line}}
+            if($code -ne 0){throw 'NATIVE_DIAG_STAGE_FAILED'}
+          } finally {Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue}
