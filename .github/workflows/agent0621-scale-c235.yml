@@ -1,0 +1,100 @@
+name: Agent 0.6.21 large model grouped diagnostics on Windows
+on:
+  push:
+    branches:
+      - 'ci/once/agent0621-scale-c235/970a74ba95c3f7f454c4a774977d7ad404bd4e43'
+permissions:
+  contents: read
+concurrency:
+  group: agent0621-windows-scale
+  cancel-in-progress: false
+jobs:
+  scale:
+    runs-on: windows-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: 970a74ba95c3f7f454c4a774977d7ad404bd4e43
+          path: private-product
+          persist-credentials: false
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.15'
+      - name: Check exact source and pinned dependencies
+        shell: pwsh
+        run: |
+          $root=(Resolve-Path 'private-product').Path
+          if((& git -C $root rev-parse HEAD) -cne '970a74ba95c3f7f454c4a774977d7ad404bd4e43' -or (& git -C $root rev-parse 'HEAD^{tree}') -cne '3721336e1bd3fb87818b22955d2536b1b39b2b32'){throw 'SOURCE_REVISION_MISMATCH'}
+          Write-Host 'SCALE_SOURCE_TREE_VERIFIED'
+          $work=Join-Path $env:RUNNER_TEMP 'agent0621-scale-witness'
+          $log=Join-Path $env:RUNNER_TEMP 'scale-preflight-private.log'
+          python -B (Join-Path $root 'qualification/agent0621/windows_modeling_witness_preflight.py') --repo $root --work $work *> $log
+          $code=$LASTEXITCODE
+          $allow='^(AGENT0621_WITNESS_LOCKED_WHEELS=[0-9]{1,3}|AGENT0621_WITNESS_WHEELHOUSE_VERIFIED|AGENT0621_WITNESS_RUST4PM_MESA_SIMPY_SOLARA_READY|AGENT0621_WITNESS_PREFLIGHT_FAILURE_STAGE=(MANIFEST|VENV|DOWNLOAD|VERIFY|INSTALL|NATIVE_IMPORTS))$'
+          foreach($line in Get-Content -LiteralPath $log){if($line -cmatch $allow){Write-Host $line}}
+          if($code -ne 0 -or !(Select-String -LiteralPath $log -Pattern '^AGENT0621_WITNESS_RUST4PM_MESA_SIMPY_SOLARA_READY$' -Quiet)){throw 'SCALE_PREFLIGHT_FAILED'}
+          $p=(Get-Content -LiteralPath (Join-Path $work 'python-path.txt') -Raw).Trim()
+          if(!(Test-Path -LiteralPath $p -PathType Leaf)){throw 'SCALE_INTERPRETER_MISSING'}
+          Add-Content -LiteralPath $env:GITHUB_ENV -Value "SCALE_PYTHON=$p"
+      - name: Prepare qualification dependencies
+        shell: pwsh
+        run: |
+          $root=(Resolve-Path 'private-product').Path
+          $log=Join-Path $env:RUNNER_TEMP 'scale-qualification-private.log'
+          & $env:SCALE_PYTHON -m pip install --disable-pip-version-check --no-cache-dir -r (Join-Path $root 'requirements-ci.txt') *> $log
+          if($LASTEXITCODE -ne 0){throw 'SCALE_TEST_DEPENDENCIES_FAILED'}
+          & $env:SCALE_PYTHON -c "import mesa,simpy,pyarrow,pytest; assert mesa.__version__=='3.5.2' and simpy.__version__=='4.1.2' and pyarrow.__version__=='25.0.1'" *> $log
+          if($LASTEXITCODE -ne 0){throw 'SCALE_NATIVE_VERSION_FAILED'}
+          Write-Host 'SCALE_TEST_DEPENDENCIES_READY'
+      - name: Large project and receipt tests (private log, no artifact)
+        shell: pwsh
+        run: |
+          $root=(Resolve-Path 'private-product').Path
+          $env:PYTHONPATH="$root;$root\tests"
+          $env:IWXA_MESA_TEST_PYTHON=$env:SCALE_PYTHON
+          $env:IWXA_SIMPY_TEST_PYTHON=$env:SCALE_PYTHON
+          Set-Location $root
+          $log=Join-Path $env:RUNNER_TEMP 'scale-native-private.log'
+          $groups=@(
+            'tests/test_modeling_32_native_owners.py',
+            'tests/test_modeling_indexed_receipt_resume.py',
+            'tests/test_modeling_indexed_storage_budget.py',
+            'tests/test_modeling_large_checkpoint_states.py',
+            'tests/test_modeling_indexed_journal_page.py',
+            'tests/test_modeling_extended_native_budget.py',
+            'tests/test_modeling_streamed_barrier.py'
+          )
+          $diag=Join-Path $env:RUNNER_TEMP 'scale_diag.py'
+          @'
+          import pytest
+          @pytest.hookimpl(hookwrapper=True)
+          def pytest_runtest_makereport(item, call):
+              outcome = yield
+              report = outcome.get_result()
+              if report.failed:
+                  known={'TimeoutExpired','AssertionError','ImportError','ModuleNotFoundError','ValueError','OSError','PermissionError','FileNotFoundError','OperationalError','ToolProviderPortError','ProgramError','TypeError','RuntimeError'}
+                  cls=call.excinfo.type.__name__ if call.excinfo else 'OTHER'
+                  print('SCALE_ERROR='+str(report.when).upper()+':'+(cls if cls in known else 'OTHER'),flush=True)
+          '@ | Set-Content -LiteralPath $diag
+          $env:PYTHONPATH="$env:RUNNER_TEMP;$root;$root\tests"
+          $failed=$false
+          for($i=0;$i -lt $groups.Count;$i++){
+            & $env:SCALE_PYTHON -m pytest -q -s -p no:cacheprovider -p scale_diag $groups[$i] *> $log
+            $code=$LASTEXITCODE
+            Write-Host ("SCALE_GROUP="+($i+1)+":EXIT="+$code)
+            foreach($line in Get-Content -LiteralPath $log){if($line -cmatch '^SCALE_ERROR=(SETUP|CALL|TEARDOWN):(TimeoutExpired|AssertionError|ImportError|ModuleNotFoundError|ValueError|OSError|PermissionError|FileNotFoundError|OperationalError|ToolProviderPortError|ProgramError|TypeError|RuntimeError|OTHER)$'){Write-Host $line}}
+            if($code -ne 0){$failed=$true}
+          }
+          Remove-Item -LiteralPath $diag -Force -ErrorAction SilentlyContinue
+          if($failed){throw 'SCALE_NATIVE_TEST_FAILED'}
+          Write-Host 'SCALE_NATIVE_TEST_PASS'
+      - name: Remove private checkout and logs
+        if: always()
+        shell: pwsh
+        run: |
+          Remove-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE 'private-product') -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item -LiteralPath (Join-Path $env:RUNNER_TEMP 'agent0621-scale-witness') -Recurse -Force -ErrorAction SilentlyContinue
+          foreach($name in @('scale-preflight-private.log','scale-qualification-private.log','scale-native-private.log')){Remove-Item -LiteralPath (Join-Path $env:RUNNER_TEMP $name) -Force -ErrorAction SilentlyContinue}
