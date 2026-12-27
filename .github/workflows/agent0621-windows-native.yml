@@ -1,0 +1,94 @@
+name: Agent 0.6.21 installed native candidate (without original T3)
+on:
+  push:
+    branches:
+      - 'ci/once/agent0621-windows-native/ac0ddff17fd588a94d395db19118f459b06f0390'
+permissions:
+  contents: read
+concurrency:
+  group: agent0621-windows-native
+  cancel-in-progress: false
+jobs:
+  windows-native:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: ac0ddff17fd588a94d395db19118f459b06f0390
+          path: private-product
+          persist-credentials: false
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/Center
+          ref: 029c43c203cb2198e5ede8d482a3ffcdd9256c33
+          path: pinned-center
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Prepare separate modeling witness interpreter
+        shell: pwsh
+        run: |
+          $venv = Join-Path $env:RUNNER_TEMP 'agent0621-witness-python'
+          python -m venv $venv
+          if ($LASTEXITCODE -ne 0) { throw 'WITNESS_VENV_FAILED' }
+          $p = Join-Path $venv 'Scripts/python.exe'
+          $log = Join-Path $env:RUNNER_TEMP 'witness-deps.log'
+          & $p -m pip install --disable-pip-version-check mesa==3.5.2 simpy==4.1.2 networkx==3.6.1 pyarrow==25.0.1 *> $log
+          if ($LASTEXITCODE -ne 0) { throw 'WITNESS_DEPS_FAILED' }
+          & $p -c "import mesa,simpy,networkx,pyarrow;assert mesa.__version__=='3.5.2';assert simpy.__version__=='4.1.2'" *> $log
+          if ($LASTEXITCODE -ne 0) { throw 'WITNESS_IMPORT_FAILED' }
+          Add-Content -LiteralPath $env:GITHUB_ENV -Value "IWXA_AGENT065_MODELING_PYTHON=$p"
+          Write-Host 'AGENT0621_MODELING_WITNESS_READY'
+      - name: Existing native Setup builder and installed witness
+        shell: pwsh
+        env:
+          IWXA_AGENT06_QUALIFICATION_SCOPE: PERSONAL_RELEASE
+        run: |
+          $root = (Resolve-Path 'private-product').Path
+          $center = (Resolve-Path 'pinned-center').Path
+          $output = Join-Path $env:RUNNER_TEMP 'agent0621-native-candidate'
+          $cache = Join-Path $env:RUNNER_TEMP 'agent0621-native-cache'
+          $log = Join-Path $env:RUNNER_TEMP 'agent0621-private-native.log'
+          $ps = Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
+          & $ps -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $root 'tools/build_setup_core_windows_candidate.ps1') -CenterRoot $center -CenterCommit 029c43c203cb2198e5ede8d482a3ffcdd9256c33 -ReleaseCacheRoot $cache -OutputRoot $output *> $log
+          $code = $LASTEXITCODE
+          $setup = Join-Path $output 'IWXA-Private-SetupCore-Candidate.exe'
+          if (Test-Path -LiteralPath $setup -PathType Leaf) {
+            $proof = Join-Path $output 'logs/private-setup-core-build.json'
+            if (Test-Path -LiteralPath $proof -PathType Leaf) {
+              try {
+                $r = Get-Content -LiteralPath $proof -Raw | ConvertFrom-Json
+                $h = (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant()
+                if ($r.status -ceq 'BUILT_UNQUALIFIED' -and $r.private_source_commit -ceq 'ac0ddff17fd588a94d395db19118f459b06f0390' -and $r.setup_sha256 -ceq $h -and $r.version -ceq '0.6.21') {
+                  Write-Host 'AGENT0621_PLAIN_SETUP_BUILT_UNQUALIFIED'
+                  Write-Host ('AGENT0621_SETUP_SHA256='+$h)
+                }
+              } catch { Write-Host 'AGENT0621_SETUP_BUILD_RECEIPT_UNREADABLE' }
+            }
+          }
+          $phase = Join-Path $output 'logs/clean-setup-phase.status'
+          if (Test-Path -LiteralPath $phase -PathType Leaf) {
+            $p = (Get-Content -LiteralPath $phase -Raw).Trim()
+            if ($p -cmatch '^(LOCAL_ACCEPTANCE|LOCAL_ACCEPTANCE_READBACK|NATIVE_RUNTIME_READBACK|ROLLBACK|ROLLBACK_READBACK|FINAL_RECEIPT)$') { Write-Host ('AGENT0621_SETUP_LAST_PHASE='+$p) }
+          }
+          if ($code -ne 0) {
+            $allowed = '(private_setup_(?:native_product_package_build_failed|core_package_build_failed|core_local_acceptance_failed|core_installed_runtime_not_verified|core_installed_modeling_not_verified|core_rollback_failed|core_expected_agent06_consistent_version|witness_modeling_receipt_preflight_failed)|native_candidate_(?:frontend_build_failed|tauri_build_failed|rust_test_compile_failed|package_build_failed|modeling_stage_failed|u04_sources_failed|activity_sources_failed))'
+            foreach ($file in @($log,(Join-Path $output 'logs/native-candidate.json'))) {
+              if (Test-Path -LiteralPath $file -PathType Leaf) {
+                $raw = Get-Content -LiteralPath $file -Raw
+                foreach ($m in [regex]::Matches($raw,$allowed)) { Write-Host ('AGENT0621_SETUP_FAILURE='+$m.Value) }
+              }
+            }
+            throw 'PROTECTED_NATIVE_SETUP_WITNESS_FAILED'
+          }
+          $r = Get-Content -LiteralPath $log -Raw | ConvertFrom-Json
+          if ($r.status -cne 'PRIVATE_NATIVE_WINDOW_CORE_REPAIR_UNINSTALL_PASS' -or $r.source_commit -cne 'ac0ddff17fd588a94d395db19118f459b06f0390' -or $r.version -cne '0.6.21' -or $r.installed_native_modeling_verified -ne $true -or $r.installed_native_modeling_gui_verified -ne $true -or $r.installed_native_modeling_cold_readback_verified -ne $true -or $r.installed_native_modeling_live_verified -ne $true -or $r.native_same_version_repair_rollback_accepted -ne $true) { throw 'PROTECTED_NATIVE_SETUP_WITNESS_UNVERIFIED' }
+          Write-Host 'AGENT0621_PLAIN_SETUP_INSTALLED_MODELING_AND_ROLLBACK_PASS'
+      # No T3 inputs or private artifacts; no upload, no cache, no raw private diagnostics published.
