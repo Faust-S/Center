@@ -1,0 +1,206 @@
+# Publish only at .github/workflows/agent0621-two-version-upgrade.yml (admission checks exact path).
+name: Agent 0.6.21 two-version ordinary update and rollback (without original T3)
+on:
+  push:
+    branches:
+      - 'ci/once/agent0621-modeling-upgrade/63812fe70a8d3a7212d482020329fe7f46b66ad4'
+permissions:
+  contents: read
+concurrency:
+  group: agent0621-windows-native
+  cancel-in-progress: false
+jobs:
+  two-version-upgrade:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: d38e22731b1dec8a2fb657526aee47502a8a1a57
+          path: frozen-baseline
+          persist-credentials: false
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: 63812fe70a8d3a7212d482020329fe7f46b66ad4
+          path: candidate
+          persist-credentials: false
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/Center
+          ref: 029c43c203cb2198e5ede8d482a3ffcdd9256c33
+          path: pinned-center
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v4
+        with:
+          python-version: '3.13.15'
+      - name: Verify both source trees and original modeling dependencies
+        shell: pwsh
+        run: |
+          $old=(Resolve-Path 'frozen-baseline').Path
+          $new=(Resolve-Path 'candidate').Path
+          foreach($row in @(@{path=$old;sha='d38e22731b1dec8a2fb657526aee47502a8a1a57';tree='dabf286f08df3ca12204e0ed292941f32e8adc88'},@{path=$new;sha='63812fe70a8d3a7212d482020329fe7f46b66ad4';tree='aa6ebec92496033fe0a66671aa621dfcde30ca3a'})) {
+            $head=(& git -C $row.path rev-parse HEAD)
+            $tree=(& git -C $row.path rev-parse 'HEAD^{tree}')
+            if($head -cne $row.sha -or $tree -cne $row.tree){throw 'UPGRADE_SOURCE_TREE_MISMATCH'}
+          }
+          $work=Join-Path $env:RUNNER_TEMP 'agent0621-upgrade-locked-witness'
+          $log=Join-Path $env:RUNNER_TEMP 'agent0621-upgrade-preflight.log'
+          python -B (Join-Path $new 'qualification/agent0621/windows_modeling_witness_preflight.py') --repo $new --work $work *> $log
+          $code=$LASTEXITCODE
+          $allow='^(AGENT0621_WITNESS_LOCKED_WHEELS=[0-9]{1,3}|AGENT0621_WITNESS_WHEELHOUSE_VERIFIED|AGENT0621_WITNESS_RUST4PM_MESA_SIMPY_SOLARA_READY|AGENT0621_WITNESS_PREFLIGHT_FAILURE_STAGE=(MANIFEST|VENV|DOWNLOAD|VERIFY|INSTALL|NATIVE_IMPORTS))$'
+          foreach($line in Get-Content -LiteralPath $log){if($line -cmatch $allow){Write-Host $line}}
+          if($code -ne 0 -or !(Select-String -LiteralPath $log -Pattern '^AGENT0621_WITNESS_RUST4PM_MESA_SIMPY_SOLARA_READY$' -Quiet)){throw 'UPGRADE_NATIVE_PREFLIGHT_FAILED'}
+          $p=(Get-Content -LiteralPath (Join-Path $work 'python-path.txt') -Raw).Trim()
+          if(!(Test-Path -LiteralPath $p -PathType Leaf)){throw 'UPGRADE_INTERPRETER_MISSING'}
+          Add-Content -LiteralPath $env:GITHUB_ENV -Value "IWXA_AGENT065_MODELING_PYTHON=$p"
+          Add-Content -LiteralPath $env:GITHUB_PATH -Value (Split-Path -Parent $p)
+      - name: Original public Git HTTPS transport (source witness)
+        shell: pwsh
+        run: |
+          $root=(Resolve-Path 'candidate').Path
+          $env:PYTHONPATH=$root
+          $remoteLog=Join-Path $env:RUNNER_TEMP 'agent0621-public-git.log'
+          try {
+            & $env:IWXA_AGENT065_MODELING_PYTHON -B (Join-Path $root 'qualification/agent0621/native_public_git_witness.py') --repo https://github.com/Faust-S/Center.git --commit 1a0764eead7442c8cc8628aaa4f70de7cda5ed0e *> $remoteLog
+            $code=$LASTEXITCODE
+            foreach($line in Get-Content -LiteralPath $remoteLog){if($line -cmatch '^AGENT0621_PUBLIC_GIT_(STAGE=(IMPORT|FIXTURE|DESTINATION|PREVIEW|SAVE|READBACK)|COPY_STAGE=(WRITE|COPY_CATALOG|ORIGIN_RECEIPT|FOLDER_SELECTION|ORIGIN_READBACK|ADMISSION)|COPY_FAILURE=(DESTINATION_CHANGED|COPY_CHANGED|RECEIPT_CHANGED|ORIGIN_CHANGED|FOLDER_PATH_INVALID|FOLDER_LOCAL_REQUIRED|WORKSPACE_WEB_DENIED|T3_DENIED|NATIVE_OS_ERROR|OTHER))$'){Write-Host $line}}
+            if ($code -eq 0) {
+              $r=Get-Content -LiteralPath $remoteLog -Raw | ConvertFrom-Json
+              if ($r.commit -cne '1a0764eead7442c8cc8628aaa4f70de7cda5ed0e' -or $r.tree -cne '91193c941883326ad7b00205aa1ef3dbcb68d15b' -or $r.native_git_used -ne $true -or $r.network_used -ne $true -or $r.credentials_used -ne $false -or $r.checkout_performed -ne $false -or $r.history_complete -ne $false) {throw 'PUBLIC_GIT_WITNESS_INVALID'}
+              Write-Host 'AGENT0621_PUBLIC_GIT_REMOTE_PASS'
+            } else {
+              $safe=Get-Content -LiteralPath $remoteLog | Where-Object {$_ -cmatch '^AGENT0621_PUBLIC_GIT_FAILURE=(DNS_UNAVAILABLE|TLS_FAILED|AUTH_OR_PRIVATE|RATE_LIMITED|COMMIT_UNAVAILABLE|REDIRECT_REFUSED|TRANSPORT_UNAVAILABLE|CONNECTION_UNAVAILABLE|UNAVAILABLE_OR_PRIVATE|TRANSFER_LIMIT|TIMEOUT|DEPENDENCY_UNAVAILABLE|NATIVE_OS_ERROR|READBACK_UNVERIFIED|DIAGNOSTIC_LIMIT|WORKSPACE_WEB_DENIED|GOVERNED_HOST_UNQUALIFIED|SPACE|STAGE_LINK|GIT_SNAPSHOT_GIT_UNAVAILABLE|GIT_SNAPSHOT_OBJECT_UNAVAILABLE|GIT_SNAPSHOT_BLOB_LIMIT|GIT_SNAPSHOT_COUNT|GIT_SNAPSHOT_DIGEST|FOLDER_PATH_INVALID|FOLDER_LOCAL_REQUIRED|T3_EXTERNAL_EXECUTION_DISABLED|OTHER)$'} | Select-Object -First 1
+              if ($safe) {Write-Host $safe} else {Write-Host 'AGENT0621_PUBLIC_GIT_FAILURE=OTHER'}
+            }
+          } catch {
+            Write-Host 'AGENT0621_PUBLIC_GIT_FAILURE=OTHER'
+          } finally {
+            Remove-Item -LiteralPath $remoteLog -Force -ErrorAction SilentlyContinue
+          }
+          exit 0
+      - name: Exact frozen 0.6.20 ordinary Setup build and qualification
+        shell: pwsh
+        env:
+          IWXA_AGENT06_QUALIFICATION_SCOPE: PERSONAL_RELEASE
+          QUALIFICATION_GROUP: agent0621-modeling-upgrade
+        run: |
+          $old=(Resolve-Path 'frozen-baseline').Path
+          $center=(Resolve-Path 'pinned-center').Path
+          $out=Join-Path $env:RUNNER_TEMP 'agent0621-upgrade-old'
+          $cache=Join-Path $env:RUNNER_TEMP 'agent0621-upgrade-old-cache'
+          $log=Join-Path $env:RUNNER_TEMP 'agent0621-upgrade-old.log'
+          $ps=Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
+          # Frozen 0.6.20 does not admit the new branch's build-only scope.
+          # Use its ordinary unchanged build/qualification. Never impersonate
+          # a historical branch, edit the checkout or ignore its failure.
+          & $ps -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $old 'tools/build_setup_core_windows_candidate.ps1') -CenterRoot $center -CenterCommit 029c43c203cb2198e5ede8d482a3ffcdd9256c33 -ReleaseCacheRoot $cache -OutputRoot $out *> $log
+          $code=$LASTEXITCODE
+          $receipt=Join-Path $out 'logs/private-setup-core-build.json'
+          $setup=Join-Path $out 'IWXA-Private-SetupCore-Candidate.exe'
+          if((Test-Path -LiteralPath $receipt -PathType Leaf) -and (Test-Path -LiteralPath $setup -PathType Leaf)){
+            $r=Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json
+            $sha=(Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant()
+            if($r.status -cne 'BUILT_UNQUALIFIED' -or $r.version -cne '0.6.20' -or $r.private_source_commit -cne 'd38e22731b1dec8a2fb657526aee47502a8a1a57' -or $r.private_source_tree -cne 'dabf286f08df3ca12204e0ed292941f32e8adc88' -or $r.setup_sha256 -cne $sha -or $r.public_setup_core_commit -cne '029c43c203cb2198e5ede8d482a3ffcdd9256c33'){throw 'UPGRADE_OLD_BUILD_IDENTITY'}
+            Write-Host ('AGENT0621_UPGRADE_OLD_SETUP_SHA256='+$sha)
+          }else{throw 'UPGRADE_OLD_BUILD_MISSING'}
+          if($code -ne 0){
+            # The byte-exact old Setup exists. An independent late GUI
+            # qualification failure is preserved, not relabeled as successful
+            # release, but must not block the separate actual upgrade witness.
+            $installed=Join-Path $out 'temporary-installed-fixture/installed-witness.json'
+            $phase=''
+            if(Test-Path -LiteralPath $installed -PathType Leaf){
+              try{
+                $v=Get-Content -LiteralPath $installed -Raw|ConvertFrom-Json
+                if($v.status -ceq 'FAIL' -and [string]$v.phase -cin @('MODELING_GUI','MODELING_COLD_READBACK','MODELING_LIVE_EXECUTE','CLEAN_STOP','WITNESS_RECEIPT')){$phase=[string]$v.phase}
+              }catch{}
+            }
+            if(!$phase){throw 'UPGRADE_OLD_ORDINARY_QUALIFICATION_FAILED'}
+            Write-Host ('AGENT0621_UPGRADE_OLD_WITNESS_PHASE='+$phase)
+            Write-Host 'AGENT0621_UPGRADE_OLD_ORDINARY_INCOMPLETE'
+            Add-Content -LiteralPath $env:GITHUB_ENV -Value "IWXA_OLD_ORDINARY_FAILURE=$phase"
+            # Stop only processes whose actual executable is inside this
+            # disposable old qualification output. Do not touch anyone else.
+            $prefix=[System.IO.Path]::GetFullPath($out).TrimEnd('\')+'\'
+            Get-Process | ForEach-Object {
+              try{if($_.Path -and [System.IO.Path]::GetFullPath($_.Path).StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase)){Stop-Process -Id $_.Id -Force -ErrorAction Stop}}catch{}
+            }
+            # The old diagnostic left its real HKCU registration. Release
+            # only that exact disposable owner using the original native
+            # Setup uninstaller and verify all four storage roots survive.
+            $candidate=(Resolve-Path 'candidate').Path
+            $cleanupLog=Join-Path $env:RUNNER_TEMP 'agent0621-old-fixture-cleanup.log'
+            & python -B (Join-Path $candidate 'tools/qualify_setup_core_old_fixture_cleanup.py') '63812fe70a8d3a7212d482020329fe7f46b66ad4' $phase *> $cleanupLog
+            $cleanupCode=$LASTEXITCODE
+            foreach($line in Get-Content -LiteralPath $cleanupLog){if($line -cmatch '^AGENT0621_OLD_FIXTURE_NATIVE_UNINSTALL_(PASS|FAIL)$'){Write-Host $line}}
+            if($cleanupCode -ne 0 -or !(Select-String -LiteralPath $cleanupLog -Pattern '^AGENT0621_OLD_FIXTURE_NATIVE_UNINSTALL_PASS$' -Quiet)){throw 'UPGRADE_OLD_OWNED_FIXTURE_CLEANUP_FAILED'}
+            Write-Host 'AGENT0621_UPGRADE_OLD_EXACT_BUILD_RETAINED'
+            exit 0
+          }
+          $done=Get-Content -LiteralPath $log -Raw | ConvertFrom-Json
+          if($done.status -cne 'PRIVATE_NATIVE_WINDOW_CORE_REPAIR_UNINSTALL_PASS' -or $done.version -cne '0.6.20' -or $done.source_commit -cne 'd38e22731b1dec8a2fb657526aee47502a8a1a57'){throw 'UPGRADE_OLD_ORDINARY_RECEIPT'}
+          Write-Host 'AGENT0621_UPGRADE_OLD_ORDINARY_PASS'
+      - name: Exact 0.6.21 candidate build in dedicated admitted upgrade scope
+        shell: pwsh
+        env:
+          IWXA_AGENT06_QUALIFICATION_SCOPE: PERSONAL_RELEASE
+          QUALIFICATION_GROUP: agent0621-modeling-upgrade
+        run: |
+          $new=(Resolve-Path 'candidate').Path
+          $center=(Resolve-Path 'pinned-center').Path
+          $out=Join-Path $env:RUNNER_TEMP 'agent0621-upgrade-new'
+          $cache=Join-Path $env:RUNNER_TEMP 'agent0621-upgrade-new-cache'
+          $log=Join-Path $env:RUNNER_TEMP 'agent0621-upgrade-new.log'
+          $ps=Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
+          & $ps -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $new 'tools/build_setup_core_windows_candidate.ps1') -CenterRoot $center -CenterCommit 029c43c203cb2198e5ede8d482a3ffcdd9256c33 -ReleaseCacheRoot $cache -OutputRoot $out -QualificationBuildOnly *> $log
+          if($LASTEXITCODE -ne 0 -or !(Select-String -LiteralPath $log -SimpleMatch 'AGENT0621_UPGRADE_CANDIDATE_BUILT_UNQUALIFIED' -Quiet)){throw 'UPGRADE_NEW_BUILD_FAILED'}
+          $receipt=Join-Path $out 'logs/private-setup-core-build.json'
+          $setup=Join-Path $out 'IWXA-Private-SetupCore-Candidate.exe'
+          $r=Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json
+          $sha=(Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant()
+          if($r.status -cne 'BUILT_UNQUALIFIED' -or $r.version -cne '0.6.21' -or $r.private_source_commit -cne '63812fe70a8d3a7212d482020329fe7f46b66ad4' -or $r.private_source_tree -cne 'aa6ebec92496033fe0a66671aa621dfcde30ca3a' -or $r.setup_sha256 -cne $sha -or $r.public_setup_core_commit -cne '029c43c203cb2198e5ede8d482a3ffcdd9256c33'){throw 'UPGRADE_NEW_BUILD_IDENTITY'}
+          Write-Host ('AGENT0621_UPGRADE_NEW_SETUP_SHA256='+$sha)
+      - name: Native old to new rollback and confirmed upgrade in separate disposable profiles
+        shell: pwsh
+        env:
+          IWXA_AGENT06_QUALIFICATION_SCOPE: PERSONAL_RELEASE
+          QUALIFICATION_GROUP: agent0621-modeling-upgrade
+        run: |
+          $old=Join-Path $env:RUNNER_TEMP 'agent0621-upgrade-old'
+          $new=Join-Path $env:RUNNER_TEMP 'agent0621-upgrade-new'
+          $source=(Resolve-Path 'candidate').Path
+          $probe=Join-Path $source 'tools/qualify_setup_core_modeling_upgrade.py'
+          $baseArgs=@('--old-setup',(Join-Path $old 'IWXA-Private-SetupCore-Candidate.exe'),'--new-setup',(Join-Path $new 'IWXA-Private-SetupCore-Candidate.exe'),'--old-receipt',(Join-Path $old 'logs/private-setup-core-build.json'),'--new-receipt',(Join-Path $new 'logs/private-setup-core-build.json'),'--new-source','63812fe70a8d3a7212d482020329fe7f46b66ad4','--new-tree','aa6ebec92496033fe0a66671aa621dfcde30ca3a')
+          foreach($mode in @('rollback','confirm')){
+            $fixture=Join-Path $env:RUNNER_TEMP ('agent0621-real-'+$mode)
+            $log=Join-Path $env:RUNNER_TEMP ('agent0621-real-'+$mode+'.log')
+            $modeArgs=@('--qualification-root',$fixture)
+            if($mode -ceq 'confirm'){$modeArgs+=@('--confirm-upgrade')}
+            & python -B $probe @baseArgs @modeArgs *> $log
+            $code=$LASTEXITCODE
+            foreach($line in Get-Content -LiteralPath $log){
+                if($line -cmatch '^AGENT0621_(UPGRADE_PHASE=[A-Z0-9_]{1,50}|UPGRADE_FAILURE_CODE=[A-Za-z0-9_]{1,100}|REBUILT_SOURCE_UPGRADE_(PASS|FAIL))$'){Write-Host $line}
+            }
+            if($code -ne 0){throw 'UPGRADE_NATIVE_WITNESS_FAILED'}
+            $r=Get-Content -LiteralPath (Join-Path $fixture 'upgrade-witness.json') -Raw|ConvertFrom-Json
+            if($r.schema -cne 'IWXA_AGENT0621_REBUILT_SOURCE_UPGRADE/1' -or $r.status -cne 'PASS' -or $r.baseline_kind -cne 'REBUILT_FROM_FROZEN_SOURCE' -or $r.old_source -cne 'd38e22731b1dec8a2fb657526aee47502a8a1a57' -or $r.old_tree -cne 'dabf286f08df3ca12204e0ed292941f32e8adc88' -or $r.new_source -cne '63812fe70a8d3a7212d482020329fe7f46b66ad4' -or $r.new_tree -cne 'aa6ebec92496033fe0a66671aa621dfcde30ca3a' -or $r.old_setup_sha256 -ceq $r.new_setup_sha256 -or $r.old_native_core_draft_created -ne $true -or $r.new_native_core_draft_readback -ne $true -or $r.preserved_storage_roots -ne 4 -or $r.start_menu_shortcut_preserved -ne $true -or $r.uninstall_preserved_user_data -ne $true -or $r.old_install_witness.legacy_archive_verified -ne $true -or $r.new_install_witness.legacy_archive_verified -ne $true -or $r.post_uninstall_witness.old_and_new_project_data_preserved -ne $true){throw 'UPGRADE_NATIVE_RECEIPT_INVALID'}
+            if($mode -ceq 'rollback'){
+              if($r.upgrade_confirmed -ne $false -or $r.rollback_restored_previous -ne $true -or $r.rollback_witness.legacy_archive_verified -ne $true){throw 'UPGRADE_ROLLBACK_RECEIPT_INVALID'}
+              Write-Host 'AGENT0621_ACTUAL_0620_TO_0621_ROLLBACK_PASS'
+            }else{
+              if($r.upgrade_confirmed -ne $true){throw 'UPGRADE_CONFIRM_RECEIPT_INVALID'}
+              Write-Host 'AGENT0621_ACTUAL_0620_TO_0621_CONFIRM_PASS'
+            }
+          }
+          if($env:IWXA_OLD_ORDINARY_FAILURE){
+            Write-Host 'AGENT0621_UPGRADE_ACTUAL_PATHS_PASS_BASELINE_GUI_INCOMPLETE'
+            throw 'UPGRADE_BASELINE_ORDINARY_INCOMPLETE'
+          }
+      # No original T3, no uploads, no shared cache or private source/receipt/log artifacts.
