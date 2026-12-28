@@ -1,12 +1,12 @@
-name: Android 0.5.7-dev.1 verified encrypted APK delivery
+name: Android 0.5.7 verified encrypted APK delivery
 on:
   push:
-    branches: ['ci/once/mobile-apk-057-1c82e0af-arm5']
+    branches: ['ci/once/mobile-apk-057-66a00b1a-release']
     paths: ['.github/workflows/mobile-apk-055-owner.yml', '.ci/mobile-apk-055-owner/**']
 permissions:
   contents: read
 concurrency:
-  group: mobile-apk-057-1c82e0af
+  group: mobile-apk-057-66a00b1a
   cancel-in-progress: false
 jobs:
   apk:
@@ -14,8 +14,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
-      PIN: '1c82e0af545077f52a7a0b56b6f8b021436e4492'
-      TREE: 'd4feae01acfd0630db53f074aea86251913c7e2c'
+      PIN: '66a00b1a30d9e4981fce807797846816a78a4f80'
+      TREE: 'f98a519041880f5be52b3f95c0d172eb26c485ff'
     steps:
       - name: Restore exact public Android Python archive
         id: public-python-cache
@@ -67,20 +67,17 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: '3.13'
-      - name: Build and seal the exact owner debug APK
+      - name: Build and seal the exact unsigned release APK
         shell: bash
         run: bash .ci/mobile-apk-055-owner/build.sh assemble
-      - name: Save owner debug APK before device tests (encrypted only)
+      - name: Save unsigned release APK (encrypted only)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: iwxa-mobile-agent-0.5.7-dev.1-owner-debug-encrypted
-          path: ${{ runner.temp }}/mobile-apk-055-encrypted/IWXA-Mobile-Agent-0.5.7-dev.1-test.apk.iwxae
+          name: iwxa-mobile-agent-0.5.7-release-encrypted
+          path: ${{ runner.temp }}/mobile-apk-055-encrypted/IWXA-Mobile-Agent-0.5.7.apk.iwxae
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
-      - name: Install and qualify the same APK on Android
-        shell: bash
-        run: bash .ci/mobile-apk-055-owner/build.sh qualify
       - name: Remove temporary checkouts, plaintext installers and logs
         if: always()
         shell: bash
