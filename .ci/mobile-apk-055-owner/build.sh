@@ -51,8 +51,14 @@ image='system-images;android-35;google_apis_ps16k;x86_64'
 if [ "$phase" = assemble ]; then
 source_stage=media-build-tools
 if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
-  timeout 300 sudo apt-get -o Acquire::Retries=2 update
-  timeout 300 sudo apt-get -o Acquire::Retries=2 install -y --no-install-recommends ffmpeg
+  apt_opts=(-o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 -o Acquire::ForceIPv4=true)
+  if test -s /etc/apt/sources.list.d/ubuntu.sources; then
+    apt_opts+=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
+  fi
+  source_stage=ubuntu-index
+  timeout 600 sudo apt-get "${apt_opts[@]}" update
+  source_stage=ubuntu-ffmpeg
+  timeout 600 sudo apt-get "${apt_opts[@]}" install -y --no-install-recommends ffmpeg
 fi
 command -v ffmpeg >/dev/null
 command -v ffprobe >/dev/null
