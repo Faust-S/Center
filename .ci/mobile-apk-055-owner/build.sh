@@ -166,6 +166,10 @@ retry_arm_public_download() {
     fi
     cat "$log"
     arm_public_error_markers "$log"
+    for label in metadata-generation-failed maturin virtualenv rustup cargo-build wheel-build-failed failed-to-run-custom-build-command NoMatchingDistribution ModuleNotFoundError SSLError URLError FileNotFoundError PermissionError subprocess-exited-with-error RuntimeError; do
+      if grep -Fqi "${label//-/ }" "$log" || grep -Fqi "$label" "$log"; then printf 'ARM_TOOL_MARKER=%s\n' "$label" >&3; fi
+    done
+    grep -Eo 'error\[E[0-9]{4}\]' "$log" | sort -u | head -8 >&3 || true
     if grep -Fq 'Installing target Python' "$log"; then printf 'ANDROID_ARM_PHASE=TARGET_PYTHON\n' >&3; fi
     if grep -Fq 'Setting up build environment' "$log"; then printf 'ANDROID_ARM_PHASE=BUILD_ENVIRONMENT\n' >&3; fi
     if [ "$attempt" -eq 3 ] || \
@@ -210,6 +214,18 @@ with path.open("rb") as stream:
     assert hashlib.file_digest(stream, "sha256").hexdigest() == config.sha256
 PY
 printf 'ANDROID_ARM_CPYTHON_PIN=PASS\n' >&3
+# Materialize public build inputs separately from Android target dependencies.
+source_stage=arm-host-python
+pbs=cpython-3.13.15+20260901-x86_64-unknown-linux-gnu-install_only.tar.gz
+pbs_url='https://github.com/astral-sh/python-build-standalone/releases/download/20260901/cpython-3.13.15%2B20260901-x86_64-unknown-linux-gnu-install_only.tar.gz'
+curl --retry 4 --retry-all-errors --retry-max-time 240 -fsSL --proto '=https' --proto-redir '=https' "$pbs_url" -o "$CIBW_CACHE_PATH/$pbs"
+verify_sha 0651dd7157d3debf769e15a52c1de9de7fbcdc36ba72faf79fde3c44f14d9461 "$CIBW_CACHE_PATH/$pbs"
+printf 'ARM_HOST_PYTHON=PASS\n' >&3
+source_stage=arm-cargo-inputs
+export CARGO_NET_RETRY=5 CARGO_HTTP_MULTIPLEXING=false CARGO_HTTP_TIMEOUT=90
+rustup target add aarch64-linux-android
+cargo fetch --locked --manifest-path upstream/rpds_py-2026.5.1/Cargo.toml --target aarch64-linux-android
+printf 'ARM_CARGO_INPUTS=PASS\n' >&3
 source_stage=arm-wheel-compile
 export CIBW_TEST_SKIP='*'
 export CIBW_ENVIRONMENT_ANDROID="CARGO_NET_RETRY=4 RUSTFLAGS='-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,-z,common-page-size=16384'"
