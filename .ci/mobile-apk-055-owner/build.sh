@@ -416,7 +416,7 @@ source_stage=seal-owner-debug-apk
 assert_apk_pair_unchanged
 # One-time public delivery recipient for this run.
 recipient="$GITHUB_WORKSPACE/.ci/mobile-apk-055-owner/owner.pub.pem"
-verify_sha '95c366a7d6d43ea020a255b1e2b2dda92435b9658262f9081c8b8438fa696f62' "$recipient"
+verify_sha '2718d7c634e61b6c9d3a3f401c968b587d8c1323be407bc18b561419f82c705b' "$recipient"
 python "$GITHUB_WORKSPACE/.ci/mobile-apk-055-owner/seal.py" "$apk" "$testapk" "$RUNNER_TEMP/mobile-apk-055-encrypted"
 sealed_path="$RUNNER_TEMP/mobile-apk-055-encrypted/IWXA-Mobile-Agent-0.5.7.1-test.apk.iwxae"
 sealed_sha="$(sha256sum "$sealed_path" | cut -d ' ' -f 1)"
