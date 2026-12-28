@@ -62,7 +62,7 @@ jobs:
           python -B (Join-Path $root 'qualification/agent0621/windows_retail_managed_witness.py') --bundles $bundles --work $work *> $log
           $exitCode=$LASTEXITCODE
           foreach($line in Get-Content -LiteralPath $log){
-            if($line -cmatch '^RETAIL_NATIVE_(?:(?:STOCKPYL|SUPPLYNETPY)_(?:INSTALL_COLD_CONNECT|RETAIN_RESTORE)_PASS|INSTALLED_INVOCATION_AND_INPUTS_PASS|ORDINARY_PASS|STAGE=(?:START|CALCULATION|(?:STOCKPYL|SUPPLYNETPY)_(?:ARCHIVE|PLAN|APPLY|WAIT|RECEIPT|DISCOVERY|COLD|CONNECT|REMOVE|RESTORE))|BLOCKER=[a-z0-9_]{1,100}|RECEIPT=[A-Z0-9_]{1,80}|FAIL_KIND=(?:AssertionError|ValueError|RuntimeError|OSError|PermissionError|AttributeError|KeyError|ImportError|FileNotFoundError|TimeoutExpired|TypeError|OTHER)|FAIL_LINE=[0-9]{1,5}){Write-Host $line}
+            if($line -cmatch '^RETAIL_NATIVE_(?:(?:STOCKPYL|SUPPLYNETPY)_(?:INSTALL_COLD_CONNECT|RETAIN_RESTORE)_PASS|INSTALLED_INVOCATION_AND_INPUTS_PASS|ORDINARY_PASS|STAGE=(?:START|CALCULATION|(?:STOCKPYL|SUPPLYNETPY)_(?:ARCHIVE|PLAN|APPLY|WAIT|RECEIPT|DISCOVERY|COLD|CONNECT|REMOVE|RESTORE))|BLOCKER=[a-z0-9_]{1,100}|RECEIPT=[A-Z0-9_]{1,80}|FAIL_KIND=(?:AssertionError|ValueError|RuntimeError|OSError|PermissionError|AttributeError|KeyError|ImportError|FileNotFoundError|TimeoutExpired|TypeError|OTHER)|FAIL_LINE=[0-9]{1,5})$'){Write-Host $line}
           }
           if($exitCode -ne 0 -or !(Select-String -LiteralPath $log -Pattern '^RETAIL_NATIVE_ORDINARY_PASS$' -Quiet)){throw 'RETAIL_NATIVE_WITNESS_FAILED'}
       - name: Remove private source and disposable files
@@ -71,12 +71,3 @@ jobs:
         run: |
           Remove-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE 'private-product') -Recurse -Force -ErrorAction SilentlyContinue
           foreach($leaf in @('retail-private.log','retail-sqlite-private.log','retail-bundles-private.log','retail-native-private.log','retail-cache','retail-bundles','retail-work')){Remove-Item -LiteralPath (Join-Path $env:RUNNER_TEMP $leaf) -Recurse -Force -ErrorAction SilentlyContinue}
-){Write-Host $line}
-          }
-          if($exitCode -ne 0 -or !(Select-String -LiteralPath $log -Pattern '^RETAIL_NATIVE_ORDINARY_PASS$' -Quiet)){throw 'RETAIL_NATIVE_WITNESS_FAILED'}
-      - name: Remove private source and disposable files
-        if: always()
-        shell: pwsh
-        run: |
-          Remove-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE 'private-product') -Recurse -Force -ErrorAction SilentlyContinue
-          foreach($leaf in @('retail-private.log','retail-bundles-private.log','retail-native-private.log','retail-cache','retail-bundles','retail-work')){Remove-Item -LiteralPath (Join-Path $env:RUNNER_TEMP $leaf) -Recurse -Force -ErrorAction SilentlyContinue}
