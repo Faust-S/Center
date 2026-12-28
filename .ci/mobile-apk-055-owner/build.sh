@@ -166,6 +166,10 @@ retry_arm_public_download() {
     fi
     cat "$log"
     arm_public_error_markers "$log"
+    for label in metadata-generation-failed maturin virtualenv rustup cargo-build wheel-build-failed failed-to-run-custom-build-command NoMatchingDistribution ModuleNotFoundError SSLError URLError FileNotFoundError PermissionError subprocess-exited-with-error RuntimeError; do
+      if grep -Fqi "${label//-/ }" "$log" || grep -Fqi "$label" "$log"; then printf 'ARM_TOOL_MARKER=%s\n' "$label" >&3; fi
+    done
+    grep -Eo 'error\[E[0-9]{4}\]' "$log" | sort -u | head -8 >&3 || true
     if grep -Fq 'Installing target Python' "$log"; then printf 'ANDROID_ARM_PHASE=TARGET_PYTHON\n' >&3; fi
     if grep -Fq 'Setting up build environment' "$log"; then printf 'ANDROID_ARM_PHASE=BUILD_ENVIRONMENT\n' >&3; fi
     if [ "$attempt" -eq 3 ] || \
@@ -210,17 +214,70 @@ with path.open("rb") as stream:
     assert hashlib.file_digest(stream, "sha256").hexdigest() == config.sha256
 PY
 printf 'ANDROID_ARM_CPYTHON_PIN=PASS\n' >&3
+# Materialize public build inputs separately from Android target dependencies.
+source_stage=arm-host-python
+pbs=cpython-3.13.15+20260901-x86_64-unknown-linux-gnu-install_only.tar.gz
+pbs_url='https://github.com/astral-sh/python-build-standalone/releases/download/20260901/cpython-3.13.15%2B20260901-x86_64-unknown-linux-gnu-install_only.tar.gz'
+curl --retry 4 --retry-all-errors --retry-max-time 240 -fsSL --proto '=https' --proto-redir '=https' "$pbs_url" -o "$CIBW_CACHE_PATH/$pbs"
+verify_sha 0651dd7157d3debf769e15a52c1de9de7fbcdc36ba72faf79fde3c44f14d9461 "$CIBW_CACHE_PATH/$pbs"
+printf 'ARM_HOST_PYTHON=PASS\n' >&3
+source_stage=arm-cargo-inputs
+export CARGO_NET_RETRY=5 CARGO_HTTP_MULTIPLEXING=false CARGO_HTTP_TIMEOUT=90
+rustup target add aarch64-linux-android
+cargo fetch --locked --manifest-path upstream/rpds_py-2026.5.1/Cargo.toml --target aarch64-linux-android
+printf 'ARM_CARGO_INPUTS=PASS\n' >&3
 source_stage=arm-wheel-compile
-export CIBW_TEST_SKIP='*'
-export CIBW_ENVIRONMENT_ANDROID="CARGO_NET_RETRY=4 RUSTFLAGS='-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,-z,common-page-size=16384'"
-compile_arm_wheel() {
-  local output
-  output=$(mktemp -d "$root/arm-wheel-output.XXXXXXXX") || return "$?"
-  python -m cibuildwheel --only cp313-android_arm64_v8a --output-dir "$output" upstream/rpds_py-2026.5.1 || return "$?"
-  local wheels=("$output"/*.whl)
-  test "${#wheels[@]}" = 1 && test -f "${wheels[0]}" && mv -- "${wheels[0]}" wheelhouse/
-}
-retry_arm_public_download compile_arm_wheel
+# Build the original locked Rust cdylib with the Android NDK. Use the exact
+# public Python target previously verified, never the runner's host libpython.
+(
+set -euo pipefail
+mkdir -p "$root/python-arm" "$root/arm-package"
+tar -xzf "$CIBW_CACHE_PATH/python-3.13.15-aarch64-linux-android.tar.gz" -C "$root/python-arm"
+lib=$(find "$root/python-arm" -name libpython3.13.so -print -quit)
+test -n "$lib"
+readelf -h "$lib" | grep AArch64
+export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$ANDROID_HOME/ndk/$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang"
+test -x "$CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER"
+export PYO3_CONFIG_FILE="$root/arm-pyo3.cfg"
+cat >"$PYO3_CONFIG_FILE" <<PYCONF
+implementation=CPython
+version=3.13
+shared=true
+abi3=false
+lib_name=python3.13
+lib_dir=$(dirname "$lib")
+pointer_width=64
+PYCONF
+export CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,-z,common-page-size=16384 -C link-arg=-Wl,--no-as-needed -C link-arg=-L$(dirname "$lib") -C link-arg=-lpython3.13"
+cargo build --manifest-path upstream/rpds_py-2026.5.1/Cargo.toml --locked --target aarch64-linux-android --release
+binary=upstream/rpds_py-2026.5.1/target/aarch64-linux-android/release/librpds.so
+readelf -Ws "$binary" | grep 'PyInit_rpds$' >"$root/arm-symbol"
+printf 'ARM_CDYLIB=PASS\n' >&3
+# Reuse only the version-identical pure Python package wrapper, license
+# and metadata of the SHA-pinned public package. Never copy an x86 binary.
+python -m pip install --disable-pip-version-check 'wheel==0.45.1'
+python - "$root/wheels/x86/$w" "$binary" "$root/arm-package" <<'PY'
+from pathlib import Path
+from zipfile import ZipFile
+import sys
+src,so,out=map(Path,sys.argv[1:])
+with ZipFile(src) as z:
+    for path in z.namelist():
+        if "/sboms/" in path:continue
+        if path.endswith((".so","/RECORD","/RECORD.jws","/RECORD.p7s","/")):continue
+        assert not Path(path).is_absolute() and ".." not in Path(path).parts
+        assert path.startswith(("rpds/","rpds_py-2026.5.1.dist-info/"))
+        data=z.read(path)
+        if path.endswith("/WHEEL"):
+            data=b"Wheel-Version: 1.0\nGenerator: cargo-ndk\nRoot-Is-Purelib: false\nTag: cp313-cp313-android_24_arm64_v8a\n"
+        assert not data.startswith(b"\x7fELF")
+        (out/path).parent.mkdir(parents=True,exist_ok=True)
+        (out/path).write_bytes(data)
+assert (out/"rpds/__init__.py").is_file()
+(out/"rpds/rpds.cpython-313-aarch64-linux-android.so").write_bytes(so.read_bytes())
+PY
+python -m wheel pack "$root/arm-package" -d wheelhouse
+)
 source_stage=arm-wheel-verify
 python "$root/verify.py" arm64_v8a
 mkdir wheels/arm
