@@ -19,6 +19,10 @@ for token, label in milestones.items():
     if token in contents:
         print("ANDROID_CHECKPOINT=" + label)
 signatures = {
+    "java-resource-conflict": r"files found with path|MergeJavaResWorkAction|DuplicateRelativeFileException",
+    "gradle-assembly-error": r"Execution failed for task|BUILD FAILED",
+    "python-packages": r"Chaquopy:|pip install failed",
+    "gradle-jvm": r"Java heap space|GC overhead limit|Metaspace|exit value 137",
     "storage-full": r"No space left on device|not enough space",
     "worker-memory": r"OutOfMemoryError|daemon disappeared|not enough memory to start",
     "gradle-dependency": r"Could not resolve all|Could not resolve [^\r\n]+|Could not find [^\r\n]+\.[a-z]+",
@@ -60,7 +64,7 @@ stages = {
 for token in set(re.findall(r"RELEASE_STAGE_FAILED: ([A-Za-z0-9_./:-]+)", contents)):
     if token in stages:
         print("ANDROID_FAILURE_STAGE=" + stages[token])
-tasks = {"compileDebugJavaWithJavac": "javac", "compileDebugKotlin": "kotlin", "mergeDebugNativeLibs": "merge-libs",
+tasks = {"mergeDebugJavaResource":"java-resources","mergeDebugAndroidTestJavaResource":"test-resources","compileDebugAndroidTestJavaWithJavac":"test-javac","compileDebugUnitTestJavaWithJavac":"unit-javac","compileDebugJavaWithJavac": "javac", "compileDebugKotlin": "kotlin", "mergeDebugNativeLibs": "merge-libs",
     "processDebugResources": "resources", "testDebugUnitTest": "unit-tests", "packageDebug": "packaging",
     "checkDebugAarMetadata": "aar-metadata", "checkDebugDuplicateClasses": "duplicates"}
 for token in set(re.findall(r"(?:Execution failed for task ':app:|> Task :app:)([A-Za-z0-9]+)", contents)):
