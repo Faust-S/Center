@@ -1,0 +1,65 @@
+name: Agent 0.6.21 targeted ordinary managed retail programs
+on:
+  push:
+    branches:
+      - 'ci/once/agent0621-retail-c298/accd1a861cd68f35c21064307400a0b53fadc52d'
+permissions:
+  contents: read
+concurrency:
+  group: agent0621-windows-native
+  cancel-in-progress: false
+jobs:
+  windows-retail:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: accd1a861cd68f35c21064307400a0b53fadc52d
+          path: private-product
+          persist-credentials: false
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.15'
+      - name: Verify source and private prerequisites
+        shell: pwsh
+        run: |
+          $a=(& git -C private-product rev-parse HEAD)
+          $t=(& git -C private-product rev-parse 'HEAD^{tree}')
+          if($a -cne 'accd1a861cd68f35c21064307400a0b53fadc52d' -or $t -cne 'e5fb7c06a711cb1bef6b798e1792e61486b066f6'){throw 'RETAIL_SOURCE_CHANGED'}
+          $root=(Resolve-Path 'private-product').Path
+          $log=Join-Path $env:RUNNER_TEMP 'retail-private.log'
+          python -m pip install --disable-pip-version-check --no-cache-dir -r (Join-Path $root 'requirements-ci.txt') *> $log
+          if($LASTEXITCODE -ne 0){throw 'RETAIL_DEPENDENCIES_UNAVAILABLE'}
+          Write-Host 'RETAIL_SOURCE_VERIFIED'
+      - name: Reproduce pinned vendor bundles
+        shell: pwsh
+        run: |
+          $root=(Resolve-Path 'private-product').Path
+          $cache=Join-Path $env:RUNNER_TEMP 'retail-cache'
+          $bundles=Join-Path $env:RUNNER_TEMP 'retail-bundles'
+          $log=Join-Path $env:RUNNER_TEMP 'retail-bundles-private.log'
+          python -B (Join-Path $root 'tools/reproduce_managed_modeling_bundles.py') --repo $root --cache $cache --output $bundles --program stockpyl --program supplynetpy --fetch *> $log
+          if($LASTEXITCODE -ne 0){throw 'RETAIL_BUNDLE_REPRODUCTION_FAILED'}
+          Write-Host 'RETAIL_BOTH_BUNDLES_VERIFIED'
+      - name: Actual Windows install cold connection and original calculation
+        shell: pwsh
+        run: |
+          $root=(Resolve-Path 'private-product').Path
+          $bundles=Join-Path $env:RUNNER_TEMP 'retail-bundles'
+          $work=Join-Path $env:RUNNER_TEMP 'retail-work'
+          $log=Join-Path $env:RUNNER_TEMP 'retail-native-private.log'
+          python -B (Join-Path $root 'qualification/agent0621/windows_retail_managed_witness.py') --bundles $bundles --work $work *> $log
+          $exitCode=$LASTEXITCODE
+          foreach($line in Get-Content -LiteralPath $log){
+            if($line -cmatch '^RETAIL_NATIVE_(?:(?:STOCKPYL|SUPPLYNETPY)_(?:INSTALL_COLD_CONNECT|RETAIN_RESTORE)_PASS|INSTALLED_INVOCATION_AND_INPUTS_PASS|ORDINARY_PASS)$'){Write-Host $line}
+          }
+          if($exitCode -ne 0 -or !(Select-String -LiteralPath $log -Pattern '^RETAIL_NATIVE_ORDINARY_PASS$' -Quiet)){throw 'RETAIL_NATIVE_WITNESS_FAILED'}
+      - name: Remove private source and disposable files
+        if: always()
+        shell: pwsh
+        run: |
+          Remove-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE 'private-product') -Recurse -Force -ErrorAction SilentlyContinue
+          foreach($leaf in @('retail-private.log','retail-bundles-private.log','retail-native-private.log','retail-cache','retail-bundles','retail-work')){Remove-Item -LiteralPath (Join-Path $env:RUNNER_TEMP $leaf) -Recurse -Force -ErrorAction SilentlyContinue}
