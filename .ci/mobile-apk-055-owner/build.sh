@@ -45,7 +45,13 @@ sudo chgrp "$(id -gn)" /dev/kvm
 sudo chmod g+rw /dev/kvm
 test -r /dev/kvm && test -w /dev/kvm
 mkdir -p "$GRADLE_USER_HOME/init.d" "$ANDROID_AVD_HOME"
-get() { curl -fLsS --proto '=https' --proto-redir '=https' --connect-timeout 20 --max-time 240 --retry 1 "$1" -o "$2"; }
+get() {
+  local opts=(-fLsS --proto '=https' --proto-redir '=https' --connect-timeout 20 --max-time 240 --retry 2)
+  if curl "${opts[@]}" "$1" -o "$2"; then return 0; fi
+  [[ "$1" =~ ^https://raw\.githubusercontent\.com/Faust-S/Center/([a-f0-9]{40})/(.+)$ ]] || return 1
+  local revision="${BASH_REMATCH[1]}" item="${BASH_REMATCH[2]}"
+  curl "${opts[@]}" -H "Accept: application/vnd.github.raw+json" "https://api.github.com/repos/Faust-S/Center/contents/$item?ref=$revision" -o "$2"
+}
 verify_sha() { printf '%s  %s\n' "$1" "$2" | sha256sum -c -; }
 image='system-images;android-35;google_apis_ps16k;x86_64'
 if [ "$phase" = assemble ]; then
@@ -140,7 +146,9 @@ referencing==0.37.0 --hash=sha256:381329a9f99628c9069361716891d34ad94af76e461dcb
 PINS
 python -m pip --disable-pip-version-check download --require-hashes --no-deps --only-binary=:all: --dest wheels/pure -r "$root/pure.txt"
 public='https://raw.githubusercontent.com/Faust-S/Center/47298b8d3cee840628230a9120ead0a8e869fb45/.ci/android-python-dependency'
+source_stage=wheel-fetch-script
 get "$public/fetch.py" "$root/fetch.py"
+source_stage=wheel-verify-script
 get "$public/verify.py" "$root/verify.py"
 arm_public_error_markers() {
   local log="$1"
