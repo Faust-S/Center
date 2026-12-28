@@ -1,12 +1,12 @@
-name: Android 0.5.7-dev.1 verified encrypted APK delivery
+name: Android 0.5.7.1 verified encrypted APK delivery
 on:
   push:
-    branches: ['ci/once/mobile-apk-057-1c82e0af-arm5']
+    branches: ['ci/once/mobile-apk-0571-1bcd0e15-arm5']
     paths: ['.github/workflows/mobile-apk-055-owner.yml', '.ci/mobile-apk-055-owner/**']
 permissions:
   contents: read
 concurrency:
-  group: mobile-apk-057-1c82e0af
+  group: mobile-apk-0571-1bcd0e15
   cancel-in-progress: false
 jobs:
   apk:
@@ -14,8 +14,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
-      PIN: '1c82e0af545077f52a7a0b56b6f8b021436e4492'
-      TREE: 'd4feae01acfd0630db53f074aea86251913c7e2c'
+      PIN: '1bcd0e155254124dd456cf04511e1bce85fc7fb3'
+      TREE: 'ec7cb9a7258ea52e30d3f0f542f13c4c6655fa85'
     steps:
       - name: Restore exact public Android Python archive
         id: public-python-cache
@@ -73,8 +73,8 @@ jobs:
       - name: Save owner debug APK before device tests (encrypted only)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: iwxa-mobile-agent-0.5.7-dev.1-owner-debug-encrypted
-          path: ${{ runner.temp }}/mobile-apk-055-encrypted/IWXA-Mobile-Agent-0.5.7-dev.1-test.apk.iwxae
+          name: iwxa-mobile-agent-0.5.7.1-owner-debug-encrypted
+          path: ${{ runner.temp }}/mobile-apk-055-encrypted/IWXA-Mobile-Agent-0.5.7.1-test.apk.iwxae
           if-no-files-found: error
           retention-days: 7
           compression-level: 0

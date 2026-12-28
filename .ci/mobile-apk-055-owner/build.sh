@@ -416,9 +416,9 @@ source_stage=seal-owner-debug-apk
 assert_apk_pair_unchanged
 # One-time public delivery recipient for this run.
 recipient="$GITHUB_WORKSPACE/.ci/mobile-apk-055-owner/owner.pub.pem"
-verify_sha 'e67d22a8c4dba73f221c2f266555eb35d40cda09786900e46a09b1d49a75b37a' "$recipient"
+verify_sha '95c366a7d6d43ea020a255b1e2b2dda92435b9658262f9081c8b8438fa696f62' "$recipient"
 python "$GITHUB_WORKSPACE/.ci/mobile-apk-055-owner/seal.py" "$apk" "$testapk" "$RUNNER_TEMP/mobile-apk-055-encrypted"
-sealed_path="$RUNNER_TEMP/mobile-apk-055-encrypted/IWXA-Mobile-Agent-0.5.7-dev.1-test.apk.iwxae"
+sealed_path="$RUNNER_TEMP/mobile-apk-055-encrypted/IWXA-Mobile-Agent-0.5.7.1-test.apk.iwxae"
 sealed_sha="$(sha256sum "$sealed_path" | cut -d ' ' -f 1)"
 [[ "$sealed_sha" =~ ^[0-9a-f]{64}$ ]]
 assert_apk_pair_unchanged
@@ -433,7 +433,7 @@ read -r expected_app expected_test sealed_sha <"$root/owner-identities"
 test "$expected_app" = "$apk_build_sha"
 test "$expected_test" = "$testapk_build_sha"
 [[ "$sealed_sha" =~ ^[0-9a-f]{64}$ ]]
-sealed_path="$RUNNER_TEMP/mobile-apk-055-encrypted/IWXA-Mobile-Agent-0.5.7-dev.1-test.apk.iwxae"
+sealed_path="$RUNNER_TEMP/mobile-apk-055-encrypted/IWXA-Mobile-Agent-0.5.7.1-test.apk.iwxae"
 verify_sha "$sealed_sha" "$sealed_path"
 printf 'ANDROID_APK_IDENTITY_BEFORE_DEVICE=PASS\n' >&3
 # Release host memory used by the build before starting the virtual device.

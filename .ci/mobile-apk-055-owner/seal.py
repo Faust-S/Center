@@ -13,7 +13,7 @@ def main():
     assert not output.exists()
     output.mkdir(mode=0o700)
     pub=Path(__file__).with_name("owner.pub.pem").read_bytes()
-    sealed=output/"IWXA-Mobile-Agent-0.5.7-dev.1-test.apk.iwxae"
+    sealed=output/"IWXA-Mobile-Agent-0.5.7.1-test.apk.iwxae"
     plain_sha,cipher_sha=encrypt_file(app,sealed,pub)
     with test.open("rb") as f:
         test_sha=hashlib.file_digest(f,"sha256").hexdigest()
