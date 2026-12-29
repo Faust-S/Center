@@ -1,0 +1,81 @@
+name: Agent 0.6.22 installed dialogue browser witness
+on:
+  push:
+    branches:
+      - 'ci/once/agent0622-browser-witness/538d1da3b5276328991ec0661ad3702262d40b22'
+permissions:
+  contents: read
+concurrency:
+  group: agent0621-windows-native
+  cancel-in-progress: false
+jobs:
+  windows-native:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: 538d1da3b5276328991ec0661ad3702262d40b22
+          path: private-product
+          persist-credentials: false
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/Center
+          ref: 029c43c203cb2198e5ede8d482a3ffcdd9256c33
+          path: pinned-center
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.15'
+      - name: Verify source identity
+        shell: pwsh
+        run: |
+          $a=(& git -C private-product rev-parse HEAD)
+          $t=(& git -C private-product rev-parse 'HEAD^{tree}')
+          $b=(& git -C pinned-center rev-parse HEAD)
+          if($a -cne '538d1da3b5276328991ec0661ad3702262d40b22' -or $t -cne '1b6c909000e4d6df0f967d5d978a9b8c75eb0b38' -or $b -cne '029c43c203cb2198e5ede8d482a3ffcdd9256c33'){throw 'SOURCE_REVISION_MISMATCH'}
+          Write-Host 'AGENT0622_SOURCE_TREE_VERIFIED'
+      - name: Existing native Setup and ordinary dialogue witness
+        shell: pwsh
+        env:
+          IWXA_AGENT06_QUALIFICATION_SCOPE: PERSONAL_RELEASE
+          IWXA_AGENT0622_BROWSER_WITNESS: '1'
+          QUALIFICATION_GROUP: agent0622-browser-witness
+        run: |
+          $root=(Resolve-Path 'private-product').Path
+          $center=(Resolve-Path 'pinned-center').Path
+          $output=Join-Path $env:RUNNER_TEMP 'agent0622-native-candidate'
+          $cache=Join-Path $env:RUNNER_TEMP 'agent0622-native-cache'
+          $log=Join-Path $env:RUNNER_TEMP 'agent0622-private-native.log'
+          $ps=Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
+          & $ps -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $root 'tools/build_setup_core_windows_candidate.ps1') -CenterRoot $center -CenterCommit 029c43c203cb2198e5ede8d482a3ffcdd9256c33 -ReleaseCacheRoot $cache -OutputRoot $output *> $log
+          $code=$LASTEXITCODE
+          $phase=Join-Path $output 'logs/clean-setup-phase.status'
+          if(Test-Path -LiteralPath $phase -PathType Leaf) {
+            $p=([string](Get-Content -LiteralPath $phase -Raw)).Trim()
+            if($p -cmatch '^(LOCAL_ACCEPTANCE|LOCAL_ACCEPTANCE_READBACK|NATIVE_RUNTIME_READBACK|ROLLBACK|ROLLBACK_READBACK|FINAL_RECEIPT)$'){Write-Host ('AGENT0622_SETUP_PHASE='+$p)}
+          }
+          $fixture=Join-Path $output 'temporary-installed-fixture'
+          if($code -ne 0){
+            $diagerr=Join-Path $env:RUNNER_TEMP 'agent0622-private-diagnostic-stderr.txt'
+            python -B (Join-Path $root 'tools/qualify_setup_core_safe_diagnostics.py') --output $output 2> $diagerr
+            if($LASTEXITCODE -ne 0){Write-Host 'AGENT0622_LOCAL_DIAGNOSTIC_UNAVAILABLE'}
+            throw 'AGENT0622_PRIVATE_NATIVE_FAILURE'
+          }
+          $runtime=Get-Content -LiteralPath (Join-Path $fixture 'installed-witness.json') -Raw | ConvertFrom-Json
+          $proof=Get-Content -LiteralPath (Join-Path $fixture 'installed-browser0622-proof.json') -Raw | ConvertFrom-Json
+          if($runtime.status -cne 'PASS' -or $runtime.qualification_scope -cne 'PERSONAL_RELEASE' -or $runtime.installed_native_dialogue_browser0622_verified -ne $true -or
+             $proof.schema -cne 'IWXA_INSTALLED_BROWSER0622/1' -or $proof.status -cne 'PASS' -or $proof.source_commit -cne '538d1da3b5276328991ec0661ad3702262d40b22' -or $proof.source_tree -cne '1b6c909000e4d6df0f967d5d978a9b8c75eb0b38' -or
+             $proof.native_webview_dialogue -ne $true -or $proof.one_real_fixture_effect -ne $true -or $proof.no_t3 -ne $true -or $proof.model_endpoint_controlled -ne $true -or
+             $proof.png_sha256 -cnotmatch '^[a-f0-9]{64}$'){throw 'AGENT0622_NATIVE_PROOF_INVALID'}
+          $setup=Join-Path $output 'IWXA-Private-SetupCore-Candidate.exe'
+          $build=Get-Content -LiteralPath (Join-Path $output 'logs/private-setup-core-build.json') -Raw | ConvertFrom-Json
+          $hash=(Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant()
+          if($build.status -cne 'BUILT_UNQUALIFIED' -or $build.private_source_commit -cne '538d1da3b5276328991ec0661ad3702262d40b22' -or $build.version -cne '0.6.22' -or $build.setup_sha256 -cne $hash){throw 'AGENT0622_SETUP_IDENTITY_INVALID'}
+          Write-Host ('AGENT0622_SETUP_SHA256='+$hash)
+          Write-Host 'AGENT0622_NATIVE_DIALOGUE_BROWSER_PASS'
