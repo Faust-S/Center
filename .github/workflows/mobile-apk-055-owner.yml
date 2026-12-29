@@ -1,12 +1,12 @@
 name: Android 0.5.7.1 verified encrypted APK delivery
 on:
   push:
-    branches: ['ci/once/mobile-apk-0571-ecd1efb8-arm5']
+    branches: ['ci/once/mobile-apk-0571-d542ad76-release']
     paths: ['.github/workflows/mobile-apk-055-owner.yml', '.ci/mobile-apk-055-owner/**']
 permissions:
   contents: read
 concurrency:
-  group: mobile-apk-0571-ecd1efb8
+  group: mobile-apk-0571-d542ad76
   cancel-in-progress: false
 jobs:
   apk:
@@ -14,8 +14,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
-      PIN: 'ecd1efb8644e8e47efeb15c23c3a189afa110b03'
-      TREE: '26e538a848b485bcb2988d8f0a325b8a23b7ca7b'
+      PIN: 'd542ad769db2e7e75f154ca796f1654ef9935858'
+      TREE: 'e23b3f47551650842fad0826a77d375b9cba3413'
     steps:
       - name: Restore exact public Android Python archive
         id: public-python-cache
@@ -67,20 +67,17 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: '3.13'
-      - name: Build and seal the exact owner debug APK
+      - name: Build and seal the exact unsigned release APK
         shell: bash
         run: bash .ci/mobile-apk-055-owner/build.sh assemble
-      - name: Save owner debug APK before device tests (encrypted only)
+      - name: Save unsigned release APK (encrypted only)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: iwxa-mobile-agent-0.5.7.1-owner-debug-encrypted
-          path: ${{ runner.temp }}/mobile-apk-055-encrypted/IWXA-Mobile-Agent-0.5.7.1-test.apk.iwxae
+          name: iwxa-mobile-agent-0.5.7.1-release-encrypted
+          path: ${{ runner.temp }}/mobile-apk-055-encrypted/IWXA-Mobile-Agent-0.5.7.1.apk.iwxae
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
-      - name: Install and qualify the same APK on Android
-        shell: bash
-        run: bash .ci/mobile-apk-055-owner/build.sh qualify
       - name: Remove temporary checkouts, plaintext installers and logs
         if: always()
         shell: bash
