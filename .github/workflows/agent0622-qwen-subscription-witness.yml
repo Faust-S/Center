@@ -1,0 +1,102 @@
+name: Agent 0.6.22 exact C252 native Qwen subscription witness
+on:
+  push:
+    branches:
+      - 'ci/once/agent0622-qwen-subscription-witness/b9d5535bfc605cf6856110a9c5e27785de032984'
+permissions:
+  contents: read
+concurrency:
+  group: agent0621-windows-native
+  cancel-in-progress: false
+jobs:
+  windows-native:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: b9d5535bfc605cf6856110a9c5e27785de032984
+          path: private-product
+          persist-credentials: false
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/iwxa-personal-agent
+          ref: 204ea91505513b84a9e2fa2fdf49bf1f92c2e05c
+          path: private-test-harness
+          persist-credentials: false
+          token: ${{ secrets.IWXA_PRIVATE_SOURCE_READ_TOKEN }}
+      - uses: actions/checkout@v4
+        with:
+          repository: Faust-S/Center
+          ref: 029c43c203cb2198e5ede8d482a3ffcdd9256c33
+          path: pinned-center
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.15'
+      - name: Verify exact product and separate test harness
+        shell: pwsh
+        run: |
+          if((& git -C private-product rev-parse HEAD) -cne 'b9d5535bfc605cf6856110a9c5e27785de032984' -or (& git -C private-product rev-parse 'HEAD^{tree}') -cne '491df1b1cdc9fcc16c89738dc7b17615faaef2b1' -or
+             (& git -C private-test-harness rev-parse HEAD) -cne '204ea91505513b84a9e2fa2fdf49bf1f92c2e05c' -or (& git -C private-test-harness rev-parse 'HEAD^{tree}') -cne '82d963c32006af79319665eb23cb89dc54f31334' -or
+             (& git -C pinned-center rev-parse HEAD) -cne '029c43c203cb2198e5ede8d482a3ffcdd9256c33'){throw 'SOURCE_REVISION_MISMATCH'}
+          Write-Host 'AGENT0622_C252_SOURCE_AND_TEST_HARNESS_VERIFIED'
+      - name: Original Setup C252 and independent native Qwen check
+        shell: pwsh
+        env:
+          IWXA_AGENT06_QUALIFICATION_SCOPE: PERSONAL_RELEASE
+          QUALIFICATION_GROUP: agent0622-qwen-subscription-witness
+        run: |
+          $root=(Resolve-Path 'private-product').Path
+          $harness=(Resolve-Path 'private-test-harness').Path
+          $center=(Resolve-Path 'pinned-center').Path
+          $output=Join-Path $env:RUNNER_TEMP 'agent0622-native-candidate'
+          $cache=Join-Path $env:RUNNER_TEMP 'agent0622-native-cache'
+          $log=Join-Path $env:RUNNER_TEMP 'agent0622-private-native.log'
+          $ps=Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
+          & $ps -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $root 'tools/build_setup_core_windows_candidate.ps1') -CenterRoot $center -CenterCommit 029c43c203cb2198e5ede8d482a3ffcdd9256c33 -ReleaseCacheRoot $cache -OutputRoot $output *> $log
+          $code=$LASTEXITCODE
+          $phase=Join-Path $output 'logs/clean-setup-phase.status'
+          if(Test-Path -LiteralPath $phase -PathType Leaf){
+            $p=([string](Get-Content -LiteralPath $phase -Raw)).Trim()
+            if($p -cmatch '^(LOCAL_ACCEPTANCE|LOCAL_ACCEPTANCE_READBACK|NATIVE_RUNTIME_READBACK|ROLLBACK|ROLLBACK_READBACK|FINAL_RECEIPT)$'){Write-Host ('AGENT0622_SETUP_PHASE='+$p)}
+          }
+          if($code -ne 0){
+            python -B (Join-Path $root 'tools/qualify_setup_core_safe_diagnostics.py') --output $output 2> (Join-Path $env:RUNNER_TEMP 'private-diagnostic-stderr.txt')
+            throw 'AGENT0622_C252_ORIGINAL_SETUP_FAILURE'
+          }
+          $setup=Join-Path $output 'IWXA-Private-SetupCore-Candidate.exe'
+          $build=Get-Content -LiteralPath (Join-Path $output 'logs/private-setup-core-build.json') -Raw | ConvertFrom-Json
+          $hash=(Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant()
+          if($build.status -cne 'BUILT_UNQUALIFIED' -or $build.private_source_commit -cne 'b9d5535bfc605cf6856110a9c5e27785de032984' -or $build.private_source_tree -cne '491df1b1cdc9fcc16c89738dc7b17615faaef2b1' -or $build.version -cne '0.6.22' -or $build.setup_sha256 -cne $hash){throw 'AGENT0622_SETUP_IDENTITY_INVALID'}
+          Write-Host ('AGENT0622_SETUP_SHA256='+$hash)
+          $sandbox=Join-Path $env:RUNNER_TEMP 'q252'
+          $witness=Join-Path $harness 'tools/qualify_c252_qwen_subscription_installed.ps1'
+          $accept=Join-Path $center 'installer/windows/qualify-local-bundle.ps1'
+          & $ps -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $accept -Setup $setup -ProductId 'iwxa.personal-agent' -SandboxRoot $sandbox -SourceCommit b9d5535bfc605cf6856110a9c5e27785de032984 -WitnessScript $witness -WitnessTimeoutSeconds 900 *> (Join-Path $env:RUNNER_TEMP 'q252-private-accept.log')
+          $code=$LASTEXITCODE
+          $status=Join-Path $sandbox 'installed-qwen-subscription.status'
+          if(Test-Path -LiteralPath $status -PathType Leaf){
+            foreach($line in @(Get-Content -LiteralPath $status)){
+              if($line -cmatch '^AGENT0622_QWEN_SUBSCRIPTION_WITNESS_(PASS|FAIL=[A-Z_]+ QWEN0622_[A-Z0-9_]{1,60})$'){Write-Host $line}
+            }
+          }
+          if($code -ne 0){
+            $receipt=Join-Path $sandbox 'installed-witness.json'
+            if(Test-Path -LiteralPath $receipt -PathType Leaf){
+              $r=Get-Content -LiteralPath $receipt -Raw|ConvertFrom-Json
+              if($r.status -ceq 'FAIL' -and $r.phase -cin @('PROFILE','START_CORE','DOWNLOAD','NATIVE_QWEN','STOP_CORE')){Write-Host ('AGENT0622_QWEN_WITNESS_PHASE='+$r.phase)}
+            }
+            throw 'AGENT0622_QWEN_C252_NATIVE_FAILURE'
+          }
+          $proof=Get-Content -LiteralPath (Join-Path $sandbox 'installed-qwen-subscription-proof.json') -Raw|ConvertFrom-Json
+          $receipt=Get-Content -LiteralPath (Join-Path $sandbox 'installed-witness.json') -Raw|ConvertFrom-Json
+          if($proof.schema -cne 'IWXA_QWEN_SUBSCRIPTION_WITNESS/1' -or $proof.status -cne 'PASS' -or $proof.source_commit -cne 'b9d5535bfc605cf6856110a9c5e27785de032984' -or $proof.source_tree -cne '491df1b1cdc9fcc16c89738dc7b17615faaef2b1' -or
+             $proof.installed_exact_zip -ne $true -or $proof.real_console_input_mode -ne $true -or $proof.native_process_stopped -ne $true -or $proof.no_subscription_account_used -ne $true -or $proof.model_inference_verified -ne $false -or $proof.authentication_verified -ne $false -or
+             $receipt.status -cne 'PASS' -or $receipt.installed_native_qwen_subscription_verified -ne $true){throw 'AGENT0622_QWEN_C252_PROOF_INVALID'}
+          Write-Host 'AGENT0622_QWEN_C252_NATIVE_PASS'
