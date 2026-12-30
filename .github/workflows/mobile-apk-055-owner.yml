@@ -1,12 +1,12 @@
 name: Android 0.5.7.1 verified encrypted APK delivery
 on:
   push:
-    branches: ['ci/once/mobile-apk-0571-d542ad76-release']
+    branches: ['ci/once/mobile-apk-0571-5a0b0619-release']
     paths: ['.github/workflows/mobile-apk-055-owner.yml', '.ci/mobile-apk-055-owner/**']
 permissions:
   contents: read
 concurrency:
-  group: mobile-apk-0571-d542ad76
+  group: mobile-apk-0571-5a0b0619
   cancel-in-progress: false
 jobs:
   apk:
@@ -14,8 +14,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
-      PIN: 'd542ad769db2e7e75f154ca796f1654ef9935858'
-      TREE: 'e23b3f47551650842fad0826a77d375b9cba3413'
+      PIN: '5a0b0619ba5c4120083418a875b678e86e56636d'
+      TREE: '909cebdec200c058d4a8d8f67014d49e9f8d75e8'
     steps:
       - name: Restore exact public Android Python archive
         id: public-python-cache
