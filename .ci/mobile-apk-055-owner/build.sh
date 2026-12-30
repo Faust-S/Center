@@ -402,7 +402,7 @@ source_stage=seal-release
 apk="$mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk"
 test -s "$apk"
 ci="$GITHUB_WORKSPACE/.ci/mobile-apk-055-owner"
-verify_sha af691503f28a7ad5899b38a4d0e756e9c5558f56d20fa1226524e05ab10632d8 "$ci/owner.pub.pem"
+verify_sha 2d5ad0dec7153b8a25db19d2eb346777eefe901cfc41eb054b367ff12d81aa6a "$ci/owner.pub.pem"
 out="$RUNNER_TEMP/mobile-apk-055-encrypted"
 mkdir -p "$out"
 python - "$ci" "$apk" "$out" >&3 <<'PY'
@@ -412,7 +412,7 @@ sys.path.insert(0,sys.argv[1])
 import delivery_crypto as d
 assert d.PIN==os.environ["PIN"] and d.TREE==os.environ["TREE"]
 apk=Path(sys.argv[2])
-_,sha=d.encrypt_file(apk,Path(sys.argv[3])/'IWXA-Mobile-Agent-0.5.7.1.apk.iwxae',(Path(sys.argv[1])/'owner.pub.pem').read_bytes())
+_,sha=d.encrypt_file(apk,Path(sys.argv[3])/'IWXA-Mobile-Agent-0.5.7.2.apk.iwxae',(Path(sys.argv[1])/'owner.pub.pem').read_bytes())
 print("APK_BYTES="+str(apk.stat().st_size))
 print("APK_CIPHER_SHA256="+sha)
 PY
