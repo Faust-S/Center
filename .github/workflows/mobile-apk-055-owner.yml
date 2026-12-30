@@ -1,12 +1,12 @@
-name: Android 0.5.7.1 verified encrypted APK delivery
+name: Android 0.5.7.2 verified encrypted APK delivery
 on:
   push:
-    branches: ['ci/once/mobile-apk-0571-c9e86a52-release']
+    branches: ['ci/once/mobile-apk-0572-d7a7663d-release']
     paths: ['.github/workflows/mobile-apk-055-owner.yml', '.ci/mobile-apk-055-owner/**']
 permissions:
   contents: read
 concurrency:
-  group: mobile-apk-0571-c9e86a52
+  group: mobile-apk-0572-d7a7663d
   cancel-in-progress: false
 jobs:
   apk:
@@ -14,8 +14,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
-      PIN: 'c9e86a52bb4c3eb687832ac861a9afac4d17018f'
-      TREE: 'bb7998162bb2e7508a367bd37afebb5962c37755'
+      PIN: 'd7a7663d98bc4938bfbfe8480c100df30fa1e2b0'
+      TREE: '402969388b6d6cde76ddda33f54a01df410c71bf'
     steps:
       - name: Restore exact public Android Python archive
         id: public-python-cache
@@ -73,8 +73,8 @@ jobs:
       - name: Save unsigned release APK (encrypted only)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: iwxa-mobile-agent-0.5.7.1-release-encrypted
-          path: ${{ runner.temp }}/mobile-apk-055-encrypted/IWXA-Mobile-Agent-0.5.7.1.apk.iwxae
+          name: iwxa-mobile-agent-0.5.7.2-release-encrypted
+          path: ${{ runner.temp }}/mobile-apk-055-encrypted/IWXA-Mobile-Agent-0.5.7.2.apk.iwxae
           if-no-files-found: error
           retention-days: 7
           compression-level: 0

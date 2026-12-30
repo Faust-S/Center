@@ -11,8 +11,8 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 MAGIC=b'IWXAENC1'
-PIN='c9e86a52bb4c3eb687832ac861a9afac4d17018f'
-TREE='bb7998162bb2e7508a367bd37afebb5962c37755'
+PIN='d7a7663d98bc4938bfbfe8480c100df30fa1e2b0'
+TREE='402969388b6d6cde76ddda33f54a01df410c71bf'
 HEADER=struct.Struct('>8s40s40sQ32s12s384s')
 LABEL=b'IWXA_AGENT065_DELIVERY_V1'
 BLOCK=1024*1024
