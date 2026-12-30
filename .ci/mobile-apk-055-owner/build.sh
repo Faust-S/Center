@@ -402,7 +402,7 @@ source_stage=seal-release
 apk="$mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk"
 test -s "$apk"
 ci="$GITHUB_WORKSPACE/.ci/mobile-apk-055-owner"
-verify_sha 38ec80ef84d5f42ce0d4c45a2210d94afedb06615fd98001dd4c209d759ce47f "$ci/owner.pub.pem"
+verify_sha af691503f28a7ad5899b38a4d0e756e9c5558f56d20fa1226524e05ab10632d8 "$ci/owner.pub.pem"
 out="$RUNNER_TEMP/mobile-apk-055-encrypted"
 mkdir -p "$out"
 python - "$ci" "$apk" "$out" >&3 <<'PY'
